@@ -1,4 +1,5 @@
 import { carve, scars } from './stoneCarving.js'
+import { pocketSite, cutPocket } from './stoneHollows.js'
 import { dripBasin, dripLocation, stoneNormals, wearField } from './stoneAbrasion.js'
 import { M, scales, cross, dot, sub, blend, smooth, clamp, min, max, abs, floor, sin, exp, mix, rng, tint } from './math.js'
 
@@ -77,6 +78,8 @@ export function wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,righ
     q.scoop[1]-=q.dish
   }
   stoneNormals(ring,step?nosing:slab)
+  const pocket=pocketSite(ring,step,seed)
+  if(pocket)cutPocket(f,ring,pocket,step,y,c,uv,origin,u)
   for(let i=0;i<last;i++){
     const l=ring[i],r=ring[i+1]
     const a=l.shade*l.joint,b=r.shade*r.joint
@@ -108,18 +111,20 @@ export function wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,righ
     }
     const drip=drips.find(d=>d.i===i)
     const press=(l.traffic+r.traffic)*.5
-    const split=step||l.dish>0||r.dish>0||drip
+    const excavated=pocket&&i>=pocket.a&&i<pocket.b
+    const split=step||l.dish>0||r.dish>0||drip||pocket&&(i===pocket.a-1||i===pocket.b)
     const end=split?'scoop':'level'
     const topShade=[A,B,split?cb:sb,split?ca:sa]
     const front=(l[end][2]+r[end][2])*.5
-    if(drip)draw('rear',end,1,topShade,drip)
+    if(excavated){/* The complete top face was cut across several stations. */}
+    else if(drip)draw('rear',end,1,topShade,drip)
     else if(w*scale>.078&&front-u>.116&&rand()<(step?.171-.089*press:.167-.037*press)){
       const fault=rand()<.311
       if(!fault&&press>.51&&step&&rand()<.5)draw('rear',end,1,topShade,{s:rand(.32,.68),worn:true})
       else carve(f,[l.rear,r.rear,r[end],l[end]],tint(c,legacy),topShade,
         [u0,uv[1],w,(front-u)/scale],rand,fault,false,rand()<.142)
     }else draw('rear',end,1,topShade)
-    if(split)draw('scoop','level',1.013,[ca,cb,sb,sa])
+    if(split&&!excavated)draw('scoop','level',1.013,[ca,cb,sb,sa])
     if(step){
       draw('level','roll',1.056,[sa,sb,sb,sa])
       draw('roll','corner',1.079,[sa,sb,b,a])

@@ -1,3 +1,6 @@
+import {movingPets} from './pets.js'
+import {escalator} from './escalator.js'
+import {movingFootprint} from './collision.js'
 import { M, PI, TAU, sin, cos, tint, rng, clamp } from '../math.js'
 import { motion, turn, surface, posePart, matrix, environment } from './parts.js'
 import { lanterns } from './lanterns.js'
@@ -5,7 +8,7 @@ import { fan } from './fan.js'
 import { animals } from '../animals.js'
 import { AnimalRig } from '../animalRig.js'
 
-export const kinds=['pug','cat','dog','lanterns','fan','plant','bench']
+export const kinds=['pug','cat','dog','lanterns','fan','plant','bench','person','escalator']
 
 function indoorPlant(f,color){
   const r=rng(5326)
@@ -55,6 +58,7 @@ export function pet(w,p,kind='dog',angle=.23){
   ;(w.animals??=[]).push(home)
   const d=kind==='dog'?.808:kind==='pug'?.55:.37
   g.barrier(0,.046,kind==='cat'?.252:.338,d)
+  home.anchor=w.solids.at(-1)
   return home
 }
 
@@ -70,6 +74,23 @@ export function place(w,view,items){
     const speed=Number.isFinite(spec.speed)?clamp(spec.speed,.15,3):1
     const count=Number.isFinite(spec.count)?clamp(Math.floor(spec.count),1,9):5
     const index=Number.isInteger(spec.spot)?spec.spot:0
+    if(kind==='escalator'){
+      escalator(w,view.flights?.[index],spec.direction,speed,color)
+      continue
+    }
+    if(kind==='person'){
+      const people=w.residents??=[]
+      const total=spec.count??1
+      for(let i=0;i<total;i++){
+        const p=view.spots?.[index+i]??view.spots?.[0]??view.flights?.[0]
+        if(!p)throw Error('position')
+        const {x,y,z}=p
+        const id=(Math.floor((x+51)*5413237)^Math.floor(z*3209231)^people.length)>>>0
+        people.push({id,x,y,z,yaw:view.yaw,role:spec.role,gender:spec.gender,age:spec.age,
+          direction:spec.direction,speed:clamp(speed,.4,1.65),color:color??undefined})
+      }
+      continue
+    }
     if(kind==='lanterns'){
       lanterns(w,view.spans?.[index]??view.spans?.[0],count,color??0xc92813,speed)
       continue
@@ -93,16 +114,24 @@ export function place(w,view,items){
 
 export function updateDetails(state,t,eye){
   const {world,sky,extra}=state
+  const solids=world.movingSolids=[]
+  movingPets(state,world,t,eye,solids)
+  if(extra&&extra!==world)movingPets(state,extra,t,eye,solids)
+  function draw(part,layer){
+    if((eye.x-part.x)**2+(eye.z-part.z)**2>=48**2)return
+    const group=posePart(part,sky,t,world,state.clockSecond)
+    layer.groups.push(group)
+    const box=movingFootprint(world,part,group)
+    if(box)solids.push(box)
+  }
   if(world.motion)for(const part of world.motion){
-    if((eye.x-part.x)**2+(eye.z-part.z)**2<48**2)
-      world.groups.push(posePart(part,sky,t,world,state.clockSecond))
+    draw(part,world)
   }
   if(!extra)return
   if(extra!==world){
     extra.groups.length=extra.staticCount
     for(const part of extra.motion??[]){
-      if((eye.x-part.x)**2+(eye.z-part.z)**2<48**2)
-        extra.groups.push(posePart(part,sky,t,world,state.clockSecond))
+      draw(part,extra)
     }
     if(extra.animals?.length)animals({...state,world:extra},t,eye)
     world.groups.push(...extra.groups)
@@ -133,7 +162,8 @@ export function motionProof(w,sky){
     if(!home.edited)continue
     const rig=new AnimalRig(home,2,0)
     const c={...sky.climate,hour:13,temp:25}
-    const a=rig.move(.22,c,[],true).skeleton,b=rig.move(3.1,c,[],true).skeleton
+    const start=home.start??0
+    const a=rig.move(start+.22,c,[],true).skeleton,b=rig.move(start+3.1,c,[],true).skeleton
     parts+=Object.keys(a).length
     faces+=rig.group.n/64
     for(const key of Object.keys(a)){

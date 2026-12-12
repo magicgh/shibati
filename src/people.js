@@ -1,3 +1,4 @@
+import { residentRoster } from './residentWalk.js'
 import { streetTrades, shiftMask, outfit } from "./wardrobe.js"
 import { humanGroup } from "./figure.js"
 import { floor, max, hypot, mix, smooth, abs, sin, PI, TAU, clamp, cos, rng } from "./math.js"
@@ -125,7 +126,7 @@ function spawnPeople(w,conditions,seed){
   const r=rng(visit)
   const pick=arr=>arr[floor(r(0,arr.length))]
   const count=headcount(hour,rain,r)
-  const secondaries=floor(count*.27),main=count-secondaries
+  const secondaries=w.loops?.length?floor(count*.27):0,main=count-secondaries
   const pace=r(1.57,1.81)
   const people=[]
   const roles=streetTrades(count,main,conditions,visit)
@@ -187,10 +188,23 @@ function actors(scene,time,eye,refresh=false){
     scene.tradeInterval=interval
     scene.activeTrades=active
   }
-  if(!scene.people||refresh){
-    scene.people=spawnPeople(w,V,scene.visit??98641)
-    scene.people.length=Math.min(scene.people.length,Math.max(0,19-(w.animals?.length??2)-(scene.extra?.animals?.length??0)))
-    for(const p of scene.people)p.arrival=time
+  const animalCount=(w.animals?.length??2)+(scene.extra&&scene.extra!==w?scene.extra.animals?.length??0:0)
+  const limit=Math.max(0,Math.min(MAX_PEOPLE,19-animalCount))
+  const edited=residentRoster(scene,time,eye,refresh,limit,circuit,skinTones)
+  const roster=scene.roster
+  const changed=roster&&roster.visit!==scene.visit
+  if(!scene.people||refresh||edited||changed||roster&&roster.limit!==limit){
+    // Adding a pet can reserve one of the twenty places. Keep everybody
+    // else's route and footfall clock while we adjust that one vacancy.
+    const keep=roster&&scene.people&&!refresh&&!changed
+    const people=keep?roster.people:w.runs?.length?spawnPeople(w,V,scene.visit??98641):[]
+    if(!keep)for(const p of people)p.arrival=time
+    const arrivals=edited??(keep?roster.arrivals:[])
+    const count=Math.max(0,limit-arrivals.length)
+    scene.roster={visit:scene.visit,people,arrivals,limit}
+    if(!keep||edited||scene.people.length!==arrivals.length+Math.min(count,people.length)){
+      scene.people=[...arrivals,...people.slice(0,count)]
+    }
   }
   scene.staticCount??=w.groups.length
   w.groups.length=scene.staticCount
@@ -209,3 +223,20 @@ function actors(scene,time,eye,refresh=false){
 }
 
 export { MAX_PEOPLE, visitSeed, footpath, gait, umbrella, spawnPeople, actors }
+
+
+// Exercise the same router and gait used by the live population, even if
+// the viewer has temporarily hidden residents in the display settings.
+export function walkingProof(scene,layer,eye){
+  if(!layer.residents?.length)return
+  const w=scene.world
+  const test={...scene,world:{...w,solids:(w.baseSolids??w.solids).concat(layer.solids)},extra:layer,people:null}
+  const cap=Math.min(MAX_PEOPLE,19-(w.animals?.length??2)-(layer.animals?.length??0))
+  const list=residentRoster(test,0,eye,true,cap,circuit,skinTones)
+  if(list?.length!==layer.residents.length)throw Error('walking')
+  for(const p of list){
+    const a=gait(p,0),b=gait(p,1.04)
+    if(!a.center.every(Number.isFinite)||!b.center.every(Number.isFinite)||
+      Math.hypot(a.center[0]-b.center[0],a.center[2]-b.center[2])<.08)throw Error('walking')
+  }
+}

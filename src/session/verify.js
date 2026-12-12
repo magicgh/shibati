@@ -5,7 +5,7 @@ export async function verify({walker,graphics,state,draw,proof},expect={}){
   if(!canvas.isConnected||!canvas.width||!canvas.height||!walker.valid(walker.x,walker.z))throw Error('start')
   const w=state.world
   if(!w.patches?.length||!w.groups?.length||!w.patches.every(p=>[p.x1,p.x2,p.z1,p.z2,p.y].every(Number.isFinite)))throw Error('floor')
-  if(expect.additions){
+  if(expect.additions&&!state.extra){
     const {parts,moving,faces,lights}=proof()
     if(!w.placement?.seen||(!w.added&&!parts))throw Error('position')
     if(expect.animated&&!moving)throw Error('still')

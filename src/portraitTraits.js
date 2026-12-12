@@ -32,12 +32,12 @@ export function facialTraits(p){
   const mandible=shape()
   const height=(feminine?.95:1.007)+.086*length+.011*mature
   const wide=clamp((feminine?.954:1.003)*(1+.069*breadth+.051*(mass-.5)-.008*mature),.902,1.077)
-  const jaw=clamp((feminine?.998:1.045)+.038*mature-.032*lean+.106*mandible,.941,1.139)
+  const jaw=clamp((feminine?.976:1.018)+.017*mature-.019*lean+.072*mandible,.915,1.093)
   const chinDepth=shape()*4.27-(feminine?2.1:.46)+1.44*mandible+2.54*chinPad
-  const chinWidth=.101*shape()+.066*mandible-(feminine?.031:0)+.087*jawline+.058*mature
-  const gonion=1.96*mandible+2.61*(mass-.5)+1.61*jawline
+  const chinWidth=.066*shape()+.047*mandible+(feminine?.004:.014)+.061*jawline+.053*mature
+  const gonion=1.84*mandible+2.61*(mass-.5)+1.343*jawline
   const temporal=3.14*shape()
-  const cheekWidth=.21+2.89*shape()+2.82*(mass-.5)
+  const cheekWidth=.069+2.72*shape()+2.471*(mass-.5)
   const cheekSize=.89+.55*shape()+.436*(mass-.5)-.073*mature
   const cheekHeight=shape()*4.63-5.1*mature+3.54*cheekFall
   const jawFat=clamp(.67*mass+.47*mature+.18*shape())
@@ -46,7 +46,7 @@ export function facialTraits(p){
   // Dorsum length, bulb width, alar flaring and the position of the tip
   // all vary. Lowering the tip also lowers the visible nostril margin.
   const nose=(feminine?.948:1.026)*(1+.109*shape()+.105*cartilage)+.07*mature
-  const noseHeight=height+.092*shape()+.043*mature
+  const noseHeight=height+.082*shape()+.048*mature
   const projection=(feminine?.947:1.02)+.164*shape()+.064*mature-.068*cartilage
   const skew=shape()*1.94
   const tipShape=.73*shape()+.56*cartilage
@@ -55,22 +55,24 @@ export function facialTraits(p){
   const nostrilHeight=clamp(1.17+.193*shape()-.068*tipDrop+.122*aperture,.857,1.59)
   const flare=.756*shape()+.523*cartilage
 
-  const mouth=-60.46*height-2.07*mature+2.92*shape()-9.84*(noseHeight-height)
-  const lipWidth=(feminine?23.68:25.41)*(1+.103*shape()+.026*breadth-.086*pinched)+1.37*mature
-  const lipHeight=(feminine?1.106:1.01)*(1.213+.243*shape()-.246*mature-.096*pinched)
-  const upperVolume=.928+.201*shape()
+  const mouth=-60.97*height-.86*mature+2.746*shape()-14.43*(noseHeight-height)
+  const lipWidth=(feminine?23.39:24.76)*(1+.081*shape()+.023*breadth-.063*pinched)+1.09*mature
+  const lipHeight=(feminine?1.068:1.024)*(1.181+.18*shape()-.205*mature-.078*pinched)
+  const upperVolume=.961+.198*shape()
   const bow=.87+.47*shape()
-  const smile=3.59*shape()+.69-1.51*mature+2.63*expression
+  const smile=3.86*shape()+1.36-1.44*mature+2.95*expression
   const parted=random()<.282?random(.54,1.59)+.44*mature:0
 
   const eye=(feminine?30.2:31.47)+2.34*shape()+1.21*breadth-.21*mature
-  const halfEye=(feminine?13.62:14.18)+1.22*shape()-.68*mature
-  const tilt=(feminine?1.52:.986)+1.67*shape()-1.34*mature+.537*expression
-  const lid=(feminine?1.066:.986)*(1.037+.154*shape()-.222*mature-.083*expression)
+  // Reduce the exposed horizontal span as the lateral lid falls.
+  // The bony orbital centres remain in place throughout adulthood.
+  const halfEye=(feminine?13.658:14.06)+1.34*shape()-1.514*mature**2
+  const tilt=(feminine?2.114:1.443)+1.32*shape()-.678*mature+.316*expression
+  const lid=(feminine?1.067:.996)*(1.083+.172*shape()-.19*mature-.067*expression)
   const canthus=shape()
   const hood=clamp(.46+.47*shape()+.242*mature)
   const creaseHeight=shape()*1.76+.09
-  const brow=13.74+(feminine?2.8:.31)+2.91*shape()-.45*mature+1.471*expression
+  const brow=13.74+(feminine?3.1:.174)+3.23*shape()-.67*mature+1.416*expression
   const arch=(feminine?4.31:3.46)+2.69*shape()+.27*mature
   const browDepth=shape()*1.64
   const browWidth=1.06+.333*shape()
@@ -103,11 +105,35 @@ export function facialTraits(p){
   const droop=clamp(.16+.37*shape()+.44*mature)
   const sideTilt=shape()
   const archApex=clamp(.64+.148*shape()+.07*arch/5,.409,.82)
-  const browDensity=clamp(.72+.287*shape()-.143*mature,.244,1)
+  const browDensity=clamp(.749+.277*shape()-.076*mature,.317,1)
   const earLevel=shape()*3.83
   const earTurn=mix(.14,.37,random())
   const tone=shape()
   const flush=clamp(.48+.437*shape()+.14*mass)
+  // The same soft tissue moves at the outer eye, cheek and mouth.
+  // A raised cheek narrows the lower lid. Concentration draws the medial
+  // brow down and together, while the outer end can remain relaxed.
+  const focus=feature()
+  const strain=feature()
+  const lift=feature(-1,1)
+  const creaseBias=feature(-1,1)
+  const narrowing=feature(-1,1)
+  const jawHang=feature()
+  const philtrum=feature(-1,1)
+  const gaze=feature(-1,1)
+  const innerAngle=feature(-1,1)
+  const pull=smooth(.17,4.173,smile)*(.632+.34*strain)
+  const knit=smooth(-.212,-3.64,smile)*(.23+.73*focus)
+  const tired=clamp((1-focus)*(.163+.623*mature)+.203*eyeBag-.12*pull)
+  const alert=clamp(.516*lift+.21-.519*tired-.46*knit)
+  const roundEye=clamp(.666-.53*canthus+.127*creaseBias)
+  const fullness=clamp(.73*hood+.213*(1-upperFold)+.19*narrowing+.16*mature)
+  const browRaise=1.46*alert-.41*pull-.82*tired-.419*knit
+  const glabella=.793*knit+.193*strain+.25*cheekFall
+  const restGap=clamp(jawHang*.8+parted*.39-.26*knit-.13*pull-.249)
+  const smirk=creaseBias*(.31+1.686*pull+.48*knit)
+  const relaxed=1-.14*pull-.091*knit-.072*tired+.109*alert
+
   // Integral shifts preserve texture wrapping and pack the profile into
   // existing skin coordinates. No new attributes are needed for skinning.
   const faceV=4.5+floor(mature*15+.5)+(feminine?0:16)+32*floor(variant*13)
@@ -119,5 +145,7 @@ export function facialTraits(p){
     asymmetry,earScale,earOut,earLobe,foldDepth,follicle,whiskers,faceV,
     jawAngle,jawLevel,chinCleft,pad,hollow,browBone,vault,drift,bridgeShape,roots,baseTilt,
     lipVolume,pout,iris,orbDepth,eyeBag,upperFold,droop,sideTilt,archApex,browDensity,
-    earLevel,earTurn,tone,flush,cartilage,aperture,expression,chinPad,cheekFall,whiskerStyle}
+    earLevel,earTurn,tone,flush,cartilage,aperture,expression,chinPad,cheekFall,whiskerStyle,
+    focus,strain,lift,creaseBias,narrowing,jawHang,philtrum,gaze,innerAngle,pull,knit,tired,
+    alert,roundEye,fullness,browRaise,glabella,restGap,smirk,relaxed}
 }

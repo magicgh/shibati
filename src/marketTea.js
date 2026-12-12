@@ -56,8 +56,8 @@ function crisps(f,R,base,height,r,portioned=false){
   const p=(i,k)=>{const a=TAU*i/n,x=R*k*cos(a),z=R*k*sin(a);return [x,skin(x,z),z]}
   for(let i=0;i<n;i++)for(let j=0;j<7;j++){
     const a=j/7,b=(j+1)/7
-    f.face(p(i,a),p(i+1,a),p(i+1,b),p(i,b),M.skin,tint(0xe4912d,r(.819,1.173)),
-      [.79,.861,.659,.61])
+    f.face(p(i+1,b),p(i,b),p(i,a),p(i+1,a),M.skin,tint(0xe4912d,r(.819,1.173)),
+      [.659,.61,.79,.861])
   }
   f.w.detail(1,()=>{
     for(let j=0;j<count;j++){

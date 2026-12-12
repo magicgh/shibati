@@ -8,7 +8,7 @@ function scalp(f,p,lod,head){
   const {mature,bald,buzz,waved,short,pulled,side,thin,direction,high,volume,hairline,bangs}=plan
   if(bald)return receding(f,p,lod,head)
   const hue=buzz?colorMix(hair,p.skin,.169):colorMix(hair,0x57483c,.074)
-  const rootTint=tint(p.skin,1.086)
+  const rootTint=colorMix(tint(p.skin,1.046),hair,.091)
   // Track a root from the hairline to the crown. An asymmetric parting
   // steers nearby locks in opposite directions. Short grey hair thins at
   // the temples and along the crown, leaving the scalp visible.
@@ -16,9 +16,11 @@ function scalp(f,p,lod,head){
     const c=cos(a),s=sin(a),front=smooth(.18,.72,s)
     const curve=sin(t*PI*.5)
     const v=mix(hairline(a),.110997,curve)
-    const fan=1-1.49*smooth(.34,.49,c*side)*front
-    const ripple=waved?.049*sin(5*a+8*t):short?.023*sin(17*a+11*t):.017*sin(7*a+6*t)
-    const a1=a+direction*t*(1.32-.69*t)*(.31+.69*front)*fan+ripple
+    const fan=1-1.177*smooth(.079,.699,c*side)*front
+    const flow=smooth(.007,.139,t)
+    const ripple=flow*(waved?.031*sin(9*a+6.8*t+variant*6)+.017*cos(7*a+12*t):
+      short?.017*sin(17*a+11*t):.021*sin(7*a+6*t))
+    const a1=a+direction*t*(1.186-.747*t)*(.47+.53*front)*fan+ripple
     const cx=cos(a1),cz=sin(a1)
     const row=head.sectionMM(v*1000)
     const w=row[2]*.001
@@ -28,10 +30,10 @@ function scalp(f,p,lod,head){
     const loft=smooth(.03,.111,v)
     const k=max(0,sin(PI*t))**.71
     const root=smooth(.002,.042,t)
-    const part=exp(-206*(c-.397*side)**2)*front*(short?.17:pulled?.34:1)
+    const part=exp(-112*(c-.397*side)**2)*front*(short?.17:pulled?.34:1)
     const twist=.67*sin(a*15+variant*11)+.46*cos(a*29+t*1.133)+.31*sin(a*43-t*2.6)
-    const wave=waved?.0049*cos(13*a+1.61*sin(6.8*t))*sin(11*t+a):0
-    const relief=(buzz?.00028:short?.00142:.00087)*twist-.00231*part+wave
+    const wave=waved?.0036*cos(9*a+1.56*sin(5.9*t))*sin(10.8*t+a):0
+    const relief=(buzz?.00023:short?.00117:.000932)*twist-.0021*part+wave
     const sparse=thin*smooth(.39,.94,s+.61*loft)
     const taper=short?.51+.49*smooth(.008,.083,v):1
     const thickness=((volume+relief+.0037*max(0,-cz))*k+.0021*root*(1-t))*taper
@@ -41,15 +43,15 @@ function scalp(f,p,lod,head){
     const x=(w*(1-.101*hide)+thickness)*cx+.0047*direction*loft*root
     const y=v+rise-.009*hide
     const depth=z*(1-.127*hide)+cz*thickness-.0013*loft*root
-    const gray=mature*(.45+.29*sin(52*a))*(1-smooth(.025,.092,y))*abs(c)
-    const tone=tint(colorMix(hue,0xa9a59b,gray),1+.086*twist-.153*part)
+    const gray=mature*(.327+.134*sin(42*a))*(1-smooth(.023,.094,y))*abs(c)
+    const tone=tint(colorMix(hue,0xaba79e,gray),1+.077*twist-.121*part)
     const oc=.848+.144*k+.062*(1-root)
-    const fade=(1-smooth(.006,.113+.056*thin,t))*(.918+.079*sin(43*a))
-    const light=buzz?.31*(1-smooth(.016,.081,v)):short?.142*(1-smooth(.022,.073,v)):0
+    const fade=(1-smooth(.006,.137+.069*thin,t))*(.926+.074*sin(43*a))
+    const light=buzz?.227*(1-smooth(.016,.081,v)):short?.079*(1-smooth(.022,.073,v)):0
     const col=colorMix(tone,rootTint,clamp(fade+sparse*sparse*.33+light))
     return [x,y,depth,oc,col,null,4*a/TAU-3,t-(buzz?6:short?4:2)]
   }
-  const n=[92,36,17,11][lod],rings=[19,11,7,5][lod]
+  const n=[waved?106:92,36,17,11][lod],rings=[waved?21:19,11,7,5][lod]
   grid(f,n,rings,M.hair,hair,(u,v)=>point(TAU*u,v**1.38),true)
   if(feminine&&!pulled&&!cap&&!waved)drape(f,p,lod,style===2,point)
   if(bangs&&lod<=2)forelock(f,p,lod,head,plan,point)
@@ -60,15 +62,15 @@ function scalp(f,p,lod,head){
   if(lod>1)return
 
   const random=rng(100371*variant+931*style)
-  const nLocks=buzz?0:cap?18:lod===0?short?89:waved?58:57:19
+  const nLocks=buzz?0:cap?18:lod===0?short?83:waved?36:58:19
   for(let i=0;i<nLocks;i++){
     const a=TAU*(i+random(.04,.92))/nLocks
-    const start=random(.003,short?.68:.061)
+    const start=random(.009,short?.68:.076)
     const length=random(.51,.88)*(short?.206:pulled?.83:1)
     const width=random(.017,.059)*(lod===0?1:1.36)
-    const bulge=random(.00057,short?.00356:waved?.0033:.0016)
+    const bulge=random(.00052,short?.00294:waved?.0027:.0017)
     const wisps=random(.00053,.0049)*(short?.41:1)
-    const tone=tint(hue,random(.886,1.37))
+    const tone=tint(hue,random(.895,1.295-.121*mature))
     const n=lod===0?short?4:7:4
     grid(f,lod===0?2:1,n,M.hair,tone,(u,v)=>{
       const t=start+length*v
@@ -77,7 +79,7 @@ function scalp(f,p,lod,head){
       const h=bulge*(.19+.81*sin(PI*u))*(.39+.61*sin(PI*v))
       const normal=unit([cos(q),clamp((pos[1]-.012)/.079),sin(q)])
       return [pos[0]+normal[0]*h,pos[1]+normal[1]*h-wisps*(1-v)**4,
-        pos[2]+normal[2]*h,pos[3],tone,normal,.038*u+q/TAU,t]
+        pos[2]+normal[2]*h,pos[3],tone,normal,.049*u+q/TAU,8+t]
     })
   }
   if(lod!==0)return
@@ -101,8 +103,8 @@ function scalp(f,p,lod,head){
       samples.push([pos[0]+normal[0]*d,pos[1]-fly*(1-t)**3+normal[1]*d,
         pos[2]+normal[2]*d,width*(.21+.79*sin(PI*t)**.62),.99])
     }
-    const white=random()<mature**2*(.14+.19*abs(cos(a)))
-    const col=white?0xaaa8a0:tint(hue,random(.749,age>.81?1.37:1.91))
+    const white=random()<mature**2*(.098+.146*abs(cos(a)))
+    const col=white?0x9e9a93:tint(hue,random(.812,age>.81?1.276:1.741))
     filament(f,samples,normal,M.hair,col)
   }
 }

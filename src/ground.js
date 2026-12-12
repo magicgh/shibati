@@ -1,3 +1,4 @@
+import { upperPaving } from './upper/plan.js'
 import { flights, backstreets } from './geography.js'
 import { wornStone, gutter } from './erosion.js'
 import { max, min, scales, M, tint, PI, smooth, mix } from "./math.js"
@@ -75,7 +76,7 @@ function streets(w){
       const lo=mix(z1,z2,i/n),hi=mix(z1,z2,(i+1)/n)
       row(x1,x2,y,lo,hi,.078,false)
     }
-    f.box((x1+x2)/2,y-1.6,(z1+z2)/2,x2-x1,3.12,z2-z1,M.block,0x68675c,.7,6)
+    f.box((x1+x2)/2,y-1.635,(z1+z2)/2,x2-x1,3.12,z2-z1,M.block,0x68675c,.7,6)
   }
   function stairs(a){
     const {count,x1,x2,y,z1,z2,drop}=a
@@ -118,6 +119,7 @@ function streets(w){
     flat({...foot,name:'厚慈街',z1:lip,z2:lip+3.63})
     flat({...foot,name:'厚慈街',x1:-24,x2:24,z1:lip+3.63,z2:lip+9.21})
   })
+  upperPaving(w,flat,stairs)
   // Terrace foundations disappear into a stepped hillside beyond the streets.
   for(let i=0;i<L.length;i++){
     const a=L[i],d=(L[i+1]?.z1||a.z2)-a.z1

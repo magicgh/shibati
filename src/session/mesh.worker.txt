@@ -1,0 +1,61 @@
+// Isolated mesh generator. The context and the original module registry stay
+// loaded. Only the accepted program and an optional candidate are retained.
+let current,staged
+function layerData(build,view,world,parts,sky,time){
+  const layer=new world.World(4399)
+  layer.oriented=true
+  layer.animals=[]
+  build(layer,view)
+  if(layer.animals?.length||layer.residents?.length||layer.platforms?.length||layer.patches.length||layer.mirrors.length)return null
+  layer.finish()
+  if(layer.faces>180000||layer.motion?.length>540)throw Error('detail')
+  const groups=layer.groups.map(({n,lod,buffer,x,z,minY,maxY})=>({n,lod,buffer,x,z,minY,maxY}))
+  const motion=(layer.motion??[]).map(part=>{
+    const {x,y,z,yaw,raw,support}=part
+    const observations=[.077,.51,1.86,3.73,...[0,.19,.97,2.2,5.3,9.4,16.7].map(h=>h+time)]
+    const samples=observations.map(t=>part.animate(parts.env(sky,t,x,z,2+t))??{})
+    for(const [daylight,hour] of [[0,21],[1,12]]){
+      samples.push(part.animate({...parts.env(sky,.077,x,z),daylight,hour})??{})
+    }
+    const index=parts.length
+    parts.push(part)
+    return {index,x,y,z,yaw,raw,support,samples,observations}
+  })
+  return {groups,motion,lamps:layer.lamps,solids:layer.solids,festoon:layer.festoon}
+}
+self.onmessage=({data})=>{
+  const {id,kind}=data
+  try{
+    if(kind==='cancel'){if(staged?.id===id)staged=null;return}
+    if(kind==='commit'){if(staged?.id===id){current=staged;staged=null}return}
+    if(kind==='poses'){
+      if(current?.id===id){
+        const poses=current.parts.map((p,i)=>p.animate(data.env[i])??{})
+        self.postMessage({kind,id,poses})
+      }
+      return
+    }
+    if(kind!=='build')return
+    globalThis.__candidate=null
+    importScripts(data.path)
+    const table={...globalThis.__street,...globalThis.__candidate}
+    globalThis.__candidate=null
+    const use=loader(table),parts=[]
+    const world=use('src/world.js')
+    parts.env=use('src/live/parts.js').environment
+    const layers=[]
+    for(const layer of data.layers){
+      if(!layer.path)continue
+      const build=use(layer.path).additions
+      if(typeof build!=='function')throw Error('unwired')
+      const item=layerData(build,layer.view,world,parts,data.sky,data.time)
+      if(!item){self.postMessage({kind:'full',id});return}
+      layers.push({...item,path:layer.path})
+    }
+    if(data.changed.some(path=>!use.used.has(path)))throw Error('unwired')
+    staged={id,parts}
+    self.postMessage({kind:'result',id,layers})
+  }catch(e){
+    self.postMessage({kind:'failure',id,reason:e.message})
+  }
+}

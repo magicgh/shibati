@@ -21,7 +21,7 @@ This Three.js demo explores how to reconstruct a walkable neighborhood in the br
 
 ## Try three moments
 
-Open the clock in the upper left to change the date and time. The walk starts on your device’s local clock. The calendar repeats after 365 days, with playback at 1×, 2×, 5× or 10×.
+Open the clock in the upper left to change the date and time. The walk starts on your device’s local clock. If you set a date or time, the browser remembers it until you switch back to local time. The calendar repeats after 365 days, with playback at 1×, 2×, 5× or 10×.
 
 | When | Where to look |
 | --- | --- |
@@ -41,7 +41,7 @@ Weather follows the calendar automatically. The same wind moves leaves, clothes 
 | View the whole district | Click the lower-left map | Tap the map |
 | Close a panel | Escape or × | Tap × or outside |
 
-The map shows your position and heading. Its expanded view uses a fixed scale. Walk through open doorways and look in the mirrors. Passersby make room for you. There are no dialogue or object controls.
+Both maps face north. Open the map for a fixed-scale overview of the district, including the upper entrance at Jiaochangkou and the eastern lanes around Yuetaiba. Walk through open doorways and look in the mirrors. Passersby make room for you. There are no dialogue or object controls.
 
 The wrench opens **Settings**. Choose English or Chinese for the interface. Street signs stay in Chinese. Select 720p, 1080p, 2K or 4K, and a frame limit of 30 or 60 FPS. On slower devices, start at 720p and 30 FPS. Ambient sound is optional and follows system volume.
 
@@ -76,10 +76,16 @@ Open the pencil icon beside **ⓘ** and describe one edit.
 
 > Hang six red lanterns across the next flight of steps. Let them sway in the wind and light up at dusk.
 
-Keep walking while the icon spins. Open it to check progress or cancel. A dot marks a new result. Each request starts from the original source. Refreshing the same tab restores your last successful change without calling the provider again. **Settings → Reset scene** removes it. Other visitors and the GitHub repository stay unchanged.
+Keep walking while the icon spins. Open it to check progress or cancel. A red dot marks a new result, and the pencil stays gold while edits are active.
+
+Try a second request on a nearby landing.
+
+> Add a pug that walks around and sniffs the stones.
+
+Type `Undo the last edit` to remove the dog and keep the lanterns. The browser handles undo locally. **Settings → Reset scene** clears all changes. Refreshing this tab replays the accepted edits without calling the provider. Your clock, controls and settings stay separate from the scene code.
 
 > [!IMPORTANT]
-> The browser keeps connection settings and the applied patch in the tab’s session storage. The selected provider receives the prompt, viewpoint and relevant source excerpts. Use an endpoint you trust. Provider fees and generated content are independent of this site.
+> Connection settings and edits live in this tab’s session storage. The selected provider receives the prompt, viewpoint and relevant scene code. If a scene check fails, the editor can send the rejected patch and diagnostic for one repair attempt. This may incur an additional charge. API settings show how many edits passed, including those that needed repair. Fees and generated content are independent of this site. Edits never publish to GitHub or change another visitor’s view.
 
 ## Architecture
 
@@ -91,7 +97,9 @@ Every frame comes from procedural geometry, SVG artwork and shaders. The browser
 | [Renderer](src/render/index.js) | Three.js runs on WebGPU or WebGL 2. Spatial batches, distance-based detail and GPU skinning keep most geometry resident. An [off-axis camera](src/render/reflection.js) renders visible mirrors. |
 | [Light transport](src/render/trace.js) | A [BVH](src/traceTree.js) accelerates ray queries. Both backends use sampled diffuse lighting. WebGPU adds WGSL compute rays for local occlusion, colour bounce and wet reflections. This path uses GPU compute without direct access to dedicated RT cores. |
 | [Weather and time](src/climate.js) | Solar position follows Yuzhong’s latitude and longitude. A fixed non-leap year supplies [moon phases](src/lunar.js). Seasonal weather drives wind, atmospheric haze, runoff and [street activity](src/activity.js). |
-| [Editing](src/session/editor.js) | A single request returns source patches. Strict JSON placements use trusted [jointed models](src/live/details.js) immediately. Custom code builds in an esbuild-wasm worker and runs in an isolated frame. The harness checks placement, movement and rendering before swapping views. |
+| [Scene edits](src/session/editor.js) | Each request operates on the current scene with no chat transcript. A [patch stack](src/session/history.js) tracks placements and revisions. A persistent esbuild-wasm worker compiles only changed modules. |
+| [Preview](src/session/harness.js) | Literal placements use [jointed models](src/live/details.js). Custom additions run in isolation and pass checked geometry and motion data to the renderer. District-wide edits run in a sandboxed frame. |
+| [Movement](src/live/collision.js) | Geometry determines solid footprints and door clearance. [Moving surfaces](src/live/support.js) carry riders. [Pedestrians](src/residentWalk.js) use street routes and move around obstacles. |
 
 <details>
 <summary><b>Developer checks</b></summary>

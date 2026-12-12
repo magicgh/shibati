@@ -1,3 +1,4 @@
+import {saveClock} from './clockState.js'
 import { calendar, monthLength, yearDay } from './climate.js'
 import { skyTime } from './solar.js'
 
@@ -30,19 +31,20 @@ function twilight(m,d) {
   return 'linear-gradient(90deg,'+samples.join(',')+')'
 }
 
-export function almanac(settings,readDate,display,translate,months) {
+export function almanac(settings,readDate,display,translate,months,saved) {
   const get=id=>document.getElementById(id)
   const month=get('calMonth'),hour=get('calHour'),minute=get('calMinute')
   const days=get('dates'),scrub=get('scrub'),play=get('play'),speed=get('timeSpeed')
-  let dateKey='',monthKey='',seconds=0
+  let dateKey='',monthKey='',seconds=saved?.seconds??0
   let rate=1
+  const save=()=>saveClock(readDate(),settings,seconds,rate)
   const rates=speed.querySelectorAll('button')
   function setRate(button){
     rate=Number(button.dataset.speed)
     for(const b of rates)b.setAttribute('aria-pressed',b===button)
   }
-  for(const button of rates)button.onclick=()=>setRate(button)
-  setRate(rates[0])
+  for(const button of rates)button.onclick=()=>{setRate(button);save()}
+  setRate([...rates].find(b=>Number(b.dataset.speed)===saved?.rate)??rates[0])
   const check=get('calLocal'),period=get('meridiem')
   const clockHour=h=>settings.lang==='en'?h%12||12:h
   const ticks=get('dayline').querySelectorAll('span')
@@ -98,6 +100,7 @@ export function almanac(settings,readDate,display,translate,months) {
     stop()
     display(calendar(m,d,mins))
     sync(readDate())
+    save()
   }
   function shift(step){
     const now=readDate()
@@ -145,13 +148,20 @@ export function almanac(settings,readDate,display,translate,months) {
     seconds=0
     if(settings.local)display(new Date())
     switches()
+    save()
   }
   play.onclick=()=>{
     if(settings.local)seconds=new Date().getSeconds()
     settings.local=false
     settings.playing=!settings.playing
     switches()
+    save()
   }
+  function checkpoint(){
+    if(!settings.local&&settings.playing)save()
+  }
+  window.addEventListener('pagehide',checkpoint)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()})
   let elapsed=0
   function tick(dt=1){
     if(settings.local){
@@ -162,6 +172,7 @@ export function almanac(settings,readDate,display,translate,months) {
       if(seconds<60)return
       display(advanceClock(readDate(),seconds/60))
       seconds%=60
+      save()
     }
   }
   return {sync,tick,manual,get second(){return settings.local?new Date().getSeconds():seconds}}

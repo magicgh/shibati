@@ -188,7 +188,7 @@ function slats(q,half,n,seed){
     }
     if(row===19||row===8||row===5){
       const x=row===19?1.313:row===8?-1.928:.793
-      q.panel(x,y-.032,-.0133,.282,.027,M.metal,0xbab29e)
+      q.box(x,y-.032,-.0092,.282,.027,.0082,M.metal,0xbab29e)
       for(const t of [-1,1])bolt(q,x+t*.126,y-.033,-.0134)
     }
   }
@@ -202,4 +202,11 @@ export function hotpotShutter(g,a,seed,open,exit,warm,signs){
   slats(q,half,n,seed)
   leadingEdge(q,half,locked?sill:top-n*pitch-runner,locked,seed)
   if(locked)openingHours(q,signs)
+}
+
+// Return face of the interlocked slats, inside the relief of the folded
+// channel. Its outer corners tuck behind the stack at both ends.
+export function shutterBack(f,a){
+  const width=2*(a-.326),height=top-sill
+  f.box(0,sill+height*.5,-.035,width,height,.016,M.shutter,0x847f71,[.58,.7,.78,.71],6)
 }

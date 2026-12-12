@@ -115,40 +115,53 @@ function plasterWear(f,width,seed){
   }
 }
 
-function entry(f,a){
+export function homeEntry(f,a){
   const wood=0x63442f,door=.681
   for(let t of [-1,1]){
-    const w=a-door,x=t*(a+door)/2
-    f.barrier(x,.016,w,.329)
-    f.box(x,.426,.006,w,.854,.131,M.plank,wood)
-    f.box(x,2.173,0,w,.209,.138,M.wood,0x49392d)
-    f.box(x,.844,-.018,w+.025,.086,.269,M.wood,0x755740)
-    f.box(t*door,1.138,0,.112,2.273,.182,M.wood,0x533523)
-    f.panel(t*door,1.354,-.093,.087,1.516,M.render,0x9d2d20)
-    const span=w-.119
-    for(let j=0;j<5;j++)f.box(x+(j/4-.5)*span,1.463,0,.047,1.211,.084,M.wood,wood)
+    // Keep the two old windows between the load-bearing posts and the
+    // door stops. The front plank must not slice through the red paper.
+    const start=door+.056,end=a-.154,w=end-start,x=t*(end+start)*.5
+    f.barrier(t*(a+door)*.5,.016,a-door,.329)
+    f.box(x,.438,.006,w,.818,.131,M.plank,wood)
+    f.box(x,2.128,0,w,.269,.138,M.wood,0x49392d)
+    f.box(x,.844,-.018,w,.086,.269,M.wood,0x755740)
+    f.box(t*door,1.147,0,.112,2.231,.182,M.wood,0x533523)
+    f.box(t*(door-.059),1.071,-.044,.016,2.077,.057,M.wood,0x633d24)
+    // A narrow stop covers the return behind the hinge knuckles.
+    f.box(t*(door-.037),1.061,.109,.026,2.061,.044,M.wood,0x4b301e)
+    f.box(t*door,.065,.002,.114,.067,.191,M.wood,0x432b1d)
+    f.panel(t*door,1.354,-.0917,.087,1.516,M.render,0x9d2d20)
+    const span=w-.046
+    for(let j=0;j<5;j++)f.box(x+(j/4-.5)*span,1.474,.001,.047,1.175,.084,M.wood,wood)
     for(let h of [1.068,1.693,1.98])f.box(x,h,0,span,.054,.067,M.wood,wood)
     for(let j of [-1.5,-.5,.5,1.5]){
       const u=x+j*span/4
-      f.panel(u,1.853,0,span/4-.033,.248,M.glass,0x657477)
+      f.panel(u,1.847,0,span/4-.035,.27,M.glass,0x657477)
       if(abs(j)>1)f.panel(u,1.278,.017,span/4-.029,.808,M.glass,0x48504e)
       f.bar([u,.873,-.052],[u,1.693,-.052],.009,M.metal,0x50463b,5)
+      f.box(u,1.693,-.044,.034,.036,.026,M.metal,0x5c4833)
+      f.panel(u,1.693,-.0576,.009,.005,M.metal,0x7e6a53)
     }
     // Parted faded curtains just inside the casements.
-    drape(f,t*(a-.354),2.085,.117,.386,1.23,0xa98166)
-    f.bar([t*(a-.029),2.098,.113],[t*(door+.104),2.098,.113],.011,M.wood,0x765135,6,.011,1)
-    for(const u of [t*(a-.061),t*(door+.151)])
+    f.w.detail(1,()=>drape(f,t*(end-.216),2.085,.126,.368,1.171,0xa98166))
+    f.bar([t*(end-.009),2.098,.121],[t*(door+.104),2.098,.121],.011,M.wood,0x765135,6,.011,1)
+    for(const u of [t*(end-.051),t*(door+.151)])
       f.bar([u,2.098,.04],[u,2.098,.121],.016,M.metal,0x5f513d,6)
     for(let i=0;i<6;i++){
-      const u=t*(a-.522+.064*i)
+      const u=t*(end-.376+.064*i)
       f.box(u,2.088,.117,.017,.052,.027,M.cloth,0xab856a,.88,2)
     }
     for(let j of [-1,1]){
-      f.box(t*door,1.113+j*.736,.072,.074,.094,.062,M.metal,0x604a3b)
+      const y=1.113+j*.736
+      f.box(t*door,y,.096,.077,.105,.012,M.metal,0x604a3b)
+      f.bar([t*door,y-.061,.113],[t*door,y+.061,.113],.014,M.metal,0x7c664e,9,.014,1)
+      for(const k of [-1,1]){
+        f.bar([t*door+.027*k,y,.101],[t*door+.027*k,y,.106],.006,M.metal,0x83745c,6,.005,1)
+      }
       f.box(x+j*span*.37,1.062,-.063,.059,.044,.016,M.metal,0x786a4b,1,5)
     }
     // Both wooden leaves are held open, protecting a clear central passage.
-    const leaf=f.child(t*door,0,.079,t*1.729).child(-t*.321,0,0)
+    const leaf=f.child(t*door,0,.125,t*1.729).child(-t*.321,0,0)
     f.barrier(t*.751,.387,.308,.766)
     leaf.box(0,1.061,0,.646,2.062,.056,M.plank,0x785034)
     for(let j of [0,PI]){
@@ -162,14 +175,21 @@ function entry(f,a){
     }
     f.w.detail(2,()=>doorMarks(leaf,t))
   }
-  f.box(0,2.197,0,1.378,.168,.152,M.wood,wood)
-  f.sign(.023,2.192,-.083,.286,.139,'33',0x295279,0xf6f1da,'number')
+  f.box(0,2.188,0,1.25,.149,.164,M.wood,wood)
+  f.box(0,2.108,-.045,1.241,.015,.056,M.wood,0x604026)
+  f.box(.023,2.188,-.086,.292,.139,.011,M.metal,0x48453b)
+  f.sign(.023,2.188,-.0926,.286,.133,'33',0x295279,0xf6f1da,'number')
+  for(const t of [-1,1]){
+    const x=.023+t*.131
+    f.bar([x,2.188,-.091],[x,2.188,-.096],.006,M.metal,0x7b6e56,7,.005,1)
+  }
   // A surface-mounted fuse box and cloth-covered cable beside the old frame.
   const meter=f.child(a-.119,1.414,-.15)
-  meter.box(0,0,.083,.235,.339,.078,M.wood,0x54402c)
-  meter.box(0,0,0,.216,.306,.101,M.metal,0x6b7165,.88,1)
-  meter.panel(0,.048,-.054,.15,.093,M.glass,0x344341)
-  meter.panel(0,.061,-.056,.103,.024,M.plain,0xb8af94)
+  meter.box(0,0,.012,.235,.339,.018,M.wood,0x54402c)
+  meter.box(0,0,-.02,.216,.306,.061,M.metal,0x6b7165,.88,1)
+  meter.box(0,.048,-.052,.15,.093,.008,M.glass,0x344341,1,1)
+  meter.panel(0,.061,-.0563,.103,.024,M.plain,0xb8af94)
+  meter.bar([.068,-.126,-.049],[.068,-.126,-.058],.0081,M.metal,0x765845,7,.0072)
   f.w.detail(2,()=>meterPlate(meter))
   meter.box(.009,-.079,-.063,.061,.074,.032,M.plain,ink)
   meter.wire([.045,.141,0],[-.039,.842,.042],.181,.009,ink,8)
@@ -627,8 +647,8 @@ function plumPrint(f,x,y,z){
   for(const s of [-1,1])q.wire([s*.343,.258,.013],[0,.381,.035],.006,.0025,0x584332,4)
 }
 
-function home(f,a,d){
-  entry(f,a)
+function home(f,a,d,hasFrame=false){
+  if(!hasFrame)homeEntry(f,a)
   sillPlanter(f,a)
   f.w.detail(2,()=>{
     kitchenShelf(f.child(a,2.13,1.753,PI/2))

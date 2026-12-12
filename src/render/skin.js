@@ -68,7 +68,7 @@ function update(record,group,offset){
   }
 }
 
-export function crowdSkin(renderer,scene,material){
+export function crowdSkin(renderer,scene,material,onlyLayer){
   if(!renderer.backend.isWebGPUBackend)return null
   const backend=renderer.backend,device=backend.device,cache=new Map()
   let mesh,capacity=0,frameNumber=0,output,pipeline,disposed=false
@@ -93,6 +93,7 @@ export function crowdSkin(renderer,scene,material){
     const geo=geometry(new Float32Array(capacity*stride),false)
     geo.boundingSphere=new Sphere(new Vector3(),1024)
     mesh=makeMesh(geo,material)
+    if(onlyLayer!==undefined)mesh.layers.set(onlyLayer)
     mesh.name='Animated residents'
     mesh.frustumCulled=false
     scene.add(mesh)

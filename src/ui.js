@@ -1,3 +1,4 @@
+import {readClock} from './clockState.js'
 import { almanac, clockText } from './calendar.js'
 import {monthLength,calendar} from './climate.js'
 
@@ -71,9 +72,11 @@ export function menu(settings,callback){
   show('clock','calendar')
   show('settings','preferences')
   show('info','about')
-  let date=new Date(),last=''
+  const saved=readClock()
+  if(saved){settings.local=false;settings.playing=saved.playing}
+  let date=saved?calendar(saved.m,saved.d,saved.minutes):new Date(),last=''
   const word=key=>(settings.lang==='zh'?zh:en)[key]
-  const picker=almanac(settings,()=>date,display,word,months)
+  const picker=almanac(settings,()=>date,display,word,months,saved)
   function display(value,force=false){
     const m=value.getMonth(),d=Math.min(value.getDate(),monthLength[m])
     const h=value.getHours(),i=value.getMinutes()

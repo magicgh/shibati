@@ -30,7 +30,7 @@ export function windowLight(f,x,y,z,w,h,color,circuit=windowCircuit(...f.at(x,y,
 // Paired circular roofs near the top of the stair. Only the upper ring
 // has a luminous face. Its fitted segments follow the actual steel cage.
 export function ringLights(f,h,index){
-  const col=index===0?0x5bc5e8:0xae89ed
+  const col=index===0?0x26d6f0:0xe77abe
   const radius=.597,level=h+4.827
   function rim(i,k){
     const a=TAU*i/32
@@ -96,13 +96,30 @@ export function apartmentCrown(e,y,index){
   const {p,visible,length:l,kind}=e
   if(!visible||kind==='return')return
   if(index<2){
-    const color=index===0?0x49c5e1:0x9987e9
-    tube(p,0,y+.207,-.591,l,.472,color)
+    const color=index===0?0x18cedf:0xda61b7
+    tube(p,0,y+.207,-.591,l,.867,color)
     if(kind==='shaft'){
       for(const s of [-1,1]){
         const x=s*l*.409
-        tube(p,x,y-7.66,-.217,.491,15.18,tint(color,.891))
+        // Segmented luminous strips follow the stair-core reveals.
+        // Short overlaps keep the cable breaks legible from the terrace.
+        const lengths=index===0?[17.6,11.7,8.65,2.78]:[12.2,8.9,5.71]
+        let drop=.38
+        for(const [j,h] of lengths.entries()){
+          tube(p,x,y-drop-h*.5,-.248,.895-j*.056,h,tint(color,.961-j*.079))
+          drop+=h+.31
+        }
+        wash(p,x*.72,y-5.2,-.225,l*.49,10.4,color)
       }
+    }
+    if(kind==='corner'&&l>.86){
+      for(let j=0;j<4;j++)bulb(p,0,y-1.1-j*1.53,-.15,.86,tint(color,1-j*.08))
+    }
+  }else if(index===5||index===6){
+    if(kind==='shaft'){
+      const tone=index===5?0xe29a49:0x83addf
+      wash(p,0,y-3,-.29,l,5.9,tone)
+      tube(p,0,y-.289,-.483,l,.55,tone)
     }
   }else if(index===11||index===9){
     tube(p,0,y+.289,-.453,l,.176,index===11?0xbd8652:0x677ba7)
@@ -113,7 +130,7 @@ export function officeCrown(e,y,top,index,k){
   const {p,visible,length:l,kind}=e
   if(!visible)return
   const classic=index===512,round=index===8
-  const glass=round?0xbf84e3:classic?0xe0aa5f:0x648ae3
+  const glass=round?0xba70df:classic?0xf4a04e:0x518ee3
   if(k>0||round||kind!=='windows'){
     tube(p,0,top-.189,-.449,l,classic?.812:.493,tint(glass,k===0?.79:.965))
   }

@@ -1,3 +1,4 @@
+import { eastRoutine } from './east/routine.js'
 import { dryingLaundry } from './laundry.js'
 import {service as parlorService,blades as parlorBlades} from './parlor/index.js'
 import { counter } from './footOfHill.js'
@@ -183,6 +184,7 @@ export function inventory(state){
   const edges=seasonalGroups(state,lightGroups)
   fallenLeaves(world,shelf,c)
   dryingLaundry(world,shelf,service)
+  if(world.east)eastRoutine(world.east,shelf,service,state.signs)
   shelf.finish();inside.finish()
   lightGroups(shelf.groups,world.lamps,.61)
   lightGroups(inside.groups,world.lamps,.11)

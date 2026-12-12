@@ -1,10 +1,16 @@
+import {walkingProof} from '../people.js'
+import {walkingSpace,petFootprint} from '../live/pets.js'
+import {prepareSupports} from '../live/support.js'
+import {contactScan,movingFootprint} from '../live/collision.js'
+import {posePart} from '../live/parts.js'
+import {blocked} from '../terrain.js'
 import {footprint} from '../live/placement.js'
 import {World} from '../world.js'
 import {lightGroups} from '../activity.js'
 import {motionProof,place,kinds} from '../live/details.js'
 
 const anchor='place(w, view, [])', addition='src/additions.js'
-const options=['kind','angle','spot','speed','count','color']
+const options=['kind','angle','spot','speed','count','color','gender','direction','role','age']
 
 // The host reads only literal JSON from a single known call site. All other
 // code changes, even extra instructions next to this call, run in the isolated
@@ -25,28 +31,144 @@ export function recipe(files,scene,patches){
     if(['speed','count','angle','spot'].some(k=>k in v&&!Number.isFinite(v[k])))throw Error('detail')
     if('spot'in v&&(!Number.isInteger(v.spot)||v.spot<0))throw Error('position')
     if('count'in v&&(!Number.isInteger(v.count)||v.count<1||v.count>9))throw Error('detail')
+    if('age'in v&&(!Number.isFinite(v.age)||v.age<18||v.age>99))throw Error('detail')
+    if('role'in v&&!['porter','repair','produce','post','clerk','tailor','resident'].includes(v.role))throw Error('detail')
+    if('direction'in v&&!['up','down'].includes(v.direction))throw Error('detail')
+    if('gender'in v&&!['male','female'].includes(v.gender))throw Error('detail')
     if('color'in v&&(typeof v.color!=='string'||!/^#[0-9a-f]{6}$/i.test(v.color)))throw Error('detail')
   }
   return items
 }
 
-export function prepareLayer(state,view,items,expect={}){
+export function prepareLayer(state,view,items,expect={},custom){
   const layer=new World(4399)
   layer.oriented=true
   layer.animals=[]
-  place(layer,view,items)
+  if(custom)custom(layer,view)
+  else place(layer,view,items)
   layer.finish()
   layer.staticCount=layer.groups.length
   const scan=footprint(view)
-  for(const group of layer.groups)scan.inspect(group)
+  const check=custom&&contactScan(state.world)
+  for(const group of layer.groups){
+    scan.inspect(group)
+    if(check)check.inspect(group)
+  }
+  if(check)layer.physical=check.finish(layer.solids)
+  prepareSupports(layer,state,expect.transport)
+  const dynamic=layer.movingSolids=[]
+  for(const pet of layer.animals)walkingSpace(state,layer,pet)
+  for(const part of layer.motion??[]){
+    const group=posePart(part,state.sky,state.seconds??0,state.world,state.clockSecond)
+    const area=movingFootprint(state.world,part,group)
+    if(area)dynamic.push(area)
+  }
   if(!scan.finish(layer).seen)throw Error('position')
   const stats=motionProof(layer,state.sky)
-  if(!layer.faces&&!stats.parts)throw Error('position')
-  if(expect.animated&&!stats.moving)throw Error('still')
-  if(expect.living&&(!layer.animals.length||stats.moving<3))throw Error('detail')
+  if(expect.person&&!layer.residents?.length)throw Error('walking')
+  if(expect.transport&&!layer.platforms?.length&&!layer.carriers.length)throw Error('transport')
+  if(!layer.faces&&!stats.parts&&!layer.residents?.length)throw Error('position')
+  if(expect.animated&&!stats.moving&&!layer.residents?.length)throw Error('still')
+  if(expect.living&&(stats.moving<3||(!layer.animals.length&&layer.faces+stats.faces<180)))throw Error('detail')
   if(expect.light&&expect.animated&&!stats.lights)throw Error('lighting')
   layer.stats=stats
+  layer.localLamps=layer.lamps
   layer.lamps=[...state.world.lamps,...layer.lamps]
   lightGroups(layer.groups,layer.lamps,.52)
   return layer
+}
+
+// The same history slot and revision designate the same placement. Reuse
+// its rig, timing, geometry and moving deck when another slot is edited.
+// Generated modules are rebuilt by the isolated compiler, never reused as
+// host functions. Only the active revision owns this small cache.
+export function assemble(state,specs,build){
+  const saved=state.extra?.placements
+  const placements=new Map()
+  const layers=specs.map(spec=>{
+    const {slot,last,view,items,expect,path}=spec
+    if(path)return prepareLayer(state,view,items,expect,build(spec))
+    const prior=saved?.get(slot)
+    if(prior&&prior.last===last){
+      placements.set(slot,prior)
+      const entry=prior.entry,movingSolids=[]
+      for(const pet of entry.animals){
+        if(pet.walk)movingSolids.push(petFootprint(pet,state.seconds,state.sky.climate))
+      }
+      for(const part of entry.motion??[]){
+        const area=movingFootprint(state.world,part,part.group)
+        if(area)movingSolids.push(area)
+      }
+      return {...entry,movingSolids}
+    }
+    const entry=prepareLayer(state,view,items,expect)
+    placements.set(slot,{last,entry})
+    return entry
+  })
+  const layer=combine(state,layers)
+  if(layer)layer.placements=placements
+  return layer
+}
+
+// Join independently anchored edits without changing a previous mesh or its
+// vertex buffers. Source layers and trusted literal placements use this same
+// target and the same collision pass.
+export function combine(state,layers){
+  if(!layers.length)return null
+  const layer=new World(4399)
+  layer.groups=[]
+  layer.stats={parts:0,faces:0,moving:0,lights:0}
+  layer.physical={contacts:0,generated:0}
+  for(const entry of layers){
+    layer.faces+=entry.faces
+    layer.groups.push(...entry.groups.slice(0,entry.staticCount))
+    for(const key of ['animals','motion','festoon','residents','platforms','carriers','solids','localLamps','movingSolids']){
+      if(entry[key]?.length)(layer[key]??=[]).push(...entry[key])
+    }
+    for(const k in layer.stats)layer.stats[k]+=entry.stats[k]
+    for(const k in layer.physical)layer.physical[k]+=entry.physical?.[k]??0
+  }
+  layer.staticCount=layer.groups.length
+  layer.lamps=[...state.world.lamps,...(layer.localLamps??[])]
+  if((layer.residents?.length??0)>17)throw Error('walking')
+  if((layer.motion?.length??0)>650||layer.faces+layer.stats.faces>400000)throw Error('detail')
+  const platforms=layer.platforms??[]
+  for(const [i,d] of platforms.entries()){
+    if(platforms.slice(0,i).some(q=>Math.abs(q.x-d.x)<1.34&&q.from<d.to&&q.to>d.from))throw Error('position')
+    for(let z=d.from-.6;z<d.to+.62;z+=.12){
+      if(blocked(layer,d.x,z,.225))throw Error('transport')
+    }
+  }
+  return layer
+}
+export function validLayer(state,layer,eye){
+  if(!layer)return
+  walkingProof(state,layer,eye)
+  if(blocked(layer,eye.x,eye.z,.215)||blocked({solids:layer.movingSolids??[]},eye.x,eye.z,.215))throw Error('position')
+  // Preserve the clear passage across every existing interior threshold.
+  for(const room of state.world.interiors??[]){
+    if(!room.pos||!Number.isFinite(room.angle))continue
+    const [x,,z]=room.pos,s=Math.sin(room.angle),c=Math.cos(room.angle)
+    const half=Math.min(.81,room.width*.5-.38)
+    let free=false
+    for(let u=-half;u<=half+.001;u+=.12){
+      const clear=[-.26,0,.26].every(v=>{
+        const a=x+u*c+v*s,b=z-u*s+v*c
+        return !blocked(layer,a,b,.223)
+      })
+      if(clear){free=true;break}
+    }
+    if(!free&&half>0)throw Error('collision')
+  }
+}
+export function attach(state,layer){
+  const w=state.world
+  w.baseSolids??=w.solids
+  state.extra=layer
+  w.platforms=layer?.platforms
+  w.carriers=layer?.carriers
+  w.movingSolids=layer?.movingSolids??[]
+  w.editedSolids=layer?.solids
+  w.solids=layer?w.baseSolids.concat(layer.solids):w.baseSolids
+  if(state.walker?.ride&&!w.carriers?.includes(state.walker.ride))state.walker.ride=null
 }

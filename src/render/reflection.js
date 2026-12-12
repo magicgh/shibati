@@ -3,6 +3,7 @@ import { PerspectiveCamera, Mesh, PlaneGeometry, NodeMaterial, HalfFloatType, Re
 import { uv, vec2, vec3, vec4, texture, length, positionWorld } from 'three/tsl'
 import { MovingBatch } from './geometry.js'
 import { reflectionBody } from '../playerImage.js'
+import { crowdSkin } from './skin.js'
 
 const up=new Vector3(0,1,0)
 const silver=4,reflectionOnly=5
@@ -28,6 +29,7 @@ export function reflectedView(camera,eye,m){
 
 export function mirrors(scene,camera,state,u){
   const virtual=new PerspectiveCamera(),body=new MovingBatch(scene,null)
+  let skin
   const frustum=new Frustum(),matrix=new Matrix4()
   camera.layers.enable(silver)
   virtual.layers.enable(reflectionOnly)
@@ -68,9 +70,26 @@ export function mirrors(scene,camera,state,u){
       }
       if(!active)return
       if(!active.mesh)prepare(active,renderer)
-      body.material=material
-      body.upload([reflectionBody(state,eye,t,range)])
-      body.mesh.layers.set(reflectionOnly)
+      // On WebGL the extra draw includes CPU skinning and a second pass
+      // over the street. Reuse the silver between updates for short steps,
+      // but never hold it over a turn, a time change or a long movement.
+      const last=active.last
+      if(!renderer.backend.isWebGPUBackend&&last&&last.sky===state.sky&&t>=last.t&&
+        t-last.t<.065&&Math.abs(last.yaw-eye.yaw)<.081&&Math.abs(last.pitch-eye.pitch)<.064&&
+        Math.hypot(eye.x-last.x,eye.y-last.y,eye.z-last.z)<.105){
+        active.mesh.visible=true
+        return
+      }
+      if(skin===undefined)skin=crowdSkin(renderer,scene,material,reflectionOnly)
+      if(skin?.ready){
+        skin.upload([reflectionBody(state,eye,t,range,true)])
+        if(body.mesh)body.dispose()
+      }
+      if(!skin?.ready){
+        body.material=material
+        body.upload([reflectionBody(state,eye,t,range)])
+        body.mesh.layers.set(reflectionOnly)
+      }
       reflectedView(virtual,E,active)
       const p=virtual.position
       const old=renderer.getRenderTarget()
@@ -83,9 +102,11 @@ export function mirrors(scene,camera,state,u){
         u.eye.value.set(eye.x,eye.y,eye.z)
       }
       active.mesh.visible=true
+      active.last={...eye,t,sky:state.sky}
     },
     dispose(){
       body.dispose()
+      skin?.dispose()
       for(const m of planes)if(m.mesh){
         m.mesh.geometry.dispose()
         m.mesh.material.dispose()

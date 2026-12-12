@@ -691,19 +691,38 @@ function teaWalls(f,a,d,tx){
   }
 }
 
+// Short bamboo screen in a double loop. Both cords hang off the beam
+// clear of the folding leaves. The lowest tie stays above 2.04 m.
 function blind(f,x,width){
-  const q=f.child(x,2.285,.083)
-  const n=16
+  const q=f.child(x,2.242,.041)
+  const half=width*.5
+  q.box(0,.006,0,width+.041,.039,.044,M.wood,0x705331)
+  const n=8,dy=.0168
   for(let j=0;j<n;j++){
-    const h=j*.026
-    q.box(0,-h,.004*cos(j*2.7),width,.022,.016,M.wood,j%3===0?0xba874e:0x90663b,1,8)
+    const y=-(j+.5)*dy
+    q.box(0,y,.003*cos(j*2.7),width,.0151,.011,M.wood,j%3===0?0xba874e:0x90663b)
   }
-  q.bar([-width/2,-.41,0],[width/2,-.41,.01],.063,M.wood,0xad7946,10,.063,true)
-  for(let j of [-1,1]){
+  const y=-.138
+  q.bar([-half,y,.004],[half,y,.009],.051,M.wood,0xa57847,12,.049,true)
+  for(const j of [-1,1]){
     const u=j*width*.315
-    for(let v of [-1,1])q.bar([u,.055,.014*v],[u,-.423,.056*v],.006,M.plain,0x4c351f,4)
+    q.box(u,.012,-.013,.028,.046,.048,M.metal,0x564634)
+    q.bar([u,.005,-.028],[u,.005,-.04],.008,M.metal,0x967f56,6,.007,1)
+    for(const s of [-1,1]){
+      q.bar([u,0,.019*s],[u,y,.007+.052*s],.0038,M.cloth,0x543e25,5)
+    }
+    for(let i=0;i<6;i++){
+      const edge=k=>[u,y-.052*sin(k*PI/6),.007+.052*cos(k*PI/6)]
+      q.bar(edge(i),edge(i+1),.0038,M.cloth,0x584027,5)
+    }
+    q.w.detail(2,()=>{
+      for(const r of [.014,.029,.039]){
+        const off=half*j
+        q.bar([off,y,.006],[off+j*.0017,y,.006],r,M.wood,r>.033?0x825c32:0xb28753,9)
+      }
+    })
   }
-  q.wire([-width*.407,0,-.034],[-width*.441,0,-.034],.698,.004,0x987452,11)
+  q.wire([-width*.407,0,-.023],[-width*.441,0,-.023],.081,.003,0x987452,7)
 }
 
 // Rice paper is painted only once in the shared sign atlas. Dry-brush
@@ -929,7 +948,7 @@ function tea(f,a,d){
   playingCards(f)
   registerFlasks(f)
   const x=a-.883,y=.766
-  blind(f,-a+.858,1.455)
+  blind(f,-a+1.143,1.455)
   teaWalls(f,a,d,a-.98)
   for(let j of [-1,1]){
     const tz=j<0?1.133:1.446,tx=j*x

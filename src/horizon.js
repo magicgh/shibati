@@ -209,7 +209,8 @@ function ridges(world){
         const h=r(9,18)+strip*2
         const y=-grade*(z+.5*length)-2.82
         const g=f.child(x+r(-1.8,.8),y,z+length*.5,side*PI*.5+r(-.08,.09))
-        tenement(g,r(6,11),h,n,floor(r(1,100000)))
+        const depth=r(6,11),seed=floor(r(1,100000))
+        if(!world.east||side>0||z+length<32||z>162)tenement(g,depth,h,n,seed)
         z+=length+r(.21,2.8)
       }
     }

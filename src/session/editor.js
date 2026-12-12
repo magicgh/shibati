@@ -1,11 +1,12 @@
 import placementSource from '../additions.js?raw'
-import {expectation,shortContext} from './intent.js'
-import {recipe,prepareLayer} from './layer.js'
+import {expectation,shortContext,historyCommand} from './intent.js'
+import {project,restore} from './history.js'
+import {assemble,validLayer,attach} from './layer.js'
 import {providers} from './providers.js'
 import {panel} from './panel.js'
 import {observe} from './look.js'
-import {requestEdit,applyEdits} from './model.js'
-import {sources,compile,resources,trial} from './harness.js'
+import {requestEdit} from './model.js'
+import {sources,warmup,sandbox} from './harness.js'
 
 const preferences='shibati.tab.api',current='shibati.tab.scene'
 function read(key){
@@ -18,23 +19,36 @@ function save(key,value){
     return true
   }catch{return false}
 }
-export function install({state,walker,settings,ui,stop,audio}){
-  const p=panel()
-  const resetButton=document.getElementById('resetEdit')
-  const original=state.world.solids
-  function setLayer(layer){
-    state.extra=layer
-    resetButton.hidden=!layer
-    state.world.solids=layer?original.concat(layer.solids):original
-    state.people=null
-    walker.crowd=null
-  }
+const scoreKey='shibati.tab.checks'
+const report={
+  position:'Keep the change visible from the saved view, in an open spot away from the camera and doors.',
+  lighting:'The new lamps failed a daylight versus night test. Implement a real light response.',
+  still:'The added parts did not move at different times. Animate functional pieces or an articulated animal.',
+  detail:'Supply complete geometry, sufficient articulation and finite vertices.',
+  transport:'Use a physically accessible moving support at real ground height. Verify boarding and exit clearance.',
+  walking:'Register a walking person with an accessible path using the supported person kind.',
+  collision:'A collider is missing, malformed or obstructs an entrance. Add correct physical footprints.',
+  compile:'The code did not compile. Return syntactically valid, self-contained JavaScript.',
+  unwired:'The modified module was unreachable. Invoke the changed code in the scene.',
+  floor:'The floor is missing or invalid.',motion:'The viewer could not move.',
+  start:'The original viewpoint is obstructed.',frame:'The renderer produced an empty image.',
+  runtime:'A runtime exception occurred. Check the geometry API, imports and identifiers.'
+}
+export function install({state,walker,settings,snapshot,display}){
+  const p=panel(),resetButton=document.getElementById('resetEdit')
   resetButton.onclick=reset
-  let active=null,job=null,lang=settings.lang,text=p.translate(lang),location=null
-  const useLanguage=next=>{
-    if(next!==lang){lang=next;text=p.translate(lang)}
+  let active,job,changes=[],lang=settings.lang,text=p.translate(lang)
+  const raw=read(scoreKey)
+  const stats=raw&&['total','pass','repaired'].every(k=>Number.isSafeInteger(raw[k]))?raw:{total:0,pass:0,repaired:0}
+  const showStats=()=>{
+    p.editStats.hidden=!stats.total
+    p.editStats.textContent=text.score+' '+stats.pass+'/'+stats.total+' · '+stats.repaired+' '+text.fixed
   }
-  new MutationObserver(()=>{if(!active)useLanguage(settings.lang)})
+  showStats()
+  const useLanguage=next=>{
+    if(next!==lang){lang=next;text=p.translate(lang);showStats()}
+  }
+  new MutationObserver(()=>useLanguage(settings.lang))
     .observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
   const config=()=>({provider:p.apiProvider.value,base:p.apiBase.value.trim(),key:p.apiKey.value.trim(),model:p.apiModel.value.trim()})
   const values=read(preferences)
@@ -92,17 +106,17 @@ export function install({state,walker,settings,ui,stop,audio}){
       p.btn.classList.remove('unread')
       p.el.showModal()
       p.resize()
-      active?.send('pause')
     }
   }
   p.editPrompt.addEventListener('input',()=>{
     p.editError.textContent=''
-    if(!job&&configured()&&!import.meta.env.DEV&&p.editPrompt.value.length>12&&!shortContext(p.editPrompt.value))
-      void sources().catch(()=>{})
+    if(!job&&configured()&&!historyCommand(p.editPrompt.value)&&p.editPrompt.value.length>12&&!shortContext(p.editPrompt.value)){
+      if(!import.meta.env.DEV)void sources().catch(()=>{})
+      void warmup()
+    }
   })
   const cancel=()=>job?.abort()
   p.btn.onclick=show
-  p.el.addEventListener('close',()=>{active?.send('resume');active?.frame.focus()})
   p.el.addEventListener('click',event=>{
     if(event.target!==p.el)return
     const r=p.el.getBoundingClientRect()
@@ -120,23 +134,27 @@ export function install({state,walker,settings,ui,stop,audio}){
     p.applyEdit.hidden=value
     p.resize()
   }
+  function disconnect(){
+    display(null)
+    active?.dispose()
+    active=null
+    if(!walker.valid(walker.x,walker.z))walker.reset()
+    else walker.y=walker.height(walker.x,walker.z)+1.58
+    walker.speedX=walker.speedZ=walker.bob=0
+  }
+  function buttons(){
+    resetButton.hidden=!changes.length
+    p.btn.setAttribute('aria-pressed',String(!!changes.length))
+  }
   function reset(){
-    if(job)job.abort()
-    setLayer(null)
-    if(location&&walker.valid(location.x,location.z)){
-      const {x,z,yaw,pitch}=location
-      Object.assign(walker,{x,z,yaw,pitch,y:walker.height(x,z)+1.58,speedX:0,speedZ:0})
-    }
+    job?.abort()
+    changes=[]
+    attach(state,null)
+    disconnect()
+    buttons()
     p.editError.textContent=''
     p.btn.classList.remove('unread')
     save(current,null)
-    active?.dispose()
-    active=location=null
-    p.btn.hidden=false
-    p.btn.setAttribute('aria-pressed','false')
-    document.body.classList.remove('edited')
-    useLanguage(settings.lang)
-    stop(false)
     p.el.close()
   }
   const progress=(phase,value)=>{
@@ -144,10 +162,20 @@ export function install({state,walker,settings,ui,stop,audio}){
     p.editPercent.textContent=Math.round(value*100)+'%'
     p.editProgress.value=value
   }
-  async function start(restoring=null){
+  const file='src/additions.js',small={[file]:placementSource}
+  const safeSource=list=>list.every(entry=>entry.patches.every(change=>change.path===file))
+  async function start(restoring=null,undo=false){
     if(job)return
+    const prompt=p.editPrompt.value.trim()
     if(!restoring){
-      if(!p.editPrompt.value.trim()){p.editPrompt.focus();return}
+      if(!prompt){p.editPrompt.focus();return}
+      const command=historyCommand(prompt)
+      if(command){
+        if(!changes.length){p.editError.textContent=text.nothing;return}
+        p.editPrompt.value=''
+        if(command==='reset'||changes.length===1)return reset()
+        return start({changes:changes.slice(0,-1),visit:state.visit},true)
+      }
       if(!configured()){
         p.editError.textContent=text.missing
         p.editPrompt.focus()
@@ -161,125 +189,125 @@ export function install({state,walker,settings,ui,stop,audio}){
     const {signal}=job
     editing(true)
     const deadline=setTimeout(()=>job?.abort('timeout'),150000)
-    let trialView=null,legalMessage=false
+    let frame=active,prepared,modelError,repair,count=false,success=false
     p.editError.textContent=''
     try{
       progress('project',.01)
-      const date=ui.date
-      const view=restoring?.view??observe({...state.world,solids:original},location??walker.pose())
-      view.aspect=innerWidth/Math.max(1,innerHeight)
-      const prompt=p.editPrompt.value
-      const expect=restoring?.expect??expectation(prompt)
       const visit=restoring?.visit??state.visit
-      const clock=restoring?restoring.clock:settings.local?null:[date.getMonth(),date.getDate(),date.getHours()*60+date.getMinutes()]
-      const quick=restoring?restoring.patches?.every(p=>p.path==='src/additions.js'):shortContext(prompt)
-      let files=quick?{'src/additions.js':placementSource}:await sources()
-      signal.throwIfAborted()
-      const external=restoring||shortContext(prompt)?null:resources()
-      external?.catch(()=>{})
-      let patches=restoring?.patches
-      if(!restoring){
-        legalMessage=true
-        const response=await requestEdit({...config(),files,lang,view,prompt:p.editPrompt.value,signal,
-          onProgress:(phase,value)=>progress(phase,value*.83)})
-        patches=response.patches
-      }
-      progress('check',.76)
-      let scene=applyEdits(files,patches,lang)
-      legalMessage=false
-      expect.additions=patches.every(p=>p.path==='src/additions.js'||!Object.hasOwn(files,p.path))
-      const items=recipe(files,scene,patches)
-      if(items){
-        progress('test',.9)
-        const layer=prepareLayer(state,view,items,expect)
-        const here=restoring?view:(location??walker.pose())
-        const previous=state.world.solids
-        state.world.solids=original.concat(layer.solids)
-        let valid
-        try{valid=walker.valid(here.x,here.z)}finally{state.world.solids=previous}
-        if(!valid)throw Error('position')
+      const saved=restoring?restore(restoring):changes
+      if(restoring&&!saved.length)throw Error('expired')
+      const view=restoring?saved.at(-1).view:observe(state.world,walker.pose())
+      if(!restoring)view.aspect=innerWidth/Math.max(1,innerHeight)
+      const expect=restoring?saved.at(-1).expect??{}:expectation(prompt)
+      const quick=safeSource(saved)&&(restoring||shortContext(prompt))
+      if(!quick)void warmup()
+      const files=quick?small:await sources()
+      const previous=project(files,saved,lang)
+      const slot=previous.target(prompt,expect.adding)
+      const from=previous.source(slot)
+      const here=()=>restoring&&!undo?(restoring.eye??view):walker.pose()
+      for(let pass=0;pass<(restoring?1:2);pass++){
         signal.throwIfAborted()
-        if(!save(current,{patches,view,visit,clock,expect}))throw Error('storage')
-        if(restoring){
-          state.visit=visit
-          if(clock)ui.manual(...clock)
+        let result,patches,candidate=saved
+        if(!restoring){
+          modelError=true
+          count=true
+          const response=await requestEdit({...config(),files:from,lang,view,prompt,signal,repair,
+            onProgress:(phase,value)=>progress(pass?'retry':phase,pass?.8+value*.09:value*.76)})
+          modelError=false
+          patches=response.patches
+          candidate=[...saved,{slot,patches,expect,view}]
         }
-        setLayer(layer)
-        if(active||restoring){
-          const {x,z,yaw,pitch}=here
-          Object.assign(walker,{x,z,yaw,pitch,y:walker.height(x,z)+1.58,speedX:0,speedZ:0})
-        }
-        active?.dispose()
-        active=location=null
-        document.body.classList.remove('edited')
-        p.btn.hidden=false
-        p.btn.setAttribute('aria-pressed','true')
-        stop(false)
-        progress('done',1)
-        p.editPrompt.value=''
-        if(!restoring&&!p.el.open)p.btn.classList.add('unread')
-        return
-      }
-      if(quick){
-        files=await sources()
-        scene=applyEdits(files,patches,lang)
-      }
-      progress('compile',.79)
-      const [{output,dependencies},assets]=await Promise.all([compile(scene,signal),external??resources()])
-      const used=new Set(['index.html',...dependencies])
-      if(patches.some(change=>!used.has(change.path)&&!scene['index.html'].includes(change.path)))throw Error('unwired')
-      progress('trial',.89)
-      const {quality,gpu,people,tracing,sensitivity,bob,fps,local}=settings
-      const options={view,visit,clock,expect,settings:{lang,quality,gpu,people,tracing,sensitivity,bob,fps,local}}
-      trialView=await trial({output,markup:scene['index.html'],...assets},options,signal,{
-        test(){progress('test',.97)},
-        api(){if(active===trialView)openApi()},
-        reset(){if(active===trialView)reset()},
-        lost(){
-          if(active&&active===trialView){
-            reset();show();p.editError.textContent=text.failed
+        try{
+          progress('check',pass?.89:.71)
+          result=restoring?previous:project(files,candidate,lang)
+          let layer=null
+          if(Object.keys(result.edits).length){
+            progress('compile',pass?.91:.77)
+            const options={eye:here(),visit,snapshot:snapshot(),sky:{dayMix:state.sky.dayMix,climate:state.sky.climate}}
+            frame??=await sandbox(lang,{
+              test:()=>progress('test',.97),
+              lost(){
+                if(frame===active){
+                  reset()
+                  p.editError.textContent=text.failed
+                  p.btn.classList.add('unread')
+                }
+                frame=null
+              },
+              pose(next){if(frame===active)Object.assign(walker,next)}
+            })
+            progress('trial',pass?.94:.86)
+            prepared=await frame.stage(result,options,signal,state)
+            layer=prepared.layer
+          }else{
+            progress('test',.94)
+            layer=assemble(state,result.layers)
+            validLayer(state,layer,here())
           }
-        },
-        pose(next,nextLanguage,modal){
-          if(!active||active!==trialView)return
-          location=next
-          p.btn.hidden=modal
-          useLanguage(nextLanguage)
+          signal.throwIfAborted()
+          const next={changes:candidate,visit,eye:here()}
+          if(!save(current,next))throw Error('storage')
+          if(prepared){
+            try{await prepared.commit(snapshot(),here())}
+            catch(error){
+              if(!signal.aborted)save(current,changes.length?{changes,visit:state.visit,eye:walker.pose()}:null)
+              throw error
+            }
+            active=frame
+            if(layer){
+              attach(state,layer)
+              display(null)
+              if(restoring&&!undo){
+                const {x,z,pitch,yaw}=here()
+                if(walker.valid(x,z))Object.assign(walker,{x,z,pitch,yaw,y:walker.height(x,z)+1.58})
+              }
+            }else display(frame)
+          }else{
+            attach(state,layer)
+            if(active)disconnect()
+            if(frame){frame.dispose();frame=null}
+            if(restoring&&!undo){
+              const {x,z,yaw,pitch}=here()
+              if([x,z,yaw,pitch].every(Number.isFinite)&&walker.valid(x,z)){
+                Object.assign(walker,{x,z,pitch,yaw,y:walker.height(x,z)+1.58})
+              }
+            }
+          }
+          changes=candidate
+          state.visit=visit
+          buttons()
+          progress('done',1)
+          success=true
+          if(!restoring)p.editPrompt.value=''
+          if(!restoring&&!p.el.open)p.btn.classList.add('unread')
+          return
+        }catch(error){
+          prepared?.cancel()
+          prepared=null
+          if(pass||restoring||signal.aborted||!Object.hasOwn(report,error.message))throw error
+          repair={reason:report[error.message],path:error.where,previous:patches}
+          progress('retry',.8)
         }
-      })
-      signal.throwIfAborted()
-      if(!save(current,{patches,view,visit,clock,expect}))throw Error('storage')
-      setLayer(null)
-      const previous=active
-      active=trialView
-      // The requested change stays anchored at the submitted view, but
-      // the viewer may have continued walking while it was compiled.
-      const here=restoring?view:(location??walker.pose())
-      location=here
-      active.send({restore:{x:here.x,z:here.z,pitch:here.pitch,yaw:here.yaw}})
-      stop(true)
-      void audio.enable(false)
-      const sound=document.getElementById('sound')
-      sound.checked=false
-      document.body.classList.add('edited')
-      p.btn.setAttribute('aria-pressed','true')
-      active.frame.classList.add('live')
-      active.frame.tabIndex=0
-      previous?.dispose()
-      progress('done',1)
-      p.editPrompt.value=''
-      if(!p.el.open)active.frame.focus()
-      if(!restoring&&!p.el.open)p.btn.classList.add('unread')
+      }
     }catch(error){
-      trialView?.dispose()
+      if(frame!==active)frame?.dispose()
       if(signal.aborted&&signal.reason!=='timeout')return
-      if(restoring)save(current,null)
+      if(restoring&&!undo&&!changes.length)save(current,null)
       const message=signal.reason==='timeout'||error?.message==='timeout'?text.timeout:
-        restoring?text.expired:legalMessage&&error instanceof Error?error.message:
-        ['storage','unwired','still','position','detail','lighting'].includes(error?.message)?text[error.message]:text.failed
+        restoring&&!undo?text.expired:modelError&&error instanceof Error?error.message:
+        error?.message==='compile'?text.compileError:
+        ['storage','unwired','still','position','detail','lighting','transport','walking','collision'].includes(error?.message)?text[error.message]:text.failed
       p.editError.textContent=message+(error?.where?' · '+error.where:'')
       if(!p.el.open)p.btn.classList.add('unread')
     }finally{
+      if(count&&!signal.aborted){
+        stats.total++
+        if(success)stats.pass++
+        if(success&&repair)stats.repaired++
+        save(scoreKey,stats)
+        showStats()
+      }
       clearTimeout(deadline)
       job=null
       editing(false)
@@ -292,6 +320,6 @@ export function install({state,walker,settings,ui,stop,audio}){
       void start()
     }
   }
-  const snapshot=read(current)
-  if(snapshot)void start(snapshot)
+  const initial=read(current)
+  if(initial)void start(initial)
 }

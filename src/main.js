@@ -1,61 +1,36 @@
-import { birds } from './birds.js'
+import {simulate,updateSun} from './simulation.js'
 import { streetAudio } from './audio.js'
-import { updateDetails, motionProof } from './live/details.js'
-import { animals } from './animals.js'
 import { Walker } from './nav.js'
-import { actors } from './people.js'
 import { create } from './create.js'
 import { view } from './render/index.js'
 import { software } from './render/fallback.js'
-import { inventory, household } from "./activity.js"
 import { controls } from './controls.js'
 import { streetMap } from './map.js'
 import { preferences, progress, menu } from './ui.js'
 
 async function boot() {
-  const frameHost=import.meta.env.WALK_PREVIEW?globalThis.__walkFrame:null
-  const options=frameHost?.options
-  const settings=Object.assign(preferences(),options?.settings)
+  const settings=preferences()
   const scene=document.getElementById('scene')
-  const state=await create(new Date(),progress,options?.view)
+  const state=await create(new Date(),progress)
   const walker=new Walker(state.world)
-  if(options){
-    state.visit=options.visit
-    const p=options.view
-    if(walker.valid(p.x,p.z)){
-      Object.assign(walker,{x:p.x,z:p.z,y:walker.height(p.x,p.z)+1.58,yaw:p.yaw,pitch:p.pitch})
-    }
-  }
   state.walker=walker
   const audio=streetAudio(state)
   window.addEventListener('pagehide',e=>{if(!e.persisted)audio.dispose()})
-  const steer=controls(walker,settings),map=streetMap(state.world,settings)
-  let graphics,refresh=true,time=0,paused=false
-  function date(value){
-    const {index,hour,rain}=state.sky.climate
-    state.setDate(value)
-    const now=state.sky.climate
-    refresh ||= index!==now.index||Math.floor(hour)!==Math.floor(now.hour)||(rain>.045)!==(now.rain>.045)
-  }
-  function pose(engine=graphics){
-    state.gpuSkin=engine?.skin?.ready??false
-    state.tracing=settings.tracing
-    state.seconds=time
-    state.clockSecond=ui.second
-    const eye=walker.pose()
-    if(settings.people)actors(state,time,eye,refresh)
-    else {
-      state.world.groups.length=state.staticCount
-      state.feet=[]
-      state.soles=[]
-      walker.crowd=null
-      state.people=[]
+  let remote=null,inputs=[]
+  const controller={
+    orient(...args){if(remote)inputs.push(['orient',...args]);else walker.orient(...args)},
+    update(...args){if(remote)inputs.push(['update',...args]);else walker.update(...args)},
+    clear(){
+      inputs=[]
+      if(remote)inputs.push(['clear'])
+      walker.speedX=walker.speedZ=walker.bob=0
     }
-    inventory(state)
-    household(state,time,eye)
-    animals(state,time,eye)
-    birds(state,time,eye)
-    updateDetails(state,time,eye)
+  }
+  const steer=controls(controller,settings),map=streetMap(state.world,settings)
+  let graphics,refresh=true,time=0,paused=false
+  function date(value){refresh=updateSun(state,value)||refresh}
+  function pose(engine=graphics){
+    const eye=simulate(state,engine,settings,time,ui.second,refresh)
     refresh=false
     map(eye)
     audio.update(eye)
@@ -86,7 +61,6 @@ async function boot() {
     return next.backend
   }
   const ui=menu(settings,{date,resize,backend,audio,people(){refresh=true}})
-  if(options?.clock)ui.manual(...options.clock)
   date(ui.date)
   if(import.meta.hot){
     const key='shibati.devLocation'
@@ -96,24 +70,29 @@ async function boot() {
       if(saved&&Date.now()-saved.savedAt<60000&&walker.valid(saved.x,saved.z)){
         Object.assign(walker,{x:saved.x,z:saved.z,y:walker.height(saved.x,saved.z)+1.58,yaw:saved.yaw,pitch:saved.pitch})
         time=saved.time;state.visit=saved.visit
-        if(saved.manual)ui.manual(...saved.manual)
       }
     }catch{/* Development reloads also work without access to sessionStorage. */}
     import.meta.hot.on('vite:beforeFullReload',()=>{
-      const d=ui.date
-      const manual=settings.local?null:[d.getMonth(),d.getDate(),d.getHours()*60+d.getMinutes()]
-      try{sessionStorage.setItem(key,JSON.stringify({...walker.pose(),time,manual,visit:state.visit,savedAt:Date.now()}))}catch{}
+      try{sessionStorage.setItem(key,JSON.stringify({...walker.pose(),time,visit:state.visit,savedAt:Date.now()}))}catch{}
     })
   }
   const active=await backend(settings.gpu)
   if(settings.gpu&&active!=='webgpu')ui.unsupported()
   progress(1)
-  const stop=(value=true)=>{paused=value}
-  if(import.meta.env.WALK_PREVIEW){
-    frameHost.ready({state,walker,settings,graphics,stop,proof:()=>motionProof(state.world,state.sky),draw:()=>graphics.draw(pose(),time)})
-  }else{
-    import('./session/editor.js').then(({install})=>install({state,walker,settings,ui,stop,audio})).catch(console.error)
+  function snapshot(){
+    const {quality,gpu,people,tracing}=settings
+    const value=ui.date
+    const date=((value.getMonth()*31+value.getDate()-1)*24+value.getHours())*60+value.getMinutes()
+    return {date,second:ui.second,time,quality,gpu,people,tracing}
   }
+  function display(next){
+    if(remote===next)return
+    controller.clear()
+    remote=next
+    refresh=true
+    document.body.classList.toggle('edited',!!next)
+  }
+  import('./session/editor.js').then(({install})=>install({state,walker,settings,snapshot,display})).catch(console.error)
   let prev=performance.now(),nextDraw=prev
   function frame(now){
     requestAnimationFrame(frame)
@@ -127,7 +106,13 @@ async function boot() {
     ui.tick(elapsed)
     time+=dt
     steer(dt)
-    graphics.draw(pose(),time)
+    if(remote){
+      remote.tick(snapshot(),inputs)
+      inputs=[]
+      const eye=walker.pose()
+      map(eye)
+      audio.update(eye)
+    }else graphics.draw(pose(),time)
   }
   requestAnimationFrame(frame)
   document.addEventListener('visibilitychange',()=>{prev=nextDraw=performance.now();if(settings.local)ui.tick()})
@@ -142,7 +127,6 @@ async function boot() {
   }
 }
 boot().catch(error=>{
-  if(import.meta.env.WALK_PREVIEW)globalThis.__walkFrame.fail()
   console.error(error)
   const retry=document.createElement('button')
   retry.textContent=preferences().lang==='zh'?'重试':'Retry'

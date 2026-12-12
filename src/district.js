@@ -1,3 +1,5 @@
+import { eastDistrict, eastOpening } from './east/index.js'
+import { upperDistrict, upperCap, upperPlot } from './upper/index.js'
 import { remnants } from './remnants.js'
 import { footing, lowerMarket } from './footOfHill.js'
 import { measureAdditions } from './live/placement.js'
@@ -32,7 +34,7 @@ function district(seed=2012, view){
     for(let j=0;j<flats.length;j++){
       const a=flats[j],i=a.i
       for(const side of [-1,1]){
-        if(a.links[side])continue
+        if(a.links[side]||upperPlot(a,side,main)||eastOpening(lane,a,side))continue
         lots(a,f,side,main,lane)
       }
     }
@@ -123,7 +125,7 @@ function district(seed=2012, view){
           }
         }else if(front)home(entrance,front,depth-.035,2,w.pick([2,3,5,7]),{shop:k>3.61?w.pick([-1,4,11,15,10]):-1})
         if(extend){
-          const cap=f.child((a.x1+a.x2)*.5,a.y,dir===-1?a.z1-.078:a.z2+.078,dir===-1?PI:0)
+          const cap=upperCap(f,a,lane,dir,capWidth)??f.child((a.x1+a.x2)*.5,a.y,dir===-1?a.z1-.078:a.z2+.078,dir===-1?PI:0)
           home(cap,capWidth,3.18,w.pick([2,3]),w.pick([2,3,5,9,4]),{drop:3,shop:dir===1?[-1,5,-1,17,-1,8,-1][w.loops.indexOf(lane)]:-1})
         }
       }
@@ -143,9 +145,8 @@ function district(seed=2012, view){
     }
   }
   guardCrossings(w,crossings)
-  const top=L[0],bottom=L[end]
-  const entry=f.child(.24,0,top.z1-.08,PI)
-  home(entry,10.24,4.58,3,8,{number:208,shop:14})
+  const bottom=L[end]
+  upperDistrict(w)
   for(const sign of [-1,1]){
     const root=f.child(sign<0?bottom.x1:bottom.x2,bottom.y,bottom.z2)
     fig(footing(root,sign),7.1,.56)
@@ -171,6 +172,7 @@ function district(seed=2012, view){
   dressWindows(w,true)
   animalHomes(w)
   w.seeded(781521,()=>lowerMarket(w))
+  eastDistrict(w)
   distant(w)
   if(view)measureAdditions(w,view,additions)
   return w.finish()

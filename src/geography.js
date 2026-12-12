@@ -43,6 +43,6 @@ export const backstreets=[
 ]
 
 // The main strip includes all seven adjoining return paths. Heights are
-// relative to the slope, keeping the precision of the contact map at 25 mm.
-export const field={cols:116,rows:544,x0:-28,z0:-10,w:56,h:272,zero:4,unit:40}
-export const lightRect={x0:-36,z0:-16,w:72,h:288}
+// relative to the slope, keeping the precision of the contact map within 28 mm.
+export const field={cols:480,rows:560,x0:-201,z0:-16,w:232,h:280,zero:4.4,unit:36}
+export const lightRect={x0:-211,z0:-19,w:252,h:291}

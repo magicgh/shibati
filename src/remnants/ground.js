@@ -100,6 +100,9 @@ export function corners(world,draw){
         const x=u-side*dx,z=v+.116*(i%2?-1:1)*Math.ceil(i*.5)
         if(z<a.z1+.309||z>a.z2-.309)continue
         if((turn===1||turn===-1)&&abs(x-(a.x1+a.x2)*.5)<1.38)continue
+        // A cracked flag can move a heavy basket away from its usual spot.
+        // Reserve the connecting path through a landing in both directions.
+        if(!flat&&a.links?.[Math.sign(x-(a.x1+a.x2)*.5)]&&abs(z-a.z)<radius+.39)continue
         if(abs(level(x,z))>.013||!vacant(x,z,radius+.012,heights))continue
         // Leave the noodle-shop cat and the bedding behind the tailor free.
         if(id===3&&x>a.x2-1.32&&abs(z-a.z+.79)<1.24)continue

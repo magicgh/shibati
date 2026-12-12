@@ -38,11 +38,14 @@ export function inside(a,x,z,eps=.0001){
   if(x<a.x1-eps||x>a.x2+eps||z<a.z1-eps||z>a.z2+eps)return false
   return !a.planes||outside(a,x,z)<=eps
 }
-export function distanceSq(a,x,z){
+export function distanceSq(a,x,z,ride=null,limit=Infinity){
   const points=a.outline
   if(!points){
     const dx=max(0,a.x1-x,x-a.x2),dz=max(0,a.z1-z,z-a.z2)
-    return dx*dx+dz*dz
+    const d=dx*dx+dz*dz
+    // Only moving assemblies need to check the disjoint contours of
+    // their posed mesh. Callers testing clearance can stop at r squared.
+    return d<limit&&a.contactDistance?a.contactDistance(x,z,ride,limit):d
   }
   if(outside(a,x,z)<=0)return 0
   let best=Infinity
@@ -101,7 +104,7 @@ export function region(world,x,z){
 export function blocked(world,x,z,r){
   for(const a of near(world.solids,x,z,r)){
     if(x<=a.x1-r||x>=a.x2+r||z<=a.z1-r||z>=a.z2+r)continue
-    if(distanceSq(a,x,z)<r*r)return true
+    if(distanceSq(a,x,z,null,r*r)<r*r)return true
   }
   return false
 }

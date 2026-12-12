@@ -76,7 +76,8 @@ export function controls(walker,settings={}){
     turn=null
     keys.clear()
     release()
-    walker.speedX=walker.speedZ=walker.bob=0
+    if(walker.clear)walker.clear()
+    else walker.speedX=walker.speedZ=walker.bob=0
     last=performance.now()
   }
   stick.onpointerdown=e=>{

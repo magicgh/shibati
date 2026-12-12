@@ -1,3 +1,5 @@
+import {underfoot,stepHeight} from './live/support.js'
+import {platformAt,driveAt,deck} from './transport.js'
 import { region, surfaceHeight, blocked, polygon, distanceSq } from './terrain.js'
 import { min, clamp, TAU, max, hypot, sin, cos, exp, mix, abs } from "./math.js"
 import { crowdClear } from "./separation.js"
@@ -21,13 +23,19 @@ class Walker {
     const {x,z,yaw,pitch}=this.start
     this.x=x;this.z=z;this.yaw=yaw;this.pitch=pitch
     this.y=this.height(x,z)+1.58
-    this.speedX=0;this.speedZ=0;this.step=0;this.bob=0
+    this.ride=null;this.speedX=0;this.speedZ=0;this.step=0;this.bob=0;this.transportTime=0
   }
   region(x,z){
     return region(this.w,x,z)
   }
   height(x,z,raw=false){
-    return surfaceHeight(this.region(x,z),x,z,raw)
+    if(this.w.carriers?.length){
+      const y=surfaceHeight(this.region(x,z),x,z,raw)
+      const hit=underfoot(this.w,x,z,y,this.ride)
+      if(hit)return hit.y
+    }
+    const d=platformAt(this.w.platforms,x,z)
+    return d?deck(d,z,this.transportTime??0,raw):surfaceHeight(this.region(x,z),x,z,raw)
   }
   // If closing time arrives while the viewer is inside, keep the exit
   // clear until they have crossed the sill. Approaching a closed door
@@ -42,17 +50,42 @@ class Walker {
     a.closed=closing&&!occupied
     return closing&&occupied
   }
-  valid(x,z,r=.215){
+  valid(x,z,r=.215,ride=this.ride){
     if(this.door?.closed&&distanceSq(this.door.shape,x,z)<r*r)return false
     const diag=r*.707
     if(!this.region(x,z)||!this.region(x+r,z)||!this.region(x-r,z)||
        !this.region(x,z+r)||!this.region(x,z-r)||
        !this.region(x-diag,z-diag)||!this.region(x+diag,z-diag)||
        !this.region(x-diag,z+diag)||!this.region(x+diag,z+diag))return false
+    if(this.w.movingSolids?.some(a=>distanceSq(a,x,z,ride,r*r)<r*r))return false
     return !blocked(this.w,x,z,r)
   }
   canStep(x,z){
+    // A raised or tilted carrier can be left only at a reachable landing.
+    // Ordinary tread-to-tread movement keeps the existing ground solver.
+    if(this.ride&&abs(this.height(x,z)-this.height(this.x,this.z))>stepHeight)return false
     return (!this.crowd||crowdClear(this.crowd,x,z))&&this.valid(x,z)
+  }
+  // A rigid part may have entered the standing capsule since the previous
+  // tick. Resolve a small intrusion along the nearest surface normal, only
+  // to a clear spot on this landing. Never move for a pet or for a person.
+  clearMovingPart(){
+    const {x,z,ride}=this,r=.215
+    for(const shape of this.w.movingSolids){
+      if(!shape.contactDistance||distanceSq(shape,x,z,ride,r*r)>=r*r)continue
+      const probe=(u,v)=>distanceSq(shape,u,v,ride)
+      const dx=probe(x+.002,z)-probe(x-.002,z),dz=probe(x,z+.002)-probe(x,z-.002)
+      const angle=hypot(dx,dz)>1e-8?Math.atan2(dx,dz):Math.atan2(2*x-shape.x1-shape.x2,2*z-shape.z1-shape.z2)
+      const depth=r+.001-Math.sqrt(probe(x,z))
+      for(const offset of [0,.524,-.524,1.047,-1.047]){
+        const step=min(.22,depth/cos(offset))
+        const u=x+step*sin(angle+offset),v=z+step*cos(angle+offset)
+        if(this.canStep(u,v)&&abs(this.height(u,v)-this.height(x,z))<stepHeight){
+          this.x=u;this.z=v
+          return
+        }
+      }
+    }
   }
   orient(dx,dy){
     this.yaw=(this.yaw+dx)%TAU
@@ -61,16 +94,19 @@ class Walker {
   update(dt,side,forward,fast=false,reduced=false){
     if(!(dt>0&&Number.isFinite(dt)))return
     dt=min(.1,dt)
+    if(this.w.movingSolids?.length)this.clearMovingPart()
     let length=max(1,hypot(side,forward))
     const speed=(fast?4.25:2.18)/length,sy=sin(this.yaw),cy=cos(this.yaw)
     const vx=(side*cy+forward*sy)*speed,vz=(forward*cy-side*sy)*speed
     let N=max(1,Math.ceil(dt*85)),h=dt/N,acc=1-exp(-h*18)
     for(let i=0;i<N;i++){
       this.speedX=mix(this.speedX,vx,acc);this.speedZ=mix(this.speedZ,vz,acc)
-      let dx=this.speedX*h,dz=this.speedZ*h
+      const carry=this.ride?0:driveAt(this.w.platforms,this.x,this.z)
+      this.transportTime+=h
+      let dx=this.speedX*h,dz=(this.speedZ+carry)*h
       if(abs(dx)>1e-7&&this.canStep(this.x+dx,this.z))this.x+=dx;else dx=0
       if(abs(dz)>1e-7&&this.canStep(this.x,this.z+dz))this.z+=dz;else dz=0
-      const distance=hypot(dx,dz)
+      const distance=hypot(dx,dz?dz-carry*h:0)
       this.step+=distance*8.15
       this.bob=mix(this.bob,reduced?0:clamp(distance/(2.1*h)),acc)
       const y=this.height(this.x,this.z)+1.58

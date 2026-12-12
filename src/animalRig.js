@@ -1,10 +1,12 @@
-import { clamp, cos, cross, max, mix, M, plus, sin, smooth, sqrt, stride, sub, times } from './math.js'
+import { clamp, cos, cross, max, mix, M, plus, sin, smooth, sqrt, stride, sub, times, unit } from './math.js'
 import { World } from './world.js'
 import { bell, spot } from './animalMesh.js'
 import { buildAnimalHead } from './animalHead.js'
 import { buildAnimalBody } from './animalBody.js'
 import { buildPugBody } from './pugBody.js'
 import { buildPugHead } from './pugHead.js'
+import { pugMotion } from './pugMotion.js'
+import { bindPug, pugFrames } from './pugGait.js'
 
 // Local axes form an orthonormal frame. Gaze and tail movements follow their
 // own irregular schedule, never the viewer's direction or input.
@@ -150,9 +152,53 @@ function occlusion(cat,name,x,y,z,nx,ny,nz){
   return lit*(1-.37*smooth(cat?-21:-33,cat?-56:-77,y)-.13*smooth(cat?24:37,cat?60:74,y))
 }
 
+// The shoulder blade glides over the ribs under a continuous layer of
+// fur. Blend the outer normals across that overlap in the standing mesh.
+// The ventral contours keep their own direction and contact shading.
+function groomPug(buffer,k,name){
+  const x=buffer[k],y=buffer[k+1],z=buffer[k+2]
+  let nx=buffer[k+3],ny=buffer[k+4],nz=buffer[k+5]
+  const side=x<0?-1:1
+  const lit=()=>.917+.064*ny+.056*nz-.023*nx
+  if(name==='body'){
+    // The weighted bend stretches the nape while sniffing. Distribute
+    // the crest normal across the upper arc so the far slope of a fold
+    // cannot catch light from the underside of the coat.
+    const arc=smooth(243,293,y)*smooth(47,80,z)*smooth(158,134,z)
+    if(arc>0){
+      const normal=unit([nx,ny,mix(nz,-.213,arc*.819)])
+      buffer[k+3]=nx=normal[0]
+      buffer[k+4]=ny=normal[1]
+      buffer[k+5]=nz=normal[2]
+    }
+    const throat=spot(y-237,z-178,48,92)
+    const joint=bell(Math.abs(x)-64,25)*smooth(219,131,y)
+    return lit()*(1-.268*throat-.169*joint+.083*spot(x,y-161,68,53))
+  }
+  if(name==='tail')return lit()*(1-.221*spot(y-291,z+142,37,41))
+  if(name==='left'||name==='right')return lit()*(.847+.278*smooth(-11,43,y))
+  if(name==='eyes')return 1
+  const front=name.startsWith('front')
+  if(front||name.startsWith('back')){
+    const amount=(front?.824:.678)*smooth(front?111:119,front?174:213,y)*smooth(39,77,Math.abs(x))
+    if(amount>0){
+      const normal=unit([mix(nx,.91*side,amount),mix(ny,.0093*(y-204),amount),
+        mix(nz,.0047*(z-(front?92:-76)),amount)])
+      buffer[k+3]=nx=normal[0]
+      buffer[k+4]=ny=normal[1]
+      buffer[k+5]=nz=normal[2]
+    }
+    const inside=smooth(71,35,Math.abs(x))*smooth(112,167,y)
+    const foot=.548+.488*smooth(0,25,y)
+    return lit()*foot*(1-.338*inside-.048*smooth(189,233,y))
+  }
+  return lit()*(1-.286*smooth(-37,-77,y)-.052*smooth(46,74,y))
+}
+
 export class AnimalRig {
   constructor(home,lod,night){
     this.home=home
+    this.walking=home.edited&&home.kind==='pug'
     this.parts=[]
     const w=new World(53982)
     const g=w.cell(0,0)
@@ -160,7 +206,8 @@ export class AnimalRig {
     const part=(name,fn,animated=false)=>{
       const start=g.n
       const head=name==='head'
-      w.groom=home.kind!=='pug'&&lod===0&&(head||name==='body')?{cat:home.cat,head}:null
+      const guard=this.walking?name==='body'||name==='tail':home.kind!=='pug'&&(head||name==='body')
+      w.groom=guard&&lod===0?{cat:home.cat,head}:null
       fn(w.root,0)
       const end=g.n
       let target=null
@@ -197,11 +244,15 @@ export class AnimalRig {
         dest[i+12]*=1-.53*front*bell(x,87)*smooth(136,271,y)
       }
     }
-    this.previous=cornerReuse(buffer,this.parts)
+    if(this.walking)this.parts=bindPug(this.parts,buffer)
     for(const p of this.parts){
       for(let k=p.start;k<p.end;k+=stride){
         if(buffer[k+8]!==M.hair&&buffer[k+8]!==M.fur)continue
         const x=buffer[k],y=buffer[k+1],z=buffer[k+2]
+        if(this.walking){
+          buffer[k+12]*=groomPug(buffer,k,p.name)
+          continue
+        }
         if(home.kind==='pug'&&(p.name.startsWith('front')||p.name.startsWith('back'))){
           buffer[k+12]*=(.55+.42*smooth(0,25,y))*(1-.33*smooth(141,228,y))
           continue
@@ -209,17 +260,21 @@ export class AnimalRig {
         buffer[k+12]*=occlusion(home.cat,p.name,x,y,z,buffer[k+3],buffer[k+4],buffer[k+5])
       }
     }
+    this.previous=cornerReuse(buffer,this.parts)
     this.group={animal:true,lod:0,x,z,n:g.n,buffer:this.rest.slice(),minY:y-.262,maxY:y+.55}
   }
-  move(time,climate,lamps,gpu=false) {
-    const frames=poseFor(this.home,time,climate)
-    const {x,y,z,cat}=this.home
+  move(time,climate,lamps,gpu=false,motion=null) {
+    if(this.walking)motion??=pugMotion(this.home,time,climate)
+    const frames=motion?pugFrames(motion,climate,{basis,attach,pivot}):poseFor(this.home,time,climate)
+    const {cat}=this.home
+    const {x,y,z,yaw}=motion?.root??this.home
+    const base=motion?basis([0,0,0],yaw):this.base
     const mesh=this.group.buffer,rest=this.rest
     const near=lamps.filter(l=>(x-l.p[0])**2+(z-l.p[2])**2<(l.r+.6)**2)
     if(gpu){
       const skeleton={}
-      for(const {name} of this.parts){
-        const b=attach(this.base,frames[name])
+      for(const name of Object.keys(frames)){
+        const b=attach(base,frames[name])
         b.p=plus([x,y,z],times(b.p,.001))
         b.x=times(b.x,.001);b.y=times(b.y,.001);b.z=times(b.z,.001)
         b.amount=frames[name].amount||0
@@ -227,8 +282,11 @@ export class AnimalRig {
       }
       return {rig:this,animal:true,n:this.group.n,x,z,center:[x,y,z],skeleton,lamps:near,scale:.001,shade:1}
     }
-    for(const {name,start,end,target} of this.parts){
-      const frame=frames[name],b=attach(this.base,frame)
+    this.group.x=x
+    this.group.z=z
+    for(const {name,start,end,target,second} of this.parts){
+      const frame=frames[name],b=attach(base,frame)
+      const other=second?attach(base,frames[second]):null
       const amount=frame.amount||0,X=b.x,Y=b.y,Z=b.z
       const tx=x+.001*b.p[0],ty=y+.001*b.p[1],tz=z+.001*b.p[2]
       for(let k=start;k<end;k+=stride){
@@ -250,12 +308,23 @@ export class AnimalRig {
           ax=mix(ax,target[j],amount);ay=mix(ay,target[j+1],amount);az=mix(az,target[j+2],amount)
           nx=mix(nx,target[j+3],amount);ny=mix(ny,target[j+4],amount);nz=mix(nz,target[j+5],amount)
         }
-        const a=mesh[k]=tx+.001*(ax*X[0]+ay*Y[0]+az*Z[0])
-        const h=mesh[k+1]=ty+.001*(ax*X[1]+ay*Y[1]+az*Z[1])
-        const d=mesh[k+2]=tz+.001*(ax*X[2]+ay*Y[2]+az*Z[2])
-        const u=mesh[k+3]=nx*X[0]+ny*Y[0]+nz*Z[0]
-        const v=mesh[k+4]=nx*X[1]+ny*Y[1]+nz*Z[1]
-        const w=mesh[k+5]=nx*X[2]+ny*Y[2]+nz*Z[2]
+        let a=tx+.001*(ax*X[0]+ay*Y[0]+az*Z[0])
+        let h=ty+.001*(ax*X[1]+ay*Y[1]+az*Z[1])
+        let d=tz+.001*(ax*X[2]+ay*Y[2]+az*Z[2])
+        let u=nx*X[0]+ny*Y[0]+nz*Z[0]
+        let v=nx*X[1]+ny*Y[1]+nz*Z[1]
+        let w=nx*X[2]+ny*Y[2]+nz*Z[2]
+        if(other&&rest[k+13]>0){
+          const {x:A,y:B,z:C,p}=other,weight=rest[k+13]
+          a=mix(a,x+.001*(p[0]+ax*A[0]+ay*B[0]+az*C[0]),weight)
+          h=mix(h,y+.001*(p[1]+ax*A[1]+ay*B[1]+az*C[1]),weight)
+          d=mix(d,z+.001*(p[2]+ax*A[2]+ay*B[2]+az*C[2]),weight)
+          u=mix(u,nx*A[0]+ny*B[0]+nz*C[0],weight)
+          v=mix(v,nx*A[1]+ny*B[1]+nz*C[1],weight)
+          w=mix(w,nx*A[2]+ny*B[2]+nz*C[2],weight)
+        }
+        mesh[k]=a;mesh[k+1]=h;mesh[k+2]=d
+        mesh[k+3]=u;mesh[k+4]=v;mesh[k+5]=w
         let warm=0,cool=0
         for(let i=0;i<near.length;i++){
           const l=near[i],dx=l.p[0]-a,dy=l.p[1]-h,dz=l.p[2]-d

@@ -1,11 +1,12 @@
+import { doorFrame } from './doorFrames.js'
 import { parlor } from './parlor/index.js'
 import { wallCalendar } from './provisionCalendar.js'
 import { quartzClock } from './timepieces.js'
 import advertisement from './shopboard.js'
-import { min, max, M, PI, ink, clamp, tint, hypot, sin, cos } from "./math.js"
+import { min, max, M, PI, clamp, hypot, sin, cos } from "./math.js"
 import { noodles } from "./interiorNoodles.js"
 import { tea } from "./interiorTea.js"
-import { home } from "./interiorHome.js"
+import { home, homeEntry } from "./interiorHome.js"
 import { supplies } from "./interiorSupplies.js"
 import { hotpot } from "./interiorHotpot.js"
 import { repairedTiles, plasterEdge } from "./interiorWear.js"
@@ -46,47 +47,14 @@ function roomShell(f,width,a,d,kind){
   for(let t of [-1,1]){
     const l=f.child(t*a,0,d/2,t*PI/2)
     wall(l,d,kind)
-    f.box(t*(width/2-.116),1.562,.014,.244,3.184,.296,M.wood,wood?0x4d3523:0x5c493a)
-    f.barrier(t*(width/2-.126),.021,.257,.321)
     f.box(t*(a-.049),1.483,d-.055,.093,2.967,.101,M.wood,0x634831,.88,1)
   }
-  f.panel(0,2.763,0,width,.94,M.plank,0x5d412b)
-  f.box(0,2.335,0,width,.145,.254,M.wood,0x483220)
-  f.box(0,.014,-.075,width-.347,.038,.16,M.stone,0x98866f)
+  doorFrame(f,width,a,d,kind)
   for(let i=0;i<5;i++){
     const z=(i+.5)*d/5
     f.floor(0,2.97,z,width,d/5,wood?M.plank:M.render,wood?0x745239:0xaaa083,.81)
     if(wood||i%2===0)f.box(0,2.897,z,width,.148,.125,M.wood,0x4f3726,.87,2)
   }
-  // Entry wiring, old porcelain insulators and a surface-mounted switch.
-  const p=f.child(a-.054,0,.365,PI/2)
-  p.bar([0,1.353,0],[0,2.64,0],.008,M.plain,ink,4)
-  p.box(0,1.356,-.007,.082,.095,.041,M.plain,0xc5b690)
-  p.box(0,1.366,-.031,.029,.048,.016,M.plain,ink)
-  p.wire([0,2.641,0],[-d+.48,2.681,0],.236,.008,ink,11)
-  f.wire([a-.061,2.63,.355],[-a+.094,2.811,.271],.163,.009,ink,11)
-  if(kind==='home')return
-  for(let t of [-1,1]){
-    // The folded-up shop fronts stay behind their own collision footprints.
-    const x=t*(a-.245)
-    f.barrier(x,.142,.264,.57)
-    const g=f.child(x,0,.111)
-    if(wood){
-      for(let j=-1;j<=1;j++){
-        g.box(j*.054,1.107,.01,.049,2.192,.489,M.plank,j?0x704b32:0x63452c)
-        for(let y of [.297,1.4,1.96])g.box(j*.054,y,-.235,.05,.066,.031,M.wood,0x4b3422)
-      }
-    }else{
-      g.box(0,1.118,.029,.168,2.214,.345,M.shutter,0x787364)
-      for(let j=-1;j<=1;j++)g.box(j*.073,1.113,-.152,.019,2.19,.067,M.metal,0x574f42)
-      g.box(0,.794,-.182,.114,.16,.024,M.metal,0x6f614b)
-      g.box(0,.798,-.201,.134,.043,.046,M.metal,0x7a6951)
-      for(let y of [1.229,1.262,1.472]){
-        g.panel(-t*.039,y,-.189,.051,.028+.013*sin(37*y),M.cloth,0xbbae87)
-      }
-    }
-  }
-  if(!wood)f.box(0,2.479,.273,2*a-.224,.299,.287,M.shutter,0x817a67)
 }
 
 // Fine floor subdivision interpolates the baked pools of light. Shade the foot
@@ -120,13 +88,15 @@ function canteen(f,width,depth,dry=false,kind=dry?'supplies':'noodles'){
   rooms.push({...w.patches.at(-1),kind,type:kind,pos:f.at(0,0,0),angle:f.a,width,depth})
   const index=w.solids.length
   roomShell(f,width,a,d,kind)
-  const furnish={noodles,tea,home,supplies,hotpot,parlor}[kind]
+  const furnish={noodles,tea,supplies,hotpot,parlor}[kind]
+  // Side windows and the front door are part of the permanent shell.
+  // Removing distant furniture must never remove a facing wall.
+  if(kind==='home')homeEntry(f,a)
   w.detail(1,()=>{
-    furnish(f,a,d)
-    if(kind==='home'){
-      wallCalendar(f,kind,-.566,1.77,d-.012,.41)
-      quartzClock(f.child(1.162,2.065,d-.045))
-    }
+    if(kind!=='home')return furnish(f,a,d)
+    home(f,a,d,true)
+    wallCalendar(f,kind,-.566,1.77,d-.012,.41)
+    quartzClock(f.child(1.162,2.065,d-.045))
   })
   floor(f,a,d,kind,w.solids.slice(index))
 }

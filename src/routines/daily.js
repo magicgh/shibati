@@ -30,7 +30,7 @@ export function entrances(inside,world,c,signs){
     const seed=seeds[kind]
     if(!seed||!pos)continue
     const g=inside.root.child(...pos,angle)
-    inside.seeded(seed,()=>inside.detail(2,()=>entry(g,kind,width,depth,seed,c.hour,c,signs)))
+    inside.seeded(seed,()=>entry(g,kind,width,depth,seed,c.hour,c,signs))
   }
 }
 

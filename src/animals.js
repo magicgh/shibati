@@ -1,4 +1,5 @@
 import { AnimalRig } from './animalRig.js'
+import { pugMotion } from './pugMotion.js'
 import { abs, clamp, cos, mix, M, rng, sin, smooth, TAU } from './math.js'
 import { bell, grid, spot, tone } from './animalMesh.js'
 
@@ -76,11 +77,30 @@ export function animalHomes(world,offset=.24) {
   },false,[0,1,0]))
 }
 
+// Two shadow centres let all four paws cast contact shadows. If there is
+// only one free slot, use the two lowest paws and a single broader centre.
+function contacts(state,motion) {
+  const {x,y,z,yaw}=motion.root
+  const c=cos(yaw),s=sin(yaw)
+  const one=state.feet.length===19
+  const pads=one?[...motion.paws].sort((a,b)=>a.y-b.y).slice(0,2):motion.paws
+  const size=one?.324:.263
+  if(one)state.feet.push([x,y+.043,z,size])
+  else for(const sign of [-1,1])state.feet.push([x+.048*sign*c,y+.046,z-.048*sign*s,size])
+  for(const paw of pads){
+    const toe=9*cos(paw.pitch)
+    const dx=(paw.x+toe*sin(paw.yaw))*.001,dz=(paw.z+toe*cos(paw.yaw))*.001
+    state.soles.push([x+dx*c+dz*s,y+(paw.y+9*sin(paw.pitch))*.001,z+dz*c-dx*s,size])
+  }
+}
+
 const cache=new WeakMap()
 export function animals(state,t,eye) {
   const {world,sky}=state
   for(const home of world.animals??[]){
-    const r=(eye.x-home.x)**2+(eye.y-home.y-.28)**2+(eye.z-home.z)**2
+    const motion=home.edited&&home.kind==='pug'?pugMotion(home,t,sky.climate):null
+    const p=motion?.root??home
+    const r=(eye.x-p.x)**2+(eye.y-p.y-.28)**2+(eye.z-p.z)**2
     if(r>26**2)continue
     const lod=r<2.6**2?0:r<7.2**2?1:2
     const night=sky.dayMix<.52
@@ -90,14 +110,15 @@ export function animals(state,t,eye) {
       cache.set(home,entry)
     }
     const rig=entry.rigs[lod]??=new AnimalRig(home,lod,night?1:0)
-    world.groups.push(rig.move(t,sky.climate,world.lamps,state.gpuSkin))
+    world.groups.push(rig.move(t,sky.climate,world.lamps,state.gpuSkin,motion))
     if(home.edited&&state.feet&&state.soles&&state.feet.length<20){
+      if(motion){ contacts(state,motion); continue }
       const {x,y,z,yaw}=home,dx=sin(yaw),dz=cos(yaw)
-      const pug=home.kind==='pug',q=pug?.32:home.cat?.27:.49
+      const q=home.cat?.27:.49
       state.feet.push([x,y,z,q])
       for(const s of [-1,1]){
-        const d=pug?.143:home.cat?.076:.218
-        state.soles.push([x+s*d*dx,y,z+s*d*dz])
+        const d=home.cat?.076:.218
+        state.soles.push([x+s*d*dx,y,z+s*d*dz,q])
       }
     }
   }

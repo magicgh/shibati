@@ -1,6 +1,6 @@
 import { clamp, rng } from '../math.js'
 import { shutter, sunBlind } from './entryFrames.js'
-import { hotpotShutter } from './entryShutter.js'
+import { hotpotShutter, shutterBack } from './entryShutter.js'
 import { hanging, welcome, tableNote } from './entryBoards.js'
 import { carriers, fan, kitchenCurtain, rag } from './entryTools.js'
 
@@ -17,6 +17,9 @@ export default function entry(g,kind,width,depth,seed,hour,c={},signs){
   const day=c.index||0,r=rng(seed^day*7193)
   const rain=(c.rain||0)>.27
   const warm=(c.temp||0)>22
+  // The rail and folded metal are close-range detail. The closed doorway
+  // must remain opaque for as long as the building itself can be seen.
+  if(kind==='hotpot'&&!open&&!c.hotpotExit)shutterBack(g,a)
   g.w.detail(2,()=>{
     if(kind==='home'){
       const heat=clamp(((c.temp||0)-17)/16)

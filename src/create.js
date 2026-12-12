@@ -26,7 +26,7 @@ export async function create(date,progress,view){
   progress(.44)
   const {patches,interiors,shelters,solids,lamps}=world
   const config={world:{groups:world.groups,lamps,patches,interiors,shelters,solids},sky,
-    size:small?768:1024,samples:small?6:10,fieldSize:small?640:1024}
+    size:small?768:1024,samples:small?6:10,fieldSize:small?1472:2696}
   const {groups,tex,shadow,contact}=await new Promise((resolve,reject)=>{
     worker.onerror=reject
     worker.onmessage=e=>resolve(e.data)
@@ -58,6 +58,7 @@ export async function create(date,progress,view){
       if(!pending)send()
     }
   }
+  state.dispose=()=>worker.terminate()
   progress(.81)
   return state
 }

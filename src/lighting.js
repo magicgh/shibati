@@ -5,17 +5,19 @@ import { skyTime } from "./solar.js"
 
 // Orthographic light projection onto the average hillside, keeping texel size steady downhill.
 function lightMap(w,tex,A,B,W,sky=false){
-  const H=4*W, sx=W/lightRect.w, sz=H/lightRect.h
+  const H=4*W
+  W=Math.round(W*(sky?2.6:2.5))
+  const sx=W/lightRect.w, sz=H/lightRect.h
   const map=new Float32Array(W*H)
   map.fill(-100)
   const {pixels,N,D}=tex
   for(let g of w.groups){
-    if(g.lod<0||abs(g.x)>47||g.z>287||g.z<-28||(sky&&g.lod>1))continue
+    if(g.lod<0||g.x>47||g.x< -222||g.z>287||g.z<-28||(sky&&g.lod>1))continue
     const d=g.buffer,step=g.compact?6:stride,coord=g.compact?3:6
     for(let p=0;p<d.length;p+=4*step){
       const m=d[p+coord+2], alpha=m===M.leaf||m===M.ivy||m===M.creeper
       if(m>=M.wallFlake&&m<=M.wallSkirt)continue
-      if(d[p+1]+grade*d[p+2]<-3.47||m===M.light||m===M.sticker||m===M.skyline||(sky&&m===M.leaf))continue
+      if(d[p+1]+grade*d[p+2]<-4.45||m===M.light||m===M.sticker||m===M.skyline||(sky&&m===M.leaf))continue
       for(let part=0;part<2;part++){
         const l=p+step*(part+1),j=l+step
         const a=d[p+1]+grade*d[p+2],b=d[l+1]+grade*d[l+2],c=d[j+1]+grade*d[j+2]
@@ -118,7 +120,7 @@ function shadowAt(S,x,y,z,n=1){
   const u=(x-S.A*h-lightRect.x0)*S.sx,v=(z-S.B*h-lightRect.z0)*S.sz
   const i=floor(u),j=floor(v)
   if(i<0||j<0||i>=S.W-1||j>=S.H-1)return 1
-  const t=h+.016+(1-clamp(n))*80/S.W,p=i+j*S.W,d=S.map
+  const t=h+.016+(1-clamp(n))*200/S.W,p=i+j*S.W,d=S.map
   return mix(mix(+(t>=d[p]),+(t>=d[p+1]),u-i),mix(+(t>=d[p+S.W]),+(t>=d[p+S.W+1]),u-i),v-j)
 }
 

@@ -1,4 +1,5 @@
 import { stride } from '../math.js'
+import { contactScan } from './collision.js'
 
 // A cheap, conservative view test on added vertices, just before the static
 // mesh is packed. No per-frame readback or scan through the original street.
@@ -24,6 +25,7 @@ export function footprint(view){
     }
   }
   const finish=w=>{
+    for(const p of w.residents??[])point(p.x,p.y+.86,p.z,.33)
     for(const p of w.animals??[])if(p.edited)point(p.x,p.y+.18,p.z,.21)
     for(const p of w.motion??[]){
       let radius=0
@@ -41,9 +43,18 @@ export function footprint(view){
 export function measureAdditions(w,view,apply){
   const before=w.faces
   const lengths=new Map(Array.from(w.cells,([id,g])=>[id,g.n]))
+  const start=w.solids.length
   apply(w,view)
   w.added=w.faces-before
   const scan=footprint(view)
-  for(const [id,g] of w.cells)scan.inspect(g,lengths.get(id)??0)
+  const contacts=contactScan(w)
+  for(const [id,g] of w.cells){
+    const i=lengths.get(id)??0
+    scan.inspect(g,i)
+    if(i<g.n)contacts.inspect(g,i)
+  }
+  w.editedSolids=w.solids.slice(start)
+  w.physical=contacts.finish(w.editedSolids)
+  w.solids.push(...w.editedSolids.slice(w.solids.length-start))
   w.placement=scan.finish(w)
 }

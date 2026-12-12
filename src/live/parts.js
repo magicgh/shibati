@@ -38,14 +38,14 @@ export function turn(f,profile,mat,color,n=28){
 // Compile local geometry once. At run time only the pose and lighting are
 // refreshed. Different pieces have independent pivots and characteristic
 // frequencies, with shared time, gusts and temperature.
-export function motion(f,pivot,build,animate){
+export function motion(f,pivot,build,animate,support){
   const child=new World(19),g=child.cell(0,0)
   child.cell=()=>g
   build(child.root)
   if(!g.n||g.n>stride*4*45000)throw Error('detail')
   const raw=g.buffer.slice(0,g.n)
   const [x,y,z]=f.at(...pivot)
-  const part={x,y,z,yaw:f.a,animate,raw,group:{x,z,n:raw.length,lod:0,
+  const part={x,y,z,yaw:f.a,animate,support,raw,group:{x,z,n:raw.length,lod:0,
     minY:y-4,maxY:y+4,buffer:raw.slice()}}
   ;(f.w.motion??=[]).push(part)
   return part
