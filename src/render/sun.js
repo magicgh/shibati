@@ -1,10 +1,11 @@
+import { canopyShader } from './canopy.js'
 import {
   Scene, NodeMaterial, DoubleSide, OrthographicCamera,
   RenderTarget, NearestFilter, Vector2, Vector3
 } from 'three/webgpu'
 import {
   attribute, uniform, vec2, vec3, vec4, float, int, abs, mix, floor, clamp, smoothstep,
-  max, min, dot, texture, fract, sin, Fn, select, varying, If, Discard
+  max, min, dot, length, texture, fract, sin, Fn, select, varying, If, Discard
 } from 'three/tsl'
 import { M } from '../math.js'
 
@@ -15,7 +16,7 @@ const project=(p,u)=>p.xz.sub(u.slope.mul(planeHeight(p))).sub(u.area.xy).div(u.
 export function displacement(u,pos,a) {
   const wave=u.time.mul(1.43).add(pos.x.mul(.82)).add(pos.z.mul(.54))
   const is=id=>abs(a.z.sub(id)).lessThan(.3)
-  const softness=select(is(M.ivy),a.y.mul(.066),select(is(M.leaf),a.y.mul(.021),0))
+  const softness=select(is(M.ivy),a.y.mul(.066),select(is(M.leaf).or(is(M.creeper)).or(is(M.flower)),a.y.mul(.021),0))
   const curl=sin(wave.add(pos.x.mul(3.4)).sub(pos.z.mul(2.8)))
   const hem=select(is(M.laundry),a.y.oneMinus().mul(.11),0)
   const billow=vec3(curl,sin(wave).mul(.15),sin(wave.mul(1.27))).mul(hem).mul(u.wind)
@@ -39,15 +40,33 @@ export function sunPass(u,maps){
   const pos=displacement(u,attribute('position','vec3'),coord)
   const h=planeHeight(pos)
   const value=varying(h.add(10).div(48))
+  const displayPos=varying(pos)
+  const crown=canopyShader(u,maps,p=>{
+    const h=planeHeight(p)
+    const height=varying(h.add(10).div(48))
+    return {
+      vertex:Fn(()=>{
+        const xy=project(p,u).mul(2).sub(1).mul(vec2(1,-1))
+        return vec4(xy,float(54).sub(h).div(95),1)
+      })(),
+      fragment:Fn(()=>{
+        const value=clamp(height,0,.99999).mul(255)
+        return vec4(floor(value).div(255),fract(value),0,1)
+      })()
+    }
+  })
   mat.vertexNode=Fn(()=>{
     const xy=project(pos,u).mul(2).sub(1).mul(vec2(1,-1))
     return vec4(xy,float(54).sub(h).div(95),1)
   })()
   mat.fragmentNode=Fn(()=>{
     const leaf=abs(coord.z.sub(M.ivy)).lessThan(.3).or(abs(coord.z.sub(M.leaf)).lessThan(.3))
+      .or(abs(coord.z.sub(M.creeper)).lessThan(.3))
     If(leaf,()=>{
       const alpha=texture(maps.surfaces,coord.xy).depth(int(coord.z.add(.1))).level(0).r
-      If(alpha.lessThan(.23),()=>{Discard()})
+      const proxy=abs(coord.z.sub(M.ivy)).lessThan(.3).and(u.canopy.greaterThan(.5))
+      const fade=smoothstep(14,22,length(displayPos.sub(u.eye))).oneMinus().mul(.89)
+      If(alpha.lessThan(float(.23).add(select(proxy,fade,0))),()=>{Discard()})
     })
     const encoded=clamp(value,0,.99999).mul(255)
     return vec4(floor(encoded).div(255),fract(encoded),0,1)
@@ -71,10 +90,19 @@ export function sunPass(u,maps){
       if(sky.flux>.0001){
         scene.overrideMaterial=mat
         renderer.render(scene,camera)
+        if(u.canopy.value>.5){
+          const clear=renderer.autoClear
+          renderer.autoClear=false
+          scene.overrideMaterial=crown
+          camera.layers.set(2)
+          renderer.render(scene,camera)
+          camera.layers.set(1)
+          renderer.autoClear=clear
+        }
         scene.overrideMaterial=null
       }else renderer.clear()
     },
-    dispose(){target.dispose();mat.dispose()}
+    dispose(){target.dispose();mat.dispose();crown.dispose()}
   }
 }
 

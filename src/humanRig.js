@@ -2,6 +2,7 @@
 // shoulders/hips at y=0 and the cuff or trouser hem at decreasing y.
 import { abs, clamp, cos, cross, dot, max, min, mix, plus, sin, smooth, sqrt, stride, sub, times, unit } from './math.js'
 import { World } from './world.js'
+import { grip, chestGrip } from './humanHands.js'
 
 export const thigh = .437, shin = .43, humerus = .289, forearm = .252
 
@@ -96,8 +97,7 @@ function frameFor(person,pose) {
   const chin=.047-.107*slope-.49*spinePitch+.014*sin(1.24*paceTime+variant*31)
   bones.head=compose(body,basis([.003,.609,neckForward],twist*swing*.64+glance,chin,.023*wave))
   const cycle=(paceTime+variant*12.96)%(3.31+1.843*variant)
-  const open=1-smooth(0,.074,cycle)*(1-smooth(.093,.192,cycle))
-  bones.lids=compose(bones.head,basis([0,.0081*open,-.0088*open]))
+  const blink=smooth(0,.074,cycle)*(1-smooth(.093,.192,cycle))
   const pole=bones.pole=basis(at(body,[.131,.468,-.006]),-.023*swing,.041*sin(2*angle)-.215*slope)
   for(const side of [0,1]){
     const sign=side*2-1
@@ -110,40 +110,61 @@ function frameFor(person,pose) {
     const lift=(porter?.113:.183)*swing*sign
     const wrist=at(body,[sign*(shoulder+.047),-.142+.031*swing*swing+.014*swing*sign,.047+lift])
     let bend=[sign*.118,-.35,-1]
-    let pitch
+    let hand
+    const grasp=grip(person,side)
     if(gear===1&&!side){
-      wrist[0]=shoulderJoint[0]-.093
+      wrist[0]=shoulderJoint[0]-.11
       wrist[1]=shoulderJoint[1]-.524
       wrist[2]=top[2]+.044+lift*.32
-      bones.shopping=basis(plus(wrist,[0,-.056,0]),-.14,-.1*swing)
-      pitch=-.058
+      hand=basis(wrist,-.067,-.075*swing)
+      bones.shopping=basis(at(hand,grasp.center),-.067,-.075*swing)
     }
     if(gear===3&&!side){
       wrist.splice(0,3,...at(body,[-.154,.205,.156]))
       bend=[-.372,-1,-.35]
-      bones.umbrella=basis(plus(wrist,[.023,0,.048]),.073*sin(.43*paceTime),.035*sin(angle*2),.046)
-      pitch=-1.47
+      const lean=clamp(pose.canopyLean||0,-.18,.18)/(.922+.048*variant)
+      const shaft=bones.umbrella=basis(wrist,.073*sin(.43*paceTime),.035*sin(angle*2),.066+lean)
+      hand=compose(shaft,basis([0,0,0],0,-Math.PI*.5))
+      shaft.p=at(hand,grasp.center)
+      // Lower the canopy gently alongside the old storefront awnings.
+      const full=.922+.048*variant
+      let extension=full
+      for(const roof of person.eaves||[]){
+        const room=roof.edge[0][1]-center[1]
+        if(room<1.55||room>2.46)continue
+        const dx=max(0,roof.x1-center[0],center[0]-roof.x2)
+        const dz=max(0,roof.z1-center[2],center[2]-roof.z2)
+        const margin=smooth(.79,1.51,sqrt(dx*dx+dz*dz))
+        const available=(room-.064)/scale-wrist[1]-.051
+        extension=min(extension,mix(available,full,margin))
+      }
+      extension=max(extension,bones.head.p[1]-wrist[1]+.231)
+      bones.canopy=compose(shaft,basis([0,extension,0]))
+      shaft.y=times(shaft.y,extension/full)
     }
     if(gear===5&&person.sling!==sign){
       wrist.splice(0,3,...at(body,[sign*(shoulder+.116),-.091+.023*swing*sign,.118+.104*swing*sign]))
-      bend=[sign*.32,-.4,-1]
+      bend=[sign*.953,-.34,-.196]
     }
     if((gear===2&&side)||(gear===5&&person.sling===sign)){
-      const grasp=gear===2?[.163,.238,.168]:[sign*.056,.279,.194]
-      wrist.splice(0,3,...at(body,grasp))
-      bend=[.44*sign,-1,-.14]
-      pitch=1.396
+      const {point,axis}=chestGrip(person,sign)
+      const x=times(unit(sub([0,0,1],times(axis,axis[2]))),sign)
+      hand=compose(body,{p:point,x,y:cross(axis,x),z:axis})
+      hand.p=sub(hand.p,rotate(hand,grasp.center))
+      wrist.splice(0,3,...hand.p)
+      bend=[.438*sign,-1,.026]
     }
     if(porter&&side){
-      wrist.splice(0,3,...at(pole,[.028,-.053,.332]))
+      hand=compose(pole,basis([0,-.0069,.332],0,Math.PI,.139))
+      hand.p=sub(hand.p,rotate(hand,grasp.center))
+      wrist.splice(0,3,...hand.p)
       bend=[.289,-1,0]
-      pitch=Math.PI-.086
     }
     const elbow=solve(shoulderJoint,wrist,humerus,forearm,bend)
     bones['upper'+side]=bone(shoulderJoint,elbow,humerus)
     bones['lower'+side]=bone(elbow,wrist,forearm,humerus)
-    pitch??=-.73*Math.atan2(wrist[2]-elbow[2],elbow[1]-wrist[1])
-    bones['hand'+side]=basis(wrist,.079*sign,pitch,.035*wave)
+    const pitch=-.745*Math.atan2(wrist[2]-elbow[2],elbow[1]-wrist[1])
+    bones['hand'+side]=hand||basis(wrist,.093*sign,pitch,.035*wave)
     if(porter){
       // A flexible carrying pole transmits some of each step to both loads.
       const hook=at(pole,[0,-.043,.829*sign])
@@ -154,6 +175,7 @@ function frameFor(person,pose) {
     p:times(bones[k].p,scale),
     x:times(bones[k].x,scale), y:times(bones[k].y,scale), z:times(bones[k].z,scale)
   })
+  bones.lids={...bones.head,blink}
   return bones
 }
 
@@ -187,13 +209,24 @@ class Rig {
     this.parts=[]
     const w=new World(813)
     const chunk=w.cell(0,0)
+    // Reserve the usual footprint of one walker. World.emit still grows
+    // the stream for an unusually detailed coat or load.
+    chunk.buffer=new Float32Array([18432,4864,1856,1024][lod]*4*stride)
     w.cell=()=>chunk
-    const part=(name,make,second=null,start=0,end=0)=>{
+    const part=(name,make,second=null,start=0,end=0,morph=false)=>{
       const from=chunk.n
-      make(w.root)
+      make(w.root,0)
+      let target=null
+      if(morph){
+        const to=chunk.n
+        make(w.root,1)
+        if(chunk.n-to!==to-from)throw Error('Incompatible facial pose')
+        target=chunk.buffer.slice(to,chunk.n)
+        chunk.n=to
+      }
       const d=chunk.buffer
       if(second)for(let k=from;k<chunk.n;k+=stride)d[k+13]=smooth(start,end,d[k+1])
-      this.parts.push({name,second,from,to:chunk.n})
+      this.parts.push({name,second,from,to:chunk.n,target})
     }
     this.waist=build(part,person,lod)
     this.rest=chunk.buffer.slice(0,chunk.n)
@@ -210,7 +243,7 @@ class Rig {
     const nearby=lamps.filter(l=>abs(l.p[0]-x)<l.r+1&&abs(l.p[2]-z)<l.r+1)
     const shade=person.gear===3?.76:1
     const waist=this.waist,hip=bones.hip,invScale=1/(scale*scale)
-    for(const {name,second,from,to} of this.parts){
+    for(const {name,second,from,to,target} of this.parts){
       const a=bones[name],b=second?bones[second]:null
       const tucked=waist&&(name.startsWith('thigh')||name==='hip')
       const ax=a.x,ay=a.y,az=a.z,ap=a.p
@@ -223,8 +256,13 @@ class Rig {
           d[k+13]=d[previous+13];d[k+14]=d[previous+14];d[k+15]=d[previous+15]
           continue
         }
-        const px=src[k],py=src[k+1],pz=src[k+2]
-        const nx=src[k+3],ny=src[k+4],nz=src[k+5]
+        let px=src[k],py=src[k+1],pz=src[k+2]
+        let nx=src[k+3],ny=src[k+4],nz=src[k+5]
+        if(target&&a.blink>0){
+          const t=k-from,m=a.blink
+          px=mix(px,target[t],m);py=mix(py,target[t+1],m);pz=mix(pz,target[t+2],m)
+          nx=mix(nx,target[t+3],m);ny=mix(ny,target[t+4],m);nz=mix(nz,target[t+5],m)
+        }
         const weight=src[k+13]
         for(let i=0;i<3;i++){
           let q=ap[i]+px*ax[i]+py*ay[i]+pz*az[i]
@@ -250,7 +288,7 @@ class Rig {
             d[k+2]+=tuck*(xh*hip.x[2]+zh*hip.z[2])
           }
         }
-        d[k+13]=clamp(.39+.21*(d[k+1]-y)/scale,.27,.88)*(name==='umbrella'?1:shade)
+        d[k+13]=clamp(.39+.21*(d[k+1]-y)/scale,.27,.88)*(name==='canopy'?1:shade)
         let warm=0,cool=0
         for(let i=0;i<nearby.length;i++){
           const l=nearby[i],dx=l.p[0]-d[k],dy=l.p[1]-d[k+1],dz=l.p[2]-d[k+2]

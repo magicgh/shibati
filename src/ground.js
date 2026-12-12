@@ -1,3 +1,4 @@
+import { wornStone, gutter } from './erosion.js'
 import { max, min, scales, M, tint, PI, smooth, mix } from "./math.js"
 
 function streets(w){
@@ -46,19 +47,15 @@ function streets(w){
     }
   }
   // Inset flagstones with worn, bevelled edges, seams and a continuous dark bed underneath.
-  function stone(x1,x2,y,z1,z2,h,step,a,b){
+  function stone(x1,x2,y,z1,z2,h,step,a,b,left,right){
     const c=w.pick([0x8c8b7c,0x777b75,0x858378,0x929084,0x7a7e78,0x76746b,0x949087])
-    const gap=rand(.002,.007),l=x1+gap,r=x2-gap,u=z1+gap,v=z2-gap
+    const gap=rand(.001,.005),l=x1+gap,r=x2-gap,u=z1+gap,v=z2-gap
     const y1=y+rand(-.003,.004),y2=y+rand(-.004,.004)
     const edge=step?rand(.012,.026):rand(.006,.013)
     const bevel=rand(.004,.014)
-    const top=[l,y1,u],side=[r,y2,u],corner=[r,y2,v-edge],near=[l,y1,v-edge]
-    const s=[a*.76,b*.78,b,a],scale=scales[M.stone]
+    const scale=scales[M.stone]
     const uv=[rand(0,1),rand(0,1),(r-l)/scale,(v-edge-u)/scale]
-    f.face(top,side,corner,near,M.stone,c,s,uv)
-    const p=[l,y1-bevel,v],q=[r,y2-bevel,v]
-    f.face(near,corner,q,p,M.stone,tint(c,1.14),[a,b,b,a],[uv[0],uv[1]+uv[3],uv[2],edge/scale])
-    f.face([l,y-h,v],[r,y-h,v],q,p,M.stone,tint(c,.84),[a*.58,b*.58,b,a])
+    wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,right)
     if(rand()<.052){
       const x=rand(l+.07,r-.07),z=rand(u+.06,v-.06)
       f.child(x,y+.009,z,rand(0,PI)).floor(0,0,0,rand(.045,.1),.13,M.leaf,w.pick([0x805628,0xa7803c,0x6c7235]),.86,[0,0,1,1])
@@ -67,11 +64,11 @@ function streets(w){
   function row(x1,x2,y,z1,z2,h,isStep){
     const wd=x2-x1,depth=z2-z1
     let n=max(1,Math.round(wd/rand(isStep?1.25:.74,isStep?2.36:1.46)))
-    f.floor((x1+x2)*.5,y-.022,(z1+z2)*.5,wd+.01,depth+.003,M.plain,0x3d3b31,.68)
+    f.floor((x1+x2)*.5,y-(isStep?.055:.033),(z1+z2)*.5,wd+.01,depth+.003,M.stone,0x5f5948,.66)
     const edge=x=>.54+.46*smooth(0,.93,min(x-x1,x2-x))
     for(let i=0,l=x1;i<n;i++){
       let r=i===n-1?x2:x1+(i+1+rand(-.21,.21))*wd/n
-      stone(l,r,y,z1,z2,h,isStep,edge(l),edge(r))
+      stone(l,r,y,z1,z2,h,isStep,edge(l),edge(r),x1,x2)
       l=r
     }
   }
@@ -93,11 +90,12 @@ function streets(w){
       const lo=z1+d*i,hi=lo+d,sy=y-i*h
       row(x1+.145,x2-.145,sy,lo,hi,h+.018,true)
       for(const x of [x1+.068,x2-.068]){
-        const dark=0x504e43
-        f.floor(x,sy-.039,(lo+hi)/2,.16,d+.003,M.stone,dark,.67)
+        const sign=x<x2-.1?-1:1
+        gutter(f,x,sy,(lo+hi)*.5,sign,d,Math.floor((lo+12)*8301441+x*312711))
+        f.floor(x,sy-.051,(lo+hi)/2,.16,d+.003,M.stone,0x4b493e,.66)
         f.box(x,sy-.594,(lo+hi)/2,.16,1.105,d,M.block,0x5d5d51,.7,6)
       }
-      f.panel((x1+x2)/2,sy-h*.5-.009,hi-.021,x2-x1-.26,h+.002,M.plain,0x363831,.7)
+      f.panel((x1+x2)/2,sy-h*.5-.023,hi-.048,x2-x1-.26,h+.002,M.plain,0x363831,.7)
     }
     for(const b of [-1,1]){
       const x=b===-1?x1+.016:x2-.016

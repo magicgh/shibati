@@ -1,18 +1,77 @@
 import { min, max, stride } from './math.js'
-import { portrait, eyelids } from './model.js'
 import { Rig } from './humanRig.js'
-import { torso, arms, legs } from './humanClothes.js'
-import { luggage } from './humanGear.js'
+import { build } from './humanBuilder.js'
 
-function build(part,person,lod){
-  legs(part,person,lod)
-  const waist=torso(part,person,lod)
-  arms(part,person,lod)
-  part('head',f=>portrait(f,person,lod===0,lod))
-  if(lod===0)part('lids',f=>eyelids(f,person))
-  luggage(part,person,lod)
-  return waist
+// A single optional worker bakes the next detail level while a person
+// approaches. A late result never changes the current pose or the LOD cut.
+// At most three meshes can be scheduled or waiting for first use.
+let worker, timer, ticket=0, unavailable=false
+const pending=new Map(),prepared=new Map()
+const retire=()=>{
+  clearTimeout(timer)
+  worker?.terminate()
+  worker=null
+  for(const levels of pending.values())levels.busy=false
+  pending.clear()
+  prepared.clear()
 }
+function retireWhenIdle(){
+  clearTimeout(timer)
+  timer=setTimeout(retire,18000)
+}
+function prewarm(person,levels,lod,distance){
+  if(unavailable||typeof window==='undefined'||typeof Worker==='undefined')return
+  const previous=levels.distance
+  levels.distance=distance
+  const next=lod-1
+  const ready=prepared.get(levels)
+  if(ready&&distance>[10.8,19][ready.lod])prepared.delete(levels)
+  if(next<0||next>1||levels[next]||levels.busy||prepared.has(levels))return
+  if(distance>[8.7,15.6][next]||distance>=previous||pending.size>=2)return
+  if(pending.size+prepared.size>=3){
+    let candidate=null,rank=distance
+    for(const old of prepared.keys()){
+      if(old.distance>rank){rank=old.distance;candidate=old}
+    }
+    if(!candidate)return
+    prepared.delete(candidate)
+  }
+  try{
+    if(!worker){
+      worker=new Worker(new URL('./human.worker.js',import.meta.url),{type:'module'})
+      worker.onmessage=({data:{id,rig}})=>{
+        const levels=pending.get(id)
+        if(!levels)return
+        pending.delete(id)
+        levels.busy=false
+        const k=rig.lod
+        if(!levels[k]&&levels.distance<[10.8,19][k])prepared.set(levels,rig)
+        retireWhenIdle()
+      }
+      worker.onerror=()=>{unavailable=true;retire()}
+    }
+    // Paths and eaves belong only to animation. Profile fields consumed by
+    // the deterministic mesh builder are numbers and flags.
+    const profile={}
+    for(const key in person){
+      const v=person[key]
+      if(typeof v==='number'||typeof v==='boolean')profile[key]=v
+    }
+    const id=++ticket
+    worker.postMessage({id,profile,lod:next})
+    levels.busy=true
+    pending.set(id,levels)
+    retireWhenIdle()
+  }catch{
+    unavailable=true
+    retire()
+  }
+}
+if(typeof window!=='undefined')window.addEventListener('pagehide',retire)
+if(import.meta.hot)import.meta.hot.dispose(()=>{
+  window.removeEventListener('pagehide',retire)
+  retire()
+})
 
 // Mesh buffers live as long as the corresponding visitor profile. A change
 // of date, weather or visit creates a fresh profile and releases the old rig.
@@ -24,8 +83,15 @@ function humanGroup(person,pose,distance,lamps=[]){
   // Release the most detailed buffers once the walker has left the area.
   if(lod>=2)levels[0]=null
   if(lod===3)levels[1]=null
-  const rig=levels[lod]??=new Rig(person,lod,build)
-  return rig.animate(person,pose,lamps)
+  if(!levels[lod]){
+    const ready=prepared.get(levels)
+    if(ready?.lod===lod){
+      prepared.delete(levels)
+      levels[lod]=Object.assign(Object.create(Rig.prototype),ready)
+    }else levels[lod]=new Rig(person,lod,build)
+  }
+  prewarm(person,levels,lod,distance)
+  return levels[lod].animate(person,pose,lamps)
 }
 
 // Preserve the immediate-mode builder for static previews.

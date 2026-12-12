@@ -31,7 +31,7 @@ function raster(scene,eye,w,h,fast=false){
     if(abs(det)<.00001)return
     const ax=(r-y)/det,ay=(x-q)/det,bx=(y-Y)/det,by=(X-x)/det
     u*=iz;v*=iz;U*=iZ;V*=iZ;t*=is;l*=is
-    const alpha=mat===M.leaf||mat===M.ivy
+    const alpha=mat===M.leaf||mat===M.ivy||mat===M.creeper
     for(let j=bot;j<=top;j++){
       let a=(lft-x)*ax+(j-y)*ay,b=(lft-x)*bx+(j-y)*by
       for(let k=lft,p=j*w+lft;k<=rgt;k++,p++,a+=ax,b+=bx){

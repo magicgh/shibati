@@ -1,20 +1,10 @@
 import { M, TAU, PI, clamp, sin, cos, floor, tint, rust, ink, mix, max } from './math.js'
+import { fruitLoad } from './fruitTree.js'
+import { greensLoad } from './fruitGreens.js'
+import { woodenCrate } from './fruitBasket.js'
+import { counterDrinks } from './provisionService.js'
 import { oval } from './model.js'
 import { cylinder, turned, bottle } from './interiorProps.js'
-
-const varieties={
-  orange:[.051,.92,0xed8a18,0xd9a431],
-  cherry:[.025,.98,0xad1f21,0xd13a2a],
-  loquat:[.038,1.24,0xe4aa35,0xee8b25],
-  peach:[.054,1.06,0xe18f63,0xdca56d],
-  pear:[.057,1.21,0xb39d42,0xd5b651],
-  plum:[.039,.98,0xa0ab45,0x7b9948],
-  melon:[.134,1.1,0x708739,0x4e7631],
-  chili:[.027,1.3,0xcb3619,0x4a8036],
-  aubergine:[.04,1,0x422238,0x573153],
-  cucumber:[.032,.91,0x416330,0x59733c],
-  tomato:[.055,.84,0xcf3e1e,0xcf5225],
-}
 
 export function assortment({month,day,hour,temp,index}) {
   const spring=month===3||month===4
@@ -42,72 +32,12 @@ function tray(f,width,depth,tall=.1){
   }
 }
 
-function shoot(f,x,y,z,r) {
-  const g=f.child(x,y,z,r(-.32,.33))
-  for(let i=0;i<11;i++){
-    let a=TAU*i/11
-    const p=[r(-.015,.015),0,.095]
-    const q=[.045*cos(a),.05+.015*sin(a),-.038]
-    g.bar(p,q,.0035,M.plain,0xc9ce85,3,.003)
-    const leaf=g.child(...q,a*.5)
-    leaf.face([-.036,0,0],[.021,.015,.025],[.057,.041,-.06],[-.042,.029,-.094],M.leaf,
-      f.w.pick([0x507636,0x789436,0x5c842e,0x96b342]),1.12,[0,0,1,1])
-  }
-  g.bar([0,.026,.035],[0,.029,.026],.026,M.plain,0xab3a26,8)
-}
-
-function oneFruit(f,kind,x,y,z,s,r) {
-  const [radius,k,c,d]=varieties[kind]
-  const color=tint(r()<.33?d:c,r(.83,1.14))
-  const g=f.child(x,y,z,r(-.24,.24))
-  if(['aubergine','cucumber','chili'].includes(kind)){
-    const pointed=kind==='chili'
-    const l=pointed?.077:.105
-    g.bar([.013,0,-l],[0,s*.06,0],s*(pointed?.11:.7),M.plain,color,8,s,true)
-    g.bar([0,s*.06,0],[0,0,l],s,M.plain,color,8,s*.61,true)
-    g.bar([0,0,l-.014],[-.012,.006,l+.026],s*.76,M.plain,0x597028,6,.004,true)
-    return
-  }
-  if(kind==='melon'){
-    const count=22,point=(i,j)=>{
-      let a=i*TAU/count+.046*sin(j*3.4+i),b=(j/8-.5)*PI
-      return [cos(a)*cos(b)*s,sin(b)*s*1.1,sin(a)*cos(b)*s]
-    }
-    for(let i=0;i<count;i++)for(let j=0;j<8;j++){
-      g.face(point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1),M.cloth,
-        tint(i%2?0x2c5430:0x76934c,r(.94,1.06)),.85+.23*j/8)
-    }
-  }else{
-    oval(g,0,0,0,s,k*s,s,M.plain,color,kind==='cherry'?6:8)
-  }
-  if(r()<.73){
-    const a=g.child(0,k*s*.91,0,r(-PI,PI))
-    a.bar([0,0,0],[.013,.014,0],.005,M.wood,0x5b532c,4,.002)
-    if(r()<.18)a.face([0,0,0],[0,.015,.03],[.065,.02,.03],[.07,.012,.005],M.leaf,0x487236,1,[0,0,1,1])
-  }
-}
-
-function crate(f,kind,width,depth,fill) {
-  const r=f.w.random
-  tray(f,width,depth,kind==='melon'?.128:.092)
-  if(kind==='shoots'){
-    for(let i=0;i<5;i++)for(let j=0;j<floor(1+fill*2);j++)shoot(f,(i-2)*.133,.048,(j-1)*.19,r)
-    return
-  }
-  const [radius,k,c]=varieties[kind],p=radius*2.06
-  const long=['aubergine','cucumber','chili'].includes(kind)
-  const dx=p,dz=long?.218:p*.93
-  const nx=floor((width-.01)/dx),nz=floor((depth-.01)/dz)
-  const layers=kind==='melon'||kind==='cherry'?1:2
-  const spread=kind==='cherry'?.068:.034
-  if(kind==='cherry')f.box(0,.049,0,width-.04,.052,depth-.04,M.cloth,0x722019)
-  for(let h=0;h<layers;h++)for(let i=0;i<nx-h;i++)for(let j=0;j<nz-h;j++){
-    if(r()>(h?.7:1)*fill)continue
-    const x=(i-(nx-h-1)*.5+r(-.056,.056))*dx
-    const z=(j-(nz-h-1)*.5+r(-.062,.062))*dz
-    const size=radius*r(.89,1.053)
-    oneFruit(f,kind,x,spread+size*k*(1+h*1.41),z,size,r)
-  }
+function crate(f,kind,width,depth,fill){
+  const seed=floor(f.w.random(1,2147483647))
+  woodenCrate(f,width,depth,kind==='melon'?.126:.091,seed)
+  if(['chili','aubergine','cucumber','shoots'].includes(kind))
+    greensLoad(f,kind,width,depth,fill,seed+1393)
+  else fruitLoad(f,kind,width,depth,fill,seed+1393)
 }
 
 function cane(f) {
@@ -230,16 +160,7 @@ export function groceries(f,a,stock,climate) {
   if(climate.hour<11){
     crate(f,stock.fruit,.713,.49,.91)
   }else if(climate.temp>19){
-    for(let i=0;i<4;i++)for(let j=0;j<3;j++) {
-      const x=(i-1.5)*.125,z=(j-1)*.137
-      const g=f.child(x,0,z,0)
-      cylinder(g,0,0,0,.042,.163,0x27644c,M.glass,11)
-      cylinder(g,0,.163,0,.042,.049,0x275340,M.glass,11,.021)
-      cylinder(g,0,.21,0,.019,.066,0x30523e,M.glass,11)
-      cylinder(g,0,.274,0,.022,.013,0xbc4627,M.metal,11)
-      cylinder(g,0,.044,0,.043,.079,i%2?0xb54329:0xe0d3ae,M.plain,11)
-      g.panel(0,.085,-.044,.045,.023,M.plain,i%2?0xe0d3ae:0x2d5532)
-    }
+    counterDrinks(f,climate)
   }else{
     for(let j=0;j<4;j++)for(let i=0;i<3;i++){
       const g=f.child((i-1)*.218,j*.042,0,.067*sin(j*5+i*3))

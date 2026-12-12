@@ -1,8 +1,9 @@
 import { humanGroup } from "./figure.js"
 import { floor, max, hypot, mix, smooth, abs, blend, sin, PI, sub, TAU, clamp, cos, rng } from "./math.js"
 import { umbrella } from "./humanGear.js"
+import { pedestrianPoses } from "./separation.js"
 
-const MAX_PEOPLE=20
+const MAX_PEOPLE=17 // Leave room for up to three street animals.
 function visitSeed(){
   if(typeof crypto!=='undefined'&&crypto.getRandomValues)return crypto.getRandomValues(new Uint32Array(1))[0]
   return (Date.now()^floor(Math.random()*4294967296))>>>0
@@ -95,13 +96,13 @@ function spawnPeople(w,conditions,seed){
   const secondaries=floor(count*.27),main=count-secondaries
   const pace=r(1.57,1.81)
   const people=[]
-  const market=hour>=5.5&&hour<18.5&&rain<.32
+  const market=hour>=5.5&&hour<18.5&&rain<.18
   const porter=market&&r()<.8?pick([0,0,1,2]):-1
   for(let i=0;i<count;i++){
     const side=i>=main?w.loops[(i+index)%w.loops.length]:null
     const age=r(),style=i===porter?3:floor(r(0,6)),chill=temp+r(-2.7,2.7)
     const feminine=style===1||style===4||style===5
-    const coat=chill<12.8,jacket=coat||chill<18.4||rain>.29
+    const coat=chill<12.8,jacket=chill<18.4||(rain>.29&&chill<22.5)
     const warm=chill>23.4
     const path=circuit(w,side,side?r(.313,.396):r(.527,.63))
     let at=(i+r(.29,.65))/main*(path.length/2)
@@ -110,10 +111,11 @@ function spawnPeople(w,conditions,seed){
     if(side)at=r(.09,.91)*(path.length/2)
     if(i%2===1)at=path.length-1-at
     // Shopping bags in the morning, shoulder bags after work, umbrellas in rain.
-    const gear=i===porter?4:rain>.045&&r()<.88?3:
+    const gear=i===porter?4:rain>.045&&r()<(rain>.35?.984:.85)?3:
       r()<(period==='morning'?.49:.21)?1:r()<.43?2:r()<.45?5:0
     people.push({
       path,circuit:true,age,at,style,feminine,jacket,coat,warm,gear,
+      alley:!!side,eaves:gear===3?w.shelters:null,
       pace:side?r(1.35,1.95):pace,rhythm:r(.14,.43),
       scale:r(.953,1.075)*(feminine?.954:1)*(1-.027*age),
       build:r(.875,1.13)+(coat?.065:0),hair:age>.82?pick([0x625b54,0x737169,0x3d3731]):pick([0x231e1b,0x191817,0x2a201c,0x181716]),
@@ -132,11 +134,12 @@ function actors(scene,time,eye,refresh=false){
   scene.staticCount??=w.groups.length
   w.groups.length=scene.staticCount
   const feet=scene.feet=[],soles=scene.soles=[]
-  for(const person of scene.people){
-    const pose=gait(person,time)
+  const poses=pedestrianPoses(scene,time,eye,gait)
+  for(const [i,person] of scene.people.entries()){
+    const pose=poses[i]
     const [x,y,z]=pose.center
     const distance=hypot(x-eye.x,y+1-eye.y,z-eye.z)
-    if(distance>35||hypot(x-eye.x,z-eye.z)<.32)continue
+    if(distance>35)continue
     const group=humanGroup(person,pose,distance,w.lamps)
     w.groups.push(group)
     soles.push(...group.soles)

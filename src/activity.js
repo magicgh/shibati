@@ -1,11 +1,16 @@
+import { provisionService } from "./provisionService.js"
+import { refreshNoodleShop } from "./noodleService.js"
+import { hotpotService } from "./hotpotService.js"
+import { television } from './crt.js'
+import { fallenLeaves, driftingLeaves } from "./phenology.js"
 import { World } from './world.js'
-import { M, TAU, min, max, cos, sin, abs, tint, ink, stride, floor, PI, smooth } from './math.js'
+import { M, TAU, clamp, min, max, cos, sin, abs, tint, ink, stride, floor, PI, smooth } from './math.js'
 import { assortment, fruitStand, groceries, meal, vegetables, snackCart, flatbread } from './produce.js'
 import { sunshade } from './market.js'
 
 export const hours={
   fruit:[6,19.5], greens:[5.5,17.5], bread:[5.5,18.5], snacks:[7,21.5], phone:[9,19.5],
-  noodles:[5.5,20.5], tea:[6,22], supplies:[7,21], repair:[9,18.5], home:[6,23.5]
+  noodles:[5.5,20.5], tea:[6,22], hotpot:[10.5,23.5], supplies:[7,21], repair:[9,18.5], home:[6,23.5]
 }
 export function isOpen(kind,hour){
   const [begin,end]=hours[kind]
@@ -90,7 +95,8 @@ export function lightGroups(groups,lamps,daylight=.52){
         const dx=l.p[0]-v[i],dy=l.p[1]-v[i+1],dz=l.p[2]-v[i+2]
         const d=dx*dx+dy*dy+dz*dz
         if(d>=l.r*l.r)continue
-        const power=.78*l.strength*(1-d/(l.r*l.r))**2/(.58+d)
+        const cosine=clamp((dx*v[i+3]+dy*v[i+4]+dz*v[i+5])/Math.sqrt(d+.0001),0,1)
+        const power=(.139+.694*cosine)*l.strength*(1-d/(l.r*l.r))**2/(.58+d)
         v[i+14]+=power*l.warm
         v[i+15]+=power*(1-l.warm)
       }
@@ -111,6 +117,9 @@ export function inventory(state){
   for(const a of world.timeProps){
     if(a.kind==='fan')fans.push(a)
     else if(a.kind==='tv')screens.push(a)
+    else if(a.kind==='hotpotTable')hotpotService(inside.root.child(...a.pos,a.angle),a.table,c,isOpen('hotpot',c.hour),steam)
+    else if(a.kind==='provisionService')provisionService(inside.root.child(...a.pos,a.angle),a,c,isOpen('supplies',c.hour),state.signs)
+    else if(a.kind==='noodleService')refreshNoodleShop(inside.root.child(...a.pos,a.angle),a,c,isOpen('noodles',c.hour),steam)
     else if(a.kind==='steam'){
       if(isOpen(a.interior,c.hour)&&(a.radius!==.105||c.hour<11)){
         steam.push({...a,weight:c.period==='morning'||c.period==='lunch'?1:.65})
@@ -125,6 +134,7 @@ export function inventory(state){
       groceries(inside.root.child(...a.pos,a.angle),a,choice,c)
     }
   }
+  fallenLeaves(world,shelf,c)
   shelf.finish();inside.finish()
   lightGroups(shelf.groups,world.lamps,.61)
   lightGroups(inside.groups,world.lamps,.11)
@@ -139,37 +149,19 @@ function fan(f,radius) {
     arm.bar([.154,-.013,-.057],[radius-.026,-.022,-.094],.004,M.metal,0x887b66,3)
   }
 }
-function television(f,w,h,t) {
-  const shimmer=1+.037*sin(t*24.2)+.045*cos(t*11.7)
-  f.panel(0,0,-.002,w,h,M.night,tint(0x719fa8,shimmer))
-  // Soft silhouettes of a passing landscape inside the old curved CRT.
-  const span=w/28
-  for(let i=0;i<28;i++){
-    let x=(i+.5)*span-w*.5
-    const phase=t*.29+i*.23
-    let height=h*(.38+.09*sin(phase)+.073*sin(phase*1.71))
-    f.panel(x,-h*.5+height*.5,-.003,span+.0005,height,M.night,tint(0x405866,shimmer))
-    height=h*(.29+.04*sin(phase*2.7+t*.61))
-    f.panel(x,-h*.5+height*.5,-.004,span+.0005,height,M.night,tint(0x2d4d45,shimmer))
-  }
-  f.panel(0,-.197*h,-.005,w,.162*h,M.night,0x607277)
-  f.panel(-w*.37,h*.389,-.005,w*.106,h*.046,M.night,0xc8cbbe)
-  f.panel(0,-h*.414,-.006,w*.626,h*.046,M.night,0x94a29b)
-  f.panel(0,h*((t*.284)% .96-.48),-.008,w,.004,M.night,0x93b1b9)
-}
 
 export function household(state,t,eye) {
   const {world,stock,sky}=state,c=sky.climate
   const near=a=>(eye.x-a.pos[0])**2+(eye.z-a.pos[2])**2<14**2
   const moving=new World(4)
+  driftingLeaves(world,moving,c,t,eye)
   for(const a of stock.fans)if(near(a)){
     const speed=isOpen(a.interior,c.hour)?smooth(18,31,c.temp)*6.43:0
     fan(moving.root.child(...a.pos,a.angle+t*speed),a.radius)
   }
-  if((c.hour>6.5&&c.hour<8.5)||(c.hour>11.8&&c.hour<13.5)||(c.hour>=17.5&&c.hour<23)){
-    for(const a of stock.screens)if(near(a)){
-      television(moving.root.child(...a.pos,a.angle),a.width,a.height,t)
-    }
+  const tvOn=(c.hour>6.5&&c.hour<8.5)||(c.hour>11.8&&c.hour<13.5)||(c.hour>=17.5&&c.hour<23)
+  for(const screen of stock.screens)if(near(screen)){
+    television(moving,screen,t,state,tvOn,lightGroups)
   }
   moving.finish()
   lightGroups(moving.groups,world.lamps,.12)

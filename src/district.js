@@ -1,3 +1,5 @@
+import { doorstep } from './stoop.js'
+import { animalHomes } from './animals.js'
 import { dressWindows } from "./laundry.js"
 import { market } from "./market.js"
 import { trades, walls } from "./facade.js"
@@ -14,7 +16,7 @@ function district(seed=2012){
   const end=L.length-1
   w.interiors=[]
   w.timeProps=[]
-  const rooms = {1:['noodles',-1,0],5:['repair',1,8],8:['home',-1,-1],10:['supplies',1,7],16:['tea',1,3]}
+  const rooms = {1:['noodles',-1,0],5:['hotpot',1,18],8:['home',-1,-1],10:['supplies',1,7],16:['tea',1,3]}
   function border(a,t){return t<0?a.x1:a.x2}
   function stream(flats,runs,main){
     for(let j=0;j<flats.length;j++){
@@ -36,7 +38,7 @@ function district(seed=2012){
           w.detail(1,()=>{
             if(room==='noodles'||trade===3){
               const x=side<0?-1.24:1.31
-              let zone=g.child(x,0,-.88,0)
+              let zone=g.child(x,0,room==='noodles'?-1.12:-.88,0)
               table(zone,0,0,0,.87,.66);zone.barrier(0,0,.88,.67)
               for(const dx of [-.65,.65]){
                 stool(zone,dx,.012,0,.31,true);zone.barrier(dx,0,.29,.29)
@@ -58,7 +60,7 @@ function district(seed=2012){
         const face=f.child(x+side*.042,a.y,z,side*PI/2)
         const g=face
         let terrace=main?(side===1?[0,2,4,5,9,12,16,17].includes(i):[1,3,6,7,10,13,15].includes(i)):r()<.31
-        const high=terrace?r(.18,.71):r(.02,.34)
+        const high=terrace?r(.18,.71):r(.128,.34)
         const h=high+a.drop+.47
         g.box(0,high-h/2,2.2,length-.012,h,4.4,M.block,w.pick([0x756e5d,0x646559,0x837e69,0x70736a]),.85,5)
         g.floor(0,high+.008,2.2,length,4.48,M.stone,0x817c6a)
@@ -75,11 +77,13 @@ function district(seed=2012){
         }else{
           const kind=main&&i===0?10:w.pick([1,3,3,5,6,7,8,9,10,11])
           const lv=kind===3||kind===11?2:w.pick([2,2,2,3,3,4])
-          const house=g.child(0,high,.063)
-          home(house,length-.03,4.18,lv,kind,{gable:true,shop:main&&side===-1&&i===0?1:-1,drop:.09,canopy:4})
+          const depth=.853+.078*sin(i*43.311+side*.74)
+          const house=g.child(0,high,depth)
+          doorstep(g,a,side,high,depth)
+          home(house,length-.03,4.245-depth,lv,kind,{gable:true,shop:main&&side===-1&&i===0?1:-1,drop:.09,canopy:4})
           if(main&&i===0){
-            g.sign(.08,-.42,-.092,.89,.37,'十八梯',0x245572,0xe8e4cd,'street')
-            utility(g,.96,-.49,-.073,.32)
+            g.sign(.77,-.25,-.098,.96,.387,'十八梯',0x245572,0xe8e4cd,'street')
+            utility(g,1.637,-.49,-.073,.32)
           }else if(r()<.39)utility(g,side*.27,-.26,-.084,.39)
         }
         if(r()<.4){
@@ -126,7 +130,11 @@ function district(seed=2012){
         let pos=f.child(x,a.y,a.z1-.12,PI)
         pos.box(0,1.37,.28,1.97,2.85,.48,M.brick,0x816b57,.85,5)
         if(j===1)utility(pos,.11,1.35,-.07)
-        if(r()<.56)w.detail(1,()=>pot(f,x,a.y,a.z1+.35,.225,true))
+        if(r()<.56)w.detail(1,()=>{
+          const z=a.z1+.35
+          f.bar([x,a.y-.045,z],[x,a.y+.005,z],.177,M.stone,0x574536,14,.177,true)
+          pot(f,x,a.y+.005,z,.225,true)
+        })
       }
       for(let j=0;j<3;j++)f.wire([xmin,a.y+4.47+j*.16,a.z-.52],[xmax,a.y+4.1+j*.21,a.z+.42],.72+j*.09,.012)
     }
@@ -164,6 +172,7 @@ function district(seed=2012){
   }
   market(w)
   dressWindows(w)
+  animalHomes(w)
   distant(w)
   return w.finish()
 }

@@ -1,3 +1,5 @@
+import { streetAudio } from './audio.js'
+import { animals } from './animals.js'
 import { Walker } from './nav.js'
 import { actors } from './people.js'
 import { create } from './create.js'
@@ -13,7 +15,10 @@ async function boot() {
   const scene=document.getElementById('scene')
   const state=await create(new Date(),progress)
   const walker=new Walker(state.world)
-  const steer=controls(walker),map=streetMap(state.world)
+  state.walker=walker
+  const audio=streetAudio(state)
+  window.addEventListener('pagehide',e=>{if(!e.persisted)audio.dispose()})
+  const steer=controls(walker,settings),map=streetMap(state.world,settings)
   let graphics,refresh=true,time=0,paused=false
   function date(value){
     const {index,hour,rain}=state.sky.climate
@@ -28,12 +33,15 @@ async function boot() {
       state.world.groups.length=state.staticCount
       state.feet=[]
       state.soles=[]
+      walker.crowd=null
       state.people=[]
     }
     inventory(state)
     household(state,time,eye)
+    animals(state,time,eye)
     refresh=false
     map(eye)
+    audio.update(eye)
     return eye
   }
   function resize(){graphics?.resize(settings.quality)}
@@ -60,25 +68,45 @@ async function boot() {
     graphics=next
     return next.backend
   }
-  const ui=menu(settings,{date,resize,backend,people(){refresh=true}})
+  const ui=menu(settings,{date,resize,backend,audio,people(){refresh=true}})
   date(ui.date)
+  if(import.meta.hot){
+    const key='shibati.devLocation'
+    try {
+      const saved=JSON.parse(sessionStorage.getItem(key))
+      sessionStorage.removeItem(key)
+      if(saved&&Date.now()-saved.savedAt<60000&&walker.valid(saved.x,saved.z)){
+        Object.assign(walker,{x:saved.x,z:saved.z,y:walker.height(saved.x,saved.z)+1.58,yaw:saved.yaw,pitch:saved.pitch})
+        time=saved.time;state.visit=saved.visit
+        if(saved.manual)ui.manual(...saved.manual)
+      }
+    }catch{/* Development reloads also work without access to sessionStorage. */}
+    import.meta.hot.on('vite:beforeFullReload',()=>{
+      const d=ui.date
+      const manual=settings.local?null:[d.getMonth(),d.getDate(),d.getHours()*60+d.getMinutes()]
+      try{sessionStorage.setItem(key,JSON.stringify({...walker.pose(),time,manual,visit:state.visit,savedAt:Date.now()}))}catch{}
+    })
+  }
   const active=await backend(settings.gpu)
   if(settings.gpu&&active!=='webgpu')ui.unsupported()
   progress(1)
-  let prev=performance.now(),lastTime=prev
+  let prev=performance.now(),nextDraw=prev
   function frame(now){
     requestAnimationFrame(frame)
     if(document.hidden||paused)return
-    const dt=Math.min(.1,(now-prev)/1000)
-    if(dt<.012)return
+    if(now+.8<nextDraw)return
+    const interval=1000/settings.fps
+    nextDraw=Math.max(now,nextDraw+interval)
+    const elapsed=Math.min(.35,(now-prev)/1000)
+    const dt=Math.min(.1,elapsed)
     prev=now
-    if(now-lastTime>1000){ui.tick();lastTime=now}
+    ui.tick(elapsed)
     time+=dt
     steer(dt)
     graphics.draw(pose(),time)
   }
   requestAnimationFrame(frame)
-  document.addEventListener('visibilitychange',()=>{prev=performance.now();ui.tick()})
+  document.addEventListener('visibilitychange',()=>{prev=nextDraw=performance.now();if(settings.local)ui.tick()})
   window.addEventListener('resize',resize)
   if(import.meta.env.DEV && new URLSearchParams(location.search).has('inspect')){
     window.walk={

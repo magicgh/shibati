@@ -73,8 +73,9 @@ function utility(f,x,y,z,width=.36){
   for(let t of [-1,1])f.bar([x+t*.11,y-h*.5,z-.084],[x+t*.11,0,z-.084],.024,M.metal,0x9d7f43,5)
   f.box(x-.11,y-.082,z-.201,.026,.069,.032,M.metal,steel)
 }
+import { canopy } from './awning.js'
 function awning(f,width,drop=1.14,choice=0,h=2.94){
-  const w=f.w,r=w.random,cols=[[0x9c3725,0x932615],[0x6d9297,0xb0ada2],[0x315b56,0x345c57],[0x77716a,0x7b736a],[0x4f7585,0x3f768b],[0xb17140,0x98572d]][choice]
+  const w=f.w,r=w.random
   // Save the footprint and actual lip of the canopy for shelter and runoff.
   const lip=h-drop*.31
   const a=f.at(-width*.5,0,-drop),b=f.at(width*.5,0,0)
@@ -82,43 +83,16 @@ function awning(f,width,drop=1.14,choice=0,h=2.94){
   roofs.push({x1:Math.min(a[0],b[0]),x2:Math.max(a[0],b[0]),
     z1:Math.min(a[2],b[2]),z2:Math.max(a[2],b[2]),y:f.y+h,
     edge:[f.at(-width*.49,lip-.17,-drop-.023),f.at(width*.49,lip-.17,-drop-.023)]})
-  const n=Math.ceil(width/.19)
-  const p=(i,t)=>[width*(i/n-.5),h-t*drop*.31-.066*sin(PI*t)-t*.03*sin(i/n*PI)-.014*sin(i*2.42),-drop*t-.015*cos(i)]
-  for(let i=0;i<n;i++){
-    let c=cols[i%2]
-    f.face(p(i,1),p(i+1,1),p(i+1,.48),p(i,.48),M.cloth,c)
-    f.face(p(i,.48),p(i+1,.48),p(i+1,0),p(i,0),M.cloth,c)
-    let a=p(i,1),b=p(i+1,1),v=[0,r(-.196,-.124),-.012]
-    f.face(plus(a,v),plus(b,v),b,a,M.cloth,tint(c,.87))
-  }
-  f.bar(p(0,1),p(n,1),.024,M.metal,rust,5)
-  for(let t of [-1,1]){
-    let x=t*(width/2-.082)
-    f.bar([x,h-.8,-.018],[x,h-.32*drop,-drop],.019,M.metal,steel,5)
-    f.bar([x,h,-.037],[x,h-.34*drop,-drop],.017,M.metal,rust,5)
-  }
+  // Keep one legacy cut per 19 cm so added stitches do not move a shop.
+  const cuts=Array.from({length:Math.ceil(width/.19)},()=>r(-.196,-.124))
+  canopy(f,width,drop,h,choice,cuts)
 }
+import { oldPole } from './poles.js'
 function pole(f,height=7.1){
-  const w=f.w
-  f.bar([0,-.28,0],[0,height,0],.123,M.concrete,0x918d77,10,.075,1)
-  f.bar([0,-.14,0],[0,.53,0],.151,M.block,0x585750,8,.125)
+  // Preserve the original footprint and consume exactly three street draws.
   f.barrier(0,0,.28,.28)
-  for(let h of [height-.34,height-1.16]){
-    f.box(0,h,0,1.22,.078,.081,M.metal,0x4a4238)
-    for(let i of [-.52,-.24,.22,.5]){
-      f.bar([i,h,0],[i,h+.21,0],.032,M.metal,ink,5)
-      f.bar([i,h+.08,0],[i,h+.155,0],.062,M.tile,0x867858,6,.044,1)
-    }
-  }
-  f.box(.11,3.25,0,.34,.51,.22,M.metal,0x524b3f)
-  f.wire([.22,3.27,.06],[.41,height-.31,0],.61,.014,ink,7)
-  for(let y of [1.07,1.68,2.8,4.08,height-1.16])f.bar([0,y,0],[0,y+.058,0],.126,M.metal,ink,8)
-  w.detail(2,()=>{
-    for(let i=0;i<3;i++){
-      let a=f.child(0,.82+i*.36,0,.06+i*1.78)
-      a.sign(0,0,-.123,.146,.25,w.pick(['疏通','搬家','开锁']),0xc7bea2,0x433d35,'paper')
-    }
-  })
+  const labels=Array.from({length:3},()=>f.w.pick(['疏通','搬家','开锁']))
+  oldPole(f,height,labels)
 }
 function lamp(f,x,y,z,drop=.32,warm=1){
   const c=warm?0xffbf71:0xcff4e4

@@ -1,12 +1,29 @@
-import { walls, windowBay, gate, balcony, roof } from "./facade.js"
-import { tint, M, scales, PI, floor, min, ink, steel } from "./math.js"
+import { doorstepPot } from './stoop.js'
+import { wallWeather, wornPlaster } from './wallWeather.js'
+import { billWall } from './handbills.js'
+import { storefront } from "./frontage.js"
+import { walls, windowBay, gate, balcony, roof, air } from "./facade.js"
+import { tint, M, scales, PI, floor, min, ink, steel, rng, abs } from "./math.js"
 import { pot, creeper } from "./plants.js"
-import { awning, lamp, utility, air } from "./props.js"
+import { awning, lamp, utility } from "./props.js"
 import { canteen, advertisement } from "./room.js"
+
+// Only dress side walls that actually face a lane. Some neighbours sit a
+// complete flight below this floor. In those cases the masonry plinth is
+// exposed beside the street and the house proper begins above eye level.
+function streetLevel(f) {
+  const [x,y,z]=f.at(0,0,-.42),w=f.w
+  const p=w.patches.find(a=>x>=a.x1&&x<=a.x2&&z>=a.z1&&z<=a.z2)
+  if(!p||p.steps||w.interiors?.some(i=>x>i.x1&&x<i.x2&&z>i.z1&&z<i.z2))return
+  return y-p.y
+}
 
 function home(f,width,depth,levels,kind,opt={}){
   const w=f.w,r=w.random,wall=walls[kind],shop=opt.shop??-1,commercial=shop>=0
   const open=!!opt.open
+  const corner=f.at(-width/2,0,0),far=f.at(width/2,0,depth)
+  ;(w.mapBlocks??=[]).push({x1:Math.min(corner[0],far[0]),z1:Math.min(corner[2],far[2]),
+    x2:Math.max(corner[0],far[0]),z2:Math.max(corner[2],far[2])})
   const frame=kind===3||kind===11
   const levelH=frame?2.68:r(2.71,2.99)
   const h=levelH*(levels-1)+3.22
@@ -16,11 +33,16 @@ function home(f,width,depth,levels,kind,opt={}){
   const exterior=(plane,wd,isFront,side)=>{
     const k=scales[material]
     const uv=r(0,1),offset=r(0,1)
+    const seed=Math.imul(Math.round(plane.x*100),321773)^Math.imul(Math.round(plane.z*100),473411)^
+      Math.imul(Math.round(plane.a*100),107711)
+    const drop=isFront?0:streetLevel(plane)
+    const visible=isFront||drop!==undefined
     for(let i=0;i<levels;i++){
       let y0=i===0?-.04:3.22+(i-1)*levelH,y1=i===0?3.22:y0+levelH
       let n=Math.ceil(wd/1.95)
       if(isFront&&i===0&&open)continue
-      for(let a=0;a<n;a++){
+      if(i===0&&visible)wornPlaster(plane,wd,seed,material,base,uv,offset,!isFront)
+      else for(let a=0;a<n;a++){
         const b=a*wd/n
         let lower=i===0?.52:.82,upper=i+1===levels?.7:.94
         plane.panel(b+wd/(2*n)-wd/2,(y0+y1)/2,0,wd/n,y1-y0,material,base,[lower,lower,upper,upper],[uv+b/k,offset+y0/k,wd/(n*k),(y1-y0)/k])
@@ -30,6 +52,20 @@ function home(f,width,depth,levels,kind,opt={}){
     }
     plane.panel(0,-lower*.5-.07,0,wd,lower+.18,M.block,0x766f60,.71)
     if(!open||!isFront)plane.box(0,.151,-.033,wd,.281,.078,M.block,0x736c5d,.72,5)
+    if(!visible)return
+    const style={material,base,levelH,levels,u:uv+wd*.5/k,v:offset,upper:drop>1.39&&lower<.12,
+      front:isFront,open:isFront&&open,shop:isFront&&commercial}
+    wallWeather(plane,wd,h,seed,style)
+    if(!isFront&&wd>2.78){
+      const random=rng(seed^0x38f10a2)
+      if(drop>1.39&&lower<.12){
+        const stone=plane.child(0,-drop,-.009)
+        wallWeather(stone,wd,drop,seed^0x8d1a,{material:M.block,base:0x756e5d})
+        if(random()<.64) billWall(stone.child(.11*wd,0,-.019),min(1.53,wd*.48),min(drop-.045,2.23),seed)
+      }else if(drop<.65&&(random()<.59||abs(plane.x)<7)){
+        billWall(plane.child(wd*.086,.294,-.019),min(1.71,wd*.51),2.13,seed)
+      }
+    }
   }
   exterior(f,width,true,false)
   for(let t of [-1,1]){
@@ -41,7 +77,7 @@ function home(f,width,depth,levels,kind,opt={}){
   if(!opt.blank){
     if(open)w.seeded(901+opt.number,()=>canteen(f,width,depth,shop!==0&&shop!==3&&shop!==9,opt.room))
     if(commercial){
-      if(!open)gate(f,0,.045,width*.805,2.3,shop!==13)
+      if(!open&&!storefront(f,width,shop,opt)) gate(f,0,.045,width*.805,2.3,shop!==13)
       advertisement(f,width,2.86,shop)
       const choice=opt.canopy??(r()<.7?floor(r(0,6)):-1)
       if(choice>=0){
@@ -96,7 +132,11 @@ function home(f,width,depth,levels,kind,opt={}){
     }
     if(r()<.61&&width>3){
       let side=w.pick([-1,1])
-      w.detail(1,()=>pot(f,side*(width*.5-.32),.02,-.416,r(.145,.24),true))
+      w.detail(1,()=>{
+        const x=side*(width*.5-.32),size=r(.145,.24)
+        const level=doorstepPot(f,x,size)
+        pot(f,x,level,-.416,size,true)
+      })
     }
   }
   const flat=!frame&&(opt.concreteRoof??(kind===4||levels>=4||r()<.34))

@@ -1,4 +1,5 @@
 import { floor, min, smooth, clamp, TAU, max, hypot, sin, cos, exp, mix, abs } from "./math.js"
+import { crowdClear } from "./separation.js"
 
 class Walker {
   constructor(world,start){
@@ -23,8 +24,8 @@ class Walker {
     let j=floor(u)
     return a.y-a.dy*min(a.steps,j+(raw?0:smooth(.28,1,u-j)))/a.steps
   }
-  valid(x,z){
-    let r=.215,diag=r*.707
+  valid(x,z,r=.215){
+    const diag=r*.707
     if(!this.region(x,z)||!this.region(x+r,z)||!this.region(x-r,z)||
        !this.region(x,z+r)||!this.region(x,z-r)||
        !this.region(x-diag,z-diag)||!this.region(x+diag,z-diag)||
@@ -36,6 +37,9 @@ class Walker {
       }
     }
     return true
+  }
+  canStep(x,z){
+    return (!this.crowd||crowdClear(this.crowd,x,z))&&this.valid(x,z)
   }
   orient(dx,dy){
     this.yaw=(this.yaw+dx)%TAU
@@ -51,8 +55,8 @@ class Walker {
     for(let i=0;i<N;i++){
       this.speedX=mix(this.speedX,vx,acc);this.speedZ=mix(this.speedZ,vz,acc)
       let dx=this.speedX*h,dz=this.speedZ*h
-      if(abs(dx)>1e-7&&this.valid(this.x+dx,this.z))this.x+=dx;else dx=0
-      if(abs(dz)>1e-7&&this.valid(this.x,this.z+dz))this.z+=dz;else dz=0
+      if(abs(dx)>1e-7&&this.canStep(this.x+dx,this.z))this.x+=dx;else dx=0
+      if(abs(dz)>1e-7&&this.canStep(this.x,this.z+dz))this.z+=dz;else dz=0
       const distance=hypot(dx,dz)
       this.step+=distance*8.15
       this.bob=mix(this.bob,reduced?0:clamp(distance/(2.1*h)),acc)

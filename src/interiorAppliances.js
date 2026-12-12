@@ -18,8 +18,19 @@ function television(f,x,y,z,w=.754,c=0x585b58,active=false){
   face.panel(px,py,-.001,w*.817,w*.587,M.plain,rubber)
   trim(face,px,py,-.013,w*.811,w*.583,.016,tint(c,.79),M.plain)
   const width=w*.748,height=w*.532
-  face.panel(px,py,-.021,width,height,M.glass,0x283133,[.6,.6,1.31,1.12])
-  face.panel(w*.419,py+.022*w,-.003,.106*w,.538*w,M.mesh,0x474b49)
+  if(active)face.panel(px,py,-.021,width,height,M.glass,0x283133,[.6,.6,1.31,1.12])
+  else{
+    // The older sets in the repair shop still have convex faceplates.
+    const point=(i,j)=>{
+      const u=i/3-1,v=j/2-1
+      return [px+u*width*.5*(1-.038*v**4),py+v*height*.5*(1-.046*u**4),-.026-.028*(1-.82*u*u)*(1-.64*v*v)]
+    }
+    for(let j=0;j<4;j++)for(let i=0;i<6;i++){
+      const shade=[.62,.706,.79,1.12,.86]
+      face.face(point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1),M.glass,0x2f3d40,[shade[j],shade[j],shade[j+1],shade[j+1]],[i/6,j/4,1/6,.25])
+    }
+  }
+  face.panel(w*.419,py+.022*w,-.003,.106*w,.538*w,M.mesh,0x777b71,1,[0,0,.61,2.74])
   face.panel(0,.081*w,-.002,w*.096,.018*w,M.plain,0xb6ac8c)
   for(let i=0;i<5;i++){
     face.box(w*(.159+i*.035),.078*w,-.009,.026*w,.013*w,.015,M.plain,0x32332f)
@@ -30,6 +41,7 @@ function television(f,x,y,z,w=.754,c=0x585b58,active=false){
   f.w.detail(2,()=>{
     for(let j=0;j<10;j++)q.floor((j-4.5)*.03*w,.715*w,-.146*w,.014*w,.089*w,M.plain,rubber)
     q.wire([.204*w,.176*w,.252*w],[.461*w,.064,.091*w],.085,.006,ink,7)
+    for(let t of [-1,1])face.panel(w*.419,py+w*(.022+.224*t),-.005,.092*w,.006*w,M.plain,0x252929)
   })
 }
 
@@ -48,6 +60,7 @@ function radio(f,x,y,z,w=.586){
     q.bar([u,h,-.183*w],[u,h,-.192*w],.127*w,M.mesh,0x252529,14,.127*w,1)
     q.bar([u,h,-.192*w],[u,h,-.198*w],.041*w,M.plain,0x42413e,9,.041*w,1)
     q.box(t*.392*w,.498*w,0,.029*w,.117*w,.035*w,M.plain,b)
+    q.bar([t*.061*w,.201*w,-.19*w],[t*.061*w,.201*w,-.194*w],.022*w,M.plain,0xada795,8,.022*w,1)
   }
   q.box(0,.561*w,0,.81*w,.033*w,.043*w,M.plain,b)
   f.w.detail(2,()=>{

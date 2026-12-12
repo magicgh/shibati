@@ -11,7 +11,7 @@ function lightMap(w,tex,A,B,W,sky=false){
     if(g.lod===-1||abs(g.x)>39||g.z>190||g.z<-20||(sky&&g.lod>1))continue
     const d=g.buffer
     for(let p=0;p<d.length;p+=4*stride){
-      const m=d[p+8], alpha=m===M.leaf||m===M.ivy
+      const m=d[p+8], alpha=m===M.leaf||m===M.ivy||m===M.creeper
       if(d[p+1]+.214*d[p+2]<-3.47||m===M.light||m===M.sticker||m===M.skyline||(sky&&m===M.leaf))continue
       for(let part=0;part<2;part++){
         const l=p+stride*(part+1),j=l+stride

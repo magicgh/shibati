@@ -1,6 +1,6 @@
 import { clamp, hypot } from './math.js'
 
-export function controls(walker){
+export function controls(walker,settings={}){
   const scene=document.getElementById('scene')
   const stick=document.getElementById('stick'),knob=document.getElementById('knob')
   const keys=new Set(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -27,8 +27,8 @@ export function controls(walker){
     const a=side+strafe(),b=forward+walk()
     const steps=Math.ceil(elapsed/.05),dt=elapsed/steps
     for(let i=0;i<steps;i++){
-      if(spin||tilt)walker.orient(spin*dt*1.54,tilt*dt*1.23)
-      walker.update(dt,a,b,fast,reduced.matches)
+      if(spin||tilt)walker.orient(spin*dt*1.54*(settings.sensitivity??1),tilt*dt*1.23*(settings.sensitivity??1))
+      walker.update(dt,a,b,fast,settings.bob===undefined?reduced.matches:!settings.bob)
     }
   }
   const point=(a,b)=>{
@@ -95,7 +95,7 @@ export function controls(walker){
   scene.onpointermove=e=>{
     if(e.pointerId!==turn||!active())return
     advance(e)
-    const gain=e.pointerType==='touch'?2.55/Math.min(innerWidth,innerHeight):2.2/Math.min(940,innerHeight)
+    const gain=(settings.sensitivity??1)*(e.pointerType==='touch'?2.55/Math.min(innerWidth,innerHeight):2.2/Math.min(940,innerHeight))
     walker.orient((e.clientX-x)*gain,(y-e.clientY)*gain)
     x=e.clientX;y=e.clientY
   }

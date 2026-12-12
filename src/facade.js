@@ -1,6 +1,9 @@
-import { M, tint, steel, abs, PI, cos, sin } from "./math.js"
+import { M, tint, abs, PI, cos, sin } from "./math.js"
 import { pot, creeper } from "./plants.js"
-import { railing } from "./props.js"
+import { railing, air as condenser } from "./props.js"
+import { panes } from "./windowPanes.js"
+import { guardDetails, guardFinish, fittings } from "./windowFittings.js"
+import { compressorDetails } from "./windowAir.js"
 
 const walls=[
   [M.peel,0xb0a78e],[M.brick,0x9a6951],[M.render,0xaaa389],[M.plank,0x6b503c],
@@ -24,37 +27,27 @@ function windowBay(f,x,y,z,width,h,type='wood',guard=false){
   const old=type==='wood'
   const c=old?w.pick([0x443830,0x35291e,0x6b4732,0x394c44]):w.pick([0xb4b1a6,0x676d64,0x686f70,0x786f5f])
   const trim=old?M.wood:M.metal,n=old?4:3,s=width/n
-  const lit=r()<.085,glass=lit?M.night:M.glass
+  const lit=r()<.085
   f.box(x,y,z-.035,width+.158,h+.15,.109,trim,tint(c,.71),.86,1)
   const tone=lit?w.pick([0xf2c58a,0xd39d61,0xb69e6f]):w.pick([0x425055,0x454c48,0x4b5151,0x3e4e56,0x283737,0x3f3b31])
-  f.panel(x,y,z-.096,width,h,glass,tone,[.73,.8,.96,1])
-  for(let i=0;i<n;i++){
-    const k=x-width/2+s*(i+.5)
-    if(r()<.3){
-      let t=lit?0xd6bc8a:w.pick([0x596668,0x272a26,0x635a49,0x2c3436,0x2e3433])
-      f.panel(k,y,z-.102,s-.024,h-.025,i===0?M.cloth:glass,t)
-    }
-  }
+  const boards = Array.from({length:n},()=>r()<.3?
+    lit?0xd6bc8a:w.pick([0x596668,0x272a26,0x635a49,0x2c3436,0x2e3433]):null)
+  const bay=f.child(x,y,z)
+  panes(bay,width,h,old,guard,lit,tone,boards,c,y)
   for(let i=0;i<=n;i++)
     f.box(x-width/2+s*i,y,z-.119,old?.052:.035,h+.08,.055,trim,c,.87,7)
   for(let k of [-.5,old?.036:.23,.5])f.box(x,y+k*h,z-.126,width+.092,.048,.062,trim,c,.95,1)
   if(old)f.panel(x,y+h*.273,z-.141,width,.026,trim,c)
   const sill=y-h*.5-.092
   if(sill<1.8&&!guard)f.barrier(x,z-.084,width+.33,.32)
-  f.box(x,sill,z-.084,width+.33,.094,.32,M.concrete,0x827e6d)
+  f.box(x,sill,z-.084,width+.33,.094,.31,M.concrete,0x827e6d)
+  fittings(bay,width,h,c,old,guard,y)
   if(guard){
-    const h1=h*1.13,d=.24
+    const h1=h*1.13,d=.24,steel=guardFinish(bay)
     if(y-h1/2<1.8)f.barrier(x,z-d,width+.23,d*2+.03)
-    for(let v of [-1,1])f.box(x,y+v*h1/2,z-d,width+.22,.03,d*2,M.metal,0x51483c)
+    for(let v of [-1,1])f.box(x,y+v*h1/2,z-d,width+.22,.03,d*2,M.metal,tint(steel,.86))
     f.box(x,y-.02,z-d*2,width+.23,.029,.029,M.metal,steel)
-    w.detail(1,()=>{
-      const count=Math.ceil((width+.18)/.12)
-      for(let i=0;i<=count;i++){
-        let a=x-(width+.2)/2+i*(width+.2)/count
-        f.box(a,y,z-.47,.014,h1,.014,M.metal,steel,.91,7)
-        if(i===0||i===count)f.box(a,y,z-.245,.018,h1,.018,M.metal,steel,.91,7)
-      }
-    })
+    guardDetails(bay,width,h,steel,y<2.45)
   }
 }
 function gate(f,x,y,width,h,roller=false){
@@ -122,11 +115,11 @@ function balcony(f,x,y,width){
   railing(f,x,y+.09,-.893,width,.91,col)
   for(let t of [-1,1])railing(f.child(x+t*width/2,y+.09,-.45,PI/2),0,0,0,.86,.91,col)
   w.detail(1,()=>{
-    if(r()<.56)pot(f,x-width*.5+.27,y+.086,-.61,.161)
+    if(r()<.56)pot(f,x-width*.5+.27,y+.0755,-.61,.161)
     if(r()<.45)creeper(f,x+.16,y+.74,-.985,1.18)
   })
   const anchors=w.laundryAnchors??=[]
-  const anchor={f,x,y:y+1.91,z:-1.145,width:width*.84,balcony:true}
+  const anchor={f,x,y:y+1.91,z:-1.287,width:width*.84,balcony:true}
   anchors.push(anchor)
   // Keep the original random sequence so the rest of the street stays put.
   if(r()<.63){
@@ -138,4 +131,9 @@ function balcony(f,x,y,width){
   }
 }
 
-export { walls, trades, windowBay, gate, roof, balcony }
+function air(f,x,y,z=0) {
+  condenser(f,x,y,z)
+  compressorDetails(f,x,y,z)
+}
+
+export { walls, trades, windowBay, gate, roof, balcony, air }

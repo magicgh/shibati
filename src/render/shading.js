@@ -1,3 +1,5 @@
+import { shadeBroth } from "../hotpotShader.js"
+import { figSeason, balconySeason } from "../phenology.js"
 import {displacement,nearShadow} from './sun.js'
 import {
   DataArrayTexture, DataTexture, RepeatWrapping, LinearFilter, NearestFilter,
@@ -17,6 +19,7 @@ export function uniforms(){
   const soles=Array.from({length:40},()=>new Vector4(-999,0,-999,0))
   return {
     sun:v(), ambient:v(),sunPower:v(),zenith:v(),horizon:v(),haze:v(),
+    crown:uniform(new Vector4()),balcony:uniform(new Vector4()),doy:uniform(0),canopy:uniform(0),
     dayMix:uniform(1),lampGain:uniform(1),amber:uniform(1),flux:uniform(1),
     wetness:uniform(.4),wind:uniform(1),rain:uniform(0),mist:uniform(1),
     eye:v(),shadowAB:uniform(new Vector2()),shadowDim:uniform(new Vector2()),
@@ -28,6 +31,11 @@ export function setSky(u,sky,shadow){
   for (const k of ['sun','ambient','sunPower','zenith','horizon','haze'])u[k].value.fromArray(sky[k])
   for (const k of ['dayMix','lampGain','amber','flux'])u[k].value=sky[k]
   for (const k of ['wetness','wind','rain','mist'])u[k].value=sky.climate[k]
+  const {turn,fall,flush,droop}=figSeason(sky.climate)
+  const {bloom,ivy,russet,drought}=balconySeason(sky.climate)
+  u.crown.value.set(turn,fall,flush,droop)
+  u.doy.value=sky.climate.index+sky.climate.hour/24
+  u.balcony.value.set(bloom,ivy,russet,drought)
   u.shadowAB.value.set(shadow.A,shadow.B)
   u.shadowDim.value.set(shadow.W,shadow.H)
 }
@@ -96,15 +104,23 @@ export function districtMaterial(u,maps){
     const ray=pos.sub(u.eye)
     const range=length(ray)
     const dir=normalize(ray)
-    const sign=is(M.sign).or(is(M.sticker)), leaves=is(M.leaf).or(is(M.ivy))
+    const sign=is(M.sign).or(is(M.sticker)), leaves=is(M.leaf).or(is(M.ivy)).or(is(M.creeper))
     const albedo=texture(maps.surfaces,a.xy).depth(int(a.z.add(.1))).toVar()
     const letters=texture(maps.shopSigns,a.xy).rgb.toVar()
+    const skin=is(M.skin),hair=is(M.hair)
     const baseColor=color.toVar()
     const value=albedo.r.mul(255/191).toVar()
     const stain=albedo.g
     If(leaves.and(albedo.r.lessThan(.232)),()=>{Discard()})
+    If(is(M.ivy).and(u.canopy.greaterThan(.5)),()=>{
+      const cutoff=smoothstep(14,22,range).oneMinus().mul(.89).add(.23)
+      If(albedo.r.lessThan(cutoff),()=>{Discard()})
+    })
+    If(is(M.flower).and(u.balcony.x.lessThan(color.r.mul(.7).sub(.19))),()=>{Discard()})
     If(sign,()=>{
       baseColor.assign(letters);value.assign(1)
+    }).ElseIf(skin,()=>{
+      baseColor.mulAssign(vec3(1.035,.916,.873).add(vec3(-.056,.167,.223).mul(stain)))
     }).ElseIf(is(M.plain),()=>{
       value.assign(.99)
     }).ElseIf(is(M.stone).or(is(M.block)).or(is(M.concrete)),()=>{
@@ -118,6 +134,11 @@ export function districtMaterial(u,maps){
       baseColor.assign(mix(baseColor,vec3(.62,.31,.13),stain))
     }).ElseIf(is(M.ivy),()=>{
       baseColor.mulAssign(vec3(.68,.54,.67).add(stain.mul(vec3(.46,.73,.37))))
+      baseColor.mulAssign(vec3(1).add(vec3(1.04,.23,-.28).mul(u.crown.x)).add(vec3(.38,.24,.01).mul(u.crown.z)))
+    }).ElseIf(is(M.creeper),()=>{
+      const dry=u.balcony.z.add(u.balcony.w.mul(.45))
+      baseColor.mulAssign(vec3(.81,.83,.84).add(u.balcony.y.mul(.23)).add(vec3(.93,-.22,-.14).mul(dry)))
+      baseColor.mulAssign(vec3(1).add(vec3(.194,.104,-.19).mul(stain.sub(.42))))
     })
     const facing=select(dot(nrm,dir).greaterThan(0),nrm.negate(),nrm)
     const flat=abs(facing.y).greaterThan(.72)
@@ -136,19 +157,33 @@ export function districtMaterial(u,maps){
       baseColor.mulAssign(float(1).sub(damp.mul(.293)))
     })
     const bump=select(sign.or(is(M.plain)),0,select(is(M.stone),float(1.46).sub(damp.mul(.94)),1.35))
-    const normalTex=albedo.ba.sub(128/255).mul(bump).div(range.mul(.084).add(1))
+    // A second physical scale breaks up repeating tile edges under close inspection.
+    // World alignment keeps a single weathering pattern across adjacent wall panels.
+    const grainUV=select(flat,pos.xz,vec2(pos.x.add(pos.z),pos.y))
+    const micro=texture(maps.surfaces,grainUV.mul(2.85)).depth(int(M.detail))
+    const macro=texture(maps.surfaces,grainUV.mul(vec2(.151,.207))).depth(int(M.detail)).g
+    const rough=is(M.stone).or(is(M.block)).or(is(M.render)).or(is(M.peel)).or(is(M.concrete)).or(is(M.brick)).or(is(M.bark))
+    const surface=select(rough,1,select(sign,.24,select(is(M.plain).or(leaves).or(skin).or(hair),.1,.39)))
+    const granular=micro.r.sub(.579).mul(.59).add(macro.sub(.53).mul(.42))
+    value.mulAssign(surface.mul(granular).add(1))
+    const normalTex=albedo.ba.sub(128/255).mul(bump)
+      .add(micro.ba.sub(128/255).mul(surface).mul(.75))
+      .div(range.mul(.084).add(1))
     const uvNormal=select(flat,vec3(normalTex.x,0,normalTex.y),
       select(abs(facing.x).greaterThan(abs(facing.z)),vec3(0,normalTex.yx),vec3(normalTex,0)))
     const normal=normalize(facing.add(uvNormal).add(vec3(0,.00001,0)))
     const nd=clamp(dot(normal,dir.negate()),0,1)
     const nl=dot(normal,u.sun)
     const lit=nearShadow(u,maps,pos,facing,nl,solarShadow(u,maps.light,pos,nl))
-    const cosine=select(leaves,abs(nl).mul(.44).add(.52),max(0,nl))
+    const cosine=select(leaves,abs(nl).mul(.44).add(.52),select(skin,clamp(nl.mul(.8).add(.2),0,1),max(0,nl)))
     const base=ac.x.mul(ac.x.mul(.21).add(.79)).mul(value).mul(value)
-    const ambient=normal.y.mul(.14).add(.32).mul(ac.y).add(.073).add(normal.y.mul(.049))
+    const ambient=normal.y.mul(.157).add(.302).mul(ac.y).add(.079).add(normal.y.mul(.047))
+      .mul(normal.x.mul(.106).add(normal.z.mul(.062)).add(1))
     const lamps=vec3(1.85,.74,.29).mul(ac.z).add(vec3(.54,1.05,.94).mul(ac.w))
-    const lighting=u.ambient.mul(ambient).add(u.sunPower.mul(cosine).mul(lit)).add(lamps.mul(u.lampGain))
+    const softLamps=lamps.div(lamps.mul(.21).add(1)).mul(u.lampGain)
+    const lighting=u.ambient.mul(ambient).add(u.sunPower.mul(cosine).mul(lit)).add(softLamps)
     const result=baseColor.mul(baseColor).mul(base).mul(lighting).toVar()
+    If(is(M.broth),()=>shadeBroth(u,maps,a.xy,dir,result))
     If(wet.or(is(M.glass)).or(is(M.metal)).or(is(M.tile)).or(is(M.shutter)),()=>{
       const gloss=select(wet,clamp(saturation.mul(.55).add(.12).add(damp.mul(1.21)),.08,1.72),
         select(is(M.glass),1,.18))
@@ -158,6 +193,24 @@ export function districtMaterial(u,maps){
         .add(select(is(M.glass),ac.y.add(.32).mul(.07).mul(stain.add(.44)),0))
         .mul(u.dayMix.mul(.83).add(.17))
       result.addAssign(vec3(.78,.94,1.07).mul(reflection).add(vec3(1.2,.92,.63).mul(highlight).mul(gloss)))
+    })
+    If(leaves,()=>{
+      const glow=pow(max(0,dot(dir,u.sun)),2).mul(lit).mul(u.flux)
+      const glint=pow(max(0,dot(normal,normalize(u.sun.sub(dir)))),24).mul(lit).mul(u.flux)
+      const edge=pow(nd.oneMinus(),3).mul(ac.y).mul(u.dayMix).mul(.034)
+      result.addAssign(result.mul(vec3(.72,1.09,.46)).mul(glow))
+      result.addAssign(vec3(.89,.99,.9).mul(glint.mul(u.wetness.mul(.19).add(.076)).add(edge)))
+    })
+    If(skin.or(hair),()=>{
+      const halfVector=normalize(u.sun.sub(dir))
+      const gloss=max(0,dot(halfVector,normal))
+      const skyRim=pow(nd.oneMinus(),3).mul(ac.y).mul(u.dayMix)
+      const warm=vec3(1,.72,.48)
+      const sheen=pow(gloss,29).mul(.079).mul(lit).mul(u.flux)
+      const softRim=warm.mul(skyRim.mul(.032)).add(warm.mul(sheen))
+      const fiber=pow(clamp(abs(halfVector.y.add(normal.y.mul(.63))).oneMinus(),0,1),5)
+      const glint=fiber.mul(stain).mul(skyRim.mul(.095).add(.024)).mul(u.dayMix)
+      result.addAssign(select(skin,softRim,warm.mul(glint.add(sheen.mul(.54)))))
     })
     const floorContact=mix(1,patch.r,ground.mul(select(flat,1,.64)))
     result.mulAssign(floorContact)

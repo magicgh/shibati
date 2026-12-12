@@ -1,3 +1,4 @@
+import { foliage } from './canopy.js'
 import { sunPass } from './sun.js'
 import { particles } from "./particles.js"
 import {
@@ -32,6 +33,7 @@ export async function view(state,gpu=false) {
   const sunlight=sunPass(u,maps)
   const material=districtMaterial(u,maps)
   const world=streetscape(scene,state.world,material)
+  const trees=foliage(scene,u,maps,state.world)
   const walkers=new MovingBatch(scene,material)
   const dome=new Mesh(new SphereGeometry(261,32,16),skyMaterial(u,maps))
   dome.frustumCulled=false
@@ -78,6 +80,7 @@ export async function view(state,gpu=false) {
         display=streetscape(scene,stock,material)
       }
       world.cull(eye)
+      trees.cull(eye)
       display?.cull(eye)
       if(update)walkers.upload(state.world.groups.slice(state.staticCount))
       air.draw(state,t,eye)
@@ -88,6 +91,7 @@ export async function view(state,gpu=false) {
       post.dispose()
       sunlight.dispose()
       walkers.dispose()
+      trees.dispose()
       air.dispose()
       world.dispose()
       display?.dispose()

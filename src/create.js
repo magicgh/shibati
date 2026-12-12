@@ -1,5 +1,6 @@
 import {district} from './district.js'
 import {letters} from './letters.js'
+import {loadInk} from './inkAtlas.js'
 import {skyTime} from './solar.js'
 import {visitSeed} from './people.js'
 
@@ -8,11 +9,12 @@ export async function create(date,progress){
   const worker=new Worker(new URL('./lights.worker.js',import.meta.url),{type:'module'})
   const small = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth,innerHeight)<850
   worker.postMessage({resolution:256})
+  const ink=loadInk()
   const sky=skyTime(date)
   const world=district()
   progress(0.26)
   await new Promise(resolve=>requestAnimationFrame(resolve))
-  const signs=letters(world)
+  const signs=letters(world,await ink)
   progress(.44)
   const {patches,interiors,shelters,solids,lamps}=world
   const config={world:{groups:world.groups,lamps,patches,interiors,shelters,solids},sky,

@@ -1,3 +1,5 @@
+import { coatTexture } from "./animalFur.js"
+import { fractures } from './wear.js'
 import { rng, floor, abs, smooth, mix, M, sin, TAU, min, max, cos, pow, PI, exp, clamp } from "./math.js"
 
 // Procedural, periodic surface scans. RG carries luminance and patina, BA tangent slopes.
@@ -21,9 +23,10 @@ function materials(N=256){
   }
   const low=field(3),mid=field(8),cloud=field(16),dust=field(42),sand=field(95),fine=field(207)
   const run=field(32,3),streak=field(126,9),fiber=field(230,7),horiz=field(3,35),vein=field(6,76)
+  const cracks=fractures(N,48104,6),chips=fractures(N,79023,8)
   const q=new Float32Array(D)
   for(let i=0;i<D;i++)q[i]=low[i]*.55+mid[i]*.35+cloud[i]*.24+dust[i]*.16+sand[i]*.11+fine[i]*.08
-  const count1=[M.stone,M.render,M.peel,M.brick,M.block,M.wood,M.plank,M.bark,M.concrete,M.tile,M.metal,M.roof,M.cloth,M.shutter,M.glass,M.mesh,M.skyline,M.leaf,M.grate,M.ivy,M.light,M.night,M.plain,M.laundry]
+  const count1=[M.stone,M.render,M.peel,M.brick,M.block,M.wood,M.plank,M.bark,M.concrete,M.tile,M.metal,M.roof,M.cloth,M.shutter,M.glass,M.mesh,M.skyline,M.leaf,M.grate,M.ivy,M.light,M.night,M.plain,M.laundry,M.detail,M.skin,M.hair,M.creeper,M.flower,M.ficus]
   for(let mat of count1){
     const base=mat*D*4
     for(let y=0,i=0;y<N;y++)for(let x=0;x<N;x++,i++){
@@ -31,39 +34,52 @@ function materials(N=256){
       let a=.91+.16*A+.068*C+.061*F+.07*G+.052*random
       let b=.5+.3*A+.1*C,h=.11*A+.05*C+.05*F+.026*G+.015*random
       let porous=smooth(.75,1.2,F*.4+G*.7+random*.37)
-      if(mat===M.plain){
+      if(mat===M.skin){
+        a=.999+.034*A+.015*B+.019*C+.023*F+.02*G+.018*random-.122*porous
+        b=.51+.29*A+.091*B+.035*random
+        h=.01*C+.012*F+.018*G+.023*random-.045*porous
+      }else if(mat===M.hair){
+        const lock=.23*run[i]+.27*streak[i]+.33*fiber[i]
+        a=.874+.068*A+lock+.045*random
+        b=.48+.29*run[i]+.22*streak[i]+.09*fiber[i]
+        h=lock*.25+.013*F+.019*random
+      }else if(mat===M.detail){
+        a=.77+(.12*B+.12*C+.19*F+.18*G+.14*random)+.15*A-.35*porous
+        b=clamp(.52+.37*A+.25*B+.094*G+.13*random)
+        h=.14*C+.173*F+.115*G+.095*random-.28*porous
+      }else if(mat===M.plain){
         a=.76+.43*A;b=.5+.3*low[i]+.18*mid[i];h=0
       }else if(mat===M.stone){
         const grain=A*.5+horiz[i]*.27+vein[i]*.17+C*.19+F*.12+G*.13
-        const fracture=abs(mid[i]+.024*C+.09*B+.1*low[i]+.012*F)
-        const flake=smooth(.036,.001,fracture)*smooth(-.32,.09,A)
+        const flake=chips[i]*.82+smooth(.51,.74,-A*.4-F*.56-G*.24-random*.24)
         const aggregate=smooth(.5,.78,F*.43+G*.35+C*.26+random*.3)
-        a=.91+grain*.26+.08*F+.074*G+.08*random-.36*porous-.26*flake+.26*aggregate
+        a=.94+grain*.29+.099*F+.103*G+.09*random-.41*porous-.41*flake+.26*aggregate
         h=.56*grain+.4*A-.13*porous-.29*flake+.054*random
         b=.5+A*.53+grain*.19
       }else if(mat===M.brick||mat===M.render||mat===M.peel||mat===M.block){
         const big=mat===M.block,plaster=mat===M.render||mat===M.peel
-        const nx=big?5:plaster?14:10,ny=big?11:plaster?44:31
-        const rough=(big?.018:.023)*(C+F*.54+G*.45)+B*.021
+        const nx=big?6:plaster?14:10,ny=big?12:plaster?44:32
+        const rough=(big?.075:.052)*(C+F*.64+G*.45)+B*.038
         let ry=v*ny+rough,ri=floor(ry)
         let rx=u*nx+ri*.5+noise(ri,12)*.23+rough*.34
         if(big)rx+=.22*sin(u*TAU*2+noise(ri,5)*3)
-        const cell=noise(floor(rx),ri)
+        const cell=noise((floor(rx)+nx)%nx,ri)
         const mortar=min(distance(ry),distance(rx)*ny/nx)
-        const seam=smooth(.028,.103,mortar),rim=smooth(.14,.044,mortar)
-        const brick=.52+cell*.46+.14*A+.12*C+.12*F+.09*G+.07*random-.22*porous
+        const seam=smooth(.017,.099,mortar),rim=smooth(.13,.035,mortar)
+        const brick=.635+cell*.423+.14*A+.127*C+.17*F+.13*G+.07*random-.29*porous
         h=mix(-.57+.1*G,.12*A+cell*.16+.12*C+.072*F+.057*G+.05*random,seam)
-        a=mix((big?.36:.78)+.09*G+.08*random,brick,seam)+.09*rim
+        a=mix((big?.36:.64)+.14*G+.09*random,brick,seam)+.093*rim-.082*max(0,-run[i])
         b=big?.55+.4*A:.1+.83*seam*(.55+.5*cell)
         if(plaster){
           const rot=A*.56+.23*run[i]+.1*streak[i]+.09*C+.068*F+.065*G+.04*random
           const paint=smooth(-.56,-.48,rot+(mat===M.render?.19:-.2))
           const stain=max(0,-run[i]-.32*streak[i]-1.12*A-.14)
-          const crack=smooth(.035,.004,abs(mid[i]+.067*B+.014*(F+C)))*smooth(-.21,.14,-A)
-          const plasterTone=.914+.102*A+.09*C+.042*F+.064*G+.042*random-.31*crack-.17*stain-.15*porous
+          const crack=cracks[i]
+          const mildew=smooth(.45,.79,-A*.48-.29*B+.139*C+.14*F+.14*G+.137*random)
+          const plasterTone=.914+.102*A+.055*C+.06*F+.054*G+.038*random-.21*crack-.079*stain-.15*porous-.19*mildew
           a=mix(a*.76,plasterTone,paint)
-          h=mix(h-.48,.16*A+.077*C+.045*F+.041*G+.032*random-.12*crack,paint)
-          b=mix(.93,.25+.25*stain+.19*A,paint)
+          h=mix(h-.49,.16*A+.048*C+.045*F+.041*G+.032*random-.153*crack,paint)
+          b=mix(.96,.24+.14*stain+.13*A+.19*mildew,paint)
         }
       }else if(mat===M.concrete){
         const streaks=max(0,.8*run[i]+.37*streak[i]-.2)
@@ -103,7 +119,7 @@ function materials(N=256){
         b=.44+.46*low[i]+.15*B;h=.048*low[i]+.014*A+.005*C
       }else if(mat===M.shutter){
         const s=frac(v*14)
-        a=(.75+.19*run[i]+.09*A+.09*F+.1*G)*(.47+.53*smooth(0,.16,s)+.18*smooth(.84,.99,s))
+        a=(.8+.127*run[i]+.11*A+.063*F+.06*G)*(.49+.52*smooth(0,.16,s)+.215*smooth(.84,.99,s))
         h=.24*sin((s-.15)*TAU)+.03*A+.025*G;b=smooth(.48,.83,A+.28*F+.24*G)
       }else if(mat===M.laundry){
         const fold=cos(u*TAU*5+.45*mid[i]+.95*sin(TAU*v))
@@ -114,11 +130,21 @@ function materials(N=256){
       }else if(mat===M.cloth){
         a=.92+.12*run[i]+.11*A+.045*random+.06*fiber[i];b=.5+.36*A
         h=.25*run[i]+.066*B+.07*streak[i]
-      }else if(mat===M.leaf){
-        let perp=abs(u-.5-.055*sin(TAU*v))
-        const rib=distance((v-perp*.8)*13)
-        a=perp<.323*pow(max(.0001,sin(PI*v)),.74)+.013*F?.82+.28*A+.12*F+.16*exp(-perp*100)+.15*exp(-rib*18):0
-        h=-.95*perp+.085*sin(v*PI)+.018*G
+      }else if(mat===M.leaf||mat===M.creeper||mat===M.ficus){
+        const full=mat===M.ficus,cordate=mat===M.creeper
+        const off=u-.5+(full?0:.019*sin(TAU*v))
+        const perp=abs(off)
+        const rib=distance((v-perp*.57+.15*perp*perp+(off>0?.025:0)+.004*B)*8.5)
+        const main=exp(-perp*135), vein=exp(-rib*34)
+        const rim=(cordate?.472:.43)*pow(max(.0001,sin(PI*v**(cordate?.65:.886))),.71)
+        const visible=full||perp<rim+.013*F+.003*G||v<.42&&perp<.012
+        const damage=smooth(.41,.63,A*.66+C*.33+F*.14)
+        a=visible?.91+.122*A+.044*C+.06*F+.32*main+.175*vein-.254*damage:0
+        b=clamp(.51+.38*A+.29*damage-.28*vein-.33*main)
+        h=-.46*perp+.092*sin(v*PI)+.016*G+.073*vein+.17*main
+      }else if(mat===M.flower){
+        a=.95+.14*A+.04*random+.035*F
+        h=.15*A+.17*sin(u*11+v*8)
       }else if(mat===M.mesh||mat===M.grate){
         const edge=min(distance(u*(mat===M.mesh?28:14)),distance(v*(mat===M.mesh?28:3)))
         a=edge<.12?1:.28
@@ -167,6 +193,8 @@ function materials(N=256){
     }
   }
   twig(.48*N,.008*N,.054,.86*N,2)
+  coatTexture(pixels,N,M.fur)
+  pixels.copyWithin(M.broth*4*D,M.glass*4*D,(M.glass+1)*4*D)
   return {N,D,count,pixels}
 }
 

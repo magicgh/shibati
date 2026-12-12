@@ -1,229 +1,224 @@
-import { M, PI, sin, cos, ink, tint } from './math.js'
-import { anchor, cylinder, turned, drape, fluorescent, shelves, thermos, bottle, basin, mug } from './interiorProps.js'
-import { receipt } from './interiorWear.js'
+import { M, PI, cos, sin, ink, tint } from './math.js'
+import { anchor, cylinder, turned, drape, fluorescent, shelves, thermos, basin, mug, ceilingFan, cupboard } from './interiorProps.js'
+import { wornEdge, receipt, cupRing } from './interiorWear.js'
+import { panel, registerArt } from './provisionArt.js'
+import { price, carton, parcel, jar, tin, candyJar, softDrink, shippingBox } from './provisionStock.js'
+import { fittings, scale } from './provisionFittings.js'
 
-const packs=[0x993127,0xccab5a,0x216355,0x883a1d,0xd49231,0x36617b,0xe0c488]
-const labels=['豆干','饼','陈记','果干','茶','小面','烧饼']
-
-function stamp(f,x,y,z,w,h,id){
-  const name=labels[id%labels.length]
-  f.sign(x,y,z,name.length>1?w:h,h,name,0xe8c086,0x853022,'number')
+function crock(f,x,y,z,id,angle){
+  const q=f.child(x,y,z,angle)
+  turned(q,0,0,0,[[0,.084,.63],[.052,.114],[.174,.139],[.237,.107],[.251,.076]],0x5a3924,M.glass,13)
+  cylinder(q,0,.241,0,.108,.033,0xa04226,M.cloth,13,.093)
+  cylinder(q,0,.256,0,.102,.008,0xbc995a,M.cloth,13,.101,false)
+  cylinder(q,0,.271,0,.094,.013,0xa9321e,M.cloth,13,.084)
+  panel(q,id,0,.154,-.138,.121,.09)
+  for(let j=0;j<9;j++){
+    const p=q.child(0,0,0,j*.698+.086)
+    p.face([-.023,.214,-.128],[.018,.23,-.12],[.012,.254,-.1],[-.015,.254,-.1],M.cloth,0x9b311d)
+  }
 }
 
-function carton(f,x,y,z,w,h,d,c,label){
-  const t=sin(x*31+y*47+z*123)
-  const q=f.child(x,y,z-.021*t,.069*t)
-  h*=.973+.051*t
-  q.box(0,h/2,0,w,h,d,M.cloth,tint(c,.968+.091*t),1,4)
-  q.panel(0,h*.62,-d/2-.002,w*.841,h*.248,M.plain,0xe8c086)
-  q.panel(0,h*.201,-d/2-.003,w*.753,h*.047,M.plain,tint(c,.58))
-  f.w.detail(2,()=>{
-    stamp(q,0,h*.62,-d/2-.003,w*.712,h*.223,label)
-    if(t>.073)q.panel(0,h*.134,-d/2-.002,w*.859,h*.028,M.plain,0xe9bf84)
-    else q.panel(0,h*.368,-d/2-.002,w*.401,h*.063,M.plain,0xe1b584)
+function rackWear(q,width,front,levels){
+  q.w.detail(3,()=>{
+    for(const y of levels){
+      wornEdge(q,0,y,front-.001,width,0x83572f)
+      for(const t of [-1,1]){
+        const x=t*(width*.5-.02)
+        q.bar([x,y-.02,front-.018],[x,y-.02,front-.023],.005,M.metal,0x8f795d,6,.006,1)
+      }
+    }
   })
 }
 
-function tins(f,x,y,z,w,n){
-  for(let j=0;j<n;j++){
-    const u=x+w*((j+.5)/n-.5),col=packs[(j*3+2)%packs.length]
-    const r=.425*w/n,h=r*(2.165+.32*sin(j*3.1))
-    cylinder(f,u,y,z,r,h,col,M.plain,8)
-    cylinder(f,u,y+h-.011,z,r+.003,.015,0xddc07f,M.plain,8)
-    f.panel(u,y+h*.54,z-r-.002,1.22*r,h*.32,M.plain,0xe3cda1)
-    stamp(f,u,y+h*.54,z-r-.003,1.144*r,h*.24,j)
+function dryGoods(q,x,y,ids,count,h=.238,z=-.103){
+  const gap=.716/count
+  for(let j=0;j<count;j++){
+    const u=x+(j+.5-count*.5)*gap
+    const wobble=sin(j*4.7+x*12+y*51)
+    const d=z+.025*wobble
+    const id=ids[Math.floor(j*ids.length/count)]
+    parcel(q,u,y,d,gap*.87,h+.017*wobble,.09,id,.11*wobble)
+    if(j%3!==2)parcel(q,u+.014,y,d+.143,gap*.88,h+.015,.09,id,-.058*wobble,j%4===1)
   }
 }
 
-function shippingBox(f,x,y,z,w,h,d){
-  const t=sin(7*x+13*y)
-  const q=f.child(x,y,z,.047*t)
-  const u=.151*w*t
-  q.box(0,h/2,0,w,h,d,M.cloth,tint(0xac8559,.92+.114*t),1,4)
-  q.panel(u/2,h/2,-d/2-.003,.054,h,M.plain,0xb99969)
-  q.floor(u/2,h+.002,0,.054,d,M.plain,0xb99969)
-  const v=t<0?w*.241:-w*.241
-  q.panel(v,h*.647,-d/2-.003,w*.263,h*.235,M.plain,0xd5c3a3)
-  q.panel(v,h*.687,-d/2-.005,w*.156,h*.036,M.plain,0x76533e)
-  q.panel(v,h*.628,-d/2-.005,w*.219,h*.023,M.plain,0x7e684f)
-  for(let j=0;j<3;j++)q.panel(-v+(j-1)*.031,h*.216,-d/2-.003,.023,.021,M.plain,0x645442)
-}
-
-function bolt(f,x,y,z,w,d,c){
-  f.box(x,y+.044,z,w,.085,d-.054,M.cloth,c,1,5)
-  f.bar([x-w/2,y+.044,z-d/2+.027],[x+w/2,y+.044,z-d/2+.027],.044,M.cloth,c,7,.044,true)
-  for(let t of [-1,1])f.panel(x+t*w*.391,y+.044,z-d/2-.018,.023,.063,M.cloth,0xd3b894)
-}
-
-function hangingGoods(f,x,z){
-  const q=f.child(x,2.237,z)
-  q.bar([-.553,0,0],[.55,0,0],.011,M.metal,ink,5)
-  for(let t of [-1,1])q.bar([t*.461,.004,0],[t*.461,.681,.012],.004,M.plain,ink,4)
-  for(let i=0;i<5;i++){
-    const u=-.42+.212*i
-    const c=packs[(i+3)%7]
-    const n=2+i%3
-    q.bar([u,.054,.014],[u,-n*.15,0],.005,M.plain,0xd5c8ab,4)
-    for(let j=0;j<n;j++){
-      const p=q.child(u+.006*sin(j),-j*.163,-.009*sin(i),.18*sin(i+j))
-      const edge=(h,w,z)=>[[-w,h,z],[w,h,z]]
-      const top=edge(.001,.078,.002),waist=edge(-.069,.071,-.03),end=edge(-.157,.079,.001)
-      p.face(...waist,top[1],top[0],M.cloth,tint(c,1.14))
-      p.face(...end,waist[1],waist[0],M.cloth,c)
-      p.face(...end,top[1],top[0],M.cloth,tint(c,.81))
-      p.panel(0,-.013,-.008,.152,.009,M.plain,tint(c,.715))
-      stamp(p,0,-.064,-.033,.108,.049,i)
-      p.panel(0,-.114,-.017,.059,.007,M.plain,0xe7b770)
-    }
+function sauce(q,x,y,ids){
+  for(let i=0;i<7;i++){
+    const u=x+(i-3)*.099,z=-.14+.02*sin(i*1.873+y)
+    const id=ids[i<4?0:1]
+    const h=id==='spirit'?.307:id==='vinegar'?.26:.287
+    softDrink(q,u,y,z,id,.314*cos(i*1.275+x),h,.043)
+    if(i%2)softDrink(q,u-.044,y,z+.144,id,.247*sin(i+x),h,.043,.737)
   }
 }
 
-function telephone(f,x,y,z){
-  const p=f.child(x,y,z,-.238),c=0xab271b,dark=0x6e1b14
-  p.box(0,.041,0,.252,.082,.224,M.plain,c)
-  p.box(0,.085,.023,.238,.029,.152,M.plain,0x922117)
-  p.bar([-.106,.136,.069],[.106,.136,.069],.027,M.plain,c,8)
-  for(let t of [-1,1]){
-    cylinder(p,t*.109,.085,.069,.044,.054,c,M.plain,9,.034)
-    cylinder(p,t*.109,.138,.069,.034,.022,c,M.plain,9,.022)
-  }
-  for(let i=0;i<4;i++)for(let j=-1;j<=1;j++){
-    p.box(.029*j,.102,.016-.023*i,.024,.013,.017,M.plain,0xe3ccb0)
-  }
-  p.wire([-.135,.107,.069],[-.14,.044,-.064],.053,.009,dark,6)
-  p.wire([-.121,.047,.061],[-.351,.006,.223],.021,.004,ink,5)
-}
-
-function register(f,x,z){
-  const q=f.child(x,0,z)
-  q.barrier(0,0,1.527,.727)
-  q.box(0,.116,0,1.481,.208,.666,M.plank,0x624231)
-  q.box(0,.583,.305,1.452,.684,.051,M.wood,0x674933)
-  q.box(0,.939,0,1.558,.057,.739,M.plain,0x959c82)
-  for(let t of [-1,1]){
-    q.box(t*.737,.568,0,.049,.696,.706,M.wood,0x836041)
-    q.box(t*.395,.561,-.344,.021,.707,.022,M.plain,0xb3a988)
-  }
-  for(let y of [.237,.453,.674]){
-    q.box(0,y-.016,-.009,1.481,.034,.689,M.wood,0x896944)
-  }
-  f.w.detail(2,()=>{
-    for(let j=0;j<2;j++)for(let i=0;i<10;i++){
-      if(j===1&&i===7)continue
-      carton(q,(i-4.5)*.132,.242+.215*j,-.19,.119,.154,.156,packs[(j+i)%7],j+i)
-    }
-    tins(q,0,.675,-.166,1.372,10)
-  })
-  telephone(q,-.406,.971,-.067)
-  const pad=q.child(-.511,.974,-.266,.092)
-  pad.box(0,.009,0,.194,.017,.093,M.cloth,0xd6bd91)
-  for(let j=0;j<4;j++)pad.floor(-.012,.018,-.027+.016*j,.108+.023*cos(j),.004,M.plain,0x756649)
-  pad.bar([.073,.026,-.054],[.101,.026,.057],.006,M.plain,0x2c4355,5,.005,1)
-  anchor(q,'supplies','goods',.238,.971,0,{width:.812,depth:.576})
-}
-
-function beverageCrate(f,x,z,c){
-  const q=f.child(x,0,z)
-  q.barrier(0,0,.563,.411)
-  q.box(0,.124,0,.551,.232,.408,M.plain,c)
-  for(let h of [.042,.208,.237])q.box(0,h,0,.562,.018,.416,M.plain,tint(c,1.18))
-  q.panel(0,.165,-.208,.148,.044,M.plain,0x322e22)
-  for(let i=-2;i<=2;i++)q.box(i*.105,.131,-.205,.011,.159,.011,M.plain,tint(c,.81))
-  for(let i=0;i<4;i++)for(let j=0;j<3;j++){
-    const u=(i-1.5)*.119,v=(j-1)*.116
-    cylinder(q,u,.237,v,.049,.064,0x365334,M.glass,7,.021,false)
-    cylinder(q,u,.301,v,.021,.064,0x385d3e,M.glass,7,.019)
-    cylinder(q,u,.363,v,.021,.012,0xcba955,M.plain,7)
-  }
-}
-
-function crock(f,x,y,z,c){
-  const q=f.child(x,y,z)
-  turned(q,0,0,0,[[0,.084,.63],[.052,.114],[.174,.139],[.237,.107],[.251,.076]],c,M.glass,12)
-  cylinder(q,0,.248,0,.089,.027,0xb04b2a,M.plain,12,.107)
-  cylinder(q,0,.274,0,.107,.009,0xb43518,M.cloth,12,.082)
-  q.panel(0,.153,-.139,.097,.108,M.cloth,0xdfbf8f)
-  stamp(q,0,.154,-.141,.088,.047,2)
-}
-
-function stock(f,d){
-  const p=f.child(0,0,d-.289)
-  const w=3.322
-  shelves(p,0,0,w,.515,[.101,.578,.995,1.406,1.813,2.188],0x846041)
-  for(let j=-1;j<=1;j++)p.box(j*.807,1.113,-.076,.028,2.183,.363,M.wood,0x5b432e)
+function pantry(f,d){
+  const q=f.child(0,0,d-.289),w=3.322
+  const levels=[.113,.561,.973,1.373,1.774,2.169]
+  shelves(q,0,0,w,.515,levels,0x865e3d)
+  for(let j=-1;j<=1;j++)q.box(j*.808,1.089,-.037,.036,2.165,.442,M.wood,0x573923)
+  rackWear(q,w,-.2575,levels)
   for(let i=0;i<4;i++){
     const x=.808*(i-1.5)
-    shippingBox(p,x,.102,0,.686,.358,.414)
-    if(i===2){
-      for(let j of [-1,1])crock(p,x+j*.157,2.189,.018,0x553729)
-    }else shippingBox(p,x,2.189,.033,.588,.28+.092*sin(i),.367)
+    shippingBox(q,x,.113,0,.66,.346,.401,i%3,.039*sin(i*6.7))
+    if(i===1){
+      crock(q,x-.18,2.169,.017,'broad',.133)
+      crock(q,x+.173,2.169,-.048,'chilli',-.173)
+    }else shippingBox(q,x,2.169,.024,.53+.082*cos(i),.278+.039*sin(i),.366,i%3,-.071*sin(i*1.73))
+    if(i===1||i===3)for(const t of [-1,1])crock(q,x+.163*t,.562,.006,i===1?'broad':'chilli',.12*t)
+    else dryGoods(q,x,.561,i?['sugar']:['salt','sugar'],4,.252)
+  }
+  q.w.detail(2,()=>{
+    const a=-1.212,b=-.404,c=.404,e=1.212
+    sauce(q,a,.973,['soy','vinegar'])
+    sauce(q,b,.973,['spirit','beer'])
+    sauce(q,c,.973,['vinegar','soy'])
+    for(let i=0;i<5;i++){
+      const x=e+(i-2)*.14,z=-.114+.017*cos(i)
+      jar(q,x,.973,z,i<3?'chilli':'broad',.117*sin(i*17),.063,.164)
+      if(i<3)jar(q,x,1.138,z,'chilli',.208*cos(i*91),.063,.164)
+    }
+    for(const [x,y,k] of [[a-.091,.953,6],[a+.217,.952,5],[b-.081,.948,9],[c+.173,.95,6],[e-.123,.951,7]])price(q,x,y,-.266,k,.117)
+    dryGoods(q,b,1.373,['pickles','dougan'],5,.223)
+    dryGoods(q,e,1.373,['sugar','salt'],4,.245)
     for(let j=0;j<4;j++){
-      const u=x+(j-1.5)*.173
-      if(i!==2)carton(p,u,.579,-.036,.154,.263+.039*cos(i),.245,packs[i+1],i)
-      if(i!==1||j!==2)carton(p,u,1.814,-.076,.151,.21+.022*cos(2*i),.194,packs[(i+j)%7],i+j)
+      const x=a+(j-1.5)*.179,z=-.118+.011*sin(71*j)
+      const id=j<2?'broad':'chilli'
+      for(let k=0;k<(j===3?1:2);k++)jar(q,x,1.373+.159*k,z,id,.079*cos(j+k),.073,.158)
+      tin(q,c+(j-1.5)*.173,1.373,z,j===3?'powder':'malt',.074,j===3?.263:.202,.128*sin(j))
     }
-    if(i===2)for(let j of [-1,1])crock(p,x+j*.157,.58,-.013,0x6b3922)
-    f.w.detail(2,()=>{
-      for(let j=0;j<6;j++){
-        if((i===1&&j===0)||(i===3&&j===4))continue
-        const u=x+(j-2.5)*.117
-        const z=-.097+.026*sin(j*1.74)
-        bottle(p,u,.996,z,.047,i%2?.229:.284,i%2?0x744626:0x416944,i%2?0xd35133:0xdbc783)
-        p.sign(u,i%2?1.076:1.093,z-.053,.058,.032,i%2?'果':'山城',0xe8c086,0x853022,'number')
-      }
-      if(i===1||i===3)tins(p,x,1.408,-.088,.716,4)
-      else for(let j of [-1,1])carton(p,x+j*.18,1.409,-.031,.296,.292,.289,packs[i+3],i+3)
-    })
-    p.sign(x,1.375,-.264,.079,.048,['2','3','2','4'][i],0xe0c993,0x7f2315,'number')
+    for(const [x,k] of [[a-.123,7],[b-.122,1],[b+.21,2],[c+.162,8],[e-.152,4]])price(q,x,1.35,-.268,k)
+    dryGoods(q,a,1.774,['cracker','fava'],4,.233)
+    dryGoods(q,c,1.774,['seeds','cracker'],4,.268)
+    for(let i=0;i<3;i++){
+      const x=(i-1)*.228
+      carton(q,b+x,1.774,-.055,.21,.274,.328,i===2?'tea':'cake',.028*cos(31*i))
+      tin(q,e+x,1.774,-.018,i?'powder':'tea',.098,.235+.031*sin(43*i),.22*sin(i))
+    }
+    price(q,-.504,1.75,-.269,9)
+    price(q,.511,1.749,-.266,4)
+    price(q,1.302,1.745,-.263,14)
+    receipt(q,-.801,1.659,-.274,.123,.178)
+  })
+}
+
+function foldedTowel(f,x,y,z,w,d,c,t){
+  const q=f.child(x,y,z,t)
+  q.box(0,.032,0,w,.062,d-.049,M.cloth,c,1,5)
+  q.bar([-w/2,.032,-d/2+.027],[w/2,.032,-d/2+.027],.032,M.cloth,c,7,.032,true)
+  for(const k of [-1,1]){
+    q.panel(k*w*.38,.032,-d/2-.006,.016,.058,M.cloth,0xd2bd97)
+    q.floor(k*w*.38,.064,0,.016,d-.051,M.cloth,0xd2bd97)
+    q.floor(k*w*.312,.064,0,.005,d-.051,M.cloth,tint(c,.566))
   }
 }
 
-function supplies(f,a,d){
-  const x=-a+.846
-  register(f,x,.79)
-  hangingGoods(f,x,.564)
-  f.barrier(-a+.241,-.101,.251,.233)
-  f.sign(-a+.241,1.501,-.191,.216,.824,'公用电话',0x34675a,0xffdfaa,'vertical')
-  stock(f,d)
-  const left=f.child(-a+.255,0,2.463,-PI/2)
-  shelves(left,0,0,2.187,.446,[.147,.687,1.127,1.59,2.09])
-  for(let i=0;i<3;i++){
-    const u=(i-1)*.66
-    shippingBox(left,u,.148,0,.563,.416,.389)
-    for(let j=0;j<3;j++){
-      if(i!==1||j!==2)bolt(left,u+.013*sin(j),.693+j*.091,0,.536,.375,packs[(i+j+3)%7])
-      bolt(left,u+.016*cos(i+j),1.133+j*.091,0,.537,.369,packs[(i+j+1)%7])
-    }
-    basin(left,u,1.591,-.021,.186,i%2?0x9b4529:0x3d7473)
-    basin(left,u,1.659,-.021,.189,i%2?0x468087:0xa54128)
+function household(f,a){
+  const q=f.child(-a+.262,0,2.219,-PI/2)
+  const w=1.952,levels=[.132,.605,.991,1.348,1.743,2.205]
+  shelves(q,0,0,w,.443,levels,0x72503b)
+  rackWear(q,w,-.222,levels)
+  q.box(.117,1.086,-.067,.027,2.151,.306,M.wood,0x553927)
+  for(let j=0;j<3;j++)shippingBox(q,(j-1)*.594,.132,.001,.544,.342+.057*sin(j*1.9),.358,2,.061*sin(j*4))
+  const colors=[0x8f342e,0x366760,0xc4944c,0xb2ab87,0x724531]
+  for(let i=0;i<2;i++){
+    const x=-.657+.498*i
+    const n=i?4:3
+    for(let j=0;j<n;j++)foldedTowel(q,x,.605+j*.065,.018,.424,.339,colors[(i*3+j)%5],.083*sin(i*21+j))
+    const x2=.343+.365*i
+    basin(q,x2,.605,0,.174,i?0x985d3b:0x336764)
+    basin(q,x2,.672,0,.173,i?0xd6cdad:0xb35344)
+    basin(q,x2,.741,0,.177,i?0x3e6e6a:0xbaa274)
   }
-  receipt(left,-.764,1.373,-.238,.145,.194)
-  const right=f.child(a-.249,0,2.149,PI/2)
-  shelves(right,0,0,2.742,.433,[.132,.639,1.081,1.612,2.037],0x7a5b37)
-  const colors=[0x864c34,0x326563,0xad3a27]
-  for(let i=0;i<5;i++){
-    const u=(i-2)*.499
-    shippingBox(right,u,.134,0,.453,.34,.351)
-    for(let j=0;j<3+i%4;j++){
-      const book=right.child(u,.642+j*.047,-.028,.083*sin(i+j))
-      book.box(0,.023,0,.305,.045,.245,M.plain,0xd3c6a8)
-      book.box(0,.044,0,.313,.007,.253,M.plain,packs[i])
+  q.w.detail(2,()=>{
+    for(let j=0;j<5;j++){
+      const x=-.814+.201*j
+      parcel(q,x,.991,-.094,.183,.231+.017*sin(j*3.73),.123,'suds',.14*sin(j*11))
+      parcel(q,x,.991,.075,.167,.237,.125,'suds',.118*cos(j*7))
     }
-    if(i!==2)thermos(right,u,1.082,.047,colors[i%3])
-    else for(let j=0;j<3;j++)mug(right,u-.075,1.082+.082*j,.013)
-    mug(right,u+.168,1.082,.029)
-    for(let j=0;j<3;j++){
-      carton(right,u+(j-1)*.149,1.615,-.028,.139,.24+.035*sin(i),.152,packs[i+1],i+1)
+    for(let i=0;i<4;i++)for(let j=0;j<(i===2?2:3);j++){
+      carton(q,.253+.183*i,.991+j*.073,-.068,.167,.073,.19,'soap',.054*sin(i+j*3.8))
     }
-  }
-  beverageCrate(f,a-.852,.596,0x2b6157)
-  beverageCrate(f,a-.856,1.041,0x963624)
-  const rail=f.child(a-.502,0,.796)
-  rail.bar([-.736,2.117,0],[.326,2.117,0],.014,M.metal,0x897853,5)
-  for(let t of [-.684,.267])rail.bar([t,2.117,0],[t,2.928,0],.006,M.metal,ink,4)
-  for(let j=0;j<3;j++)drape(rail,-.51+j*.301,2.125,-.016,.266,.634+.077*cos(j),[0x398589,0xe0b798,0xc1b99a][j])
-  fluorescent(f,0,2.58,2.662,1.464,.235,3.572)
-  fluorescent(f,-.521,2.574,1.076,1.335,.503,2.161)
+    for(let i=0;i<3;i++)for(let j=0;j<(i===1?3:4);j++){
+      carton(q,-.756+i*.297,1.348+.059*j,-.096,.27,.059,.128,'tooth',.066*sin(i+3.4*j))
+    }
+    for(let i=0;i<7;i++)softDrink(q,.218+.104*i,1.348,-.104+.013*sin(i*43),i<3?'cooling':'shampoo',.176*cos(i),i<3?.223:.282,.046)
+    for(const [x,y,k] of [[-.307,.587,9],[.49,.581,10],[-.413,.972,6],[.423,.968,3],[-.544,1.327,5],[.339,1.326,10],[.652,1.326,13]])price(q,x,y,-.233,k)
+    for(let i=0;i<4;i++){
+      const x=-.774+i*.234
+      thermos(q,x,1.743,.027,colors[(i+1)%5])
+    }
+    for(let i=0;i<3;i++){
+      const x=.286+.229*i
+      basin(q,x,1.743,0,.102,i%2?0x376964:0xd4c8ab)
+      mug(q,x,1.799,-.021,i%2?0x65999b:0xe2dbbd)
+    }
+    receipt(q,.109,1.894,-.244,.158,.237)
+    for(let i=0;i<3;i++)shippingBox(q,(i-1)*.595,2.205,.015,.534,.324-.09*i,.338,2,.042*sin(i))
+  })
+  const rail=q.child(-.69,2.328,-.344)
+  rail.bar([-.271,0,0],[.251,0,0],.011,M.metal,ink,5)
+  for(const t of [-1,1])rail.bar([.221*t,.624,0],[.221*t,0,0],.004,M.metal,ink,4)
+  drape(rail,-.132,.003,0,.214,.621,0x397776)
+  drape(rail,.109,.003,0,.199,.514,0xcca679)
 }
 
-export { supplies }
+function teaRack(f,a){
+  const q=f.child(a-.258,0,2.756,PI/2)
+  const levels=[.123,.586,1.04,1.422,1.814,2.148],width=.901
+  shelves(q,0,0,width,.431,levels,0x795438)
+  rackWear(q,width,-.216,levels)
+  shippingBox(q,.014,.123,0,.653,.321,.353,1,-.042)
+  shippingBox(q,-.043,2.148,.014,.609,.309,.329,0,.05)
+  q.w.detail(2,()=>{
+    const red=0xa7371e
+    for(const t of [-1,1]){
+      thermos(q,t*.183-.053,.586,.043,t<0?red:0x276561)
+      mug(q,t*.182+.074,.586,-.123)
+      for(let i=0;i<(t===1?3:2);i++)foldedTowel(q,.177*t,1.04+.065*i,-.006,.301,.286,t<0?0x976339:0x3c736e,.083*sin(i))
+    }
+    for(let i=-2;i<=2;i++){
+      const x=i*.151
+      tin(q,x,1.422,-.099+.012*sin(i),i<0?'tea':'powder',.066,i<0?.213:.259,.167*cos(i*7.41))
+      if(i!==1)carton(q,x,1.814,-.066,.137,.206,.177,i<0?'gift':'tea',.057*sin(i))
+    }
+    price(q,-.174,1.401,-.222,11)
+    price(q,.201,1.392,-.223,13)
+    price(q,-.071,1.785,-.222,9)
+  })
+}
+
+function scalesBench(f,d){
+  const x=.579,z=d-.837,w=1.632
+  const q=f.child(x,.931,z)
+  cupboard(f,x,z,w,.574,.931,0x71482e,M.wood,3,[
+    [-.524,0,.113],[-.24,0,.113],[.164,0,.144,.109],[.562,0,.097,.101]
+  ])
+  q.w.detail(2,()=>{
+    candyJar(q,-.586,0,-.073,1)
+    candyJar(q,-.312,0,.043)
+    scale(q,.078,0,-.027)
+    const stack=q.child(.565,0,.028,.067)
+    for(let j=0;j<4;j++){
+      const t=stack.child(0,.014*j,0,.055*sin(43*j))
+      t.box(0,.007,0,.294,.014,.277,M.cloth,0xb68e58)
+      t.floor(0,.0143,.031,.294,.018,M.plain,0x855632)
+    }
+    cupRing(q,.397,.001,-.175,.048)
+    mug(q,.561,0,-.186)
+    price(q,-.559,-.036,-.289,5)
+  })
+}
+
+export function supplies(f,a,d){
+  registerArt(f)
+  anchor(f,'supplies','provisionService',0,0,0,{half:a,depth:d})
+  fittings(f,a)
+  pantry(f,d)
+  household(f,a)
+  teaRack(f,a)
+  scalesBench(f,d)
+  ceilingFan(f,'supplies',.04,1.852,.543)
+  fluorescent(f,.221,2.585,2.801,1.326,.29,3.87)
+  fluorescent(f,-.71,2.579,.941,1.24,.516,2.327)
+}

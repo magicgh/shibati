@@ -247,6 +247,7 @@ function basin(f,x,y,z,r,c){
 }
 
 function pottedFern(f,x,y,z,r=.128){
+  ;(f.w.pots??=[]).push({p:f.at(x,y,z),radius:r*.73,base:f.y,angle:f.a,local:[x,y,z],inside:true})
   cylinder(f,x,y,z,r*.73,r*1.02,0x965536,M.render,11,r,false)
   cylinder(f,x,y+r*.897,z,r*1.034,r*.151,0xb0603d,M.render,11,r*1.034,false)
   cylinder(f,x,y+.926*r,z,r*.985,r*.037,0x35271b,M.plain)

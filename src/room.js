@@ -4,13 +4,13 @@ import { noodles } from "./interiorNoodles.js"
 import { tea } from "./interiorTea.js"
 import { home } from "./interiorHome.js"
 import { supplies } from "./interiorSupplies.js"
-import { repair } from "./interiorRepair.js"
+import { hotpot } from "./interiorHotpot.js"
 import { repairedTiles, plasterEdge } from "./interiorWear.js"
 
 const decor={
   noodles:[M.tile,0xa69c87,0xd4c8a8,M.tile,0x699183],
   tea:[M.concrete,0x9b9181,0xc5ae87,M.plank,0x774d33],
-  repair:[M.concrete,0x908977,0xc5c4a8,M.render,0x57716d],
+  hotpot:[M.concrete,0x8c8171,0xc6b697,M.tile,0xa3a98e],
   supplies:[M.tile,0xb5ac99,0xddd2ad,M.render,0x73918a],
   home:[M.concrete,0x958879,0xcdb99b,M.plank,0x79563c]
 }
@@ -116,12 +116,12 @@ function canteen(f,width,depth,dry=false,kind=dry?'supplies':'noodles'){
   rooms.push({...w.patches.at(-1),kind,type:kind,pos:f.at(0,0,0),angle:f.a,width,depth})
   const index=w.solids.length
   roomShell(f,width,a,d,kind)
-  const furnish={noodles,tea,home,supplies,repair}[kind]
+  const furnish={noodles,tea,home,supplies,hotpot}[kind]
   w.detail(1,()=>furnish(f,a,d))
   floor(f,a,d,kind,w.solids.slice(index))
 }
 function advertisement(f,width,y,trade,tall=false){
-  const [word,c,fg]=trades[trade]
+  const [word,c,fg]=trade===18?["老灶火锅",0x882716,0xefd298]:trades[trade]
   const horizontal=width-randomBoardGap(width)
   function randomBoardGap(d){return min(.54,d*.12)}
   if(!tall){

@@ -1,14 +1,23 @@
+import { almanac } from './calendar.js'
 import {monthLength,calendar} from './climate.js'
 
 const zh={
+  map:'十八梯街巷图',north:'北',
+  calendar:'日期与时间',previous:'上个月',next:'下个月',play:'播放时间',pause:'暂停时间',timeSpeed:'时间流速',
+  fps:'帧率上限',sound:'环境音效',volume:'音量',sensitivity:'转向灵敏度',bob:'步行起伏',
+  credit:'使用 GPT-6.3 Astra 制作',repository:'GitHub 仓库',
   title:'重庆 · 十八梯',info:'简介',settings:'设置',language:'语言',close:'关闭',move:'移动',
-  description:'沿着青石梯坎，从较场口走向下半城。这里重现了二〇一〇年代初十八梯的山城日常。',
+  description:'从较场口顺着青石梯坎往下走，穿过改建前的老十八梯，去往下半城。',
   local:'跟随本地时间',date:'日期',time:'时间',hours:'时',minutes:'分',month:'月',day:'日',
   resolution:'分辨率',auto:'自动',unsupported:'不可用',people:'行人',retry:'重试',
 }
 const en={
+  map:'Shibati map',north:'N',
+  calendar:'Date & time',previous:'Previous month',next:'Next month',play:'Play time',pause:'Pause time',timeSpeed:'Time speed',
+  fps:'Frame limit',sound:'Ambient sound',volume:'Volume',sensitivity:'Look sensitivity',bob:'Walking motion',
+  credit:'Built using GPT-6.3 Astra',repository:'GitHub repository',
   title:'Shibati, Chongqing',info:'About',settings:'Settings',language:'Language',close:'Close',move:'Move',
-  description:'Stone steps lead from Jiaochangkou into the lower city. This walk imagines everyday life in Shibati in the early 2010s.',
+  description:'Follow the stone steps from Jiaochangkou to the lower city through Shibati as it was before redevelopment.',
   local:'Use local time',date:'Date',time:'Time',hours:'Hour',minutes:'Minute',month:'Month',day:'Day',
   resolution:'Resolution',auto:'Auto',unsupported:'Unavailable',people:'Pedestrians',retry:'Retry',
 }
@@ -27,7 +36,13 @@ export function preferences(){
   return {
     lang:lang==='en'||lang==='zh'?lang:navigator.language.startsWith('zh')?'zh':'en',
     quality:['hd','4k'].includes(quality)?quality:'auto',
-    gpu:read('gpu')==='true' && !!navigator.gpu,
+    gpu:read('gpu')!=='false'&&!!navigator.gpu,
+    autoQuality:!['hd','4k','auto'].includes(quality),
+    fps:read('fps')==='60'?60:30,
+    playing:false,
+    sensitivity:Math.max(.4,Math.min(1.8,Number(read('sensitivity'))||1)),
+    volume:Math.max(0,Math.min(1,Number(read('volume')??.55))),
+    bob:read('bob')===null?!matchMedia('(prefers-reduced-motion: reduce)').matches:read('bob')==='true',
     people:read('people')!=='false',
     local:true
   }
@@ -55,9 +70,16 @@ export function menu(settings,callback){
       if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close()
     }
   }
+  show('clock','calendar')
   show('settings','preferences')
+  get('openCalendar').onclick=()=>{
+    get('preferences').close()
+    get('calendar').showModal()
+  }
   show('info','about')
   let date=new Date(),last=''
+  const word=key=>(settings.lang==='zh'?zh:en)[key]
+  const picker=almanac(settings,()=>date,display,local,word,months)
   function display(value,force=false){
     const m=value.getMonth(),d=Math.min(value.getDate(),monthLength[m])
     const h=value.getHours(),i=value.getMinutes()
@@ -68,12 +90,13 @@ export function menu(settings,callback){
     const chinese=settings.lang==='zh'
     get('date').textContent=chinese?m+1+'月'+d+'日':months[m]+' '+d
     get('hour').textContent=pad(h)+':'+pad(i)
-    get('clock').dateTime=pad(h)+':'+pad(i)
+    get('hour').dateTime=pad(h)+':'+pad(i)
     month.value=m
     if(day.options.length!==monthLength[m]||force){
       select(day,monthLength[m],1,v=>chinese?v+'日':pad(v))
     }
     day.value=d;hours.value=h;minutes.value=i
+    picker.sync(date)
     if(!force)callback.date(date)
   }
   function translate(){
@@ -87,13 +110,7 @@ export function menu(settings,callback){
     display(date,true)
   }
   for(const el of [month,day,hours,minutes])el.onchange=()=>{
-    local.checked=settings.local=false
-    display(calendar(+month.value,+day.value,+hours.value*60+ +minutes.value))
-  }
-  local.checked=settings.local
-  local.onchange=()=>{
-    settings.local=local.checked
-    if(settings.local)display(new Date())
+    picker.manual(+month.value,+day.value,+hours.value*60+ +minutes.value)
   }
   for(const btn of document.querySelectorAll('[data-lang]'))btn.onclick=()=>{
     settings.lang=btn.dataset.lang
@@ -129,8 +146,33 @@ export function menu(settings,callback){
     write('people',settings.people=people.checked)
     callback.people()
   }
+  const audio=callback.audio
+  const sound=get('sound'),volume=get('volume'),row=get('gainRow')
+  sound.checked=false
+  sound.disabled=!audio.supported
+  get('noAudio').hidden=audio.supported
+  volume.value=Math.round(settings.volume*100)
+  audio.setVolume(settings.volume)
+  sound.onchange=async()=>{
+    sound.disabled=true
+    sound.checked=await audio.enable(sound.checked)
+    row.hidden=!sound.checked
+    sound.disabled=false
+  }
+  volume.oninput=()=>{
+    write('volume',settings.volume=Number(volume.value)/100)
+    audio.setVolume(settings.volume)
+  }
+  const sensitivity=get('sensitivity'),bob=get('bob'),fps=get('fps')
+  sensitivity.value=settings.sensitivity*100
+  sensitivity.oninput=()=>write('sensitivity',settings.sensitivity=Number(sensitivity.value)/100)
+  bob.checked=settings.bob
+  bob.onchange=()=>write('bob',settings.bob=bob.checked)
+  fps.value=settings.fps
+  fps.onchange=()=>write('fps',settings.fps=Number(fps.value))
   return {
-    tick(){if(settings.local)display(new Date())},
+    tick:picker.tick,
+    manual:picker.manual,
     get date(){return date},
     unsupported(){gpu.checked=settings.gpu=false;supported(false)}
   }
