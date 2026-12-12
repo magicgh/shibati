@@ -1,6 +1,7 @@
 import { shell, stoopStones, doorLanding } from './fabric.js'
 import { stoop, shade, slip, backWindows } from './doorways.js'
 import { courtWalls, courtRoof } from './courtWindows.js'
+import { doorNotice } from './boards.js'
 import { rail } from '../laundry/hardware.js'
 import { blessing } from '../fortune.js'
 import { windowCircuit } from '../circuits.js'
@@ -318,7 +319,12 @@ export function dwelling(w,plot,screen){
         const faded=r()<.067
         const code=(seed>>>12)%7
         woodenGate(g,span,2.193,r,faded)
-        if(!faded&&(seed>>>17)%4===1)w.detail(2,()=>slip(g.child(span>1.245?-.25*span:.023,1.391,-.112),code,.269))
+        if(!faded&&(seed>>>17)%4===1){
+          const promoted=doorNotice(g,seed,code)
+          // Several doors used the same service slip. Keep the domestic
+          // messages on paper without repeating boards along one lane.
+          if(!promoted&&code<5)w.detail(2,()=>slip(g.child(span>1.245?-.25*span:.023,1.391,-.112),code,.269))
+        }
         stoop(f,u,span,plot.setback,H,seed^1319,true)
         if(r()<.63){
           const depth=tinRoof(g.child(0,2.439,0),min(width-.17,span+.642),r)

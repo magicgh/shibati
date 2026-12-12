@@ -217,6 +217,37 @@ test('the irregular stone surface holds rain and each fitted cover sits above it
   }
 })
 
+test('side signs are legible in both directions and stay clear of the walk',()=>{
+  const faces=new Map(),nav=new Walker(world)
+  for(const [index,q] of world.labels.entries()){
+    if(q.key?.startsWith('east/board/'))faces.set(index,[])
+  }
+  assert.equal(faces.size,10)
+  assert.equal(new Set([...faces.keys()].map(id=>world.labels[id].label)).size,faces.size)
+  for(const {buffer:v,lod} of world.groups){
+    for(let k=0;k<v.length;k+=4*stride){
+      if(v[k+8]!==M.sign)continue
+      const list=faces.get(Math.floor(v[k+6]))
+      if(!list)continue
+      assert.equal(lod,0)
+      list.push([v[k+3],v[k+5]])
+      for(let n=0;n<=8;n++){
+        const t=n/8
+        const x=v[k]*(1-t)+v[k+stride]*t,z=v[k+2]*(1-t)+v[k+stride+2]*t
+        assert.ok(!nav.valid(x,z),'overlap at '+x+','+z)
+      }
+    }
+  }
+  for(const [id,list] of faces){
+    const {w,h}=world.labels[id]
+    assert.equal(list.length,h>w?2:1)
+    if(list.length===2)assert.ok(list[0][0]*list[1][0]+list[0][1]*list[1][1]<-.999)
+  }
+  const watches=world.timeProps.filter(a=>a.kind==='clock'&&a.interior==='watch')
+  assert.equal(watches.length,1)
+  assert.ok(watches[0].radius>.12)
+})
+
 test('the little store shutters at night and the washing comes in before rain',()=>{
   const list=climate=>{
     const w=new World()

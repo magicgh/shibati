@@ -7,6 +7,7 @@ import { registerArt } from '../provisionArt.js'
 import { carton, parcel } from '../provisionStock.js'
 import { polygon } from '../terrain.js'
 import { circuits } from '../circuits.js'
+import { kioskBlade } from './boards.js'
 
 const cement=0x988c74,red=0x7c362b,green=0x3a584c,wood=0x705033
 
@@ -140,6 +141,7 @@ export function littleStore(f,w){
   frames(f)
   cover(f.child(0,2.424,0),w+.109)
   sign(f.child(.074,2.982,-.054))
+  kioskBlade(f,w)
   f.w.detail(1,()=>{
     dryGoods(f)
     slip(f.child(-1.25,1.464,-.019),7,.132)
