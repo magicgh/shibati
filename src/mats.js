@@ -26,7 +26,7 @@ function materials(N=256){
   const q=new Float32Array(D)
   for(let i=0;i<D;i++)q[i]=low[i]*.55+mid[i]*.35+cloud[i]*.24+dust[i]*.16+sand[i]*.11+fine[i]*.08
   const minerals=prepareMinerals(pixels,N,{q,low,mid,cloud,dust,sand,fine,run,streak,fiber,horiz,vein,noise})
-  const count1=[M.stone,M.render,M.peel,M.brick,M.block,M.wood,M.plank,M.bark,M.concrete,M.tile,M.metal,M.roof,M.cloth,M.shutter,M.glass,M.mesh,M.skyline,M.leaf,M.grate,M.ivy,M.light,M.night,M.plain,M.laundry,M.detail,M.skin,M.hair,M.creeper,M.flower,M.ficus,M.bottle]
+  const count1=[M.stone,M.render,M.peel,M.brick,M.block,M.wood,M.plank,M.bark,M.concrete,M.tile,M.metal,M.roof,M.cloth,M.shutter,M.glass,M.mesh,M.skyline,M.leaf,M.grate,M.ivy,M.light,M.night,M.plain,M.laundry,M.detail,M.skin,M.hair,M.creeper,M.flower,M.ficus,M.bottle,M.stoneware]
   for(let mat of count1){
     const base=mat*D*4
     if(!paintMineral(mat,pixels,elevation,N,minerals,rnd))for(let y=0,i=0;y<N;y++)for(let x=0;x<N;x++,i++){
@@ -77,6 +77,15 @@ function materials(N=256){
         const arc=cos(TAU*u*10),edge=frac(v*8+.024*B)
         a=(.84+.24*A+.16*arc+.078*G+.07*C)*(.55+.45*smooth(0,.18,edge))
         h=.36*arc-.42*edge+.04*C;b=.5+.32*A
+      }else if(mat===M.stoneware){
+        // Finger tracks from throwing the pot run around the bowl. The
+        // thin oxide glaze pools in the grooves, leaving darker flecks.
+        const ridges=sin(TAU*(v*42+.05*B+.16*mid[i]))
+        const iron=smooth(.54,.92,fine[i]*.71+F*.42+random*.22)
+        const flow=run[i]*.52+streak[i]*.22+.21*A
+        a=.976+.041*ridges+.093*flow+.049*B+.033*G-.38*iron
+        b=clamp(.52+.16*flow+.22*A+.16*F-.48*iron)
+        h=.016*ridges+.017*flow+.012*C+.006*G-.08*iron
       }else if(mat===M.bottle){
         const track=run[i]*.47+streak[i]*.33+fiber[i]*.063
         const scuff=smooth(.96,.987,cos(6.28*(v-.067)))*smooth(.09,.53,F+.18*A)

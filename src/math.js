@@ -15,8 +15,8 @@ const unit=a=>times(a,1/(sqrt(dot(a,a))||1))
 const blend=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)]
 function tint(c,t){return (min(255,(c>>16)*t)<<16)|(min(255,((c>>8)&255)*t)<<8)|min(255,(c&255)*t)}
 const uphill=[0,1,0]
-const M={plain:0,stone:1,render:2,brick:3,wood:4,plank:5,metal:6,tile:7,glass:8,leaf:9,block:10,roof:11,cloth:12,concrete:13,bark:14,peel:15,skyline:16,shutter:17,mesh:18,light:19,sign:20,sticker:21,ivy:22,grate:23,night:24,laundry:25,detail:26,skin:27,hair:28,creeper:29,flower:30,ficus:31,fur:32,broth:33,bottle:34,river:35,wallFlake:36,wallLeak:37,wallBrick:38,wallLime:39,wallSkirt:40,chiliOil:41}
-const scales=[1,1.62,3.45,2.45,1.1,2.25,1.35,1.36,1.32,1,3.66,1.58,1.8,2.8,1.6,3.5,15,1,1,1,1,1,1,1,1,1,1,.24,.18,1,1,1,.09,.53,.277,1,1,1,1,1,1,1]
+const M={plain:0,stone:1,render:2,brick:3,wood:4,plank:5,metal:6,tile:7,glass:8,leaf:9,block:10,roof:11,cloth:12,concrete:13,bark:14,peel:15,skyline:16,shutter:17,mesh:18,light:19,sign:20,sticker:21,ivy:22,grate:23,night:24,laundry:25,detail:26,skin:27,hair:28,creeper:29,flower:30,ficus:31,fur:32,broth:33,bottle:34,river:35,wallFlake:36,wallLeak:37,wallBrick:38,wallLime:39,wallSkirt:40,chiliOil:41,stoneware:42}
+const scales=[1,1.62,3.45,2.45,1.1,2.25,1.35,1.36,1.32,1,3.66,1.58,1.8,2.8,1.6,3.5,15,1,1,1,1,1,1,1,1,1,1,.24,.18,1,1,1,.09,.53,.277,1,1,1,1,1,1,1,.43]
 const stride=16, ink=0x282729, rust=0x644c3a, steel=0x635e52, timber=0x78503b
 
 

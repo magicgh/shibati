@@ -1,6 +1,8 @@
 import { rng, floor, clamp, max, sqrt, abs, smooth, mix } from "./math.js"
 
-function develop(w,h,color,dist,water,fast,sp,cp,focal){
+function develop(w,h,color,dist,water,fast,sp,cp,focal,sunHeight=1){
+  const daylight=smooth(-.188,-.062,sunHeight)
+  const toe=[.021,.034,.041].map(value=>mix(-.006,value,daylight))
   const rgb=new Uint8ClampedArray(w*h*4)
   const lw=Math.ceil(w/6),lh=Math.ceil(h/6),glow=new Float32Array(lw*lh*3),work=new Float32Array(glow.length)
   const rnd=rng(991)
@@ -63,11 +65,11 @@ function develop(w,h,color,dist,water,fast,sp,cp,focal){
     let G=film((color[i+1]*a+color[hit+1]*amount+glow[j+1]*.1)*exposure)
     let B=film((color[i+2]*a+color[hit+2]*amount+glow[j+2]*.086)*exposure)
     const lum=(R*.25+G*.64+B*.11)
-    const grain=rnd(-.012,.012)+rnd(-.007,.007)
+    const grain=(rnd(-.012,.012)+rnd(-.007,.007))*(.31+.69*daylight)
     const v=1-smooth(.15,1.7,r)*.16
-    rgb[p*4]=255*(grain+.021+v*mix(lum,R,.94)*1.012)
-    rgb[p*4+1]=255*(grain+.034+v*mix(lum,G,.94)*.991)
-    rgb[p*4+2]=255*(grain+.041+v*mix(lum,B,.94)*.943);rgb[p*4+3]=255
+    rgb[p*4]=255*(grain+toe[0]+v*mix(lum,R,.94)*1.012)
+    rgb[p*4+1]=255*(grain+toe[1]+v*mix(lum,G,.94)*.991)
+    rgb[p*4+2]=255*(grain+toe[2]+v*mix(lum,B,.94)*.943);rgb[p*4+3]=255
   }
   return {rgb,dist}
 }

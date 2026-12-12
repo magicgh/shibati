@@ -30,7 +30,7 @@ const jars={
       [.973+.027*cos(10*a),0,-.27*sin(10*a)]:[1,0,0]
   },
   pickles:{
-    size:[78,132],glass:0x946332,
+    size:[78,132],glass:0x68451b,material:M.stoneware,
     bands:[[.142,.636,'pickles','oilInfo']],
     rows:[[0,.764,.51],[.038,.982,.93],[.076,.998,1.16],[.142,.953],[.636,.954],
       [.665,.991,1],[.713,1,1.11],[.779,.931],[.826,.752],[.846,.714,1.14,G,0xa89f60],
@@ -48,7 +48,7 @@ function seasoning(q,point,id,n){
   const rand=rng(Math.round(1237*q.x+5691*q.y+4671*q.z))
   const paste=id==='broad',green=id==='pickles'
   const colors=paste?[0xdc7924,0xaf3316,0x400d06,0x9d2f0b,0x58130b,0xb33e13]:
-    green?[0xcb973c,0x5a5d21,0xa28434,0x8b7714]:[0xbd5513,0x2b1009,0x370d04,0x84240f]
+    green?[0xb87c2a,0x4f5622,0x896026,0x767322]:[0xbd5513,0x2b1009,0x370d04,0x84240f]
   const step=TAU/n
   for(let k=0;k<(paste?36:18);k++){
     const i=Math.floor(rand(-n/3,n/3))
@@ -59,7 +59,7 @@ function seasoning(q,point,id,n){
     const x=rand(-.7,.7)*w
     const spot=(t,k)=>point(t,k,.00014)
     q.face(spot(a+x,y-h),spot(a+w,y-h*.26),spot(a-x,y+h),spot(a-w,y+h*.24),
-      G,colors[Math.floor(rand(0,colors.length))],[.71,.89,1.1,.93])
+      green?M.stoneware:G,colors[Math.floor(rand(0,colors.length))],[.71,.89,1.1,.93])
   }
 }
 

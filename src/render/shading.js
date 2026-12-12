@@ -256,6 +256,21 @@ export function districtMaterial(u,maps){
       const light=softLamps.mul(.338).add(u.ambient.mul(.871))
       result.addAssign(vec3(1,.824,.564).mul(light).mul(glint).mul(cover))
     })
+    If(is(M.stoneware),()=>{
+      // The brown slip is opaque. Only the narrow catchlights in the
+      // glaze reflect the opening above the stall and its warm bulb.
+      const reflected=dir.add(normal.mul(nd.mul(2)))
+      const rim=pow(nd.oneMinus(),4)
+      const edge=dot(reflected,normalize(vec3(-.61,.76,-.26)))
+      const sky=pow(max(0,edge),68).mul(.136).add(pow(max(0,edge),17).mul(.026))
+      const direct=pow(max(0,dot(reflected,u.sun)),72).mul(lit).mul(u.flux)
+      const lamp=pow(max(0,dot(reflected,normalize(vec3(.19,.89,-.41)))),36)
+      const polish=stain.mul(.55).add(.47)
+      const sheen=sky.mul(ac.y.mul(.8).add(.2)).add(rim.mul(.014).mul(ac.y))
+      const glaze=u.ambient.mul(sheen).add(softLamps.mul(lamp.mul(.195)))
+        .add(vec3(1,.89,.73).mul(direct.mul(.64)))
+      result.addAssign(glaze.mul(polish).mul(ac.x))
+    })
     If(is(M.chiliOil),()=>{
       const spot=texture(maps.surfaces,a.xy.mul(.3)).depth(int(M.detail)).level(0)
       const ripple=normalize(normal.add(vec3(spot.b.sub(.5),0,spot.a.sub(.5)).mul(.13)))

@@ -189,27 +189,51 @@ function cob(f,seed,husk){
   }
 }
 
+// A continuous cotton liner, folded over the two long rails. The cloth
+// clears the wood even at the lowest point of a wrinkle. The ends tuck
+// inside the short rails so that no cloth faces pass through a corner.
 function clothTray(g){
-  const n=21
-  g.box(0,.043,0,.658,.084,.464,M.wood,0x705333)
-  g.floor(0,.085,0,.641,.458,M.cloth,0x6f8d8c)
+  const n=56
+  g.box(0,.0395,0,.658,.079,.464,M.wood,0x705333)
+  const width=.606
+  const base=.085
+  const thread=i=>[0x7a9791,0x839994,0x5f8584,0x688886,0x859c97,0x6c8b83][(i+Math.floor(i/4))%6]
   for(const s of [-1,1]){
-    g.box(.318*s,.075,0,.026,.142,.458,M.wood,0x946a49)
+    g.box(.318*s,.075,0,.026,.142,.422,M.wood,0x946a49)
     g.box(0,.076,s*.223,.656,.142,.023,M.wood,0x8b6442)
-    const point=(i,k)=>{
-      const u=i/n,v=[.089,.154,.154,.089][k],d=[.195,.219,.237,.252][k]
-      return [.649*(u-.5),v+.007*sin(i*1.85)+.016*cos(i*1.07)*(k===3?1:.17),s*d+s*.007*cos(i*2.37)]
+    // The inside shoulder crests before z=.2115, then falls only after
+    // z=.2345. Folds become loose below the outside edge of the rail.
+    const point=(i,j)=>{
+      const u=i/n,x=width*(u-.5),a=TAU*u
+      const wave=.64*sin(7*a+s)+.25*sin(13*a+.8)+.11*cos(19*a)
+      const drop=.019*cos(3*a+1.5*s)+.007*sin(9*a+s)
+      const rows=[[0,base],[.172,base],[.188+.002*wave,.087],
+        [.196+.003*wave,.101],[.202+.003*wave,.138],
+        [.206+.002*wave,.151+.002*wave],[.214,.154+.002*wave],
+        [.232,.154+.002*wave],[.239+.001*wave,.151+.002*wave],
+        [.244+.003*wave,.142],[.249+.006*wave,.112+.4*drop],
+        [.256+.011*wave,.077+drop],[.254+.011*wave,.071+drop]]
+      const [z,h]=rows[j]
+      return [x,h,s*z]
     }
-    for(let i=0;i<n;i++)for(let j=0;j<3;j++){
-      const col=[0x608288,0x8ba6a0,0x9fae9b,0xa3b2aa,0x96b0aa,0x5c7782,0x83a6a6][i%7]
-      g.face(point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1),M.cloth,col,[.79,1.07,.92,.73])
-      if(j===2&&s<0)g.bar(point(i,3),[point(i,3)[0]-.003,.071+.014*sin(i),-.256],.0008,M.cloth,0xbabdad,3)
+    const geometry=Array.from({length:n+1},(_,i)=>Array.from({length:13},(_,j)=>point(i,j)))
+    const r=rng(s>0?11348:13629)
+    for(let i=0;i<n;i++){
+      const a=geometry[i],b=geometry[i+1]
+      for(let j=0;j<12;j++){
+        const hem=j===11
+        const col=hem?0x809d95:i%14===2||i%14===3?0xb3b6a3:thread(i)
+        const light=j===0?.75:j<4?.84:j<9?1:.89
+        g.face(a[j],b[j],b[j+1],a[j+1],M.cloth,col,light,
+          [i/n*2.2,.01+j*.076,2.2/n,.076])
+      }
+      if(s<0&&i%3===1)g.bar(a[12],[a[12][0]+r(-.003,.003),a[12][1]-r(.002,.008),a[12][2]-.002],.00056,M.cloth,0xbabdad,3)
     }
   }
   g.w.detail(2,()=>{
     const r=rng(11348)
     for(let i=0;i<59;i++){
-      const x=r(-.28,.281),z=r(-.18,.163),l=r(.003,.019),w=r(.001,.009)
+      const x=r(-.28,.281),z=r(-.16,.148),l=r(.003,.019),w=r(.001,.009)
       g.face([x,.0858,z],[x+w,.088,z+l*.44],[x+.001,.087,z+l],[x-w,.086,z+l*.37],
         M.skin,i%3?0x5f341e:0xcbb777)
     }
@@ -259,9 +283,9 @@ export function roastStock(f,c,remaining,open,steam){
     const upper=j>=10
     const dx=upper?[2,1,3,0,2][j-10]:j%5
     const x=(dx-(upper?1.5:2))*.112+r(-.007,.007)
-    const z=(upper?j===14||j===13||j===11?-1:1:j<5?1:-1)*.096+r(-.008,.008)
+    const z=(upper?j===14||j===13||j===11?-1:1:j<5?1:-1)*(maize?.089:.094)+r(-.003,.003)
     const lift=upper?maize?.046:.054:0
-    const g=tray.child(x,.086+lift,z,(j%3===1?PI:0)+r(-.188,.196)+(upper?.136:0))
+    const g=tray.child(x,.087+lift,z,(j%3===1?PI:0)+r(-.188,.196)+(upper?.136:0))
     if(maize&&j%5!==3)cob(g,c.index*53+j,true)
     else tuber(g,c.index*114+j,false)
   }

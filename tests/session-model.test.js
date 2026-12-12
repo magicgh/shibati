@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import test from 'node:test'
 import { applyEdits, requestEdit } from '../src/session/model.js'
 
-const path='src/main.js',anchor='src/additions.js'
+const path='src/streets.js',anchor='src/additions.js'
 const before='const title = "旧街"',after='const title = "茶铺"'
 const edit={path,before,after}
 const marker='// Place additional street details here.'
@@ -33,7 +33,7 @@ test('one local lookup, a single chat POST and a validated patch, with no sessio
   const spot={x:2,y:-3.4,z:6.5,yaw:.9,width:.8},near={kind:'tea',x:1,y:-3.4,z:2,angle:0,width:1,depth:.7}
   const view={x:1.5,y:-1.82,z:9,pitch:-.2,yaw:.9,secret:defaults.key,
     spots:[{...spot,other:'omitted'},null],nearby:[{...near,extra:'omitted'}]}
-  const snapshot={...files,'src/session.js':'HOST_ONLY','src/session/ui.js':'HOST_ONLY','private.txt':'HOST_ONLY'}
+  const snapshot={...files,'src/session.js':'HOST_ONLY','src/session/ui.js':'HOST_ONLY','src/main.js':'HOST_ONLY','src/ui.js':'HOST_ONLY','index.html':'HOST_ONLY','src/style.css':'HOST_ONLY','src/map.js':'HOST_ONLY','private.txt':'HOST_ONLY'}
   const result=await requestEdit({...defaults,view,files:snapshot,onProgress:(...args)=>events.push(args)})
   assert.deepEqual(result,changes)
   assert.equal(calls.length,1)
@@ -136,25 +136,23 @@ test('existing edits use the original offsets, preserve CRLFs and literal replac
   const output=applyEdits(original,[
     {path,before:'xyz',after:'$& $1 $$'},
     {path,before:'abc',after:'def'},
-    {path,before:'def',after:'ghi'},
-    {path:'index.html',before:'十八梯',after:'十八梯 • 清晨'}
+    {path,before:'def',after:'ghi'}
   ])
   assert.equal(output[path],'def\r\nghi\r\n$& $1 $$\r\n')
-  assert.equal(output['index.html'],'<main>十八梯 • 清晨</main>')
+  assert.equal(output['index.html'],files['index.html'])
   assert.equal(output[anchor],files[anchor])
   assert.notEqual(output,original)
   assert.equal(original[path],'abc\r\ndef\r\nxyz\r\n')
 })
 
-test('new scene modules, raw SVG, WGSL and CSS are connected to a modified original',async t=>{
+test('new scene modules, raw SVG and WGSL are connected to a modified original',async t=>{
   const patchList=[
     {path:anchor,before:marker,after:'paint(w,view)'},
     {path:anchor,before:'export function additions',after:"import { paint } from './extra/paint.js'\nexport function additions"},
     {path:'src/extra/paint.js',before:'',after:[
       "import art from './art.svg?raw'","import shader from '../shader.wgsl?raw'",
-      "import './extra.css'","export function paint(w,view){return [art,shader]}"].join('\n')},
+      "export function paint(w,view){return [art,shader]}"].join('\n')},
     {path:'src/extra/art.svg',before:'',after:'<svg/>'},
-    {path:'src/extra/extra.css',before:'',after:'main{color:#abc}'},
     {path:'src/shader.wgsl',before:'',after:'fn main() {}'}
   ]
   const calls=transport(t,()=>json({output_text:JSON.stringify({edits:patchList})}))
@@ -174,9 +172,11 @@ test('paths cannot leave the source tree, shadow host files or use prototype pro
   const denied=['../index.html','/src/main.js','src/../src/main.js','src/a//b.js','src/a\\b.js','src/%2e%2e/a.js',
     'src/session.js','src/session/editor.js','src/SESSION/model.js','src/a/../session/model.js','tests/test.js',
     'src/constructor/run.js','src/__proto__.js','src/prototype.js','__proto__','src/main.js\0','src/.env.js',
-    'src/main.html','src/new.bin','src/icon.png','package.json']
+    'src/main.html','src/new.bin','src/icon.png','package.json','index.html','src/main.js','src/UI.js',
+    'src/controls.js','src/map.js','src/nav.js','src/calendar.js','src/audio.js','src/settings.js',
+    'src/preview.js','src/style.css','src/extra/extra.css','src/create.js','src/session/scope.js']
   for(const path of denied){
-    assert.throws(()=>applyEdits({...files,[path]:'old'},[{path,before:'old',after:'new'}],'en'),/project files/,path)
+    assert.throws(()=>applyEdits({...files,[path]:'old'},[{path,before:'old',after:'new'}],'en'),/3D scene files/,path)
   }
   assert.throws(()=>applyEdits(files,[Object.create(edit)]),/格式/)
 })
@@ -236,15 +236,15 @@ test('provider failures, malformed output and invalid patches never leak payload
   }
 })
 
-test('a connected file can enter through HTML, CSS, a dynamic import or a module URL',()=>{
+test('scene imports are accepted while linked HTML and CSS patches are rejected',()=>{
   const added={path:'src/tag.svg',before:'',after:'<svg></svg>'}
   const html={path:'index.html',before:'<main>',after:'<main><img src="src/tag.svg">'}
   const css={path:'src/style.css',before:'red',after:'url(tag.svg)'}
   const js={...edit,after:'const url=new URL("./tag.svg",import.meta.url)'}
-  for(const patch of [html,css,js]){
-    const output=applyEdits({...files,'src/style.css':'body{background:red}'},[patch,added])
-    assert.equal(output[added.path],added.after)
+  for(const patch of [html,css]){
+    assert.throws(()=>applyEdits({...files,'src/style.css':'body{background:red}'},[patch,added]),/三维场景/)
   }
+  assert.equal(applyEdits(files,[js,added])[added.path],added.after)
   const chunk={path:'src/bench.js',before:'',after:'export default 1'}
   const main={...edit,after:'const bench=import("./bench.js")'}
   assert.equal(applyEdits(files,[main,chunk])[chunk.path],chunk.after)

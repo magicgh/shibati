@@ -2,11 +2,11 @@
 
 <a href="https://magicgh.github.io/shibati/"><img src="docs/shibati.svg" width="100%" alt="沿老十八梯的青石梯坎望向傍晚的下半城"></a>
 
-# 十八梯 · Shibati
+# 十八梯
 
-**在浏览器里，走一趟改建前的老十八梯。**
+**技术验证** · 在浏览器里，走一趟改建前的老十八梯。
 
-[**走进老街 ↗**](https://magicgh.github.io/shibati/)　·　[English](README.md)　·　[本地运行](#本地运行)　·　[「实时」场景编辑](#实时场景编辑)　·　[技术架构](#技术架构)
+[**走进老街 ↗**](https://magicgh.github.io/shibati/)　·　[English](README.md)
 
 [![MIT 许可](https://img.shields.io/badge/license-MIT-28664e?style=flat-square)](LICENSE)
 [![Three.js](https://img.shields.io/badge/Three.js-r187-24292e?style=flat-square&logo=threedotjs)](package.json)
@@ -17,11 +17,7 @@
 
 从重庆较场口往下走，穿过一层层电线，迎面是挑着担子上坡的棒棒。听见锅里水响，就到了小面馆。走到厚慈街再回头，屋脊上方能看见解放碑方向的灯光。
 
-老十八梯已经改建。我们参照老照片、地图和街坊生活的记述，用代码重建改建前的街区。史料没能覆盖的路段、店铺位置和室内陈设，含有推定成分。
-
-| 十八段梯道 | 220 级石梯 | 七条支路 | 六处室内 |
-| --- | --- | --- | --- |
-| 从上半城走到厚慈街 | 石缝、磨痕和雨后的小水凼 | 穿过街坊，再绕回主路 | 小面馆、副食店、茶馆、火锅店、麻将馆和一户人家 |
+我们用 Three.js 验证能否在浏览器里重建可步行的街区，并让人用一句话改动眼前的场景。老街已改建，路线和铺面参考了旧照片、地图和街坊记述，部分位置与室内陈设为推定。
 
 ## 试试这三个时刻
 

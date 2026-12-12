@@ -32,9 +32,9 @@ function skyTime(date=new Date()){
   // From astronomical twilight to the last windows going out, there is
   // considerably less upward spill from the lower streets. Keep the pool of
   // light directly beneath each surviving bulb, and fade the distant haze.
-  const dark=smooth(-.135,-.305,up)
+  const dark=smooth(-.067,-.217,up)
   const quiet=smooth(20.65,23.92,climate.hour)+1-smooth(4.8,6.7,climate.hour)
-  const spill=1-dark*(.39+.37*quiet)
+  const spill=1-dark*(.42+.445*quiet)
   const denom=max(.115,up+grade*down)
   for(let i=0;i<3;i++){
     ambient[i]*=1-.19*climate.rain-.096*overcast*dayMix
@@ -51,7 +51,7 @@ function skyTime(date=new Date()){
     zenith[i]=mix(zenith[i],haze[i],overcast*.49*dayMix)
     horizon[i]*=(1-climate.rain*.26)*spill
     haze[i]*=spill
-    zenith[i]*=spill*(1-dark*.34)
+    zenith[i]*=spill*(1-dark*.89)
     ambient[i]*=1-dark*(.105+.17*quiet)
   }
   return {climate,power:supply(climate,dayMix),sun,sunPower,ambient,zenith,horizon,haze,dayMix,lampGain,amber,A:across/denom,B:down/denom,mins,flux,twilight}

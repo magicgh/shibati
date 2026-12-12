@@ -116,7 +116,12 @@ function finish(target,glare,u,trace){
     const vignette=smoothstep(.15,1.7,r2).mul(.16).oneMinus()
     const grain=random.add(noise(screenCoordinate.yx).mul(.57)).sub(.785).mul(.021)
     const grade=mix(vec3(luma(film)),film,.955).mul(vec3(1.012,.991,.951))
-    return vec4(grade.mul(vignette).add(grain).add(vec3(.019,.03,.036)),1)
+    // Daylight has a soft toe. Let unlit pixels reach black after dusk
+    // without lowering the exposure of the lamps or the moon.
+    const daylight=smoothstep(-.188,-.062,u.sun.y)
+    const toe=mix(vec3(-.006),vec3(.019,.03,.036),daylight)
+    const dither=grain.mul(daylight.mul(.69).add(.31))
+    return vec4(max(vec3(0),grade.mul(vignette).add(dither).add(toe)),1)
   })
 }
 

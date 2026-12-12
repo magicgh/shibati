@@ -2,11 +2,11 @@
 
 <a href="https://magicgh.github.io/shibati/"><img src="docs/shibati.svg" width="100%" alt="An evening view down the stone steps of old Shibati"></a>
 
-# 十八梯 · Shibati
+# Shibati
 
-**A walk through old Shibati, rendered in your browser.**
+**Tech Demo** · Walk through old Shibati in your browser.
 
-[**Open the street ↗**](https://magicgh.github.io/shibati/)　·　[简体中文](README.zh-CN.md)　·　[Run locally](#run-locally)　·　[“Real-time” scene editing](#real-time-scene-editing)　·　[Architecture](#architecture)
+[**Open the street ↗**](https://magicgh.github.io/shibati/)　·　[简体中文](README.zh-CN.md)
 
 [![License MIT](https://img.shields.io/badge/license-MIT-28664e?style=flat-square)](LICENSE)
 [![Three.js](https://img.shields.io/badge/Three.js-r187-24292e?style=flat-square&logo=threedotjs)](package.json)
@@ -17,11 +17,7 @@
 
 Start at Jiaochangkou in Chongqing. Duck under the wires, pass a porter on the steps and follow the sound of boiling water to a noodle shop. At the bottom, turn back toward the lights of Jiefangbei.
 
-Shibati has been redeveloped. This project reconstructs the older neighborhood in code, drawing on street photographs, maps and accounts of daily life. The route, shops and interiors include interpretations where the historical record is incomplete.
-
-| 18 flights | 220 steps | 7 side routes | 6 interiors |
-| --- | --- | --- | --- |
-| From the upper city to Houci Street | Worn stone, gutters and rain pools | Lanes that rejoin the main stair | Noodle shop, grocery, teahouse, hotpot restaurant, mahjong room and home |
+This Three.js demo explores how to reconstruct a walkable neighborhood in the browser and change it with a single prompt. Old Shibati has since been redeveloped. The reconstruction draws on photographs, maps and local accounts, with some shop locations and interiors inferred.
 
 ## Try three moments
 

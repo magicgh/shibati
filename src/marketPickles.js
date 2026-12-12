@@ -10,7 +10,7 @@ const dishes=[[-.606,-.225,.122],[-.225,-.183,.137],[.159,-.235,.113],[.583,-.20
 // An inverted ceramic cup seats in the water channel. The broad shoulder
 // has a darker foot ring, combed horizontal lines and uneven oxide glaze.
 function crock(g,R,H,col,seed){
-  const r=rng(seed),n=32
+  const r=rng(seed),n=48
   const profile=[
     [0,.616,.42],[.036,.642,.55],[.081,.677,.58],[.198,.817,.76],
     [.331,.938,.91],[.473,1,1],[.601,.957,1.08],[.679,.817,1.03],
@@ -22,29 +22,29 @@ function crock(g,R,H,col,seed){
     const u=(k*(1+.007*cos(4*a+seed)+.004*cos(8*a+11*y))*R)+extra
     return [u*cos(a),H*(y+.0027*sin(a*5)*y),u*sin(a)]
   }
-  grid(g,n,profile.length-1,M.glass,col,(u,v,i,j)=>{
+  grid(g,n,profile.length-1,M.stoneware,col,(u,v,i,j)=>{
     const [y,k,b]=profile[j],a=u*TAU
-    const glaze=.84+.11*cos(3*a+seed)+.095*cos(6*a+y)+.42*max(0,cos(8*a+1.05))**8
-    return [...p(a,y,k),b*glaze,tint(j===0?0x654332:col,r(.94,1.092))]
+    const glaze=.84+.11*cos(3*a+seed)+.095*cos(6*a+y)+.13*max(0,cos(8*a+1.05))**8
+    return [...p(a,y,k),b*glaze,tint(j===0?0xa16745:col,r(.956,1.054)),null,u,y]
   },true)
-  cylinder(g,0,H*.82,0,R*.63,H*.031,0x513924,M.glass,n,R*.638)
-  const ring=(y,k,h,c)=>cylinder(g,0,H*y,0,R*k,h,c,M.glass,n,R*k,false)
+  cylinder(g,0,H*.82,0,R*.63,H*.031,0x513924,M.stoneware,n,R*.638)
+  const ring=(y,k,h,c)=>cylinder(g,0,H*y,0,R*k,h,c,M.stoneware,n,R*k,false)
   for(const [y,k] of [[.471,1.01],[.647,.886],[.661,.858],[.763,.508]])ring(y,k,.0059,tint(col,1.37))
   turned(g,0,0,0,[[.846,.481,.68],[.884,.458,.89],[.947,.353,1.06],
     [.97,.283,.99],[.969,.153,.74],[.983,.136,.85],[.991,.17,1.11],[1,.154,.87],[1,.001,1]]
-    .map(([y,k,b])=>[y*H,k*R,b]),tint(col,1.152),M.glass,n)
+    .map(([y,k,b])=>[y*H,k*R,b]),tint(col,1.152),M.stoneware,n)
   g.w.detail(2,()=>{
     for(let j=0;j<99;j++){
       const a=r(-PI,0),v=floor(r(2,8)),w=r(.003,.042)
       const [h,k]=profile[v],[y,s]=profile[v+1]
       const q=(i,t)=>p(a+w*i,h+(y-h)*t,k+(s-k)*t,.0012)
-      g.face(q(.5,r(.06,.473)),q(1,.82),q(.768,.96),q(0,.84),M.glass,
+      g.face(q(.5,r(.06,.473)),q(1,.82),q(.768,.96),q(0,.84),M.stoneware,
         j%7===0?0x926139:tint(col,r(.785,1.601)))
     }
     for(let j=0;j<24;j++){
       const a=r(-3,0),th=r(.009,.078)
       g.face(p(a,.853,.706),p(a+th,.866,.705),p(a+.042,.872,.668),p(a,.869,.615),
-        M.skin,tint(0xc69b6c,r(.51,.846)))
+        M.plain,tint(0xc69b6c,r(.51,.846)))
     }
   })
   const neck=R*.512
@@ -91,8 +91,8 @@ function cooper(f,R,H,phase){
 
 export function pickleFrame(f,s){
   const top=f.child(0,s.height,0)
-  crock(top.child(-.621,0,.123,-.09),.23,.598,0x733618,26831)
-  crock(top.child(-.183,0,.153,.082),.182,.467,0x493121,21651)
+  crock(top.child(-.621,0,.123,-.09),.23,.598,0x73381b,26831)
+  crock(top.child(-.183,0,.153,.082),.182,.467,0x482717,21651)
   for(let i=0;i<tubs.length;i++){
     const [x,z,r,h]=tubs[i]
     cooper(top.child(x,0,z),r,h,1471+i)

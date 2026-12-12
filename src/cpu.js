@@ -107,12 +107,13 @@ function raster(scene,eye,w,h,fast=false){
     let R,G,B
     if(!inv[p]){
       const horizon=1-smooth(-.19,.62,vy)
+      const skyGlow=mix(.65-.571*smooth(-.044,.43,vy),1,smooth(-.206,-.063,sun[1]))
       const u=vx/(.6+abs(vy)),v=vz/(.6+abs(vy))
       const cloud=pixels[(floor((u-floor(u))*N)+floor((v-floor(v))*N)*N)*4]/255
       let corona=(pow(forward,20)*.85+pow(forward,300)*1.4+pow(forward,2410)*4)*flux
-      R=mix(zenith[0],rim[0],horizon)+.23*cloud*dayMix+corona
-      G=mix(zenith[1],rim[1],horizon)+.19*cloud*dayMix+(.82-amber*.23)*corona
-      B=mix(zenith[2],rim[2],horizon)+.17*cloud*dayMix+(.65-amber*.42)*corona
+      R=mix(zenith[0],rim[0],horizon)*skyGlow+.23*cloud*dayMix+corona
+      G=mix(zenith[1],rim[1],horizon)*skyGlow+.19*cloud*dayMix+(.82-amber*.23)*corona
+      B=mix(zenith[2],rim[2],horizon)*skyGlow+.17*cloud*dayMix+(.65-amber*.42)*corona
       dist[p]=300
     }else{
       buf=world.groups[gid[p]].buffer
@@ -173,6 +174,11 @@ function raster(scene,eye,w,h,fast=false){
       G=g*g*base*(env[1]*ambient+sunPower[1]*sunlight+.74*orange+1.05*mint)
       B=b*b*base*(env[2]*ambient+sunPower[2]*sunlight+.29*orange+.94*mint)
       const wet=flat&&mat===M.stone
+      if(mat===M.stoneware){
+        const peak=pow(max(0,2*nd*nl+vx*sun[0]+vy*sun[1]+vz*sun[2]),72)*lit*flux
+        const gleam=.014*pow(1-nd,4)*sky*dayMix+.64*peak
+        R+=gleam;G+=gleam*.89;B+=gleam*.73
+      }
       if(wet||mat===M.glass||mat===M.metal||mat===M.tile||mat===M.shutter){
         const smoothness=wet?(.24+.76*smooth(.28,.77,stain))*clamp(.18+skyColor.climate.wetness*1.48,.19,1.26):mat===M.glass?1:.18
         const spec=pow(max(0,2*nd*nl+vx*sun[0]+vy*sun[1]+vz*sun[2]),wet?62:22)*lit*flux
@@ -200,7 +206,7 @@ function raster(scene,eye,w,h,fast=false){
     }
     linear[p*3]=R;linear[p*3+1]=G;linear[p*3+2]=B
   }
-  return develop(w,h,linear,dist,water,fast,sp,cp,focal)
+  return develop(w,h,linear,dist,water,fast,sp,cp,focal,sun[1])
 }
 
 export { fovFor, drawRange, visible, raster }

@@ -6,10 +6,10 @@ const zh={
   calendar:'日期与时间',previous:'上个月',next:'下个月',play:'播放',pause:'暂停',timeSpeed:'时间流速',
   tracing:'光线追踪',fps:'帧率上限',sound:'环境音效',sensitivity:'转向灵敏度',bob:'步行起伏',
   credit:'使用 GPT-6.3 Astra 制作',repository:'GitHub 仓库',
-  title:'十八梯',aboutTitle:'重庆 · 十八梯',info:'简介',settings:'设置',language:'语言',close:'关闭',move:'移动',
+  title:'十八梯',aboutTitle:'十八梯',info:'简介',settings:'设置',language:'语言',close:'关闭',move:'移动',
   disclosure:'实时场景编辑由第三方 API 提供，相关费用及生成内容与本站无关。',
   description:'从较场口顺着青石梯坎往下走，穿过改建前的老十八梯，去往下半城。',
-  local:'跟随本地时间',date:'日期',time:'时间（24 小时制）',hours:'时',minutes:'分',month:'月',day:'日',
+  local:'跟随本地时间',date:'日期',time:'时间',hours:'时',minutes:'分',month:'月',day:'日',
   resolution:'分辨率',auto:'自动',unsupported:'不可用',people:'行人',retry:'重试',
 }
 const en={

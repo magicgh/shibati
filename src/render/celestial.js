@@ -95,10 +95,15 @@ export function celestial(u,ray,grain,background,maps){
   const highSky=mix(background,blue,smoothstep(.028,.617,ray.y).mul(day).mul(clear).mul(.943))
   const dayCloud=mix(vec3(1.18,1.212,1.241),vec3(1.36,1.132,.951),u.amber)
     .mul(thickness.oneMinus()).add(sunset.mul(ridge).mul(sunNear.add(.114)).mul(.682))
-  const nightCloud=mix(u.haze,vec3(.036,.044,.065),smoothstep(-.03,.715,ray.y))
-    .mul(thickness.oneMinus()).add(vec3(.017,.009,.004).mul(body))
+  // At night the remaining city glow is concentrated near the skyline.
+  // Apply this to the sky and cloud decks before adding the two discs.
+  const daylight=smoothstep(-.206,-.063,u.sun.y)
+  const dome=smoothstep(-.044,.43,ray.y)
+  const skyGlow=mix(float(1),mix(float(.65),float(.079),dome),daylight.oneMinus())
+  const nightCloud=mix(u.haze,vec3(.004,.0053,.008),dome)
+    .mul(thickness.oneMinus()).add(vec3(.0021,.0011,.0006).mul(body))
   const cloudTint=mix(nightCloud,dayCloud,day)
-  const color=mix(highSky,cloudTint,coverage.mul(horizon)).toVar()
+  const color=mix(highSky,cloudTint,coverage.mul(horizon)).mul(skyGlow).toVar()
 
   // Forward scattering, a diffuse halo and the limb-darkened solar surface
   // have separate scales, so changing resolution never enlarges the sun.
