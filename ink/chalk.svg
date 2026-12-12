@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1280" viewBox="0 0 600 500" fill="none" stroke="#241613" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round">
+  <title>小面豌杂牛肉　二三两元角碗　手写零到九及价目</title>
+  <g id="xiao">
+    <path d="M50 9C52 27 49 77 45 87Q43 92 30 80" stroke-width="7.7"/>
+    <path d="M25 36Q22 54 8 64M71 35Q84 47 90 61"/>
+    <path d="M9 64L16 58M71 36L80 45M48 59L45 85" stroke-width="3" transform="translate(2)"/>
+  </g>
+  <g id="mian" transform="translate(100)">
+    <path d="M8 18Q38 15 90 11M49 16L35 37M15 37C18 50 17 75 16 90M16 39Q47 33 85 31L81 78 78 90 74 83"/>
+    <path d="M35 38Q36 61 34 83M61 35Q61 52 57 81M35 52L60 49M34 68L59 64" stroke-width="5.7"/>
+    <path d="M17 86C36 83 54 80 79 80" stroke-width="7.1"/>
+  </g>
+  <g id="wan" transform="translate(200)" stroke-width="5.7">
+    <path d="M6 19L36 15M9 34L12 51M10 35L33 31 30 48 12 51M13 61L18 72M32 56L24 78M6 85L35 75"/>
+    <path d="M61 8L66 17M44 22L40 34M45 24Q72 18 92 19L87 30M53 34Q48 49 34 62M47 46L62 42C58 63 46 81 32 90M43 57L51 65"/>
+    <path d="M68 41Q77 38 87 37L82 58 76 57M69 42C71 44 64 80 67 86Q73 91 88 86L93 75"/>
+    <path d="M6 86L26 81M13 50L29 47M64 18L60 9M69 81L69 69" stroke-width="2.4"/>
+  </g>
+  <g id="za" transform="translate(300)">
+    <path d="M18 24Q47 20 62 17C55 41 59 42 82 37L87 29M41 9Q42 30 14 46"/>
+    <path d="M10 61Q59 52 89 52M49 43Q48 75 46 91L35 84" stroke-width="7.4"/>
+    <path d="M31 67L12 85M66 64Q75 69 88 84M50 46L48 84" stroke-width="6.2"/>
+  </g>
+  <g id="niu" transform="translate(400)">
+    <path d="M29 15Q22 34 10 43M23 34Q58 27 80 27M8 59Q65 50 92 51"/>
+    <path d="M51 8Q51 59 48 91" stroke-width="8.2"/>
+    <path d="M10 60L42 57M22 34L35 34M50 86L51 61" stroke-width="3.2"/>
+  </g>
+  <g id="rou" transform="translate(500)">
+    <path d="M14 28L13 90M15 29Q57 24 88 22Q84 76 80 90L67 82"/>
+    <path d="M52 8Q51 38 25 49M48 32Q60 34 71 46M48 47Q45 62 24 78M47 58Q57 62 68 74" stroke-width="6.3"/>
+    <path d="M12 90L11 77M64 42L71 46" stroke-width="3.6"/>
+  </g>
+  <g id="er" transform="translate(0 100)">
+    <path d="M19 30Q49 25 77 24M8 76C29 74 64 69 92 70" stroke-width="8.6"/>
+    <path d="M10 76L27 75M20 30L40 26M78 24L68 25" stroke-width="3.3" transform="translate(-1 2)"/>
+  </g>
+  <g id="san" transform="translate(100 100)">
+    <path d="M13 23L77 15M23 49Q43 46 72 43M7 82Q47 76 91 75" stroke-width="7.8"/>
+    <path d="M14 22L37 20M30 48L59 46M9 83L31 81" stroke-width="4.7" transform="translate(1 1)"/>
+  </g>
+  <g id="liang" transform="translate(200 100)">
+    <path d="M9 17Q62 11 92 11M14 37L12 91M15 38Q49 33 87 32L82 91 70 83"/>
+    <path d="M37 16C36 39 35 59 20 78M33 56L45 72M63 13C63 42 61 62 47 79M60 54L74 72" stroke-width="5.9"/>
+    <path d="M10 18L33 16M82 90L87 52" stroke-width="3.3" transform="translate(1)"/>
+  </g>
+  <g id="yuan" transform="translate(300 100)">
+    <path d="M19 22L79 15M9 45Q45 39 91 38" stroke-width="7.9"/>
+    <path d="M37 44Q35 78 9 90M59 41C59 61 49 83 60 87Q74 90 87 84L91 70"/>
+    <path d="M37 46L33 66M19 22L39 21" stroke-width="4.2"/>
+  </g>
+  <g id="jiao" transform="translate(400 100)">
+    <path d="M41 9Q29 26 10 36M33 20L67 15 49 34M24 36Q25 78 9 91M23 37L83 30Q82 66 77 90L64 83"/>
+    <path d="M26 54L78 48M22 70L78 65M51 36Q51 55 48 84" stroke-width="6"/>
+  </g>
+  <g id="wan-bowl" transform="translate(500 100)" stroke-width="5.85">
+    <path d="M7 22L37 18M25 21Q17 46 6 56M17 46L16 79M16 48L33 44 31 73 17 76"/>
+    <path d="M61 10L67 18M43 25L40 36M44 26L93 20 88 32M54 34Q50 48 38 59M48 45L61 42Q53 76 34 89M44 56L53 64M69 39L86 36 81 58 74 58M68 39Q67 60 65 81C64 91 81 88 89 84L93 71"/>
+  </g>
+  <!-- One shopkeeper's price numerals. Open 4, unbarred 7, long top line on 5. -->
+  <g id="zero" transform="translate(0 200)" stroke-width="8.2">
+    <path d="M54 13C28 12 14 66 28 83C53 111 87 42 72 18Q63 5 47 16"/>
+    <path d="M22 58Q27 36 39 25M58 82L64 72" stroke-width="4.3" transform="translate(-2)"/>
+  </g>
+  <g id="one" transform="translate(100 200)">
+    <path d="M30 33Q50 19 60 12L43 89" stroke-width="9.1"/>
+    <path d="M42 90Q48 56 54 43M39 29L49 20" stroke-width="5" transform="translate(-1)"/>
+  </g>
+  <g id="two" transform="translate(200 200)">
+    <path d="M20 32C22 19 55 3 72 15C93 32 32 69 14 87Q53 82 79 83" stroke-width="8.3"/>
+    <path d="M18 88L47 85M59 13L69 15M48 61L25 78" stroke-width="4" transform="translate(0 1.2)"/>
+  </g>
+  <g id="three" transform="translate(300 200)">
+    <path d="M25 24C45 8 99 4 42 47C105 34 61 109 14 82" stroke-width="8.5"/>
+    <path d="M13 82L26 87M72 17Q72 25 64 30M60 46L70 48" stroke-width="3.7"/>
+  </g>
+  <g id="four" transform="translate(400 200)">
+    <path d="M52 12L10 62Q46 58 84 57M69 15L53 89" stroke-width="8.9"/>
+    <path d="M28 41L16 57M54 87L57 73M16 63L33 61" stroke-width="4.5"/>
+  </g>
+  <g id="five" transform="translate(500 200)">
+    <path d="M81 13L33 17 22 48C91 10 87 100 16 86" stroke-width="8.2"/>
+    <path d="M14 85L29 88M29 24L23 43M66 15L81 12" stroke-width="4.1" transform="translate(1 1.5)"/>
+  </g>
+  <g id="six" transform="translate(0 300)">
+    <path d="M71 10C35 20 5 70 29 86C57 104 98 42 53 42Q41 42 23 59" stroke-width="8.8"/>
+    <path d="M30 88L23 82M66 75Q82 50 64 45M64 14L52 20" stroke-width="3.2"/>
+  </g>
+  <g id="seven" transform="translate(100 300)">
+    <path d="M17 20L82 12C67 31 46 65 36 90" stroke-width="9.3"/>
+    <path d="M18 20L38 17M33 90L44 69" stroke-width="3.9"/>
+  </g>
+  <g id="eight" transform="translate(200 300)">
+    <path d="M55 10C21 14 18 36 52 48C104 70 47 99 23 85C3 72 35 56 52 48C81 34 90 9 55 10" stroke-width="8.45"/>
+    <path d="M24 84L18 80M65 56L72 63M60 10L73 12" stroke-width="4.3" transform="translate(-1 1)"/>
+  </g>
+  <g id="nine" transform="translate(300 300)">
+    <path d="M76 32C81 -5 31 10 23 38C16 66 64 51 76 25C75 53 51 83 28 90" stroke-width="8.9"/>
+    <path d="M30 91L43 83M28 51Q22 41 30 28" stroke-width="3.9"/>
+  </g>
+  <g id="point" transform="translate(400 300)" stroke-width="11.6">
+    <path d="M51 80L46 87 48 81 51 83"/>
+  </g>
+  <g id="yi" transform="translate(500 300)">
+    <path d="M8 56Q56 52 92 45" stroke-width="9.8"/>
+    <path d="M12 57L40 53M78 48L92 46" stroke-width="6.5" transform="translate(1 2)"/>
+  </g>
+  <g id="fen" transform="translate(0 400)">
+    <path d="M29 11Q21 28 6 48M18 35L15 90M50 14Q44 32 30 45M68 10Q75 28 93 40M36 52L82 46Q80 74 70 90L60 84M54 52C52 70 46 81 31 90"/>
+  </g>
+  <g id="slash" transform="translate(100 400)">
+    <path d="M78 10L20 91" stroke-width="7.3"/>
+  </g>
+  <g id="colon" transform="translate(200 400)" stroke-width="11">
+    <path d="M52 28L50 32M48 68L46 72"/>
+  </g>
+  <g id="qian" transform="translate(300 400)" stroke-width="6.1">
+    <path d="M23 8L6 36M17 22L37 18M12 43L34 39M7 59L39 52M23 44L20 88 38 72M48 32L86 23M43 49L90 39"/>
+    <path d="M56 8Q62 76 87 90L92 74M79 51Q65 77 37 90M74 9L81 16"/>
+  </g>
+  <g id="jin" transform="translate(400 400)">
+    <path d="M78 9Q54 19 24 24M22 23Q27 66 8 89M26 47L91 39M64 44L60 92"/>
+  </g>
+  <g id="ban" transform="translate(500 400)">
+    <path d="M18 18L31 33M80 13L65 31M18 47L82 40M8 68L92 61M51 8L48 91" stroke-width="7.3"/>
+  </g>
+</svg>
