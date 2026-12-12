@@ -44,9 +44,9 @@ function grid(f,width,height,material,color,point,wrap=false,outward=null){
     const previous=verts[j-1],row=verts[j]
     for(let i=1;i<=width;i++){
       const a=previous[i-1],b=previous[i],c=row[i],d=row[i-1]
-      world.emit(a.pos,b.pos,c.pos,d.pos,material,a.color,
+      if(world.emit(a.pos,b.pos,c.pos,d.pos,material,a.color,
         [a.shade,b.shade,c.shade,d.shade],[a.u,a.v,b.u-a.u,d.v-a.v],
-        [a.normal,b.normal,c.normal,d.normal])
+        [a.normal,b.normal,c.normal,d.normal])===false)continue
       // The ordinary street builder uses flat pigment and rectangular UVs.
       // Skin and hair need a gradual colour change and freely flowing grain.
       const cell=world.cell((a.pos[0]+c.pos[0])*.5,(a.pos[2]+c.pos[2])*.5)

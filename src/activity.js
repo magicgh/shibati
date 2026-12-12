@@ -128,7 +128,7 @@ export function inventory(state){
   const noodleOpen=c.hour>=9.5&&c.hour<19.5&&c.temp>14&&c.rain<.63
   const key=[cartOpen,noodleOpen,c.temp>22,c.index,floor(c.hour*2),choice.snack,choice.meal,c.temp>19,hotpotExit].join('-')
   if(state.stock?.key===key)return state.stock
-  const shelf=new World(9581+c.index),inside=new World(744+c.index)
+  const shelf=new World(9581+c.index,world.compact),inside=new World(744+c.index,world.compact)
   // Snap indoor arrangements to the same calendar half hour on a cold visit
   // and when advancing the clock. Continuous heat still uses the live clock.
   const slot=floor(c.hour*2)*30

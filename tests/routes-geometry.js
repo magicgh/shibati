@@ -136,7 +136,7 @@ export function inspectEdges(world, spacing = .15) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const world = district(), fine = process.argv.includes('--fine')
+  const world = district(2012, undefined, [], process.argv.includes('--mobile')), fine = process.argv.includes('--fine')
   const {total, missing, blocked} = inspectRoutes(world, fine ? .05 : .1)
   const {total:edges, unguarded} = inspectEdges(world, fine ? .025 : .15)
   console.log({total, unsupported:missing.length, eyeClips:blocked.length, edges, unguarded:unguarded.length})

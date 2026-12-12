@@ -1,3 +1,4 @@
+import { pocketDevice } from './device.js'
 import { wireDistrict, runLights } from './circuits.js'
 import {locations} from './verge/place.js'
 import {potSites} from './verge/potsBalcony.js'
@@ -9,12 +10,20 @@ import {visitSeed} from './people.js'
 
 // Generate the texture array while the main thread lays out streets and type.
 export async function create(date,progress,view,vacancies){
+  const small=pocketDevice()
+  if(small){
+    progress(.04)
+    await new Promise(resolve=>setTimeout(resolve,0))
+  }
   const worker=new Worker(new URL('./lights.worker.js',import.meta.url),{type:'module'})
-  const small = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth,innerHeight)<850
-  worker.postMessage({resolution:256})
+  // Safari can report a worker load failure while the first texture
+  // sheets are still decoding. Keep that failure for the startup handler.
+  let failed
+  worker.onerror=event=>{failed=event.error||new Error(event.message||'Lighting worker failed')}
+  worker.postMessage({resolution:small?128:256})
   const ink=loadInk()
   const sky=skyTime(date)
-  const world=district(undefined,view,vacancies)
+  const world=district(undefined,view,vacancies,small)
   wireDistrict(world)
   progress(0.26)
   await new Promise(resolve=>requestAnimationFrame(resolve))
@@ -25,12 +34,24 @@ export async function create(date,progress,view,vacancies){
   potSites(world)
   progress(.44)
   const {patches,interiors,shelters,solids,lamps}=world
-  const config={world:{groups:world.groups,lamps,patches,interiors,shelters,solids},sky,
-    size:small?768:1024,samples:small?6:10,fieldSize:small?1472:2696}
+  const config={world:{groups:world.groups,lamps,patches,interiors,shelters,solids,compact:small},sky,
+    size:small?384:1024,samples:small?3:10,fieldSize:small?768:2696}
   const {groups,tex,shadow,contact}=await new Promise((resolve,reject)=>{
-    worker.onerror=reject
-    worker.onmessage=e=>resolve(e.data)
-    worker.postMessage(config,world.groups.map(g=>g.buffer.buffer))
+    const timeout=setTimeout(()=>stop(new Error('Lighting worker timed out')),90000)
+    function stop(error){
+      clearTimeout(timeout)
+      worker.terminate()
+      reject(error)
+    }
+    if(failed)return stop(failed)
+    worker.onerror=worker.onmessageerror=stop
+    worker.onmessage=e=>{
+      clearTimeout(timeout)
+      worker.onerror=worker.onmessageerror=null
+      resolve(e.data)
+    }
+    try{worker.postMessage(config,world.groups.map(g=>g.buffer.buffer))}
+    catch(error){stop(error)}
   })
   runLights(world,sky.power)
   world.groups=groups

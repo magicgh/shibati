@@ -8,14 +8,14 @@ import { region, surfaceHeight } from './terrain.js'
 // a transparent ivy quad from blacking out the wall behind it.
 const skip=new Set([M.sign,M.sticker,M.leaf,M.flower,M.ficus,M.ivy,M.creeper,M.hair,M.grate,M.mesh,
   M.wallFlake,M.wallLeak,M.wallBrick,M.wallLime,M.wallSkirt])
-function eachTriangle(groups,fn){
+function eachTriangle(groups,fn,compact){
   for(const {buffer:v,lod,channels} of groups){
-    if(lod===3)continue
+    if(lod===3||compact&&lod!==0)continue
     for(let i=0;i<v.length;i+=stride*4){
       const m=v[i+8]
       if(skip.has(m))continue
       const small=m===M.stone||m===M.detail
-      const minArea=lod<0?.72:lod>0?.016:small?.029:.0052
+      const minArea=compact?.16:lod<0?.72:lod>0?.016:small?.029:.0052
       for(let j=1;j<3;j++){
         const a=i+stride*j,b=a+stride
         const x=v[a]-v[i],y=v[a+1]-v[i+1],z=v[a+2]-v[i+2]
@@ -27,9 +27,9 @@ function eachTriangle(groups,fn){
     }
   }
 }
-function indexWorld(groups){
+function indexWorld(groups,compact){
   let n=0
-  eachTriangle(groups,()=>n++)
+  eachTriangle(groups,()=>n++,compact)
   if(!n)return null
   const positions=new Float32Array(n*9),pigment=new Uint32Array(n)
   const pack=x=>clamp(Math.round(x*255),0,255)
@@ -42,7 +42,7 @@ function indexWorld(groups){
     const m=v[i+8],shade=clamp(v[i+12],.42,1)
     const flags=m===M.light?192+switchId:m===M.night?128+switchId:m===M.glass?42:0
     pigment[n++]=pack(v[i+9]*shade)|(pack(v[i+10]*shade)<<8)|(pack(v[i+11]*shade)<<16)|(flags<<24)
-  })
+  },compact)
   const geometry=new BufferGeometry()
   geometry.setAttribute('position',new BufferAttribute(positions,3))
   const bvh=new MeshBVH(geometry,{strategy:SAH,maxLeafSize:6,maxDepth:32,verbose:false})
@@ -53,7 +53,7 @@ function indexWorld(groups){
 // index advances to the next sibling (or the end of its ancestor's subtree).
 // WGSL can then trace without recursion or a large private stack per thread.
 export function traceTree(world){
-  const data=indexWorld(world.groups)
+  const data=indexWorld(world.groups,world.compact)
   if(!data)return null
   const {bvh,positions,index,pigment}=data
   let count=0

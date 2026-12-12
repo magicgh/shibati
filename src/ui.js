@@ -1,3 +1,4 @@
+import {pocketDevice} from './device.js'
 import {readClock} from './clockState.js'
 import { almanac, clockText } from './calendar.js'
 import {monthLength,calendar} from './climate.js'
@@ -39,8 +40,8 @@ export function preferences(){
   return {
     lang:lang==='en'||lang==='zh'?lang:navigator.language.startsWith('zh')?'zh':'en',
     quality:['720p','1080p','2k','4k'].includes(quality)?quality:
-      quality==='hd'||matchMedia('(pointer: coarse)').matches?'720p':'1080p',
-    gpu:read('gpu')!=='false'&&!!navigator.gpu,
+      quality==='hd'||pocketDevice()||matchMedia('(pointer: coarse)').matches?'720p':'1080p',
+    gpu:!!navigator.gpu&&(read('gpu')==='true'||!pocketDevice()&&read('gpu')!=='false'),
     tracing:read('tracing')!=='false',
     fps:read('fps')==='60'?60:30,
     playing:false,

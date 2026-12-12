@@ -6,12 +6,12 @@ import { boardSize, hex, outlinePixels, paintBoard } from './inkBoards.js'
 // distances the small text can fall back to a dim shape without colour bleed.
 const pad=6
 
-function pack(cards) {
+function pack(cards,compact) {
   const area=cards.reduce((a,c)=>a+(c.widthPx+2*pad)*(c.heightPx+2*pad),0)
   // Keep both dimensions inside the guaranteed WebGPU 2D texture limit.
   // When a long strip becomes tall, balance rows instead of downsampling
   // hand lettering. Reserve a little room for irregular end-of-row tiles.
-  const width=area<6900000?2048:area<25900000?4096:
+  const width=compact?Math.min(4096,Math.max(1024,Math.ceil(Math.sqrt(area*1.13)/128)*128)):area<6900000?2048:area<25900000?4096:
     Math.min(8192,Math.ceil(Math.sqrt(area*1.08)/256)*256)
   const rows=[]
   let top=0
@@ -79,27 +79,49 @@ export function letters(w,images=new Map()){
     cache.set(key,{key,widthPx,heightPx,paint,label:'',bg:0x211d17,kind:'vector'})
   }
   const tiles=[...cache.values()]
-  const {width,height}=pack(tiles)
+  // Preserve the original drawing coordinates for hand lettering and
+  // procedural food labels. Only the packed atlas has a smaller footprint.
+  if(w.compact)for(const c of tiles){
+    c.source={...c}
+    c.widthPx=Math.max(4,Math.round(c.widthPx*.4))
+    c.heightPx=Math.max(4,Math.round(c.heightPx*.4))
+  }
+  const {width,height}=pack(tiles,w.compact)
   const pixels=new Uint8Array(width*height*4)
   const canvas=typeof document==='object'?document.createElement('canvas'):null
   const ctx=canvas?.getContext('2d',{willReadFrequently:true})
+  const small=w.compact&&canvas?document.createElement('canvas'):null
+  const dst=small?.getContext('2d',{willReadFrequently:true})
   const native=hasChinese(ctx)
   for(const c of tiles){
     const {widthPx:W,heightPx:H,key,paint}=c
     let art
     if(ctx){
-      canvas.width=W;canvas.height=H
+      const source=dst?c.source:c
+      const {widthPx:sw,heightPx:sh}=source
+      canvas.width=sw;canvas.height=sh
       if(paint||key&&images.has(key)){
         ctx.fillStyle=hex(c.bg)
-        ctx.fillRect(0,0,W,H)
-        if(paint)paint(ctx,W,H)
-        else ctx.drawImage(images.get(key),0,0,W,H)
-        art=ctx.getImageData(0,0,W,H).data
+        ctx.fillRect(0,0,sw,sh)
+        if(paint)paint(ctx,sw,sh)
+        else ctx.drawImage(images.get(key),0,0,sw,sh)
+        if(!dst)art=ctx.getImageData(0,0,W,H).data
         if(key)cards.set(key,[(c.x+.5)/width,(c.y+.5)/height,(W-1)/width,(H-1)/height])
-      }else art=paintBoard(ctx,c,images,native)
+      }else{
+        art=paintBoard(ctx,source,images,native)
+        if(dst)ctx.putImageData(new ImageData(new Uint8ClampedArray(art.buffer,art.byteOffset,art.byteLength),sw,sh),0,0)
+      }
+      if(dst){
+        small.width=W;small.height=H
+        dst.drawImage(canvas,0,0,W,H)
+        art=dst.getImageData(0,0,W,H).data
+      }
     }else art=outlinePixels(c)
     place(pixels,width,c,art)
+    if(c.source)delete c.source
   }
+  if(canvas)canvas.width=1
+  if(small)small.width=1
   for(const g of w.groups){
     const d=g.buffer
     for(let k=0;k<d.length;k+=stride*4)if(d[k+8]===M.sign||d[k+8]===M.sticker){

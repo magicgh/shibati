@@ -18,12 +18,23 @@ self.onmessage = ({data}) => {
     self.postMessage({tex,shadow,contact,groups},[...transfer,shadow.map.buffer,contact.pixels.buffer,contact.water.buffer])
     // Send the raster scene first. BVH construction and diffuse gathering
     // continue off the UI thread, in parallel with shader compilation.
+    // The phone keeps only structural geometry for subsequent sun updates
+    // and ray queries. Relinquish the full vertex arrays before BVH work.
+    if(world.compact){
+      world.groups=world.groups.filter(g=>{
+        if(g.lod===0)return true
+        g.buffer.buffer.transferToFixedLength?.(0)
+        return false
+      })
+    }
     const tree=traceTree(world)
-    world.groups=shadowGroups(world.groups)
+    const compactShadows=shadowGroups(world.groups)
+    if(world.compact)for(const g of world.groups)g.buffer.buffer.transferToFixedLength?.(0)
+    world.groups=compactShadows
     if(tree){
       const {nodes,tris}=tree
       self.postMessage({tree:{nodes,tris}},[nodes.buffer,tris.buffer])
-      const diffuse=bounceField(world,tree,contact.rect,contact.rect.cols,contact.rect.rows)
+      const diffuse=bounceField(world,tree,contact.rect,contact.rect.cols,contact.rect.rows,world.compact?4:10)
       self.postMessage({diffuse},[diffuse.pixels.buffer])
     }
   } else {

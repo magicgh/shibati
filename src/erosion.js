@@ -11,6 +11,28 @@ const slab=['rear','scoop','level','lip']
 // Fractures, traffic and rain wear have separate scales and separate seeds.
 export function wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,right,edgeZ=v) {
   const seed=floor((l+35)*91711) ^ floor((u+68)*8745671)
+  if(f.w.compact){
+    // Continuous, chipped stone lips with fewer internal diagonals. Keep
+    // both ends of each strip identical to the adjacent strip's edge.
+    const r0=rng(seed),count=step?max(3,Math.ceil((r-l)/.37)):2
+    let prev
+    for(let i=0;i<=count;i++){
+      const t=i/count,x=mix(l,r,t),top=mix(y1,y2,t)
+      const dip=i>0&&i<count?r0(.002,.013):0
+      const z=v-r0(.001,.012)-dip
+      const next=[[x,top,u],[x,top-dip,z-edge],[x,top-dip-bevel,z],[x,y-h,z]]
+      if(prev){
+        const left=mix(a,b,(i-1)/count),right=mix(a,b,t)
+        const front=uv[0]+uv[2]*t
+        f.face(prev[0],next[0],next[1],prev[1],M.stone,c,[left*.87,right*.87,right,left],[front-uv[2]/count,uv[1],uv[2]/count,uv[3]])
+        f.face(prev[1],next[1],next[2],prev[2],M.stone,tint(c,1.12),[left,right,right*.85,left*.85])
+        f.face(prev[2],next[2],next[3],prev[3],M.stone,c,[left*.89,right*.89,right*.56,left*.56])
+      }
+      if(i===0||i===count)f.face(next[0],next[1],next[3],[x,y-h,u],M.stone,c,.76)
+      prev=next
+    }
+    return
+  }
   const rand=rng(seed),water=rng(seed^0x8725d)
   const grain=rng(seed^0x7436ab),crumble=grain(.003,.017)
   const span=r-l,depth=v-u,scale=scales[M.stone],worldSpace=f===f.w.root

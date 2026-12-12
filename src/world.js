@@ -3,7 +3,8 @@ import { rng, floor, max, min, sub, unit, cross, scales, abs, sqrt, dot, stride,
 
 // +z descends the hill. Mirror z only when binding to Three's right handed camera.
 class World {
-  constructor(seed=1812){
+  constructor(seed=1812,compact=false){
+    this.compact=compact
     this.cells=new Map()
     this.random=rng(seed)
     this.pick=a=>a[floor(this.random(0,a.length))]
@@ -34,8 +35,13 @@ class World {
     try {return fn()} finally {this.random=original}
   }
   finish(){
-    this.groups=Array.from(this.cells.values())
-    for(let c of this.groups)c.buffer=c.buffer.slice(0,c.n)
+    this.groups=Array.from(this.cells.values()).filter(c=>c.n>0)
+    for(const c of this.groups){
+      const bytes=c.n*4,raw=c.buffer.buffer
+      if(bytes===raw.byteLength)continue
+      c.buffer=this.compact&&raw.transferToFixedLength?
+        new Float32Array(raw.transferToFixedLength(bytes)):c.buffer.slice(0,c.n)
+    }
     this.cells.clear()
     return this
   }
@@ -52,6 +58,14 @@ class World {
   }
   // Front polygons are stored in quads, indexed in groups of four.
   emit(a,b,c,d,mat,color,shade=1,uv,normals){
+    // Omit fine relief before allocating buffers. Keep readable surfaces,
+    // foliage and the full topology of tread tops, even at small scales.
+    if(this.compact&&mat!==M.sign&&mat!==M.sticker&&mat!==M.leaf&&mat!==M.ivy&&mat!==M.creeper){
+      const lod=this.lod
+      const limit=lod<0?3.5:lod>1?.55:lod===1?.18:.055
+      if(lod>=3||max(abs(a[0]-c[0]),abs(a[1]-c[1]),abs(a[2]-c[2]),
+        abs(b[0]-d[0]),abs(b[1]-d[1]),abs(b[2]-d[2]))<limit)return false
+    }
     const g=this.cell((a[0]+c[0])*.5,(a[2]+c[2])*.5)
     const u=sub(b,a),v=sub(d,a)
     const normal=normals?null:unit(cross(v,u))
@@ -61,8 +75,13 @@ class World {
       uv=[x/scale,y/scale,sqrt(dot(u,u))/scale,sqrt(dot(v,v))/scale]
     }
     if(g.n+4*stride>g.buffer.length){
-      let next=new Float32Array(g.buffer.length*2)
-      next.set(g.buffer);g.buffer=next
+      const raw=g.buffer.buffer
+      if(this.compact&&raw.transferToFixedLength){
+        g.buffer=new Float32Array(raw.transferToFixedLength(raw.byteLength*2))
+      }else{
+        const next=new Float32Array(g.buffer.length*2)
+        next.set(g.buffer);g.buffer=next
+      }
     }
     if(mat===M.night&&this.window){
       ;(g.windows??=[]).push(g.n/stride,this.window)
@@ -132,6 +151,10 @@ class Frame {
     this.face([l,y,b],[r,y,b],[r,y,t],[l,y,t],m,col,shade,uv||[l/scales[m],b/scales[m],w/scales[m],d/scales[m]])
   }
   box(x,y,z,w,h,d,m,col,shade=1,open=0){
+    if(this.w.compact){
+      const lod=this.w.lod,thin=lod<0?1.2:lod>0?.075:.036
+      if((w<thin&&d<thin||w<thin&&h<thin||d<thin&&h<thin)&&max(w,h,d)<(lod<0?44:lod>0?4:1.1))return
+    }
     const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2,n=z-d/2,f=z+d/2
     const k=scales[m]
     this.panel(x,y,n,w,h,m,col,shade)
@@ -144,6 +167,12 @@ class Frame {
     }
   }
   bar(a,b,r,m,col,segments=6,endRadius=r,caps=false,shade=1){
+    if(this.w.compact){
+      const radius=max(r,endRadius)
+      const limit=this.w.lod<0?.24:this.w.lod>0?.035:.016
+      if(radius<limit&&max(abs(a[0]-b[0]),abs(a[1]-b[1]),abs(a[2]-b[2]))<1.35)return
+      segments=min(segments,radius<.04?3:radius<.1?6:10)
+    }
     const x=this.at(...a),y=this.at(...b),delta=sub(y,x)
     const axis=unit(delta),s=unit(cross(axis,abs(axis[1])>.95?[1,0,0]:uphill)),t=cross(axis,s)
     let norm=s,prev=plus(x,times(s,r)),far=plus(y,times(s,endRadius))

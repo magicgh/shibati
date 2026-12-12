@@ -24,8 +24,8 @@ import { table, stool, tub, railing, utility, pole } from "./props.js"
 import { World } from "./world.js"
 import { guardCrossings } from "./crossings.js"
 
-function district(seed=2012, view, vacancies=[]){
-  const w=streets(new World(seed)),r=w.random,L=w.landings,f=w.root
+function district(seed=2012, view, vacancies=[], compact=false){
+  const w=streets(new World(seed,compact)),r=w.random,L=w.landings,f=w.root
   w.shelters=[]
   w.mapBlocks=[]
   w.vacancies=new Set(vacancies)
