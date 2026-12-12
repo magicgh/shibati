@@ -5,7 +5,8 @@ import { min, max, rng, sin, cos } from './math.js'
 const hands={pen:new Map(),paint:new Map(),brush:new Map()}
 export async function loadHandwriting(base){
   await Promise.all(Object.entries(hands).map(async([id,letters])=>{
-    const response=await fetch(base+'ink/'+id+'.svg')
+    const url=base+'ink/'+id+'.svg'
+    const response=await fetch(globalThis.__ink?.(url)??url)
     if(!response.ok)throw new Error('Could not load '+id+' lettering')
     const source=new DOMParser().parseFromString(await response.text(),'image/svg+xml')
     const em=Number(source.documentElement.getAttribute('data-em'))

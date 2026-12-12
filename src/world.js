@@ -63,6 +63,9 @@ class World {
       let next=new Float32Array(g.buffer.length*2)
       next.set(g.buffer);g.buffer=next
     }
+    if(mat===M.night&&this.window){
+      ;(g.windows??=[]).push(g.n/stride,this.window)
+    }
     let buf=g.buffer,k=g.n
     for(let i=0;i<4;i++){
       let p=i===0?a:i===1?b:i===2?c:d,n=normal||normals[i]

@@ -1,6 +1,7 @@
 import { PI, M, rng, floor, sin, cos } from './math.js'
 import { bindPrint } from './brands/print.js'
 import weiyi, { size as weiyiSize } from './brands/weiyi.js'
+import tianfu, { looseCrown } from './brands/sodaTianfu.js'
 import { course, serve } from './routines/hotpotCourse.js'
 import { beer, beerGlass } from './hotpotDrinks.js'
 
@@ -51,6 +52,19 @@ export function hotpotService(f, table, climate, open, steam, signs) {
     beerGlass(q(.387,.457),r(.029,.091))
     beerGlass(q(.271,-.476),r(.029,.09))
     if(warm||hour>16.5)beer(q(.505,.31),!late,-.69,signs,table?'tsingtao':((index+phase)%3?'snow':'cq'))
+    if(schedule.heat)f.w.detail(2,()=>{
+      // The two sides of the aisle get different returnables. Keep the same
+      // bottle through a sitting, with the liquid falling as plates clear.
+      const {batch,step}=schedule
+      const drift=rng(batch+771)
+      const p=f.child(table?.469:.517,0,.048+drift(-.007,.009),
+        (table?1.012:-1.159)+drift(-.063,.063))
+      tianfu(p,{long:!!table,open:step!=='start',seed:batch,stage:step})
+      if(step!=='start'&&step!=='last'){
+        const cap=f.child(table?.54:.435,0,.05+drift(-.021,.018),drift(-2.8,2.8))
+        looseCrown(cap,batch,!!table)
+      }
+    })
     const fill=.81+r(-.18,.1)
     if(schedule.heat)for(const sign of [-1,1]){
       steam.push({kind:'steam',interior:'hotpot',pos:f.at(.072*sign,.105,.046*sign),

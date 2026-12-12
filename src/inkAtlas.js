@@ -22,7 +22,7 @@ const sheets = new Map(['noodles', 'barber', 'teahouse', 'menu', 'vendors', 'cha
 function decode(source) {
   const img = new Image()
   img.decoding = 'async'
-  img.src = source
+  img.src = globalThis.__ink?.(source)??source
   return img.decode().then(() => img)
 }
 

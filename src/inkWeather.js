@@ -1,4 +1,5 @@
-import { clamp, sin, cos, floor, mix, PI, TAU, min, max, rng } from './math.js'
+import { clamp, floor, PI, TAU, min, max } from './math.js'
+import { scuff } from './signWear.js'
 
 export const hex = c => '#' + (c >>> 0).toString(16).padStart(6, '0').slice(-6)
 
@@ -57,7 +58,7 @@ export function baseLayer(ctx,c,r,spare){
   const {bg,fg,kind,widthPx:W,heightPx:H,label}=c
   const board=kind==='shop'||kind==='vertical'
   const plate=kind==='street'||kind==='number'&&(bg===0x225479||bg===0x295279)
-  const timber=label==='梯坎茶馆'||label==='中草药'
+  const timber=c.surface==='wood'||label==='梯坎茶馆'||label==='中草药'
   const paper=kind==='ink'||kind==='paper'
   ctx.fillStyle=hex(bg)
   ctx.fillRect(0,0,W,H)
@@ -73,7 +74,7 @@ export function baseLayer(ctx,c,r,spare){
   }
   ctx.fillStyle=wash
   ctx.fillRect(0,0,W,H)
-  if(timber&&board){
+  if(timber&&board&&W>H){
     for(let i=0;i<148;i++){
       const x=W*r(-.3,.86),y=H*r(),l=W*r(.03,.81)
       ctx.beginPath();ctx.moveTo(x,y)
@@ -115,20 +116,6 @@ export function baseLayer(ctx,c,r,spare){
   ctx.restore()
 }
 
-function flake(ctx,r,x,y,size,wide,tone){
-  const n=floor(r(5,12))
-  ctx.beginPath()
-  for(let j=0;j<n;j++){
-    const t=j*TAU/n,v=r(.37,1.25)*size
-    ctx.lineTo(x+v*cos(t)*wide,y+v*sin(t))
-  }
-  ctx.closePath()
-  ctx.strokeStyle='#39291541';ctx.lineWidth=.9
-  ctx.stroke()
-  ctx.fillStyle=tone
-  ctx.fill()
-}
-
 function nail(ctx,r,x,y,d,streak) {
   ctx.save()
   ctx.translate(x,y)
@@ -139,11 +126,15 @@ function nail(ctx,r,x,y,d,streak) {
     ctx.fillStyle=rust
     ctx.beginPath()
     ctx.moveTo(-1.66*d,0)
-    ctx.lineTo(1.16*d,0);ctx.lineTo(.51*d,streak*.84);ctx.lineTo(.29*d,streak)
-    ctx.lineTo(-.61*d,streak*.83);ctx.lineTo(-.62*d,streak*.44)
+    ctx.lineTo(1.16*d,0)
+    ctx.bezierCurveTo(.89*d,streak*.12,-.19*d,streak*.38,.29*d,streak)
+    ctx.bezierCurveTo(-1.01*d,streak*.81,-.64*d,streak*.28,-1.66*d,0)
     ctx.closePath();ctx.fill()
   }
-  flake(ctx,r,0,0,d*1.73,1.12,'#74391994')
+  const halo=ctx.createRadialGradient(0,0,d*.73,0,.37*d,2.52*d)
+  halo.addColorStop(0,'#682908d4');halo.addColorStop(.57,'#8b482163')
+  halo.addColorStop(1,'#78401f00')
+  ctx.fillStyle=halo;ctx.fillRect(-3*d,-3*d,6*d,6*d)
   ctx.fillStyle='#241709dc';ctx.beginPath();ctx.arc(.8,.9,d*1.21,0,TAU);ctx.fill()
   const cap=ctx.createRadialGradient(-.32*d,-.61*d,.02*d,-.15*d,-.46*d,d*1.25)
   cap.addColorStop(0,'#eee0be'); cap.addColorStop(.33,'#aa8263')
@@ -158,35 +149,9 @@ function weatherMetal(ctx,c,r) {
   const {widthPx:W,heightPx:H,kind,label}=c
   const unit=min(W,H),plate=kind==='street'||kind==='number'
   const brittle=label==='大众理发'||label==='修理电器'||label==='副食店'
-  const timber=label==='梯坎茶馆'||label==='中草药'
-  const horizontal=W>H
+  const timber=c.surface==='wood'||label==='梯坎茶馆'||label==='中草药'
   const strength=plate?.49:brittle?1.15:timber?.65:.89
   ctx.save()
-  // Capillary runs start at oxidised seams and fade into the paint.
-  for(let i=0;i<strength*W/8;i++){
-    const x=r(0,W),l=r(.07,.9)*H,g=ctx.createLinearGradient(x,0,x,l)
-    const a=r(.025,.24)
-    g.addColorStop(0,'rgba(32,22,6,'+a+')');g.addColorStop(1,'#3b2c1c00')
-    ctx.fillStyle=g
-    const w=r(.002,.071)*unit
-    ctx.fillRect(x,0,w,l)
-    ctx.fillRect(x-.4,0,.8,l)
-  }
-  const chip=timber?'#bc895b91':'#a197806b'
-  for(let i=0;i<strength*(W+H)*.094;i++){
-    const side=i%4,y=side<2?r(0,H):side===2?r(0,H*.09):H-r(0,H*.12)
-    const x=side>1?r(0,W):side?r(0,W*.04):W-r(0,W*.04)
-    const size=unit*(.001+r()**5*.025)
-    flake(ctx,r,x,y,size,horizontal?r(.65,3.4):r(.57,1.43),i%3?chip:'#774a2f99')
-    if(size>1.34){
-      for(let j=0;j<3;j++)
-        flake(ctx,r,x+r(-4,4)*size,y+r(-3,3)*size,size*r(.16,.54),r(.67,2),chip)
-    }
-  }
-  for(let i=0;i<W*H*strength/2800;i++){
-    const x=r(0,W),y=r(0,H)
-    flake(ctx,r,x,y,r(.002,.013)*unit,r(.67,2),chip)
-  }
   // A few short, uneven scratches make the paint thinner along use marks.
   for(let n=0;n<(W+H)*strength*.035;n++){
     const x=r(1,W-1),y=r(1,H-1),l=r(.05,.76)*unit
@@ -208,20 +173,11 @@ function weatherMetal(ctx,c,r) {
 function weatherPaper(ctx,c,r) {
   const {widthPx:W,heightPx:H,kind}=c
   ctx.save()
-  for(let i=0;i<W*.128;i++){
-    const x=r(0,W),y=r(0,H)
-    flake(ctx,r,x,y,r(.25,.75),r(.4,1.5),'#814b231c')
-  }
   if(kind==='paper'){
     const stripe=ctx.createLinearGradient(0,0,W*.91,H)
     stripe.addColorStop(.33,'#89683600');stripe.addColorStop(.49,'#402a1641')
     stripe.addColorStop(.50,'#fbda8c49');stripe.addColorStop(.53,'#ba8f5900')
     ctx.fillStyle=stripe;ctx.fillRect(0,0,W,H)
-    for(let i=0;i<11;i++){
-      const y=r(0,H)
-      ctx.fillStyle=i%3?'#b7985b34':'#42251115'
-      ctx.fillRect(0,y,W,r(.46,1.2))
-    }
   }
   if(kind==='ink'){
     // Strips were cut separately; less contrast than an outdoor metal sign.
@@ -236,42 +192,14 @@ function weatherPaper(ctx,c,r) {
   ctx.restore()
 }
 
-let grain
-function textureGrain() {
-  if(grain)return grain
-  const n=256,r=rng(61284)
-  grain=new Int8Array(n*n)
-  const octaves=[2,8,23,54,128]
-  for(const [oct,d] of octaves.entries()){
-    const g=Float32Array.from({length:(d+1)**2},()=>r(-1,1))
-    for(let y=0;y<n;y++){
-      const v=y*d/n,j=floor(v)
-      for(let x=0;x<n;x++){
-        const u=x*d/n,i=floor(u)+j*(d+1)
-        const a=mix(g[i],g[i+1],u-floor(u)),b=mix(g[i+d+1],g[i+d+2],u-floor(u))
-        grain[y*n+x]+=mix(a,b,v-j)*[11,14,10,7,5][oct]+(oct===4?r(-9,9):0)
-      }
-    }
-  }
-  return grain
-}
-
 export function age(ctx,c,r){
   const {widthPx:W,heightPx:H,kind,bg}=c
-  const board=kind==='shop'||kind==='vertical'||kind==='street'
-  const plate=kind==='number'&&(bg===0x225479||bg===0x295279)
+  const plate=kind==='street'||kind==='number'&&(bg===0x225479||bg===0x295279)
+  const board=kind==='shop'||kind==='vertical'
+  const paper=kind==='paper'||kind==='ink'
+  const surface=c.surface||(kind==='seal'?'wood':kind==='chalk'?'slate':paper?'paper':'metal')
   if(board||plate)weatherMetal(ctx,c,r)
-  if(kind==='paper'||kind==='ink')weatherPaper(ctx,c,r)
-  const pixels=ctx.getImageData(0,0,W,H).data
-  const map=textureGrain(),ox=floor(r(0,256)),oy=floor(r(0,256))
-  const strength=kind==='ink'?.0031:kind==='street'?.004:.0058
-  for(let y=0,k=0;y<H;y++){
-    const start=((y+oy)&255)<<8
-    for(let x=0;x<W;x++,k+=4){
-      const grain=map[start+((x+ox)&255)]
-      const value=.932+grain*strength
-      pixels[k]*=value;pixels[k+1]*=value;pixels[k+2]*=value
-    }
-  }
-  return pixels
+  if(paper)weatherPaper(ctx,c,r)
+  const age=plate?.68:surface==='lime'?1.14:paper||kind==='number'?.74:r(.84,1.15)
+  return scuff(ctx,W,H,floor(r(0,2147483647)),surface,age,false)
 }

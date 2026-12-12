@@ -159,18 +159,22 @@ function walls(pixels, height, N, mat, fields, rand) {
       const tide = smooth(.28, .463, wet) * (1 - smooth(.514, .744, wet))
       const plasterSkin = .53 * A + .237 * run[i] + .127 * streak[i] + .083 * C
         + .067 * F + .048 * G + .033 * grain + .088 * pore - .133 * split - .2 * blister
-      const cover = smooth(-.557, -.468, plasterSkin + (old ? -.187 : .184))
+      // Keep a continuous field across the boundary. A hard decision here
+      // would magnify single texels into square centimetres of exposed brick.
+      const skin = plasterSkin + (old ? -.156 : .184)
+      const cover = smooth(-.856, -.192, skin)
       const lip = 4 * cover * (1 - cover)
       const leak = max(0, -run[i] - .39 * streak[i] - .916 * A - .142)
       const mildew = smooth(.456, .784, -.426 * A - .274 * B + .174 * C + .134 * F + .137 * G + .131 * grain)
       const lime = (old ? .936 : .963) + .103 * A + .068 * C + .073 * F + .063 * G + .05 * grain
         - .33 * split - .077 * leak + .18 * pore - (old ? .132 : .084) * mildew + .081 * chalk - .056 * wet
         + .117 * raised - .121 * blister + .091 * tide
-      tone = mix(tone * .79, lime, cover) + .169 * lip - moss * (old ? .151 : .059)
-      h = mix(h - .46, .116 * A + .066 * C + .087 * F + .097 * G + .052 * grain
+      const bed = .794 + .096 * A + .079 * C + .073 * F + .081 * grain
+      tone = mix(bed, lime, cover) + .076 * lip - moss * (old ? .151 : .059)
+      h = mix(-.42 + .116 * C + .082 * F + .127 * grain, .116 * A + .066 * C + .087 * F + .097 * G + .052 * grain
         + .164 * pore - .31 * split + .16 * chalk + .051 * tide
         + .134 * raised - .154 * blister, cover) + .117 * lip
-      stain = mix(.953, .223 + .154 * leak + .151 * A + .134 * mildew + .084 * wet, cover)
+      stain = mix(.967, .182 + .121 * leak + .098 * A + .101 * mildew + .077 * wet, cover)
     }
     pixels[p] = byte(tone * (191 / 255))
     pixels[p + 1] = byte(stain)

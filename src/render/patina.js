@@ -1,13 +1,13 @@
 import { mineralLayer, gritLayer } from '../mineral.js'
 import { M } from '../math.js'
-import { vec2, vec3, select, dot, max, float, int, clamp, smoothstep, mix, texture, abs } from 'three/tsl'
+import { vec2, vec3, select, dot, max, float, int, clamp, smoothstep, mix, texture, abs, min, fract, floor, sin, If } from 'three/tsl'
 
 // Pores up to a millimetre across must stay in place as the camera passes a
 // repaired joint. Use continuous world coordinates for the two fine bands,
 // retaining the stone worker's own grain orientation for the coarser relief.
-export function patina(u,maps,is,UV,grain,facing,ray,range,altitude,dirt,damp,open,macro,value,pigment){
+export function patina(u,maps,is,weathered,stain,UV,grain,facing,ray,range,altitude,dirt,damp,open,macro,value,pigment){
   const rock=is(M.stone)
-  const wall=is(M.brick).or(is(M.render)).or(is(M.peel)).or(is(M.block)).or(is(M.concrete))
+  const wall=weathered.or(is(M.brick)).or(is(M.render)).or(is(M.peel)).or(is(M.block)).or(is(M.concrete))
   const mineral=wall.or(rock)
   const influence=select(mineral,smoothstep(16,42,range).oneMinus(),0)
   const near=influence.mul(smoothstep(1.9,7.5,range).oneMinus())
@@ -28,6 +28,39 @@ export function patina(u,maps,is,UV,grain,facing,ray,range,altitude,dirt,damp,op
   const pores=smoothstep(.092,.411,sand.g).oneMinus()
   const tide=smoothstep(.02,1.56,altitude).oneMinus()
   const shelter=clamp(open.oneMinus().mul(.81).add(dirt.mul(.38)).add(tide.mul(.31)))
+  // The buried wall and all its separate losses share one running bond.
+  // Joints are measured in metres, with coarse sand and smoke-darkened beds.
+  // This also prevents the typical square shadow of a magnified texture cell.
+  const cut=is(M.wallBrick)
+  const plaster=is(M.peel).or(is(M.render)).or(cut)
+  const lipNormal=vec2(0).toVar()
+  If(plaster,()=>{
+    const nearBed=smoothstep(5,19,range).oneMinus()
+    const noise=sand.r.sub(.511).mul(.583).add(quartz.r.sub(.519).mul(.43))
+    const field=macro.sub(.51).mul(.324).add(noise.mul(.81)).add(geode.b.sub(.494).mul(.18))
+    const erosion=stain.add(field.mul(.82))
+    const bare=select(cut,1,smoothstep(.627,.763,erosion))
+    const lip=select(cut,0,smoothstep(.507,.624,erosion).sub(smoothstep(.631,.696,erosion)))
+    const bed=grain.y.mul(32/2.45).add(noise.mul(.269)).add(macro.mul(.119))
+    const j=floor(bed)
+    const course=grain.x.mul(10/2.45).add(j.mul(.5)).add(sin(j.mul(8.969)).mul(.101))
+      .add(noise.mul(.116)).add(macro.mul(.059))
+    const dx=fract(course.add(.5)).sub(.5),dy=fract(bed.add(.5)).sub(.5)
+    const realWidth=abs(dx).mul(3.2)
+    const edge=min(realWidth,abs(dy)).add(noise.mul(.119))
+    const joint=smoothstep(.024,.09,edge).oneMinus().mul(nearBed)
+    const bevel=smoothstep(.03,.078,edge).sub(smoothstep(.078,.135,edge)).mul(nearBed)
+    const clay=sin(floor(course).mul(4.79).add(j.mul(19.117)))
+    const red=vec3(.566,.371,.273)
+    const solid=select(cut,mix(red,pigment,.54),red)
+    const powder=vec3(.387,.359,.305)
+    const brick=mix(solid,powder,joint.mul(.786))
+    pigment.assign(mix(pigment,brick,bare))
+    const firing=clay.mul(.127).mul(nearBed).add(.953).sub(joint.mul(.333)).add(bevel.mul(.084))
+    value.mulAssign(mix(float(1),firing,bare).add(lip.mul(.138)))
+    const slope=bevel.mul(bare).mul(.161)
+    lipNormal.assign(select(realWidth.lessThan(abs(dy)),vec2(dx.mul(-48),0),vec2(0,dy.mul(-14))).mul(slope))
+  })
   const salt=smoothstep(.55,.86,geode.b).mul(macro.mul(.45).add(.65))
   const wick=smoothstep(.18,.48,geode.b).oneMinus().mul(shelter.add(.37))
   const growth=select(rock,geode.g,geode.a).mul(shelter)
@@ -43,5 +76,5 @@ export function patina(u,maps,is,UV,grain,facing,ray,range,altitude,dirt,damp,op
   const fines=quartz.ba.sub(128/255)
   const grainNormal=vec2(dot(fines,vec2(.807,-.591)),dot(fines,matrix))
   const relief=float(1).sub(damp.mul(.57)).mul(near)
-  return slopes.add(grainNormal.mul(.83)).mul(relief)
+  return slopes.add(grainNormal.mul(.83)).mul(relief).add(lipNormal)
 }

@@ -1,3 +1,4 @@
+import { barber } from './trades/barberWindow.js'
 import { shopSlip } from './shopSlips.js'
 import { registerArt } from './provisionArt.js'
 import { softDrink, carton, jar, parcel } from './provisionStock.js'
@@ -33,41 +34,6 @@ function curtain(f,x,width,color,top=1.5){
   for(let j=0;j<n;j++){
     f.face(point(j,0),point(j+1,0),point(j+1,1),point(j,1),M.cloth,color,.62+.14*cos(1.979*j))
   }
-}
-
-function vial(f,x,y,z,h,c){
-  const r=h*.189
-  f.box(x,y+.35*h,z,r*1.735,.691*h,r*1.552,M.glass,c,.83,5)
-  f.box(x,y+.791*h,z,r*.88,h*.281,r*.816,M.plain,c,.83,5)
-  f.panel(x,y+.941*h,z-r*.551,r*1.172,h*.122,M.plain,0xbdb29b)
-  f.panel(x,y+.36*h,z-r*.791,r*1.431,h*.249,M.plain,0xb69e74,.74)
-}
-
-function barber(f,w){
-  // A faded bevelled mirror seen in the shadow of a barber's display.
-  const x=-w*.176,y=1.517
-  const view=f.child(x,y,-.06)
-  const radius=min(.343,w*.215)
-  for(let i=0;i<14;i++){
-    const p=(j,t)=>[radius*t*cos(TAU*j/14),.407*t*sin(TAU*j/14),-.001*t]
-    view.face(p(i,.906),p(i+1,.906),p(i+1,1),p(i,1),M.plain,0x908a71,.8)
-    view.face([0,0,0],p(i,.906),p(i+1,.906),p(i+1,.906),M.glass,0x64746d,.77)
-  }
-  f.box(0,1.041,-.111,w-.031,.042,.156,M.wood,0x684a34,.9,1)
-  f.panel(0,.949,-.082,w-.042,.153,M.plank,0x4b3728,.85)
-  f.w.detail(1,()=>{
-    curtain(f,w*.289,w*.283,0xb2ab8a,1.58)
-    vial(f,x-.192,1.062,-.126,.237,0x306565)
-    vial(f,x-.08,1.062,-.124,.152,0x8c5034)
-    vial(f,x+.132,1.062,-.105,.196,0x698878)
-    f.panel(x,1.936,-.088,radius*1.39,.031,M.night,0xb9c7a3,.81)
-    view.face([-.216,-.144,-.003],[-.193,-.177,-.003],[.152,.178,-.003],[.13,.221,-.003],M.glass,0x89998a,.731)
-    view.face([-.236,-.12,-.003],[-.227,-.127,-.003],[.096,.236,-.003],[.09,.244,-.003],M.glass,0x89998a,.72)
-    f.panel(w*.285,1.194,-.127,w*.278,.011,M.cloth,0x7a3924)
-    for(let j=0;j<3;j++){
-      f.box(w*.334,1.084+j*.043,-.157,.254,.042,.09,M.cloth,j===1?0xb5b08e:0xd5ccad,.78,5)
-    }
-  })
 }
 
 function pulley(f,x,y,r,col){
@@ -259,6 +225,59 @@ function service(f,w,trade){
   })
 }
 
+// A shallow haberdashery and the bamboo steaming baskets next door.
+function notions(f,w,side){
+  const r=f.w.random
+  const thread=[0xc9be97,0x9a4438,0x425573,0x726448,0x719277,0xc08e59,0xbaa0a6,0x734030]
+  const n=Math.floor((w-.06)/.136)
+  for(let level=0;level<4;level++){
+    const y=.879+.245*level
+    f.box(0,y,-.118,w+.016,.035,.166,M.wood,0x9f7850,.96,1)
+    const count=Math.max(2,Math.floor(n*.65))
+    for(let j=0;j<count;j++){
+      const x=(j-(count-1)*.5)*(w-.08)/count
+      if((level===1||level===2)&&r()>.25){
+        const high=r(.076,.155),cloth=thread[(j*3+level+side+8)%8]
+        f.bar([x,y+.017,-.133],[x,y+.017+high,-.133],.058,M.cloth,cloth,8,.056,1)
+        f.w.detail(2,()=>{
+          f.bar([x,y+.017+high,-.133],[x,y+.039+high,-.133],.016,M.plank,0xd8be88,6)
+          for(let u of [-.027,.019])f.panel(x,y+.022+high*.5+u,-.19,.062,.009,M.cloth,tint(cloth,1.42))
+        })
+      }else{
+        const high=r(.082,.189)
+        f.box(x,y+.018+high*.5,-.118,(w-.12)/count-.014,high,.126,M.cloth,thread[j*7+level*3&7],1,3)
+        if(r()>.3)f.panel(x+.011,y+.01+high*.56,-.182,.061,.028,M.render,0xe3d7a9)
+      }
+    }
+  }
+  f.sign(0,1.817,-.17,min(w*.84,.7),.137,side>0?'纽扣拉链':'针头线脑',0xb7a477,0x3e3426,'ink')
+}
+
+function bakery(f,w,side){
+  f.box(0,.867,-.113,w,.053,.205,M.wood,0xb39065,.9,5)
+  const r=f.w.random,n=Math.max(1,Math.floor(w/.343))
+  for(let i=0;i<n;i++){
+    const x=(i+.5-n*.5)*(w-.02)/n
+    const high=Math.floor(r(1,5))
+    for(let j=0;j<high;j++){
+      const y=.894+j*.114,c=tint(0xb48953,r(.83,1.14))
+      // Only the front semicircle of each bamboo rim clears the window.
+      for(const [height,radius,col] of [[.11,.151,c],[.014,.156,tint(c,.77)]]){
+        f.bar([x,y,-.035],[x,y+height,-.035],radius,M.wood,col,12,radius,1)
+      }
+      f.w.detail(2,()=>f.panel(x+.024,y+.064,-.189,.061,.086,M.plank,tint(c,1.16)))
+    }
+  }
+  f.bar([-w*.48,1.673,-.095],[w*.48,1.673,-.095],.011,M.metal,0x69604e,5)
+  const tags=side===1?['花卷','白糖','馒头']:['烧饼','椒盐','芝麻']
+  for(let i=0;i<3;i++){
+    const x=(i-1)*w*.246
+    f.sign(x,1.526,-.15,.137,.231,tags[i],0xdbbc7a,0x5d2019,'vertical')
+    f.wire([x-.044,1.64,-.15],[x,1.678,-.094],.003,.004,0x71553d,2)
+    f.wire([x+.044,1.64,-.15],[x,1.678,-.094],.003,.004,0x71553d,2)
+  }
+}
+
 function display(f,w,trade,side){
   const barberShop=trade===2
   const stock=trade===6||trade===7||trade===9
@@ -266,6 +285,8 @@ function display(f,w,trade,side){
   const glass=barberShop?0x476561:tools?0x3a3b35:stock?0x4b5140:0x4f5957
   pane(f,0,1.437,-.035,w,1.208,glass,false,true)
   if(barberShop)barber(f,w)
+  else if(trade===10)notions(f,w,side)
+  else if(trade===11)bakery(f,w,side)
   else if(tools)hardware(f,w,trade)
   else if(stock)provisions(f,w,trade)
   else if(trade===13)pharmacy(f,w)

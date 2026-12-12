@@ -1,3 +1,4 @@
+import { wearCard } from '../wallMasks.js'
 import { blessing } from '../fortune.js'
 import { household } from './householdTraces.js'
 // Street-facing chuan-dou timber house. The floor beams and cantilevered upper
@@ -123,8 +124,8 @@ function shutter(f, span, head, r, c, main) {
         for(let i=0;i<4;i++){
           const b = a+r(.18,.34), w = r(.017,.05)
           const z = -.066
-          f.face([x-w,a,z],[x+.042,a-.024,z],[x+.048,b+.034,z],[x-.051,b,z],
-            M.peel,tint(0xa94229,r(.84,1.09)),[.55,.72,1,.84])
+          wearCard(f,x,(a+b)*.5,z,w+.078,b-a+.076,
+            M.wallLime,tint(0xa94229,r(.84,1.09)),[.55,.72,1,.84])
           a = b+r(.012,.084)
         }
       }

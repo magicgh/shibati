@@ -32,7 +32,8 @@ function raster(scene,eye,w,h,fast=false){
     if(abs(det)<.00001)return
     const ax=(r-y)/det,ay=(x-q)/det,bx=(y-Y)/det,by=(X-x)/det
     u*=iz;v*=iz;U*=iZ;V*=iZ;t*=is;l*=is
-    const alpha=mat===M.leaf||mat===M.ivy||mat===M.creeper
+    const weathered=mat>=M.wallFlake&&mat<=M.wallSkirt
+    const alpha=weathered||mat===M.leaf||mat===M.ivy||mat===M.creeper
     for(let j=bot;j<=top;j++){
       let a=(lft-x)*ax+(j-y)*ay,b=(lft-x)*bx+(j-y)*by
       for(let k=lft,p=j*w+lft;k<=rgt;k++,p++,a+=ax,b+=bx){
@@ -44,7 +45,10 @@ function raster(scene,eye,w,h,fast=false){
           let m0=off+6,m1=off+(1+extra)*stride+6,m2=m1+stride
           const tx=buf[m0]*(1-m-n)+buf[m1]*m+buf[m2]*n
           const ty=buf[m0+1]*(1-m-n)+buf[m1+1]*m+buf[m2+1]*n
-          if(pixels[((mat*D)+floor(clamp(ty,0,.99999)*N)*N+floor(clamp(tx,0,.99999)*N))*4]<62)continue
+          const dx=weathered?tx-floor(tx):clamp(tx,0,.99999)
+          const dy=weathered?ty-floor(ty):clamp(ty,0,.99999)
+          const texel=(mat*D+floor(dy*N)*N+floor(dx*N))*4
+          if(weathered?pixels[texel+1]<128:pixels[texel]<62)continue
         }
         inv[p]=depth;gid[p]=group;index[p]=off+extra;baryU[p]=m;baryV[p]=n
       }
@@ -81,7 +85,7 @@ function raster(scene,eye,w,h,fast=false){
         out&=mask
       }
       if(out)continue
-      mat=buf[off+8]
+      mat=floor(buf[off+8])
       for(extra=0;extra<2;extra++){
         const j=1+extra,k=j+1
         if(zz[0]<near||zz[j]<near||zz[k]<near)
@@ -116,7 +120,7 @@ function raster(scene,eye,w,h,fast=false){
       m1=baryU[p];m2=baryV[p];f0=1-m1-m2
       const z=1/inv[p],range=dist[p]=z*mag
       const X=ex+dx*z,Y=ey+dy*z,Z=ez+dz*z
-      const u=sample(6),v=sample(7),mat=buf[off+8]
+      const u=sample(6),v=sample(7),mat=floor(buf[off+8])
       const loc=4*(mat*D+floor((u-floor(u))*N)+floor((v-floor(v))*N)*N)
       let r=buf[off+9],g=buf[off+10],b=buf[off+11],tone=pixels[loc]/191,stain=pixels[loc+1]/255
       const letter=mat===M.sign||mat===M.sticker
@@ -130,9 +134,18 @@ function raster(scene,eye,w,h,fast=false){
       }else if(mat===M.plain)tone=.99
       else if(mat===M.stone||mat===M.block||mat===M.concrete){
         r*=.91+.17*stain;g*=1.06-.1*stain;b*=1.1-.22*stain
-      }else if(mat===M.peel||mat===M.render){
-        const raw=smooth(.72,.9,stain);r=mix(r,.68,raw);g=mix(g,.41,raw);b=mix(b,.27,raw)
-        b*=1.06-.21*stain
+      }else if(mat===M.peel||mat===M.render||mat===M.wallBrick){
+        const cut=mat===M.wallBrick,bare=cut?1:smooth(.647,.758,stain)
+        const x=abs(sample(3))>abs(sample(5))?Z:X
+        const bed=Y*32/2.45,row=floor(bed)
+        const col=x*10/2.45+row*.5+.101*sin(row*8.969)
+        const joint=min(abs(col-Math.round(col))*3.2,abs(bed-Math.round(bed)))
+        const seam=1-smooth(.023,.096,joint),q=seam*.784
+        const brick=.92+.126*sin(floor(col)*4.79+row*19.117)-.383*seam
+        tone*=mix(1,brick,bare)
+        r=mix(r,mix(cut?r:.556,.387,q),bare)
+        g=mix(g,mix(cut?g:.357,.359,q),bare)
+        b=mix(b,mix(cut?b:.254,.305,q),bare)
       }else if(mat===M.brick){
         const q=1-smooth(.08,.49,stain)
         g=mix(g,r*.97,q);b=mix(b,r*.87,q)
@@ -154,7 +167,8 @@ function raster(scene,eye,w,h,fast=false){
       const cosL=mat===M.ivy||mat===M.leaf?.52+.44*abs(nl):max(0,nl)
       const sunlight=lit*cosL,ao=shade*(.79+.21*shade)
       const ambient=.073+sky*(.32+.14*ny)+.049*ny
-      const base=tone*tone*ao;orange*=lampGain;mint*=lampGain
+      const power=skyColor.power?.[Math.round((buf[off+8]-mat)*1024)]??1
+      const base=tone*tone*ao;orange*=lampGain*power;mint*=lampGain*power
       R=r*r*base*(env[0]*ambient+sunPower[0]*sunlight+1.85*orange+.54*mint)
       G=g*g*base*(env[1]*ambient+sunPower[1]*sunlight+.74*orange+1.05*mint)
       B=b*b*base*(env[2]*ambient+sunPower[2]*sunlight+.29*orange+.94*mint)
@@ -179,7 +193,7 @@ function raster(scene,eye,w,h,fast=false){
       }
       let glow=mat===M.light?max(.1,shade)*2.5:mat===M.night?.72:letter?max(0,shade-1):0
       if(mat===M.skyline&&stain>.85)glow=(1-dayMix)*.62
-      if(glow){glow*=sqrt(lampGain);R+=glow*r*r*tone;G+=glow*g*g*tone;B+=glow*b*b*tone}
+      if(glow){glow*=sqrt(lampGain)*power;R+=glow*r*r*tone;G+=glow*g*g*tone;B+=glow*b*b*tone}
       const fog=1-exp(-range*skyColor.climate.mist-.0018*min(43,range))
       const warmth=forward**4,scat=(warmth*(.41+.006*range)+lit*.052)*flux
       R=mix(R,haze[0]+scat,fog);G=mix(G,haze[1]+scat*(.72-.23*amber),fog);B=mix(B,haze[2]+scat*(.47-.34*amber),fog)

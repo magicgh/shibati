@@ -1,3 +1,4 @@
+import { wearCard } from './wallMasks.js'
 import { jot } from './handwriting.js'
 import { rng, M, clamp, min, max, cos, sin, mix, floor, tint, abs, stride } from './math.js'
 import { addCard, cardUV } from './inkAtlas.js'
@@ -347,12 +348,9 @@ function shreds(f,r,x,y,width,height) {
     const h=r(.016,top?.083:.166)*height,b=r(.012,top?.115:.064)*width
     const z=-.0007-i*.000149
     const col=i%3?tint(0xc7b99a,r(.72,1.09)):0x978d75
-    const point=(a,b,d=0)=>[u+a+dx*b,v+b-dx*a,z-d]
-    const a=point(-b,-h*.5),c=point(b,h*.32)
-    const k=point(-b*.96,h*.5)
-    f.face(a,point(b*.69,-h*.26),c,k,M.peel,col,r(.55,.89))
-    if(r()<.68)f.face(k,c,point(b*r(-.45,.85),h*.53,.0001),
-      point(-b*.86,h*.59),M.cloth,0xd1c49b,.77)
+    wearCard(f,u,v,z,b*2.15,h*1.037,M.wallFlake,col,r(.55,.89),dx*h)
+    if(r()<.68)wearCard(f,u+b*r(-.45,.85),v+h*.438,z-.00019,
+      b*1.91,h*.297,M.wallFlake,0xd1c49b,.77,dx*h*.21)
   }
 }
 

@@ -1,3 +1,4 @@
+import { wearCard } from './wallMasks.js'
 import { M, rng, PI, cos, sin, tint } from './math.js'
 import { inscription } from './schoolInk.js'
 
@@ -287,6 +288,7 @@ function drain(f,r){
  g.box(0,3.226,.007,.259,.04,.257,M.metal,iron)
  for(let i=0;i<19;i++){
    const x=r(-.146,.136),y=r(.789,2.938)
-   g.face([x,y,.106],[x+.017,y,.106],[x+.039,y+r(.091,.213),.106],[x+.008,y+.161,.106],M.peel,tint(0x82755a,r(.72,1.09)))
+   const drop=r(.091,.213)
+   wearCard(g,x+.016,y+drop*.5,.106,.042,drop,M.wallLeak,tint(0x82755a,r(.72,1.09)),.87,.007)
  }
 }

@@ -16,14 +16,8 @@ import { M, TAU, clamp, min, max, cos, sin, abs, tint, ink, stride, floor, PI, s
 import { assortment, fruitStand, groceries, meal, vegetables, snackCart, flatbread } from './produce.js'
 import { sunshade } from './market.js'
 
-export const hours={
-  fruit:[6,19.5], greens:[5.5,17.5], bread:[5.5,18.5], snacks:[7,21.5], phone:[9,19.5],
-  noodles:[5.5,20.5], tea:[6,22], hotpot:[10.5,23.5], supplies:[7,21], repair:[9,18.5], doufunao:[6,10.5], cool:[10,21.5], home:[6,23.5]
-}
-export function isOpen(kind,hour){
-  const [begin,end]=hours[kind]
-  return hour>=begin&&hour<end
-}
+import {isOpen} from './circuits.js'
+export {hours,isOpen} from './circuits.js'
 
 function phoneStall(f,c){
   const box=0x393532
@@ -98,16 +92,19 @@ export function lightGroups(groups,lamps,daylight=.52){
     const local=lamps.filter(l=>abs(l.p[0]-g.x)<l.r+8&&abs(l.p[2]-g.z)<l.r+8)
     const v=g.buffer
     for(let i=0;i<v.length;i+=stride){
+      let best=0,channel=0
       v[i+13]=daylight
       for(const l of local){
         const dx=l.p[0]-v[i],dy=l.p[1]-v[i+1],dz=l.p[2]-v[i+2]
         const d=dx*dx+dy*dy+dz*dz
         if(d>=l.r*l.r)continue
         const cosine=clamp((dx*v[i+3]+dy*v[i+4]+dz*v[i+5])/Math.sqrt(d+.0001),0,1)
-        const power=(.139+.694*cosine)*l.strength*(1-d/(l.r*l.r))**2/(.58+d)
+        const power=(.139+.694*cosine)*(l.rated??l.strength)*(1-d/(l.r*l.r))**2/(.58+d)
+        if(power>best){best=power;channel=l.channel??0}
         v[i+14]+=power*l.warm
         v[i+15]+=power*(1-l.warm)
       }
+      v[i+8]+=channel/1024
     }
   }
 }
@@ -117,9 +114,10 @@ export function lightGroups(groups,lamps,daylight=.52){
 export function inventory(state){
   const {world,sky}=state,c=sky.climate
   const choice=assortment(c)
+  const hotpotExit=state.walker?.closeHotpot?.(!isOpen('hotpot',c.hour))??false
   const cartOpen=isOpen('cool',c.hour)&&c.temp>=17&&(c.month>=3&&c.month<=9)&&c.rain<.51
   const noodleOpen=c.hour>=9.5&&c.hour<19.5&&c.temp>14&&c.rain<.63
-  const key=[cartOpen,noodleOpen,c.temp>22,c.index,floor(c.hour*2),choice.snack,choice.meal,c.temp>19].join('-')
+  const key=[cartOpen,noodleOpen,c.temp>22,c.index,floor(c.hour*2),choice.snack,choice.meal,c.temp>19,hotpotExit].join('-')
   if(state.stock?.key===key)return state.stock
   const shelf=new World(9581+c.index),inside=new World(744+c.index)
   // Snap indoor arrangements to the same calendar half hour on a cold visit
@@ -171,7 +169,7 @@ export function inventory(state){
     }
     if(a.interior&&begin<steam.length)markHeat(steam,begin,a.interior)
   }
-  entrances(inside,world,service,state.signs)
+  entrances(inside,world,{...service,hotpotExit},state.signs)
   const edges=seasonalGroups(state,lightGroups)
   fallenLeaves(world,shelf,c)
   shelf.finish();inside.finish()

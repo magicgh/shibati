@@ -26,7 +26,7 @@ function twilight(m,d) {
   return 'linear-gradient(90deg,'+samples.join(',')+')'
 }
 
-export function almanac(settings,readDate,display,local,translate,months) {
+export function almanac(settings,readDate,display,translate,months) {
   const get=id=>document.getElementById(id)
   const month=get('calMonth'),hour=get('calHour'),minute=get('calMinute')
   const days=get('dates'),scrub=get('scrub'),play=get('play'),speed=get('timeSpeed')
@@ -41,7 +41,7 @@ export function almanac(settings,readDate,display,local,translate,months) {
   setRate(rates[0])
   const check=get('calLocal')
   function switches() {
-    check.checked=local.checked=settings.local
+    check.checked=settings.local
     play.setAttribute('aria-pressed',settings.playing)
     get('playText').textContent=translate(settings.playing?'pause':'play')
     get('playIcon').setAttribute('d',settings.playing?'M6 4h4v16H6zM15 4h4v16h-4z':'M6 4 20 12 6 20Z')
@@ -124,7 +124,7 @@ export function almanac(settings,readDate,display,local,translate,months) {
     const date=readDate()
     manual(date.getMonth(),date.getDate(),+scrub.value)
   }
-  local.onchange=check.onchange=event=>{
+  check.onchange=event=>{
     settings.local=event.currentTarget.checked
     settings.playing=false
     seconds=0

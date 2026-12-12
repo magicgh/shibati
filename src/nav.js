@@ -1,10 +1,19 @@
-import { region, surfaceHeight, blocked } from './terrain.js'
+import { region, surfaceHeight, blocked, polygon, distanceSq } from './terrain.js'
 import { min, clamp, TAU, max, hypot, sin, cos, exp, mix, abs } from "./math.js"
 import { crowdClear } from "./separation.js"
 
 class Walker {
   constructor(world,start){
     this.w=world
+    const room=world.interiors?.find(a=>a.kind==='hotpot'&&a.pos)
+    if(room){
+      const {pos:[x,,z],angle,width,depth}=room
+      const s=sin(angle),c=cos(angle),w=width*.5-.403
+      const at=(u,v)=>[x+u*c+v*s,z-u*s+v*c]
+      this.door={x,z,w,depth,s,c,closed:false,shape:polygon([
+        at(-w,-.104),at(w,-.104),at(w,-.025),at(-w,-.025)
+      ])}
+    }
     this.start=start||{x:.94,z:3.26,yaw:-.127,pitch:-.215}
     this.reset()
   }
@@ -20,7 +29,21 @@ class Walker {
   height(x,z,raw=false){
     return surfaceHeight(this.region(x,z),x,z,raw)
   }
+  // If closing time arrives while the viewer is inside, keep the exit
+  // clear until they have crossed the sill. Approaching a closed door
+  // from the lane cannot release the latch.
+  closeHotpot(closing){
+    const a=this.door
+    if(!a)return false
+    const dx=this.x-a.x,dz=this.z-a.z
+    const v=dx*a.s+dz*a.c
+    const occupied=Math.abs(dx*a.c-dz*a.s)<a.w+.386&&v<=a.depth&&
+      (v>=0||(!a.closed&&v>-.375))
+    a.closed=closing&&!occupied
+    return closing&&occupied
+  }
   valid(x,z,r=.215){
+    if(this.door?.closed&&distanceSq(this.door.shape,x,z)<r*r)return false
     const diag=r*.707
     if(!this.region(x,z)||!this.region(x+r,z)||!this.region(x-r,z)||
        !this.region(x,z+r)||!this.region(x,z-r)||

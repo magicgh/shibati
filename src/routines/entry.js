@@ -1,5 +1,6 @@
 import { clamp, rng } from '../math.js'
 import { shutter, sunBlind } from './entryFrames.js'
+import { hotpotShutter } from './entryShutter.js'
 import { hanging, welcome, tableNote } from './entryBoards.js'
 import { carriers, fan, kitchenCurtain, rag } from './entryTools.js'
 
@@ -36,7 +37,7 @@ export default function entry(g,kind,width,depth,seed,hour,c={},signs){
       rag(g,a-.245,1.831,open,seed+day)
       if(!open)hanging(g,a-.251,1.578,signs,'close',.036)
     }else if(kind==='hotpot'){
-      shutter(g,a,!open?3:warm?0:1,seed,0xd2d9d6)
+      hotpotShutter(g,a,seed,open,c.hotpotExit,warm,signs)
       kitchenCurtain(g,a,day,open,rain,seed)
       tableNote(g,a,signs,day,h>=16.5&&h<(day%2?18:18.5))
     }else if(kind==='tea'){

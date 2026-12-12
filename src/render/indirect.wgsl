@@ -16,6 +16,7 @@ struct Frame {
   now: View, last: View,
   ambient: vec4f, sun: vec4f, sunlight: vec4f, sky: vec4f,
   quality: vec4f,
+  power: array<vec4f,16>,
 }
 struct Hit {
   index: u32, dist: f32,
@@ -123,7 +124,10 @@ fn surfaceRadiance(hit:Hit,point:vec3f,dir:vec3f,mirror:bool)->vec3f {
     if shadow.index!=MISS {cosTheta=0.0;}
   }
   let hemi=.305+.181*normal.y;
-  let lamp=select(0.0,1.75*ink.a,ink.a>.65);
+  let flags=tri.ink>>24u;
+  let circuit=flags&63u;
+  let power=params.power[circuit/4u][circuit%4u];
+  let lamp=select(0.0,select(1.18,1.75,flags>=192u)*power,flags>=128u);
   return rgb*(params.ambient.rgb*hemi+params.sunlight.rgb*cosTheta+lamp);
 }
 fn hemisphere(normal:vec3f,u:vec2f)->vec3f{

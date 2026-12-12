@@ -12,14 +12,14 @@ const dust = 0x807568
 // Independent street fittings. A bare transit pole has just the overhead
 // hardware. Cabinet height and slack storage are chosen for each site.
 const fixtures = [
-  { box:3.39, riser:-1, hub:4.59, feed:[-1,4.18], coil:.429, turns:3, straps:[.452,1.985,2.756], mark:2.264, warning:true },
-  { hub:4.261, feed:[-1,4.33], coil:.571, turns:6, second:.375, straps:[2.343,2.825], course:true },
+  { box:3.39, riser:-1, hub:4.59, feed:[-1,4.64,.109], coil:.429, turns:3, straps:[.452,1.985,2.756], mark:2.264, warning:true },
+  { hub:4.261, feed:[-1,3.72], coil:.571, turns:6, second:.375, straps:[2.343,2.825], course:true },
   { hub:4.46, coil:.353, turns:3, straps:[.64,2.354], mark:2.043 },
-  { box:3.475, meter:0x938a6a, riser:1, hub:4.723, feed:[-1,4.87], coil:.458, turns:4, second:.271, straps:[.39,1.06,2.159,2.897] },
+  { box:3.475, meter:0x938a6a, riser:1, hub:4.723, feed:[1,4.87], coil:.458, turns:4, second:.271, straps:[.39,1.06,2.159,2.897] },
   { straps:[.74], mark:2.18 },
   { box:3.20, hub:4.17, coil:.392, turns:4, straps:[1.918], warning:true },
   { hub:4.03, coil:.486, turns:3, second:.246, straps:[.607,2.248] },
-  { box:3.58, meter:0x9b9c8e, riser:-1, hub:4.677, feed:[1,4.57], straps:[.373,.917,2.062,2.922], mark:2.404 },
+  { box:3.58, meter:0x9b9c8e, riser:-1, hub:4.677, feed:[1,3.72,.45], straps:[.373,.917,2.062,2.922], mark:2.404 },
   { straps:[.346,1.879] },
   { box:3.12, hub:4.214, coil:.371, turns:3, straps:[1.037,2.282], mark:1.914 },
 ]
@@ -48,7 +48,9 @@ function form(g, height, index, side) {
   const pitch = r(.341, .397)
   for (const y of [height - .185, height - r(.83, 1.01)]) {
     const z = p.centre(y - .204) - p.radius(y - .204) - .052
-    for (const x of [-pitch, 0, pitch]) p.pins.push([x, y, z])
+    // The channel is on the uphill face. A midspan pin directly in front of
+    // the shaft would send the descending conductor through the concrete.
+    for (const x of [-pitch, -side * .177, pitch]) p.pins.push([x, y, z])
   }
   return p
 }

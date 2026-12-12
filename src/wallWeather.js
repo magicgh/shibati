@@ -1,3 +1,4 @@
+import { wearCard } from './wallMasks.js'
 import { M, rng, clamp, min, max, floor, sin, cos, tint, smooth, mix, scales, abs, stride } from './math.js'
 
 // Same local frame as home(). All draws use a private seed. The horizontal
@@ -140,79 +141,32 @@ function veneer(f,points,m,color,light,u=0,v=0,moss) {
   }
 }
 
-// Lost lime coat. Courses alternate a half brick, with small setbacks and a
-// thin dark line where the old mortar runs behind the remaining render.
+// The skim and the bed release at different boundaries. A few fingers of
+// intact lime extend over the exposed masonry, with isolated islands nearby.
 function spall(f,r,x,y,width,height,expose,wall) {
-  const rows=max(3,Math.round(height/r(.069,.079)))
-  const dy=height/rows,dx=r(.207,.251),phase=r(-.5,.5)*dx
-  const bricks=r()<.18?grey:masonry
-  const color=pick(r,lime)
-  const crust=tint(wall,1.07)
-  const mortar=expose?0x605746:tint(color,r(.78,1.09))
-  const z=expose?-.0072:-.009
-  const tilted=r(-.27,.27),phaseX=r(0,6.283)
-  const edge=i=>{
-    const t=i/rows
-    const d=width*(.157+.23*min(1,t*4,(1-t)*5))
-    const pos=x+tilted*width*(t-.5)+width*.066*sin(7.22*t+phaseX)
-    const a=pos-d*r(.59,1.07),b=pos+d*r(.58,1.11)
-    return {a,b,h:y+height*(t-.5)}
-  }
-  let last=edge(0)
-  for(let i=1;i<=rows;i++) {
-    const e=edge(i)
-    const a=last.h,b=e.h
-    const tone=expose?.81:.97
-    veneer(f,[[last.a,a,z],[last.b,a,z],[e.b,b,z],[e.a,b,z]],M.concrete,mortar,
-      [i===1?tone*.57:tone,tone,tone,i===rows?tone*.64:tone])
-    if(expose){
-      let start=x-.5*width+phase+(i%2)*dx*.5-dx
-      for(let j=start;j<max(last.b,e.b);j+=dx){
-        const left=j+r(.002,.011),right=j+dx-r(.003,.01)
-        const A=max(left,last.a),B=min(right,last.b),C=min(right,e.b),D=max(left,e.a)
-        if(B-A<.013||C-D<.013)continue
-        const k=r(-.0126,-.0096),h0=a+r(.002,.009),h1=b-r(.003,.009)
-        const chipped=r()<.45
-        const c=tint(pick(r,bricks),r(.84,1.15))
-        const cut=chipped?min((C-D)*.47,r(.012,.051)):.001
-        const p=[A,h0,k],q=[B,h0+.001,k-.0007],s=[C-cut,h1,k],t=[D,h1+.001,k]
-        veneer(f,[p,q,s,t],M.concrete,c,[.6,.69,.94,.83])
-        if(chipped){
-          veneer(f,[q,[C,h1-.017,k+.0015],[C-.003,h1-.012,k+.0015],s],M.stone,tint(c,.92),.77)
-        }
-        if(r()<.54) {
-          const top=[t[0]+.004,h1+.004,z],tip=[s[0]-.002,h1+.005,z]
-          veneer(f,[t,s,tip,top],M.concrete,tint(c,1.24),.91)
-        }
-      }
-    }
-    for(let side of [-1,1]) {
-      const A=side===-1?last.a:last.b,B=side===-1?e.a:e.b
-      const m=r(.004,.022)*side
-      const edgeZ=r(-.016,-.0134)
-      const p=[A,a,-.0131],q=[B,b,-.0131],u=[B+m,b-r(.002,.023),edgeZ]
-      const t=[A+.84*m,a+.002,edgeZ]
-      veneer(f,[p,t,u,q],M.stone,r()<.2?crust:color,[.48,.93,1.07,.54])
-      if(r()<.56) {
-        const k=r(.009,.045)*side
-        veneer(f,[t,[t[0]+k,a-.006,-.005],[u[0]+k*.41,u[1]+.013,-.0051],u],
-          M.concrete,tint(crust,r(.76,1.13)),[.92,.85,.74,1.16])
-      }
-    }
-    last=e
+  const bricks=r()<.131?grey:masonry
+  const under=pick(r,lime),lean=r(-.086,.086)*width
+  const slope=[.66,.63,.84,.91]
+  wearCard(f,x,y,-.0056,width*1.076,height*1.164,M.wallLime,tint(under,.91),slope,lean)
+  wearCard(f,x+width*r(-.08,.08),y-height*.045,-.0076,width*.99,height*.847,
+    expose?M.wallBrick:M.wallFlake,expose?tint(pick(r,bricks),1.21):tint(under,.861),slope)
+  for(let i=0;i<7;i++){
+    const t=r(-.419,.419),a=x+width*t
+    const b=y+height*(r()<.5?1:-1)*r(.23,.419)
+    const w=width*r(.087,.256),h=height*r(.126,.332)
+    wearCard(f,a,b,-.0092-i*.00056,w,h,M.wallFlake,
+      tint(i%3?wall:under,r(.82,1.12)),[.69,.81,.91,.94],r(-.177,.158)*w)
   }
 }
 
-// Detached chips around a break. Each has a sharp lower corner and a dull,
-// chalky scraped edge. Their distribution follows the break rather than a grid.
+// The paper-thin lips of the remaining paint cast a shadow in their own
+// height map. Keep even the tiniest flakes free of straight geometric edges.
 function chips(f,r,x,y,width,height,n,wall,depth=-.0157) {
   for(let i=0;i<n;i++){
-    let a=x+r(-.5,.5)*width,b=y+r(-.5,.5)*height
-    const len=min(.054,width*.32)*r(.24,1)**2,h=len*r(.18,.67)
-    const s=r(-.42,.41)*len
-    const z=depth-r(0,.0016)
-    veneer(f,[[a-len*.56,b+s,z],[a+len*.11,b-h,z],[a+len*.47,b-s,z],[a-len*.22,b+h*.57,z]],
-      M.concrete,tint(wall,r(.69,1.26)),[.79,.55,.97,1.05])
+    const a=x+r(-.5,.5)*width,b=y+r(-.5,.5)*height
+    const len=min(.067,width*.32)*r(.24,1)**2,h=len*r(.43,1.27)
+    const s=r(-.29,.31)*len,z=depth-r(0,.0016)
+    wearCard(f,a,b,z,len,h,M.wallFlake,tint(wall,r(.69,1.26)),[.79,.55,.97,1.05],s)
   }
 }
 
@@ -238,24 +192,22 @@ function crack(f,r,x,y,length,dx,depth=-.0109,branch=true) {
   }
 }
 
-// Limewash, moss and sooty rain bleed down from a leaking joint. Use the same
-// UV frame as the wall and vary opacity through the lighting field instead of
-// additional transparent passes.
+// Overlapping damp halos and darker runnels. Shrinking the support under
+// each individual trail keeps the distance from the leak source plausible.
 function run(f,r,x,y,span,len,style,z=-.0023) {
-  const {material=M.render,base=0xaca791,u=0,v=0}=style
+  const {base=0xaca791}=style
   const n=clamp(Math.ceil(span/.081),3,9)
-  const wet=r(.27,.51)
-  const edge=i=>{
-    const t=i/n
-    const h=len*(.09+.78*sin(Math.PI*t))*r(.44,1.17)
-    const p=x+(t-.5)*span
-    return {tip:[p+r(-.008,.008),y-h,z],root:[p,y,z],shade:.89-(wet+r(-.074,.143))*sin(t*Math.PI)}
-  }
-  let a=edge(0)
-  for(let i=1;i<=n;i++){
-    const b=edge(i)
-    veneer(f,[a.tip,b.tip,b.root,a.root],material,tint(base,.944),[.852,.867,b.shade,a.shade],u,v)
-    a=b
+  const wet=r(.36,.61)
+  wearCard(f,x,y-len*.393,z,span,len*.856,M.wallLeak,tint(base,.803),
+    [.91,.883,.667,.641])
+  // Sample each original joint to preserve the layout of the next bay.
+  // Nearby rivulets share a single band of capillary spread.
+  for(let i=0;i<=n;i++){
+    const h=len*r(.35,1.02),w=span*r(.094,.512)
+    const a=x+span*((i+r(.33,.69))/(n+1)-.5)*.711
+    if(i%2)continue
+    wearCard(f,a,y-h*.45,z-.00063*(i+1),w,h,M.wallLeak,tint(base,.81+.11*sin(i*23.19)),
+      [.859,.898,wet*.874,wet],sin(i+81.15)*.029*span)
   }
 }
 
@@ -335,26 +287,20 @@ function tide(f,r,width,height,style) {
   const level=min(height*.54,r(.57,.981))
   const phase=r(0,6.28)
   const cold=r()<.54?0x52523e:0x4b4a3b
-  const z=-.0028
-  const ring=i=>{
-    const x=width*(i/n-.5)
-    const y=level*(1+.11*sin(x*4.1+phase)+.043*sin(x*10+phase)+r(-.08,.12))
-    return [[x,.013,z],[x,.741*y,z],[x,y,z]]
+  const m=style.material??M.render
+  if(m!==M.tile&&m!==M.plank){
+    f.panel(0,level*.642,-.0028,width,level*1.262,M.wallSkirt,tint(base,.877),
+      [.47,.43,.86,.79],[phase,.042,width/1.943,.916])
   }
-  const color=tint(base,.955)
-  let last=ring(0)
-  for(let i=1;i<=n;i++){
-    const q=ring(i)
-    const m=style.material??M.render
-    if(!style.front&&(m!==M.tile&&m!==M.plank)){
-      veneer(f,[last[0],q[0],q[1],last[1]],m,color,[.397,.412,.516,.551],style.u,style.v)
-      veneer(f,[last[1],q[1],q[2],last[2]],m,color,[.551,.516,.81,.79],style.u,style.v)
+  for(let i=1;i<n;i++) {
+    const x=width*(i/n-.5)
+    const y=level*(.964+.069*sin(x*4.1+phase)+r(-.086,.137))
+    if(r()<.67) {
+      const len=min(width/n*1.93,r(.11,.492))
+      wearCard(f,x,y,-.0041-i*.000089,len,r(.113,.288),M.wallFlake,
+        r()<.22?tint(base,1.03):cold,[.67,.52,.8,.89],r(-.13,.13)*len)
     }
-    if(i<n&&r()<.34) {
-      const [x,y]=q[2]
-      chips(f,r,x,y,min(.114,width/n),.133,3,r()<.29?0xd6cbab:cold,-.0047)
-    }
-    last=q
+    if(r()<.31)chips(f,r,x,y,min(.114,width/n),.133,3,r()<.29?0xd6cbab:cold,-.0064)
   }
 }
 
@@ -370,13 +316,14 @@ function tileLoss(f,r,width,height,style) {
     const k=floor(r(first,last+1)),j=floor(r(start,end+1))
     const x=tile*k-style.u*scales[M.tile],y=tile*j-style.v*scales[M.tile]
     const depth=-.005-i*.00013
-    const p=(a,b,z)=>[x+a*tile,y+b*tile,z]
-    f.panel(x+.5*tile,y+.5*tile,depth,tile,tile,M.concrete,pick(r,grey),.69)
+    const u=x+.5*tile,v=y+.5*tile
+    // A whole lost tile leaves a square bed. Only remnants of its glaze or
+    // patches of exposed cement have irregular edges within that bed.
+    if(r()<.38)f.panel(u,v,depth,tile*.968,tile*.968,M.concrete,pick(r,grey),.69)
+    else wearCard(f,u,v,depth,tile,tile,M.wallLime,pick(r,grey),.736)
     if(r()<.43)continue
-    const a=r(.32,.92),b=r(.24,.74),h=depth-.002
-    const chip=[p(0,a,h),p(b,.03,h),p(.993,.08,h),p(.985,.987,h)]
-    veneer(f,chip,M.tile,tint(style.base,r(.73,1.16)),.89,style.u,style.v)
-    veneer(f,[p(0,a,h),p(b,.03,h),p(b,.03,depth),p(0,a,depth)],M.stone,0xdac4a0,.96)
+    wearCard(f,x+r(.37,.64)*tile,y+r(.341,.656)*tile,depth-.002,tile*.663,tile*.624,
+      M.wallFlake,tint(style.base,r(.73,1.16)),.89)
   }
 }
 
@@ -410,13 +357,11 @@ function masonryWear(f,r,width,height,style) {
     const x=floor((px+off)/w)*w-off
     if(x<-.5*width+.018||x+w>.5*width-.018)continue
     const z=-.0051-.00009*i
-    const p=(a,b)=>[x+w*a,y+h*b,z]
     const pigment=tint(base,r(.653,1.28))
     const ch=r(.606,.936)
-    veneer(f,[p(.054,.124),p(.958,.087),p(ch,.938),p(.083,.894)],M.brick,pigment,
-      [.682,.768,.93,.83],u,v)
-    if(r()<.71) {
-      veneer(f,[p(ch,.938),p(.958,.087),p(.968,.782),p(.861,.97)],M.stone,pick(r,grey),.59)
+    wearCard(f,x+w*.509,y+h*.516,z,w*.911,h*.893,M.wallFlake,pigment,[.682,.768,.93,.83])
+    if(r()<.71){
+      wearCard(f,x+w*ch,y+h*.71,z-.001,w*.169,h*.486,M.wallFlake,pick(r,grey),.673)
     }
     if(r()<.52)chips(f,r,x+.097,y+.064,.182,.084,4,pick(r,lime),z-.0017)
   }

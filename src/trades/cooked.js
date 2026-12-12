@@ -1,15 +1,10 @@
+import { line } from './workshopInk.js'
+import { scuff } from '../signWear.js'
 import { cookedDetails } from './cookedDetails.js'
 import { M, PI, TAU, sin, cos, rng, tint, floor, unit, sub, cross, plus, times } from '../math.js'
 import { addCard, specialCards } from '../inkAtlas.js'
 
-// A fascia painted on the end of the serving hatch. Four hand-cut brush
-// silhouettes, in their own 100-unit squares. The rubs follow the grain.
-const strokes = [
-  'M48 4 Q61 5 64 13 Q44 32 29 42 L53 40 52 48 Q32 48 19 55 L11 44 Q25 40 48 4Z M68 26 L81 34 Q58 60 29 79 L78 74 82 80 Q49 85 15 94 L8 82 Q35 72 68 26Z M61 59 Q82 62 92 81 Q96 92 86 93 Q79 75 61 59Z',
-  'M8 10 L88 4 96 12 11 18Z M68 12 L79 9 76 45 67 46Z M21 21 L30 22 32 42 23 44Z M28 23 L52 19 59 22 57 42 49 43 49 26 28 29Z M26 37 L54 34 53 41 27 43Z M2 51 L91 45 99 53 6 59Z M69 53 L80 51 78 91 Q72 104 53 87 L68 88Z M18 61 L28 62 30 88 21 89Z M26 62 L51 58 59 62 57 84 48 85 49 66 25 70Z M25 81 L53 77 52 84 25 88Z',
-  'M42 3 L54 6 52 36 43 37Z M49 16 L81 12 90 20 50 24Z M10 32 L21 35 23 95 13 97Z M18 35 L81 29 90 35 87 93 76 95 78 39 18 44Z M20 86 L82 81 82 90 20 95Z M29 49 Q57 55 72 70 L68 79 Q56 64 29 49Z M60 41 L71 46 Q59 68 24 80 Q50 62 60 41Z',
-  'M6 15 L89 10 95 16 10 22Z M23 4 L34 6 36 26 28 27Z M64 2 L75 5 64 25 57 24Z M73 21 L82 28 Q48 35 16 33Z M19 36 Q36 39 35 49 L29 52Z M42 34 Q55 36 56 47 L49 51Z M72 31 L84 35 Q72 48 59 51Z M5 59 L91 53 97 60 9 67Z M43 48 L55 49 53 95 46 99 44 90Z M44 59 L51 64 Q29 88 2 91 Q29 74 44 59Z M54 61 Q80 79 98 80 L88 92 Q70 84 52 64Z'
-]
+// A vertical wooden fascia painted with a broad loaded brush.
 const marquee = 'cooked:yaoge'
 addCard(marquee,208,896,(c,W,H)=>{
   const r=rng(8894)
@@ -22,43 +17,11 @@ addCard(marquee,208,896,(c,W,H)=>{
   c.strokeStyle='#d2ab66'
   c.lineWidth=2.6
   c.strokeRect(9,10,W-18,H-20)
-  for(const [i,d] of strokes.entries()){
-    c.save()
-    c.translate(W*.49,(i+.5)*H*.239+19)
-    c.rotate([-.05,.021,-.032,.016][i])
-    c.scale(1.78,1.92)
-    c.translate(-50,-50)
-    const shape=new Path2D(d)
-    c.fillStyle='#431b0e'
-    c.fill(shape)
-    c.translate(-1.5,-1.7)
-    c.fillStyle=['#eac991','#f7d894','#f8cd79','#efc47e'][i]
-    c.fill(shape)
-    c.restore()
-  }
-  for(let i=0;i<4900;i++){
-    const x=r(0,W),y=r(0,H)
-    const edge=x<16||x>W-16||y>H-31
-    c.fillStyle=r()<.6?'#3d281b':'#f8dd98'
-    c.globalAlpha=r(.03,edge?.79:.31)
-    c.fillRect(x,y,r(.3,edge?4.3:1.7),r(.6,12))
-  }
-  c.globalAlpha=1
+  line(c,r,'幺哥卤菜',13,22,W-26,H-44,'#f2cd88','paint',true,.008)
+  scuff(c,W,H,9185,'wood',1.13)
 })
 
-// Smaller tickets are grease pencil on scraps from a yellow ledger.
-// Drawing each stroke separately varies pressure without a system font.
-const pencil = {
-  今:'M48 6Q33 31 4 43M48 7Q65 27 95 40M41 37L55 48M20 59L78 56Q72 73 51 94',
-  日:'M19 13L20 94M21 14L80 9L77 91M23 49L76 46M21 87L76 84',
-  现:'M6 20L37 16M8 47L35 45M21 21L19 75M5 83L36 69M45 14L45 65M46 13L85 10L83 63M65 26Q66 81 32 93M68 61L67 84Q68 94 88 89L94 78',
-  卤:'M46 5L45 35M47 19L80 15M14 35L18 95M15 37Q56 31 85 32L82 91M19 89L82 86M31 48Q56 57 69 74M64 44Q52 64 30 79',
-  鹅:'M33 8L6 17M4 33L53 29M20 16L19 86Q18 98 7 85M6 61L32 49M35 7Q34 76 52 89L56 76M45 11L51 19M48 43L27 80M75 6L68 17M61 19L60 63L94 60Q95 96 79 92M61 18L90 17L87 46L76 45M71 26L78 35M60 78L84 75',
-  牛:'M26 14Q21 35 9 42M22 29L79 25M49 7L48 94M5 58Q44 56 94 53',
-  肉:'M14 26L15 95M14 25L85 21L84 91L70 84M48 5Q48 36 26 48M46 31L70 46M49 47Q47 67 24 80M47 62L72 76',
-  豆:'M9 16L86 12M24 30L24 56M24 30L78 26L76 53L24 55M27 64L36 80M69 61L57 84M6 91L93 86',
-  干:'M19 17L83 13M48 17L49 94M6 49L94 44'
-}
+// Grease pencil on scraps from a yellow ledger.
 function ticket(text){
   const key='cooked:'+text
   const widthPx=93*text.length,heightPx=104
@@ -69,24 +32,8 @@ function ticket(text){
     c.fillStyle='#bc723c47'
     c.fillRect(0,5,W,1.5)
     c.fillRect(0,H-8,W,1.5)
-    for(let i=0;i<390;i++){
-      c.fillStyle=r()>.44?'#5b341940':'#ffe9af5b'
-      c.fillRect(r()*W,r()*H,r(.5,2),r(.6,2.9))
-    }
-    c.strokeStyle=text.length>2?'#903122':'#512319'
-    c.lineCap='round'
-    c.lineJoin='round'
-    for(let j=0;j<text.length;j++){
-      c.save()
-      c.translate((j+.52)*W/text.length+r(-3,3),H*.49+r(-3,3))
-      c.rotate(r(-.072,.055))
-      c.transform(.826,-.017,-.071,.844,-36.5,-41.3)
-      for(const path of pencil[text[j]].slice(1).split('M')){
-        c.lineWidth=r(4.7,8.2)
-        c.stroke(new Path2D('M'+path))
-      }
-      c.restore()
-    }
+    line(c,r,text,7,8,W-14,H-16,text.length>2?'#903122':'#512319','pen',false,.002)
+    scuff(c,W,H,text.charCodeAt(0)*167,'paper',.73)
   }
   addCard(key,widthPx,heightPx,paint)
   return {key,widthPx,heightPx,paint}

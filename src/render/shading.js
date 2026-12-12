@@ -16,7 +16,7 @@ import {
 import {
   uniform, uniformArray, vec2, vec3, vec4, float, int, ivec2, texture, textureLoad, attribute,
   length, clamp, max, min, abs, mix, smoothstep, dot, normalize, exp, pow, fract, sin,
-  Fn, If, Loop, Discard, select, positionGeometry
+  Fn, If, Loop, Discard, select, varying, positionGeometry
 } from 'three/tsl'
 import {M} from '../math.js'
 
@@ -25,6 +25,7 @@ export function uniforms(){
   const people=Array.from({length:20},()=>new Vector4(-999,0,-999,0))
   const soles=Array.from({length:40},()=>new Vector4(-999,0,-999,0))
   return {
+    power:uniformArray(new Float32Array(64).fill(1),'float'),
     sun:v(), ambient:v(),sunPower:v(),zenith:v(),horizon:v(),haze:v(),
     crown:uniform(new Vector4()),balcony:uniform(new Vector4()),doy:uniform(0),canopy:uniform(0),
     dayMix:uniform(1),lampGain:uniform(1),amber:uniform(1),flux:uniform(1),
@@ -35,6 +36,7 @@ export function uniforms(){
   }
 }
 export function setSky(u,sky,shadow){
+  u.power.array.set(sky.power)
   for (const k of ['sun','ambient','sunPower','zenith','horizon','haze'])u[k].value.fromArray(sky[k])
   for (const k of ['dayMix','lampGain','amber','flux'])u[k].value=sky[k]
   for (const k of ['wetness','wind','rain','mist','pools'])u[k].value=sky.climate[k]
@@ -114,6 +116,9 @@ export function districtMaterial(u,maps){
   mesh.side=DoubleSide
   const pos=attribute('position','vec3'),nrm=attribute('faceNormal','vec3')
   const a=attribute('surfaceUV','vec3'),ac=attribute('occlusion','vec4'),color=attribute('pigment','vec3')
+  // Decode the per-vertex switch before interpolation. This lets the
+  // pool of light under an awning blend with the next doorway.
+  const power=varying(u.power.element(int(fract(a.z).mul(1024).add(.5))))
   const is=id=>abs(a.z.sub(id)).lessThan(.3)
   mesh.positionNode=Fn(()=>displacement(u,pos,a))()
   mesh.fragmentNode=Fn(()=>{
@@ -141,9 +146,6 @@ export function districtMaterial(u,maps){
       value.assign(.99)
     }).ElseIf(is(M.stone).or(is(M.block)).or(is(M.concrete)),()=>{
       baseColor.mulAssign(vec3(.91,1.06,1.1).add(vec3(.17,-.1,-.22).mul(stain)))
-    }).ElseIf(is(M.peel).or(is(M.render)),()=>{
-      baseColor.assign(mix(baseColor,vec3(.68,.41,.27),smoothstep(.72,.9,stain)))
-      baseColor.b.mulAssign(float(1.06).sub(stain.mul(.21)))
     }).ElseIf(is(M.brick),()=>{
       baseColor.assign(mix(vec3(1,.97,.87).mul(color.r),baseColor,smoothstep(.08,.49,stain)))
     }).ElseIf(is(M.metal).or(is(M.shutter)),()=>{
@@ -175,13 +177,18 @@ export function districtMaterial(u,maps){
     const bump=select(sign.or(is(M.plain)),0,select(is(M.stone),float(1.85).sub(damp.mul(.67)),1.59))
     // A second physical scale breaks up repeating tile edges under close inspection.
     // World alignment keeps a single weathering pattern across adjacent wall panels.
-    const grainUV=select(flat,pos.xz,vec2(pos.x.add(pos.z),pos.y))
+    const grainUV=select(flat,pos.xz,vec2(select(abs(facing.x).greaterThan(abs(facing.z)),pos.z,pos.x),pos.y))
     const micro=texture(maps.surfaces,grainUV.mul(2.85)).depth(int(M.detail))
     const macro=texture(maps.surfaces,grainUV.mul(vec2(.151,.207))).depth(int(M.detail)).g
-    const rough=is(M.stone).or(is(M.block)).or(is(M.render)).or(is(M.peel)).or(is(M.concrete)).or(is(M.brick)).or(is(M.bark))
+    // Fine chips inherit the surrounding wall grain. Continuous coverage and
+    // a second, room-scale field preserve an uneven fringe as mip levels change.
+    const weathered=a.z.greaterThan(M.wallFlake-.25).and(a.z.lessThan(M.wallSkirt+.25))
+    const fringe=stain.add(micro.g.sub(.5).mul(.24)).add(macro.sub(.5).mul(.29))
+    If(weathered.and(fringe.lessThan(.5)),()=>{Discard()})
+    const rough=weathered.or(is(M.stone)).or(is(M.block)).or(is(M.render)).or(is(M.peel)).or(is(M.concrete)).or(is(M.brick)).or(is(M.bark))
     const surface=select(rough,1,select(sign,.24,select(is(M.plain).or(leaves).or(skin).or(hair),.1,.39)))
     const granular=micro.r.sub(.575).mul(.379).add(macro.sub(.53).mul(.223))
-    const chips=patina(u,maps,is,a.xy,grainUV,facing,dir,range,altitude,dirt,damp,ac.y,macro,value,baseColor)
+    const chips=patina(u,maps,is,weathered,stain,a.xy,grainUV,facing,dir,range,altitude,dirt,damp,ac.y,macro,value,baseColor)
     value.mulAssign(surface.mul(granular).add(1))
     const normalTex=albedo.ba.sub(128/255).mul(bump)
       .add(micro.ba.sub(128/255).mul(surface).mul(.55)).add(chips)
@@ -209,7 +216,7 @@ export function districtMaterial(u,maps){
     const ambient=normal.y.mul(.157).add(.302).mul(ac.y).add(.079).add(normal.y.mul(.047))
       .mul(normal.x.mul(.106).add(normal.z.mul(.062)).add(1))
     const lamps=vec3(1.85,.74,.29).mul(ac.z).add(vec3(.54,1.05,.94).mul(ac.w))
-    const softLamps=lamps.div(lamps.mul(.21).add(1)).mul(u.lampGain)
+    const softLamps=lamps.div(lamps.mul(.21).add(1)).mul(u.lampGain).mul(power)
     const bounce=texture(maps.diffuse,fieldUV).level(0)
     const traced=u.trace.mul(smoothstep(.3,3.95,altitude).oneMinus())
       .mul(smoothstep(.48,.5,max(abs(fieldUV.x.sub(.5)),abs(fieldUV.y.sub(.5)))).oneMinus())
@@ -278,7 +285,7 @@ export function districtMaterial(u,maps){
     const emission=select(is(M.light),max(.1,ac.x).mul(2.5),
       select(is(M.night),u.dayMix.oneMinus().mul(.66).add(.06),select(sign,max(0,ac.x.sub(1)),
         select(is(M.skyline).and(stain.greaterThan(.85)),u.dayMix.oneMinus().mul(.62),0))))
-    result.addAssign(baseColor.mul(baseColor).mul(value).mul(emission).mul(u.lampGain.sqrt()))
+    result.addAssign(baseColor.mul(baseColor).mul(value).mul(emission).mul(power).mul(u.lampGain.sqrt()))
     If(is(M.river),()=>riverLight(u,pos,dir,color,ac.x,result))
     const fog=extinction(u,pos,range)
     const scatter=pow(max(0,dot(dir,u.sun)),4).mul(min(range,86).mul(.006).add(.41)).add(lit.mul(.052)).mul(u.flux)

@@ -109,7 +109,8 @@ small { font-size: 12px; opacity: .63; margin-left: auto; }
   *, *::after { animation: none !important; transition: none !important; }
 }
 
-#credits { display: flex; flex-wrap: wrap; gap: 5px 16px; padding-top: 14px; margin-top: 16px; color: #cecfc1; border-top: 1px solid #fff2; font-size: 12.5px; }
+dialog .disclosure { color: #d3d6cd; font-size: 13px; line-height: 1.6; margin-top: 12px; }
+#credits { display: flex; flex-wrap: nowrap; justify-content: space-between; white-space: nowrap; gap: 8px; padding-top: 14px; margin-top: 16px; color: #cecfc1; border-top: 1px solid #fff2; font-size: clamp(10px,3.03vw,12.5px); }
 #repository { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; color: #ffc18b; }
 #repository svg { width: 1.1em; }
 #repository:hover { text-decoration: underline; text-underline-offset: .2em; }
@@ -118,8 +119,6 @@ small { font-size: 12px; opacity: .63; margin-left: auto; }
 #preferences header { position: sticky; top: -18px; z-index: 1; padding: 9px 0; margin: -18px 0 0; background: #172421; }
 #preferences { overflow-y: auto; overscroll-behavior: contain; }
 #preferences .row { min-height: 46px; }
-.open-date { display: flex; width: 100%;  gap: 8px; border-radius: 6px; align-items: center; }
-.open-date svg { width: 16px; opacity: .75; }
 .range input { width: 43%; accent-color: #df9f71; touch-action: pan-y; }
 #calendar { inset: var(--top) auto auto var(--left); padding: 19px 20px 10px; width: min(335px, calc(100% - var(--right) - var(--left))); font-variant-numeric: tabular-nums; }
 .month-nav { display: flex; justify-content: space-between; margin: 5px 0; align-items: center; }
@@ -139,7 +138,6 @@ small { font-size: 12px; opacity: .63; margin-left: auto; }
 #play svg { height: 15px; width: 15px; fill: currentColor; }
 #timeSpeed { font-size: 12px; height: 35px; }
 #timeSpeed button { min-width: 33px; height: 29px; padding: 3px 7px; }
-#chosenDate { margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; color: #f7d4ad; }
 #calendar .fields { font-weight: 540; color: #f4e4d2; }
 #calendar .fields input { user-select: text; -webkit-user-select: text; width: 44px; min-height: 33px; cursor: text; background: #ffffff0f; border: 1px solid #ffffff18; font-size: 16px; font-variant-numeric: tabular-nums; text-align: center; border-radius: 8px; }
 @media (max-width:360px){

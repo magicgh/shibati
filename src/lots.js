@@ -46,14 +46,19 @@ export function building(f,form,width,depth,seed){
   const name=([arch,brick,clinic,stalls,terrace,timber,cooked,haircut,hardware,ice,tailor,water].indexOf(form))
   register(f,width,depth,levels,-1,name)
   f.w.seeded(seed,()=>form(f,width,depth,seed))
-  // Close small slots in rough party walls, including the shadow line at
-  // the stone sill of a recessed door. These are closed street addresses.
-  const back=min(.529,depth*.75)
-  f.panel(0,1.53,back,width+.038,8.28,M.block,0x665948,.4)
+  // Seal gaps near the rear wall. Recessed counters, boiler flues and
+  // mirrors occupy the first metres of the lot. The deepest rear reveal
+  // is 18 cm and the low eaves begin just above the party-wall return.
+  const back=depth-min(.22,depth*.25)
+  f.panel(0,1.15,back,width-.012,7.52,M.block,0x665948,.4)
   // Legacy timber and brick buildings often share a thin, out-of-plumb
   // masonry return. It is exposed at the mouth of every transverse alley.
   for(const s of [-1,1]){
     const x=(.5*width-.015)*s
+    // Return the masonry across the jamb. Some brick shells set their
+    // piers 12 cm inside the lot line. A narrow reveal also seals the joint
+    // where two addresses meet without spanning either shop window.
+    f.box((width*.5-.06)*s,1.235,.281,.144,7.35,.162,M.brick,0x71584a,.82,6)
     f.face([x,-2.44,-.072],[x,-2.44,depth],[x,4.91,depth],[x,4.91,-.072],M.brick,0x71584a,.78)
   }
 }

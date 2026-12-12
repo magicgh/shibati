@@ -2,6 +2,7 @@ import { cabinetBottle } from './hotpotLabels.js'
 import { M, TAU, cos, sin, tint, rng } from './math.js'
 import { aluminium, cupboard, cylinder, drape, mug, pipe, shelves, thermos, turned } from './interiorProps.js'
 import { ledger, ticket } from './hotpotNotes.js'
+import tianfu from './brands/sodaTianfu.js'
 import { cupRing, wornEdge } from './interiorWear.js'
 import { blackboard } from './hotpotMenu.js'
 import { kitchenWindow } from './hotpotVent.js'
@@ -46,6 +47,7 @@ function counter(f){
   p.w.detail(2,()=>{
     thermos(p,-.607,0,.062,0x923728)
     mug(p,-.441,.002,-.101)
+    tianfu(p.child(.065,0,-.182,-.339),{long:true,seed:17732})
     cupRing(p,-.391,.001,.074)
     // Clothbound ledger and a simple pocket calculator.
     ledger(p.child(-.127,0,-.049,-.071))

@@ -1,3 +1,5 @@
+import { line } from './workshopInk.js'
+import { scuff } from '../signWear.js'
 // A downstairs tea hatch with a patched lime-and-timber dwelling above it.
 // The tenant hung a flour-sack banner from the shade instead of a fascia.
 import { M, PI, TAU, cos, sin, min, max, rng, tint, exp, unit, scales } from '../math.js'
@@ -31,106 +33,12 @@ function lid(f,y,radius,n,m,c,shade=1) {
   }
 }
 
-// Local vector strokes, with separate brush pressure for each gesture.
-// Paths are in a 100-unit square and deliberately keep the uneven baselines.
-const ink={
-  手:'M75 9 Q64 16 21 22 M20 39 L81 34 M7 60 Q27 58 94 54 M48 19 Q55 41 52 84 Q51 97 34 84',
-  搓:'M5 32 L32 29 M17 8 L17 85 Q16 93 7 85 M4 64 L30 46 M43 9 L52 21 M79 7 L70 21 M35 27 L91 23 M44 39 L85 37 M32 54 L94 50 M62 25 Q59 70 26 88 M55 67 L86 64 M69 67 L66 86 M42 90 L96 86',
-  冰:'M11 16 Q23 22 27 32 M7 78 Q22 65 33 46 M30 42 Q38 41 48 38 Q42 62 28 74 M55 6 Q60 33 57 83 Q56 95 39 82 M87 20 Q82 30 63 42 M59 34 Q66 63 93 76',
-  粉:'M6 20 L14 32 M40 15 L30 31 M4 42 L40 38 M22 8 L20 91 M19 44 Q13 62 3 71 M26 48 L37 59 M56 12 Q53 33 40 46 M70 9 Q76 28 94 39 M44 49 L85 45 Q84 83 78 88 Q74 92 64 82 M61 50 Q59 76 36 90',
-  红:'M31 9 Q18 31 7 40 L31 36 M39 25 Q19 56 10 64 L37 56 M6 84 L39 71 M43 23 L89 19 M66 22 L62 79 M36 83 Q63 80 95 80',
-  糖:'M5 20 L12 34 M33 19 L25 31 M4 42 L34 38 M18 8 L17 92 M15 47 L3 72 M23 49 L31 57 M62 6 L68 16 M42 23 L93 19 M41 23 Q44 58 30 88 M49 34 L84 31 L84 54 L49 57 M39 46 L96 42 M65 24 L64 65 M49 68 L51 92 M50 68 L87 65 L86 91 M52 87 L84 85',
-  老:'M18 28 L69 22 M47 7 L45 42 M7 48 L92 40 M82 9 Q56 51 6 70 M34 58 Q32 86 39 88 Q52 92 78 86 Q83 85 85 73 M74 53 Q59 65 37 69',
-  荫:'M7 22 L92 17 M31 8 L34 31 M70 5 L62 29 M12 40 L12 90 M13 40 L41 36 L30 55 Q51 78 21 74 M53 36 Q56 78 41 92 M54 36 L86 31 L86 85 Q84 95 73 86 M55 51 L83 49 M55 68 L82 66',
-  茶:'M9 22 L93 17 M30 8 L35 32 M71 6 L65 30 M48 30 Q32 49 7 58 M50 30 Q72 48 93 50 M20 66 L80 61 M49 51 L49 92 M33 73 L14 88 M67 72 L85 84',
-  二:'M23 30 L78 24 M9 77 Q39 73 91 72',
-  元:'M20 21 L78 16 M8 45 L92 40 M38 45 Q35 79 10 91 M60 46 Q56 77 60 84 Q62 90 81 86 Q89 85 91 71',
-  五:'M17 17 L84 13 M46 18 L32 82 M21 48 L75 42 L69 79 M6 85 L94 80',
-  角:'M39 7 Q27 28 10 37 M31 19 L73 15 L56 35 M26 36 Q29 74 10 92 M26 36 L83 33 L82 85 Q80 94 65 86 M27 54 L81 51 M23 72 L80 69 M53 37 L51 88',
-  花:'M9 22 L92 18 M31 6 L34 31 M71 6 L66 29 M39 37 Q28 55 5 68 M26 52 L25 92 M59 35 Q54 75 60 85 Q66 93 87 86 L92 72 M87 40 Q69 63 38 74',
-  生:'M30 13 Q24 33 8 47 M24 32 L84 27 M18 58 L80 53 M51 6 L49 84 M7 88 Q52 83 95 84',
-  芝:'M9 21 L91 17 M31 7 L33 31 M71 4 L67 29 M47 34 L55 45 M19 53 L78 48 Q58 65 24 81 M7 90 Q23 73 38 79 Q65 90 92 85',
-  麻:'M51 5 L58 13 M19 21 L94 18 M20 22 Q22 67 5 89 M24 43 L54 40 M41 28 L39 92 M36 46 Q34 62 20 74 M44 50 L53 62 M60 42 L95 39 M76 25 L73 92 M72 46 Q65 64 52 77 M79 46 Q85 63 96 70',
-  水:'M8 37 L37 33 Q30 61 7 78 M49 6 L48 84 Q48 95 29 83 M85 20 L60 43 M51 29 Q65 65 93 76',
-  桂:'M6 34 L40 29 M22 9 L20 92 M18 39 Q12 58 4 66 M27 42 L38 53 M45 23 L88 20 M67 6 L65 38 M38 44 L95 40 M46 64 L88 61 M67 47 L65 84 M35 88 L94 84',
-  山:'M14 35 L14 86 L86 81 M50 7 L47 81 M86 32 L86 89',
-  楂:'M4 32 L37 30 M20 8 L18 93 M16 36 L2 68 M23 41 L34 54 M40 21 L92 18 M65 6 L63 43 M58 24 L36 45 M70 25 L94 39 M45 48 L47 80 M47 49 L83 47 L82 79 M47 62 L81 60 M48 77 L81 75 M35 91 L94 88',
-  酸:'M4 16 L42 14 M9 33 L10 91 M10 34 L40 31 L40 88 M21 17 Q22 51 13 57 M29 16 L29 48 L36 48 M12 65 L39 64 M11 84 L39 82 M66 7 L51 28 L87 24 M78 14 L91 31 M60 36 L45 48 M77 33 L92 45 M68 43 L45 67 M62 55 L85 52 Q77 80 44 93 M55 59 Q68 84 94 90',
-  梅:'M4 34 L36 30 M21 8 L18 91 M17 39 L3 67 M24 42 L34 56 M58 6 L36 34 M49 21 L93 17 M49 38 L43 75 L92 73 M49 38 L84 34 L79 85 Q77 94 63 86 M36 58 L96 54 M59 43 L65 50 M58 62 L65 68',
-  汤:'M15 9 L26 21 M7 37 L19 46 M9 83 L26 58 M38 18 L81 13 L43 45 L89 40 Q85 90 77 91 L64 84 M50 48 Q45 66 29 76 M70 45 Q61 75 41 90',
-  先:'M33 10 Q24 28 14 38 M25 27 L82 23 M51 6 L49 46 M6 51 L94 46 M39 54 Q35 82 10 91 M60 52 Q57 82 63 87 L84 86 Q91 84 91 73',
-  说:'M10 9 L23 20 M5 39 L21 36 L20 82 L35 70 M44 7 L54 21 M80 5 L70 22 M40 30 L42 57 M42 29 L85 26 L83 53 L42 55 M54 58 Q52 81 33 91 M70 56 L69 84 Q72 91 89 86 L93 74',
-  自:'M45 6 L36 21 M20 23 L21 92 M21 23 L81 19 L80 92 M22 46 L79 43 M22 65 L77 62 M21 88 L78 85',
-  制:'M17 10 L8 31 M13 24 L57 20 M34 6 L33 93 M5 41 L62 38 M13 54 L13 84 M15 54 L55 51 L54 77 L46 72 M69 19 L67 67 M88 7 L87 86 Q86 95 70 87',
-  冷:'M10 18 L22 33 M6 79 L26 49 M57 7 Q49 25 28 43 M59 11 Q72 31 94 40 M52 35 L62 44 M31 56 L82 52 L59 77 M45 69 L71 91',
-  开:'M15 18 L83 14 M6 49 L94 45 M36 20 Q38 72 14 90 M68 18 L66 91',
-  加:'M5 33 L47 28 Q47 85 37 89 L25 82 M25 9 Q24 64 5 86 M59 28 L60 85 M61 29 L90 25 L90 84 M61 79 L89 76',
-  黑:'M19 9 L20 39 L81 36 L82 7 L19 10 M31 19 L40 28 M68 15 L59 27 M49 10 L49 63 M17 51 L82 48 M7 66 L92 62 M20 74 L10 91 M38 73 L42 88 M58 72 L65 87 M77 70 L90 86',
-  碎:'M5 17 L39 14 M22 19 Q19 40 3 54 M13 45 L14 82 M15 44 L34 42 L34 78 L14 80 M59 6 L66 16 M40 26 L92 22 M54 32 L39 55 M52 40 L61 50 M77 30 L65 54 M75 39 L90 51 M35 68 L96 63 M65 54 L64 93',
-  片:'M28 11 L28 49 Q27 78 11 90 M62 6 L61 34 M29 37 L89 32 M28 57 L71 53 L72 92',
-  炒:'M8 29 L6 45 M38 24 L27 40 M21 7 Q24 70 5 88 M23 60 L37 78 M65 6 L64 60 M50 25 L40 51 M80 24 L93 43 M86 51 Q71 82 39 92',
-  熟:'M25 6 L29 13 M6 18 L49 16 M12 26 L13 38 L42 37 L43 24 L12 26 M10 46 L42 43 L29 53 L27 67 L19 64 M6 59 L48 54 M65 6 Q69 53 45 70 M54 25 L78 20 Q76 69 91 65 L94 55 M54 36 L74 53 M19 75 L10 91 M36 75 L42 90 M56 74 L64 88 M77 72 L90 87',
-  少:'M49 7 L47 59 M28 25 Q21 44 8 54 M68 24 Q83 31 90 43 M78 49 Q62 82 13 91',
-  半:'M13 14 L30 32 M80 12 L65 30 M12 43 L88 39 M5 64 L95 60 M49 5 L49 94',
-  勺:'M37 7 Q27 28 10 43 M30 27 L87 24 Q88 68 79 86 Q73 99 52 81 M31 47 L53 62',
-}
-// A pointed nib follows each hand-drawn SVG curve. Build a filled outline
-// from the local tangent, with pressure changing along one continuous stroke.
-function brush(g,stroke,r,weight,color){
-  const parts=stroke.match(/[MLQ]|-?[0-9.]+/g)
-  let i=1,x=+parts[i++],y=+parts[i++]
-  const points=[[x,y]]
-  let length=0
-  while(i<parts.length){
-    const curve=parts[i++]==='Q',cx=+parts[i++],cy=+parts[i++]
-    const X=curve?+parts[i++]:cx,Y=curve?+parts[i++]:cy
-    const n=max(4,Math.ceil(Math.hypot(X-x,Y-y)*.19))
-    for(let j=1;j<=n;j++){
-      const t=j/n,u=1-t
-      const px=curve?u*u*x+2*u*t*cx+t*t*X:u*x+t*X
-      const py=curve?u*u*y+2*u*t*cy+t*t*Y:u*y+t*Y
-      const last=points[points.length-1]
-      length+=Math.hypot(px-last[0],py-last[1])
-      points.push([px,py])
-    }
-    x=X;y=Y
-  }
-  const left=[],right=[],head=r(.46,.91),tip=r(.1,.58),phase=r(0,1.1)
-  if(x<points[0][0]-13)weight*=1.09
-  if(length<29)weight*=.89
-  for(let j=0;j<points.length;j++){
-    const [x,y]=points[j]
-    const a=points[max(0,j-1)],b=points[min(points.length-1,j+1)]
-    const dx=b[0]-a[0],dy=b[1]-a[1],n=Math.hypot(dx,dy)||1
-    const t=j/(points.length-1),p=sin(PI*t)
-    const pressure=head*(1-t)+tip*t+.55*p+.079*sin(7*t+phase)
-    const w=weight*.5*pressure*r(.96,1.04)
-    const wx=(-dy/n+.113)*w,wy=(dx/n-.061)*w
-    left.push([x+wx,y+wy])
-    right.push([x-wx,y-wy])
-  }
-  g.beginPath()
-  g.moveTo(...left[0])
-  for(const p of left)g.lineTo(...p)
-  for(let j=right.length-1;j>=0;j--)g.lineTo(...right[j])
-  g.closePath()
-  g.fillStyle=color;g.globalAlpha=.96;g.fill()
-}
 // One shared slip sheet for all the preserves. Two long-necked bottles
 // contain sour plum drink and brown sugar syrup, the others hold dry goods.
 const supplies=['酸梅汤','花生碎','黑芝麻','红糖水','糖桂花','冰糖','山楂片']
 function write(g,r,s,x,y,w,h,color,vertical=false,pressure=1) {
-  for(let j=0;j<s.length;j++){
-    const c=s[j]
-    g.save()
-    g.translate(x+(vertical?0:j*w)+r(-.03,.03)*w,y+(vertical?j*h:0)+r(-.03,.03)*h)
-    g.transform(w*.0095,r(-.00055,.00028)*h,-w*.00064,h*.00968,w*.049,0)
-    for(const d of ink[c].split(' M')){
-      const k=('糖搓酸梅麻说碎熟黑'.includes(c)?.79:1)*pressure*r(6.1,9.5)
-      brush(g,d.startsWith('M')?d:'M'+d,r,k,color)
-    }
-    g.restore()
-  }
+  const pen=vertical?'paint':'pen'
+  line(g,r,s,x,y,vertical?w:w*s.length,vertical?h*s.length:h,color,pen,vertical,.004*pressure)
 }
 function preserves(g,W,H){
   const r=rng(27512)
@@ -187,10 +95,7 @@ function preserves(g,W,H){
       g.fillRect(x+5,239,101,1.9)
     }
   }
-  for(let j=0;j<1400;j++){
-    g.fillStyle=j%2?'#382c2028':'#ffeece2f'
-    g.fillRect(r(0,W),r(0,H),r(.53,1.47),r(.6,3.35))
-  }
+  scuff(g,W,H,27153,'paper',.76)
 }
 function paintCard(type) {
   return (g,W,H)=>{
@@ -256,20 +161,10 @@ function paintCard(type) {
           g.fillStyle='#70503788'
           g.fillRect(0,y,W,2)
         }
-        for(let i=0;i<108;i++){
-          const x=r(0,W),y=r(0,H)
-          g.fillStyle=i%2?'#efdba930':'#291e1125'
-          g.fillRect(x,y,r(.42,2),r(25,153))
-        }
       }
     }
-    for(let i=0;i<min(4100,W*H*.043);i++){
-      g.fillStyle=i%2?'#5f3626':'#e5cda5'
-      g.globalAlpha=r(.012,.18)
-      const x=r(0,W),y=r(0,H)
-      g.fillRect(x,y,r(.34,2.1),i%6?1:r(1,21))
-    }
     g.restore()
+    scuff(g,W,H,67397+type,type===0?'cloth':type===1?'paper':'metal',type===3?.51:.91)
   }
 }
 // Give each label one local ID, even when the same stall is built twice.

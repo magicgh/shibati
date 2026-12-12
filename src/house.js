@@ -130,7 +130,7 @@ function home(f,width,depth,levels,kind,opt={}){
     if(r()<.84){
       const n=floor(r(1,4)),y=r(2.83,3.42)+(commercial?.87:0)
       w.detail(1,()=>{
-        for(let i=0;i<n;i++)wallCable(f,width,y+r(0,.18),y+r(-.31,.22),r(.04,.35),r(.008,.019))
+        for(let i=0;i<n;i++)wallCable(f,width,y+r(0,.18),y+r(-.31,.22),r(.04,.35),r(.008,.019),i,n,opt)
       })
     }
     if(r()<.61&&width>3){

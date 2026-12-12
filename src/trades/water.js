@@ -1,3 +1,4 @@
+import { workshopSign } from './workshopInk.js'
 import { M, PI, TAU, cos, sin, floor, min, rng, tint } from '../math.js'
 import { waterDetails, topTicket } from './waterInk.js'
 
@@ -6,44 +7,6 @@ import { waterDetails, topTicket } from './waterInk.js'
 const iron = 0x584236, scale = 0xb8ab88, soot = 0x322b24
 const brass = 0xb7864d, timber = 0x614130, dark = 0x292521
 const brick = 0x925f47, stone = 0x726b5e
-
-// Brush strokes on the limewashed pier and wicket. Distances in a 100-unit
-// square, last coordinate controls the pressure at turns and the dry ends.
-const strokes = {
-  开: [
-    [[12,18,5],[20,15,10],[75,9,9],[87,12,4]],
-    [[2,45,4],[12,44,10],[85,38,10],[96,41,6]],
-    [[34,16,8],[33,53,12],[28,72,9],[17,87,6],[6,94,1]],
-    [[64,12,11],[66,52,12],[65,91,8],[67,97,2]]
-  ],
-  水: [
-    [[4,39,4],[30,35,11],[35,36,9],[25,56,10],[13,71,7],[2,79,1]],
-    [[45,3,6],[51,9,12],[53,76,12],[51,88,11],[47,93,8],[33,83,2]],
-    [[79,20,11],[82,23,9],[69,36,9],[56,46,3]],
-    [[52,28,5],[62,47,8],[81,68,13],[98,75,3]]
-  ],
-  票: [
-    [[6,10,6],[91,7,7]], [[33,10,6],[34,36,6]], [[61,10,6],[62,35,6]],
-    [[16,19,6],[17,38,6],[82,36,6],[83,19,7],[15,21,5]],
-    [[19,50,6],[78,47,7]], [[6,64,7],[91,60,6]],
-    [[51,62,7],[52,88,8],[48,94,4],[36,89,1]],
-    [[32,71,8],[20,84,5],[9,90,2]], [[66,70,4],[82,80,8],[89,86,3]]
-  ]
-}
-
-function brush(f, word, size, col) {
-  const k = size / 100
-  for (const stroke of strokes[word]) {
-    for (let j=1;j<stroke.length;j++) {
-      const [x,y,p] = stroke[j-1], [a,b,q] = stroke[j]
-      const n = Math.hypot(a-x,b-y)
-      const dx = (a-x)/n, dy = (b-y)/n
-      const point = (u,v,d,r) => [(u-50+d*dx-r*dy)*k,(50-v-d*dy-r*dx)*k,0]
-      f.face(point(x,y,-p*.2,p*.5),point(a,b,q*.2,q*.5),point(a,b,q*.2,-q*.45),
-        point(x,y,-p*.2,-p*.55),M.concrete,col,[.83,.97,.94,.76])
-    }
-  }
-}
 
 // Metal bands with even segment counts. End disks are strips of quads
 // to keep the flasks and boiler round within the close-up face budget.
@@ -347,10 +310,9 @@ function wicket(f,r) {
   f.barrier(0,-.174,1.14,.348)
   f.w.detail(1,()=>{
     const tag=f.child(-.29,1.434,-.129)
-    tag.face([-.095,-.183,0],[.103,-.166,0],[.092,.188,0],[-.107,.168,0],M.cloth,0xc7af87)
+    workshopSign(tag,'水票',.201,.35,0xc7af87,0x362d21,'paper',
+      [[-.095,-.183,0],[.103,-.166,0],[.092,.188,0],[-.107,.168,0]])
     tag.panel(-.003,.153,-.003,.039,.017,M.metal,iron)
-    brush(tag.child(-.009,.081,-.004),'水',.143,0x362d21)
-    brush(tag.child(.001,-.074,-.004),'票',.144,0x392b21)
   })
 }
 
@@ -375,25 +337,11 @@ function front(f,h,r) {
   // Faded vermilion painted directly over lime, no illuminated fascia.
   const x=-2.008
   const tag=f.child(x,1.563,-.015)
-  tag.face([-.282,-.66,0],[.263,-.669,0],[.292,.684,0],[-.281,.647,0],M.concrete,0xd7c8a4,[.85,.92,.96,.91])
-  brush(tag.child(-.006,.306,-.005),'开',.451,0xa63320)
-  brush(tag.child(.007,-.234,-.005),'水',.454,0xa4331d)
-  f.w.detail(2,()=>{
-    for(let i=0;i<24;i++) {
-      const x=r(-.223,.213),y=r(-.493,.499),dx=r(.007,.032),dy=r(.006,.031)
-      tag.face([x,y,-.009],[x+dx,y+dy*.12,-.009],[x+dx*.8,y+dy,-.009],
-        [x+.002,y+dy*.8,-.009],M.concrete,0xcbba97,.86)
-    }
-    // Broken edges of the second coat run into the older, darker render.
-    for(const side of [-1,1]){
-      for(let i=0;i<13;i++) {
-        const a=-.669+i*.102,b=a+r(.057,.136)
-        const e=side*(side<0 ? .274 : .273+.022*a),d=side*r(.242,.275)
-        tag.face([e,a,-.002],[d,a+.023,-.002],[d+side*.012,b-.004,-.002],
-          [e+side*.021,b,-.002],M.concrete,tint(0x998869,r(.84,1.17)),[.88,.92,.81,.72])
-      }
-    }
-  })
+  workshopSign(tag,'开水',.567,1.339,0xcab990,0xab3720,'lime',
+    [[-.282,-.66,0],[.263,-.669,0],[.292,.684,0],[-.281,.647,0]])
+  // The old 24 pale flakes and 26 edge flecks shared the storey's random
+  // stream. Keep the flasks, roof beams and shutters at their old positions.
+  for(let i=0;i<24*4+26*3;i++)r()
   counter(f,r)
   // One shallow green enamel shade on an old wall arm.
   const bulb=f.child(.158,2.578,-.367)

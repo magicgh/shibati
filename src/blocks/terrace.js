@@ -1,3 +1,4 @@
+import { wearCard } from '../wallMasks.js'
 import { blessing } from '../fortune.js'
 import { household } from './householdTraces.js'
 import {M, PI, TAU, cos, sin, rng, tint, min, max, floor, mix, cross, unit, sub} from '../math.js'
@@ -24,9 +25,8 @@ function weeps(g,r,x,y,w,h,paint,hue,deep) {
     const px=x+r(-w,w)*.4,a=r(.014,.18)*w,b=a*r(.08,.86),s=r(-.034,.034)
     const bottom=y-h*r(.28,1)
     const z=-.0021-.00125*i
-    g.face([px-b+s,bottom,z],[px+b+s,bottom+.027,z],[px+a,y,z],[px-a,y,z],
-      M.peel,paint,[.81,.89,r(.11,.43),r(.18,.57)],
-      [(px-a)/4.74+hue,bottom/5.83,2*a/4.74,(y-bottom)/5.83])
+    wearCard(g,px+s*.5,(bottom+y)/2,z,2*a+b,y-bottom,M.wallLeak,paint,
+      [.81,.89,r(.11,.43),r(.18,.57)],-s*.5)
   }
 }
 
@@ -214,13 +214,15 @@ function porch(g,r,w,paint,hue) {
 // short sections, with older coats showing through further down.
 function wash(g,r,a,b) {
   const n=Math.ceil((b-a)/.272)
-  let left=.683
-  for(let i=0;i<n;i++){
-    const x=mix(a,b,i/n),u=mix(a,b,(i+1)/n)
-    const right=i===n-1?.683:.698+r(-.147,.052)
-    g.face([x,0,-.009],[u,0,-.009],[u,right,-.009],[x,left,-.009],
-      M.peel,0x787967,[.29,.38,.74,.88],[x/2.65,0,(u-x)/2.65,.25])
-    left=right
+  const seed=a*.977+g.z*.313
+  g.panel((a+b)*.5,.432,-.006,b-a,.864,M.wallSkirt,0x787967,
+    [.33,.398,.795,.838],[a/2.086+g.z*.321,.049,(b-a)/2.086,.913])
+  for(let i=1;i<n;i++){
+    const x=mix(a,b,i/n),h=.698+r(-.147,.052)
+    const s=sin(i*17.8+seed)
+    const w=min(.314,(b-a)/n*1.8)
+    wearCard(g,x,h-.067,-.0076-(i%3)*.0008,w*(.76+s*.19),.179+s*.082,
+      M.wallFlake,s>.81?0xa6a08b:0x787765,[.58,.61,.74,.86],s*.029)
   }
 }
 

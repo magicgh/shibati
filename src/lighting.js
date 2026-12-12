@@ -1,3 +1,4 @@
+import {windowCircuit} from './circuits.js'
 import { grade, lightRect } from './geography.js'
 import { abs, stride, M, max, min, floor, clamp, sqrt, cos, sin, smooth, pow, mix } from "./math.js"
 import { skyTime } from "./solar.js"
@@ -13,6 +14,7 @@ function lightMap(w,tex,A,B,W,sky=false){
     const d=g.buffer,step=g.compact?6:stride,coord=g.compact?3:6
     for(let p=0;p<d.length;p+=4*step){
       const m=d[p+coord+2], alpha=m===M.leaf||m===M.ivy||m===M.creeper
+      if(m>=M.wallFlake&&m<=M.wallSkirt)continue
       if(d[p+1]+grade*d[p+2]<-3.47||m===M.light||m===M.sticker||m===M.skyline||(sky&&m===M.leaf))continue
       for(let part=0;part<2;part++){
         const l=p+step*(part+1),j=l+step
@@ -82,16 +84,31 @@ function bake(w,tex,size=1536,samples=9,sky=skyTime()){
   }
   for(const g of w.groups){
     const d=g.buffer
+    const channel=g.channels=new Uint8Array(d.length/stride)
+    for(let k=0;k<(g.windows?.length??0);k+=2){
+      const start=g.windows[k]
+      channel.fill(g.windows[k+1],start,start+4)
+    }
     const nearby=w.lamps.filter(l=>abs(l.p[0]-g.x)<l.r+8&&abs(l.p[2]-g.z)<l.r+8)
     for(let k=0;k<d.length;k+=stride){
+      const id=k/stride
+      const mat=d[k+8]
+      if((id&3)===0&&!channel[id]&&(mat===M.night||mat===M.skyline)){
+        const key=windowCircuit(d[k],d[k+1],d[k+2])
+        channel.fill(key,id,id+4)
+      }
       if(g.lod===-1||!samples){d[k+13]=1;continue}
+      let best=0,main=0
       for(let l of nearby){
         let dx=l.p[0]-d[k],dy=l.p[1]-d[k+1],dz=l.p[2]-d[k+2],s=dx*dx+dy*dy+dz*dz
         if(s>=l.r*l.r)continue
         let angle=abs(dx*d[k+3]+dy*d[k+4]+dz*d[k+5])/sqrt(.01+s)
         let power=l.strength*pow(1-s/(l.r*l.r),2)*(.34+.66*angle)/(.48+s)
+        if(power>best){best=power;main=l.channel??0}
         d[k+14]+=l.warm*power;d[k+15]+=(1-l.warm)*power
       }
+      if(main&&(!channel[id]||mat===M.night&&best>.081&&main<17))channel[id]=main
+      if(!channel[id]&&mat===M.light)channel[id]=1
     }
   }
   return lightMap(w,tex,sky.A,sky.B,size)

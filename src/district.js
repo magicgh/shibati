@@ -1,9 +1,10 @@
+import { additions } from './additions.js'
 import { distant } from './horizon.js'
 import { lots, building } from './lots.js'
 import brick from './blocks/brick.js'
 import timber from './blocks/timber.js'
 import terrace from './blocks/terrace.js'
-import {streetEnamel} from './streetEnamel.js'
+import { streetEnamel, alleyPlate } from './streetEnamel.js'
 import { doorstep } from './stoop.js'
 import { animalHomes } from './animals.js'
 import { dressWindows } from "./laundry.js"
@@ -18,7 +19,7 @@ import { table, stool, tub, railing, utility, pole } from "./props.js"
 import { World } from "./world.js"
 import { guardCrossings } from "./crossings.js"
 
-function district(seed=2012){
+function district(seed=2012, view){
   const w=streets(new World(seed)),r=w.random,L=w.landings,f=w.root
   const end=L.length-1
   w.interiors=[]
@@ -46,6 +47,12 @@ function district(seed=2012){
         if(terrace){
           g.box(0,high+.092,.13,length,.22,.47,M.concrete,0x796d5a,.93,5)
           if(r()<.72||i===0)railing(g,0,high+.2,.09,length-.056,.79)
+          if(main&&i===0){
+            // A pipe shoe through the stone cap on the downhill right.
+            // Behind the fruit parasol, inside the 47 cm parapet.
+            const socket=f.child(x+.272,a.y+high+.202,a.z1+.608,.609)
+            streetEnamel(socket,'十八梯','parapet')
+          }
           const plant=g.child(length*r(-.24,.24),high,1.03)
           if(main||r()<.52)fig(plant,main?(i===0?7.1:r(5,8)):r(4,6),i===0?1.13:.88)
           else bough(g,[.25,high+.61,.88],2.17,23)
@@ -61,7 +68,6 @@ function district(seed=2012){
           doorstep(g,a,side,high,depth)
           home(house,length-.03,4.245-depth,lv,kind,{gable:true,shop:main&&side===-1&&i===0?1:-1,drop:.09,canopy:4})
           if(main&&i===0){
-            streetEnamel(g.child(.77,-.25,-.009),'十八梯','low')
             utility(g,1.637,-.49,-.073,.32)
           }else if(r()<.39)utility(g,side*.27,-.26,-.084,.39)
         }
@@ -114,13 +120,8 @@ function district(seed=2012){
           home(cap,capWidth,3.18,w.pick([2,3]),w.pick([2,3,5,9,4]),{drop:3,shop:dir===1?[-1,5,-1,17,-1,8,-1][w.loops.indexOf(lane)]:-1})
         }
       }
-      if(c.z1>a.z1+.35){
-        const marker=f.child(xmin+1.36,a.y,c.z1-.003,PI)
-        streetEnamel(marker,lane.name,'wall')
-        continue
-      }
-      const g=f.child(piers[0],a.y,a.z1-.152,PI)
-      streetEnamel(g,lane.name,'wall')
+      if(a===lo)alleyPlate(f,lane.name,c,a.y,left)
+      if(c.z1>a.z1+.35)continue
       for(const [j,x] of piers.entries()){
         let pos=f.child(x,a.y,a.z1-.12,PI)
         pos.box(0,1.37,.28,1.97,2.85,.48,M.brick,0x816b57,.85,5)
@@ -162,6 +163,7 @@ function district(seed=2012){
   dressWindows(w)
   animalHomes(w)
   distant(w)
+  if(view)additions(w,view)
   return w.finish()
 }
 

@@ -13,33 +13,20 @@ const title=i=>i===18?['老灶火锅',0x8f291b,0xf1be74]:trades[i]
 function painting(f,style,w,h,kind='shop'){
   const id=f.w.labels.length
   const [label,bg,fg]=style
-  f.w.labels.push({label,bg,fg,kind,w,h})
+  f.w.labels.push({label,bg,fg,kind,w,h,surface:kind==='chalk'?'lime':'cloth'})
   return (p,q,a,b)=>{
     const u=.001+.998*a,v=.001+.998*b
     f.face(p[0],q[0],q[1],p[1],M.sign,0xffffff,1,[id+u,.001,v-u,.998])
   }
 }
 
-// Brown iron oxides below a screw head, and the wedge of dry pale paint
-// around it. Model the lifted edge of the flake separately from the rust.
+// The bolted ends carry a shallow washer and a slot cut into the head.
+// The chipped paint and oxide runs belong to the surface's pigment layer.
 function fastening(f,x,y,z,r,head=0x826345){
-  const length=r(.014,y<0?.022:.09),a=x+r(-.006,.006)
-  f.face([a-.002,y-length,z],[a+.001,y-length*.76,z],[x+.011,y,z],[x-.012,y,z],M.metal,0x754527,.78)
-  f.face([x-.016,y-.008,z-.001],[x+.009,y-.014,z-.001],[x+.019,y+.006,z-.001],[x-.006,y+.013,z-.004],M.metal,0x947255)
-  f.panel(x,y,z-.005,.014,.015,M.metal,head)
-  f.panel(x-.001,y+.001,z-.0055,.011,.003,M.plain,0x362c23)
-}
-
-// Delaminated corners and open splits in the outermost coat of paint.
-function spall(f,w,h,z,r,n,tone){
-  for(let i=0;i<n;i++){
-    const t=i%2?1:-1,x=r(-.465,.465)*w,y=t*(h/2-r(.002,.012))
-    const s=min((w*.5-Math.abs(x))*.535,r(.005,.047)),d=t*r(.005,.026)
-    f.face([x-s,y,z],[x+s,y-.17*d,z],[x+s*.31,y-d*.76,z-.003],
-      [x-s*.57,y-.47*d,z-.001],M.wood,tint(tone,r(.74,1.19)))
-    if(i%3===0)f.face([x-s*.54,y-.4*d,z-.003],[x+.27*s,y-.65*d,z-.003],
-      [x+.23*s,y-d,z-.002],[x-s*1.79,y-.86*d,z-.003],M.plain,0x342b23,.94)
-  }
+  const tilt=r(-1.3,1.3),dx=.0057*cos(tilt),dy=.0057*sin(tilt)
+  f.bar([x,y,z+.006],[x,y,z-.002],.012,M.metal,0x753d23,9,.011,true)
+  f.bar([x,y,z-.002],[x,y,z-.006],.0085,M.metal,head,9,.0068,true)
+  f.bar([x-dx,y-dy,z-.006],[x+dx,y+dy,z-.006],.00091,M.plain,0x37271b,4)
 }
 
 // Fresh lime was brushed over the preceding inscription. A single rub of
@@ -80,7 +67,6 @@ function limewash(f,w,s,r){
       f.face([-a+.031,h1,z-.001],[a-.057,h1+.005,z-.001],[a-.058,h1+.009,z-.001],
         [-a+.034,h1+.007,z-.001],M.render,tint(ink,1.171))
     }
-    spall(f,w,h,z-.003,r,19,edge)
   })
 }
 
@@ -131,6 +117,7 @@ function plaque(f,w,s,r){
   for(const x of [-w*.38,w*.38])f.box(x,0,-.061,.093,h+.014,.142,M.wood,0x503420,1,1)
   for(let j=-1;j<=1;j++)f.box(0,j*h/3,-.148,w,h/3-.003,.073,M.wood,j?0x66402a:0x503520,1,1)
   f.sign(0,0,-.187,w-.102,h-.069,...s,'shop')
+  f.w.labels.at(-1).surface='wood'
   for(const side of [-1,1]){
     f.box(side*(b-.027),0,-.181,.054,h,.042,M.wood,0x6b4628,1,1)
     f.box(0,side*(h/2-.017),-.182,w-.104,.034,.039,M.wood,0x654328,1,9)
@@ -145,7 +132,6 @@ function plaque(f,w,s,r){
         fastening(f,x,y-.002,-.207,r,brass)
       }
     }
-    spall(f,w,h,-.203,r,16,0xb48c5e)
   })
 }
 
@@ -173,7 +159,6 @@ function hotpot(f,w,s,r){
         g.panel(u,b,-.037,.055,.018,M.metal,0x664431)
         g.panel(u,b+.001,-.038,.011,.011,M.metal,0x9a7855)
       }
-      spall(g,width-.024,h-.026,-.035,r,6,0x9e6941)
     })
   }
 }
@@ -197,7 +182,6 @@ function enamel(f,w,s,r,barber=false,lit=false){
     }
   }
   f.w.detail(1,()=>{
-    spall(f,w,h,-d-.016,r,23,rust)
     for(const x of [-1,1])for(const t of [-1,1])fastening(f,x*(w*.5-.025),t*(h/2-.03),-d-.017,r)
     if(lit)f.wire([w*.39,h/2,-.064],[w*.484,h*.52,0],.19,.009,0x38372e,7)
   })
@@ -285,7 +269,6 @@ function emblem(f,w,s,r,i){
   g.w.detail(1,()=>{
     fastening(g,-.17,.166,-.003,r)
     fastening(g,.17,.166,-.003,r)
-    spall(g,.393,.397,-.004,r,9,rust)
   })
 }
 
@@ -312,6 +295,7 @@ function blade(f,width,y,trade,s,r){
     const a=g.child(0,0,0,t>0?0:PI)
     const inset=timber?.048:trade===2?.083:.022
     a.sign(0,0,-d/2-.004,w-inset,h-.051,...s,'vertical',light?.24:0)
+    if(timber)f.w.labels.at(-1).surface='wood'
     a.w.detail(1,()=>{
       for(const v of [-1,1]){
         const u=v*(w*.5-.011),z=-d*.5-.007
@@ -331,7 +315,6 @@ function blade(f,width,y,trade,s,r){
         }
         fastening(a,v*(w*.5-.018),h*.5-.056,z-(timber?.013:.003),r,brass)
       }
-      spall(a,w,h-.052,-d/2-.01,r,7,timber?0x997047:rust)
     })
   }
   f.w.detail(1,()=>{

@@ -1,3 +1,4 @@
+import { wireDistrict, runLights } from './circuits.js'
 import {locations} from './verge/place.js'
 import {potSites} from './verge/potsBalcony.js'
 import {district} from './district.js'
@@ -7,13 +8,14 @@ import {skyTime} from './solar.js'
 import {visitSeed} from './people.js'
 
 // Generate the texture array while the main thread lays out streets and type.
-export async function create(date,progress){
+export async function create(date,progress,view){
   const worker=new Worker(new URL('./lights.worker.js',import.meta.url),{type:'module'})
   const small = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth,innerHeight)<850
   worker.postMessage({resolution:256})
   const ink=loadInk()
   const sky=skyTime(date)
-  const world=district()
+  const world=district(undefined,view)
+  wireDistrict(world)
   progress(0.26)
   await new Promise(resolve=>requestAnimationFrame(resolve))
   const signs=letters(world,await ink)
@@ -30,6 +32,7 @@ export async function create(date,progress){
     worker.onmessage=e=>resolve(e.data)
     worker.postMessage(config,world.groups.map(g=>g.buffer.buffer))
   })
+  runLights(world,sky.power)
   world.groups=groups
   world.staticCount=groups.length
   const state={sky,world,tex,signs,shadow,contact,staticCount:groups.length,visit:visitSeed()}
@@ -47,6 +50,7 @@ export async function create(date,progress){
   }
   state.setDate=date=>{
     const now=skyTime(date), prev=state.sky
+    runLights(world,now.power)
     state.sky=now
     if(now.flux>0 && (prev.flux<=0||Math.abs(now.A-state.shadow.A)+Math.abs(now.B-state.shadow.B)>.014||pending)){
       latest=now

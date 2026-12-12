@@ -1,3 +1,4 @@
+import { wearCard } from '../wallMasks.js'
 // A few things that could be fitted in the gap between a sash and the street
 // grille, and quick pencil notes left by the people who live behind the door.
 // The lettering is tapered mesh strokes. It doesn't consume any atlas slots.
@@ -67,7 +68,7 @@ function paper(f,w,h,tone,r) {
   }
   for(let j=0;j<5;j++){
     const x=r(-a+.01,a-.01)
-    f.panel(x,b-r(.011,.019),-.002,r(.005,.019),r(.001,.004),M.peel,tint(tone,.66))
+    wearCard(f,x,b-r(.011,.019),-.002,r(.005,.019),r(.001,.004),M.wallFlake,tint(tone,.66))
   }
 }
 
@@ -172,7 +173,7 @@ export function meterLife(f,seed,old){
 function chip(f,x,y,z,w,c,r){
   for(let i=0;i<7;i++){
     const a=x+r(-w*.46,w*.46),b=y+r(-.012,.009),s=r(.006,.024)
-    f.face([a-s,b-.003,z],[a+s,b-.007,z],[a+s*.66,b+.004,z],[a-s*.46,b+.006,z],M.peel,tint(c,r(.68,1.17)),.92)
+    wearCard(f,a,b,z,s*2.12,.015,M.wallFlake,tint(c,r(.68,1.17)),.92)
   }
 }
 

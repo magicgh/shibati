@@ -2,6 +2,7 @@ import { lettering, handFor } from './handwriting.js'
 import { inkPaths } from './glyphs.js'
 import { rng, max, min, floor, clamp, sqrt, mix, PI } from './math.js'
 
+import { chalkMask } from './signWear.js'
 import { age, baseLayer, hex } from './inkWeather.js'
 export { hex }
 
@@ -242,23 +243,6 @@ function glyphLayer(width,height) {
   return film.getContext('2d')
 }
 
-// Cache the tiny holes in the powder. Each price strip samples a different
-// offset, so the texture doesn't line up between neighboring boards.
-let powder
-function powderMask(){
-  if(powder)return powder
-  const blank=document.createElement('canvas'),r=rng(402959)
-  blank.width=211;blank.height=179
-  const g=blank.getContext('2d')
-  for(let i=0;i<blank.width*blank.height*.104;i++){
-    const x=r(0,blank.width),y=r(0,blank.height)
-    g.globalAlpha=r(.09,.64)
-    g.fillRect(x,y,r(.41,1.88),r(.45,2.5))
-    if(i%13===0)g.fillRect(x+.63,y+1,r(.55,2.27),r(1,2.87))
-  }
-  return powder=blank
-}
-
 // A wiped slate retains a few overlapping passes of the rag.
 function chalkWear(ctx,glyphs,W,H,r,fg) {
   ctx.save()
@@ -276,7 +260,7 @@ function chalkWear(ctx,glyphs,W,H,r,fg) {
   ctx.restore()
   glyphs.save()
   glyphs.globalCompositeOperation='destination-out'
-  const texture=powderMask()
+  const texture=chalkMask()
   const x=floor(r(0,texture.width)),y=floor(r(0,texture.height))
   glyphs.fillStyle=glyphs.createPattern(texture,'repeat')
   glyphs.translate(-x,-y)

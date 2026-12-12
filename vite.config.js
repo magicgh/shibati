@@ -1,6 +1,8 @@
+import { sessionBundle } from './tools/session-bundle.js'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  plugins:[sessionBundle()],
   base: './',
   build: {
     target: 'es2022',

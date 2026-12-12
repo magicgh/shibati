@@ -4,14 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="theme-color" content="#182020">
-    <link rel="icon" type="image/svg+xml" href="./shibati.svg?v=4">
+    <link rel="icon" type="image/svg+xml" href="./shibati.svg?v=5">
     <link rel="stylesheet" href="./src/style.css">
     <title>十八梯</title>
   </head>
   <body>
     <main id="scene"></main>
     <div id="loading" aria-busy="true">
-      <img src="./shibati.svg?v=4" alt="">
+      <img src="./shibati.svg?v=5" alt="">
       <svg viewBox="0 0 50 50" fill="none" stroke="currentColor">
         <circle cx="25" cy="25" r="22" opacity=".22"/>
         <circle id="progress" cx="25" cy="25" r="22" pathLength="1" stroke-dasharray="1" transform="rotate(-90 25 25)"/>
@@ -38,8 +38,9 @@
       </div>
     </div>
     <dialog id="about" aria-labelledby="place">
-      <header><h1 id="place" data-text="title"></h1><button class="close" data-label="close" autofocus><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
+      <header><h1 id="place" data-text="aboutTitle"></h1><button class="close" data-label="close" autofocus><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
       <p data-text="description"></p>
+      <p class="disclosure" data-text="disclosure"></p>
       <div id="credits">
         <span data-text="credit"></span>
         <a id="repository" href="https://github.com/magicgh/shibati" target="_blank" rel="noopener noreferrer">
@@ -98,16 +99,12 @@
           <button data-lang="en" lang="en">English</button>
         </div>
       </div>
-      <label class="row"><span data-text="local"></span><input type="checkbox" role="switch" id="local"></label>
-      <button class="open-date row" id="openCalendar" aria-haspopup="dialog" aria-controls="calendar">
-        <span data-text="calendar"></span><span id="chosenDate"></span>
-        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
-      </button>
       <div class="row">
         <label for="quality" data-text="resolution"></label>
         <select id="quality">
-          <option value="auto" data-text="auto"></option>
-          <option value="hd">HD</option>
+          <option value="720p">720p</option>
+          <option value="1080p">1080p</option>
+          <option value="2k">2K</option>
           <option value="4k">4K</option>
         </select>
       </div>

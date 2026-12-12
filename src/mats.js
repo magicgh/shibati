@@ -1,3 +1,4 @@
+import { paintWallWear } from './wallMasks.js'
 import { coatTexture } from "./animalFur.js"
 import { prepareMinerals, paintMineral, gritLayer } from './mineral.js'
 import { rng, floor, abs, smooth, mix, M, sin, TAU, min, max, cos, pow, PI, exp, clamp } from "./math.js"
@@ -162,6 +163,7 @@ function materials(N=256){
   }
   twig(.48*N,.008*N,.054,.86*N,2)
   coatTexture(pixels,N,M.fur)
+  paintWallWear(pixels,N,elevation,{low,mid,cloud,dust,sand,fine,run,streak,fiber,horiz,noise})
   // The software renderer samples these layers directly. The accelerated
   // paths apply their own water and broth lighting on top of this base.
   for(const mat of [M.broth,M.river])pixels.copyWithin(mat*4*D,M.glass*4*D,(M.glass+1)*4*D)

@@ -6,9 +6,10 @@ import { region, surfaceHeight } from './terrain.js'
 // The renderer and the acceleration structure share the same quad diagonal.
 // Omit cutout sprites, hairlines, light decals and small fasteners. This stops
 // a transparent ivy quad from blacking out the wall behind it.
-const skip=new Set([M.sign,M.sticker,M.leaf,M.flower,M.ficus,M.ivy,M.creeper,M.hair,M.grate,M.mesh])
+const skip=new Set([M.sign,M.sticker,M.leaf,M.flower,M.ficus,M.ivy,M.creeper,M.hair,M.grate,M.mesh,
+  M.wallFlake,M.wallLeak,M.wallBrick,M.wallLime,M.wallSkirt])
 function eachTriangle(groups,fn){
-  for(const {buffer:v,lod} of groups){
+  for(const {buffer:v,lod,channels} of groups){
     if(lod===3)continue
     for(let i=0;i<v.length;i+=stride*4){
       const m=v[i+8]
@@ -21,7 +22,7 @@ function eachTriangle(groups,fn){
         const u=v[b]-v[i],w=v[b+1]-v[i+1],t=v[b+2]-v[i+2]
         const d=(y*t-z*w)**2+(z*u-x*t)**2+(x*w-y*u)**2
         if(d<minArea*minArea)continue
-        fn(v,i,a,b)
+        fn(v,i,a,b,channels?.[i/stride]??0)
       }
     }
   }
@@ -33,13 +34,13 @@ function indexWorld(groups){
   const positions=new Float32Array(n*9),pigment=new Uint32Array(n)
   const pack=x=>clamp(Math.round(x*255),0,255)
   n=0
-  eachTriangle(groups,(v,i,a,b)=>{
+  eachTriangle(groups,(v,i,a,b,switchId)=>{
     let p=n*9
     for(const k of [i,a,b]){
       positions[p++]=v[k];positions[p++]=v[k+1];positions[p++]=v[k+2]
     }
     const m=v[i+8],shade=clamp(v[i+12],.42,1)
-    const flags=m===M.light?255:m===M.night?205:m===M.glass?42:0
+    const flags=m===M.light?192+switchId:m===M.night?128+switchId:m===M.glass?42:0
     pigment[n++]=pack(v[i+9]*shade)|(pack(v[i+10]*shade)<<8)|(pack(v[i+11]*shade)<<16)|(flags<<24)
   })
   const geometry=new BufferGeometry()

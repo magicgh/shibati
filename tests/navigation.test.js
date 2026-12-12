@@ -28,6 +28,27 @@ function walk(walker, points, fast = false) {
   }
 }
 
+test('The hotpot shutter blocks entry after hours without trapping anyone inside',()=>{
+  const room=world.interiors.find(a=>a.kind==='hotpot')
+  const {pos:[x,,z],angle}=room
+  const at=v=>[x+v*Math.sin(angle),z+v*Math.cos(angle)]
+  const w=spawn(at(-.81),angle)
+  assert.ok(w.valid(...at(-.06)))
+  assert.equal(w.closeHotpot(true),false)
+  for(let i=0;i<25;i++){
+    w.update(.1,0,1,true)
+    assert.equal(w.closeHotpot(true),false)
+  }
+  assert.ok(distance(w,at(0))>.29)
+  assert.equal(w.closeHotpot(false),false)
+  for(let i=0;i<3;i++)w.update(.1,0,1)
+  assert.equal(w.closeHotpot(true),true)
+  assert.ok(w.valid(...at(-.06)))
+  for(let i=0;i<6;i++){w.update(.1,0,-1);w.closeHotpot(true)}
+  assert.equal(w.valid(...at(-.06)),false)
+  assert.ok(w.valid(w.x,w.z))
+})
+
 test('cardinal, diagonal and analogue input rotate with the camera at a consistent speed', () => {
   const start = center(landings[0])
   const run = (side,forward,yaw,hz = 60) => {

@@ -1,3 +1,4 @@
+import { workshopSign } from './workshopInk.js'
 // A family iron shop and pot mender beneath a brick-and-timber dwelling.
 // The shop is a shallow display, fully backed by the old party walls.
 import { M, PI, TAU, cos, sin, floor, min, max, rng, tint, mix, hypot, unit, exp } from '../math.js'
@@ -7,44 +8,6 @@ const soot=0x272522,iron=0x494945,rust=0x754734,pine=0x775339,beam=0x47372b,zinc
 const pick=(r,a)=>a[floor(r(0,a.length))]
 const rod=(f,a,b,d,col,mat=M.metal)=>f.bar(a,b,d,mat,col,4)
 const xy=(x,y,z,w,h)=>[[x-w,y-h,z],[x+w,y-h,z],[x+w,y+h,z],[x-w,y+h,z]]
-
-// Locally painted strokes in a 100-unit em. Pressure, lean and the frayed
-// ends survive without any font, atlas or additional texture bindings.
-const brush={
-  五:[[14,16,85,11],[46,15,32,86],[19,47,69,40,67,84],[5,90,92,84]],
-  金:[[47,6,30,27,4,45],[48,9,66,27,92,38],[24,41,74,37],[15,59,82,54],[49,39,47,89],
-     [20,68,31,80],[77,64,63,78],[8,93,92,86]],
-  日:[[20,12,21,91],[20,16,79,9,77,90],[21,52,73,46],[20,86,77,83]],
-  杂:[[13,27,64,19,62,41,83,42,88,32],[41,4,36,28,11,49],[9,65,87,56],[49,47,48,91,36,87],
-     [30,70,8,90],[62,65,88,85]],
-  补:[[14,8,24,20],[6,31,34,26,3,62],[22,45,21,92],[40,45,30,53],[25,53,39,65],
-     [59,6,58,92],[60,34,87,48]],
-  锅:[[18,6,4,34],[14,19,30,17],[9,39,31,36],[4,57,32,54],[20,38,19,87,33,76],
-     [45,11,46,33],[45,11,83,8,82,30,46,32],[39,48,39,92],[39,48,90,44,89,90,76,86],
-     [65,36,61,59,48,76],[64,57,77,73]]
-}
-function lettering(f,label,size,vertical,r,col){
-  const space=size*1.16
-  for(let i=0;i<label.length;i++){
-    const offset=(i-(label.length-1)/2)*space
-    const x=(vertical?0:offset)+size*r(-.019,.019)
-    const y=(vertical?-offset:0)+size*r(-.035,.035)
-    for(const path of brush[label[i]]){
-      for(let k=0;k+3<path.length;k+=2){
-        const [a,b,c,d]=path.slice(k,k+4)
-        const vx=c-a,vy=d-b,l=hypot(vx,vy),w=r(3.9,5.6),u=r(.79,1.21)
-        const at=(s,t,z=0)=>{
-          const h=50-b-vy*s-vx*t/l
-          return [x+(a-50+vx*s-vy*t/l+h*.063)*size*.01,y+h*size*.01,z]
-        }
-        f.face(at(-1.2/l,-w),at(1+1.7/l,-w*u),at(1+2/l,w*u),at(-1.4/l,w),M.plain,
-          tint(col,r(.925,1.054)),[.89,.95,.98,.96])
-        if(r()<.41)f.face(at(.28,w*.9,-.0004),at(1.095,w*u+.82,-.0004),
-          at(1.045,w*u+1.1,-.0004),at(.03,w+1.26,-.0004),M.plain,col,.84)
-      }
-    }
-  }
-}
 
 function erosion(f,x,y,w,h,c,r,n){
   // Ragged edges of the lime wash and downward rust leaching.
@@ -532,8 +495,7 @@ function shop(f,w,r){
   const sign=f.child(counter,2.475,-.059,-.007)
   const size=min(.347,span*.194),len=size*4.91
   sign.box(0,0,0,len+.056,.427,.076,M.wood,0x554332,.9,1)
-  sign.panel(0,0,-.041,len,.391,M.metal,0xb3a47b,.99)
-  lettering(sign.child(0,0,-.045),'五金日杂',size,false,r,0x292f2a)
+  workshopSign(sign.child(0,0,-.041),'五金日杂',len,.391,0xb3a47b,0x292f2a,'metal')
   for(const s of [-1,1]){
     sign.box(s*(len*.5-.022),.105,.062,.032,.348,.086,M.metal,rust,.86,7)
     sign.panel(s*(len*.5-.022),0,-.047,.026,.375,M.metal,rust,.83)
@@ -541,11 +503,9 @@ function shop(f,w,r){
   }
   const tab=f.child(-a+.189,1.6,-.033)
   tab.box(0,0,.007,.314,.738,.066,M.wood,0x936947,.91,1)
-  tab.panel(0,0,-.03,.29,.715,M.peel,0xc5b68d,.98)
-  lettering(tab.child(0,0,-.033),'补锅',.267,true,r,0x872e20)
+  workshopSign(tab.child(0,0,-.03),'补锅',.29,.715,0xc5b68d,0x872e20,'lime')
   f.barrier(-a+.189,-.034,.315,.068)
   f.w.detail(1,()=>{
-    for(const signum of [-1,1])erosion(sign.child(0,.173*signum,-.048),0,0,len,.046,rust,r,8)
     for(const x of [left+.025,right-.035]){
       f.box(x,2.593,.53,.058,.115,1.092,M.wood,beam,.94,7)
     }

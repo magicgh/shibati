@@ -11,10 +11,19 @@ import { streetMap } from './map.js'
 import { preferences, progress, menu } from './ui.js'
 
 async function boot() {
-  const settings=preferences()
+  const frameHost=import.meta.env.WALK_PREVIEW?globalThis.__walkFrame:null
+  const options=frameHost?.options
+  const settings=Object.assign(preferences(),options?.settings)
   const scene=document.getElementById('scene')
-  const state=await create(new Date(),progress)
+  const state=await create(new Date(),progress,options?.view)
   const walker=new Walker(state.world)
+  if(options){
+    state.visit=options.visit
+    const p=options.view
+    if(walker.valid(p.x,p.z)){
+      Object.assign(walker,{x:p.x,z:p.z,y:walker.height(p.x,p.z)+1.58,yaw:p.yaw,pitch:p.pitch})
+    }
+  }
   state.walker=walker
   const audio=streetAudio(state)
   window.addEventListener('pagehide',e=>{if(!e.persisted)audio.dispose()})
@@ -73,6 +82,7 @@ async function boot() {
     return next.backend
   }
   const ui=menu(settings,{date,resize,backend,audio,people(){refresh=true}})
+  if(options?.clock)ui.manual(...options.clock)
   date(ui.date)
   if(import.meta.hot){
     const key='shibati.devLocation'
@@ -94,6 +104,12 @@ async function boot() {
   const active=await backend(settings.gpu)
   if(settings.gpu&&active!=='webgpu')ui.unsupported()
   progress(1)
+  const stop=(value=true)=>{paused=value}
+  if(import.meta.env.WALK_PREVIEW){
+    frameHost.ready({state,walker,settings,graphics,stop,draw:()=>graphics.draw(pose(),time)})
+  }else{
+    import('./session/editor.js').then(({install})=>install({state,walker,settings,ui,stop,audio})).catch(console.error)
+  }
   let prev=performance.now(),nextDraw=prev
   function frame(now){
     requestAnimationFrame(frame)
@@ -122,6 +138,7 @@ async function boot() {
   }
 }
 boot().catch(error=>{
+  if(import.meta.env.WALK_PREVIEW)globalThis.__walkFrame.fail()
   console.error(error)
   const retry=document.createElement('button')
   retry.textContent=preferences().lang==='zh'?'重试':'Retry'

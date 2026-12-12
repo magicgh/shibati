@@ -1,3 +1,4 @@
+import { supply } from './circuits.js'
 import { grade, toward } from './geography.js'
 import { weather } from "./climate.js"
 import { lightMap } from "./lighting.js"
@@ -41,7 +42,7 @@ function skyTime(date=new Date()){
     zenith[i]=mix(zenith[i],horizon[i],climate.cloud*.64)
     horizon[i]*=1-climate.rain*.26
   }
-  return {climate,sun,sunPower,ambient,zenith,horizon,haze,dayMix,lampGain,amber,A:across/denom,B:down/denom,mins,flux,twilight}
+  return {climate,power:supply(climate,dayMix),sun,sunPower,ambient,zenith,horizon,haze,dayMix,lampGain,amber,A:across/denom,B:down/denom,mins,flux,twilight}
 }
 function moveSun(scene,calendar){
   const sky=skyTime(calendar),prev=scene.shadow

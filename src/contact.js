@@ -53,7 +53,8 @@ export function contactField(world,width=1024) {
   // Locate the feet of furniture, downpipes, plant pots and wall bases
   // directly on the rendered triangles. Tiny contact shadows stay fixed when
   // screen-space details are hidden behind another object.
-  const skip=new Set([M.stone,M.block,M.leaf,M.ivy,M.light,M.sign,M.sticker,M.skyline])
+  const skip=new Set([M.stone,M.block,M.leaf,M.ivy,M.light,M.sign,M.sticker,M.skyline,
+    M.wallFlake,M.wallLeak,M.wallBrick,M.wallLime,M.wallSkirt])
   const step=stride*4
   for(const group of world.groups){
     if(group.lod<0)continue

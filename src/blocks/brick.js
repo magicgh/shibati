@@ -1,3 +1,4 @@
+import { wearCard } from '../wallMasks.js'
 import { blessing } from '../fortune.js'
 import { M, PI, TAU, clamp, cos, floor, min, mix, rng, scales, sin, tint } from '../math.js'
 import { doorLife, letting, meterLife, sillLife } from './doorstep.js'
@@ -20,6 +21,12 @@ function masonry(f, ox, oy, color) {
     const right = left + width, top = bottom + height
     const surface = [shade[0]*gain(left,bottom),shade[1]*gain(right,bottom),
       shade[2]*gain(right,top),shade[3]*gain(left,top)]
+    if(z!==0){
+      const leak=height>width*1.4
+      wearCard(f,left+width*.5,bottom+height*.5,z,width,height,leak?M.wallLeak:M.wallFlake,
+        col,surface)
+      return
+    }
     f.panel(left + width * .5, bottom + height * .5, z, width, height, M.brick, col, surface,
       [ox + left / brickScale, oy + bottom / brickScale, width / brickScale, height / brickScale])
   }
@@ -38,27 +45,23 @@ function sillStains(wall, left, right, y, limit, r, color) {
 }
 
 function spall(f, x, y, span, r) {
-  // Old mortar skirts break off along bed joints. Vary the outline of each
-  // patch by half-brick increments, with a thin fractured edge on the last row.
+  // Delamination travels along the course before it crosses a mortar joint.
+  // Small isolated fragments survive beyond the principal patch.
   const edge = r() < .5 ? -1 : 1
   const rows = floor(r(3, 9))
   const plaster = choose(r, [0x8a806b, 0xaca086, 0x79786c, 0x918979])
-  let l = -.46 * span, h = .48 * span
-  for (let i = 0; i < rows && h - l > .072; i++) {
-    const base = i * course + y, q = base + course
-    const drift = (r() < .37 ? -1 : 1) * stretcher * .46
-    const a = clamp(l + drift, -span * .5, span * .18)
-    const b = clamp(h + r(-.14, .07), -span * .16, span * .5)
-    const x1 = x + l, x2 = x + h, z = -.014
-    const x3 = x + mix(h, b, .21), x4 = x + mix(l, a, .14)
-    f.face([x1, base, z], [x2, base, z], [x3, q, z], [x4, q, z], M.peel, plaster,
-      [.72, .76, .81, .83], [x1 / 3, base / 3, (x2 - x1) / 3, course / 3])
-    if (r() < .55) {
-      const k = edge > 0 ? x3 : x4
-      f.face([k, q - .061, z], [k + edge * .067, q - .048, -.008],
-        [k + edge * .024, q - .005, -.009], [k, q, z], M.concrete, plaster, .7)
-    }
-    l = a; h = b
+  const height=rows*course
+  wearCard(f,x,y+height*.47,-.009,span*.938,height*1.29,M.wallLime,plaster,
+    [.72,.76,.81,.83],edge*span*.042)
+  let l=-.46*span,h=.48*span
+  for(let i=0;i<rows && h-l>.072;i++){
+    const drift=(r()<.37?-1:1)*stretcher*.46
+    l=clamp(l+drift,-span*.5,span*.18)
+    h=clamp(h+r(-.14,.07),-span*.16,span*.5)
+    const b=y+(i+.45)*course
+    if(r()<.55)wearCard(f,x+(edge>0?h:l)*.805,b,-.011-.00067*i,
+      min(stretcher*1.48,(h-l)*.55),course*(1.23+.61*sin(311.5*b)),
+      M.wallFlake,tint(plaster,.862+.138*sin(45.43*x+i)),[.65,.71,.84,.892],edge*.019)
   }
 }
 
@@ -78,7 +81,8 @@ function roofScar(g, wall, length, r) {
     for(let j=1;j<=n;j++) {
       const x1 = mix(u,first,j/n), y1 = mix(y,end,j/n)
       const h = r(.05,.134), z = -.018
-      g.face([x0,y0-h,z], [x1,y1-h,z], [x1,y1,z], [x0,y0,z], M.concrete, 0x514b3e, .82)
+      g.face([x0,y0-h*1.461,z], [x1,y1-h*1.461,z], [x1,y1,z], [x0,y0,z],
+        M.wallSkirt,0x514b3e,.82,[x0,.978,x1-x0,-.914])
       if (j % 3 === 1) {
         const a = x1 - .071, b = y1 - .308
         g.panel(a,b,-.022,.157,.15,M.plain,0x352d27,.62)
@@ -139,7 +143,12 @@ function backRepair(g, wall, length, levels, yAt, r) {
   const center = r(-.14,.14) * w
   const top = yAt(floor(r(1,levels))) + r(.24,.73)
   const c = choose(r, [0x99907d,0x7e7566,0xb0a187])
-  g.panel(center,(top+.229)*.5,-.019,w,top-.229,M.peel,c,[.49,.43,.93,.84])
+  const low=.229, height=top-low
+  for(const side of [-1,1]){
+    const l=center-w*.5*side
+    g.face([l,low,-.019],[center,low,-.019],[center,top,-.019],[l,top,-.019],
+      M.wallSkirt,c,[.49,.43,.93,.84],[side*.37,.97,side*.37,.056,height*.347,.056,height*.347,.97])
+  }
   const shift = w * r(-.27,.27)
   let x = center + shift
   for(let j=0; j<levels-1; j++){
@@ -177,10 +186,15 @@ function limewash(f,wall,left,right,bottom,top,a,b,sill,head,r) {
   const l=left+.074,h=right-.112, y=bottom ? bottom+.042 : .246
   const t=top-.184, z=-.008
   const col=choose(r,[0x9e8e75,0xa29d88,0x9e9781,0x858878])
-  const slab=(x1,x2,y1,y2)=>f.panel((x1+x2)/2,(y1+y2)/2,z,x2-x1,y2-y1,
-    M.peel,col,[.61,.66,.94,.86])
-  slab(l,a,y,t);slab(b,h,y,t)
-  slab(a,b,y,sill);slab(a,b,head,t)
+  // Each outer margin follows a different wet edge. The inner edges meet
+  // the reveal and the sill without crossing the window opening.
+  const part=(x1,x2,y1,y2,uv)=>f.panel((x1+x2)/2,(y1+y2)/2,z,x2-x1,y2-y1,
+    M.wallSkirt,col,[.61,.66,.94,.86],uv)
+  const k=(t-y)*.53
+  part(l,a,y,t,[0,.98,0,.05,k,.05,k,.98])
+  part(b,h,y,t,[.17,.05,.17,.98,.17+k,.98,.17+k,.05])
+  part(a,b,y,sill,[.35,.98,(b-a)*.46,-.93])
+  part(a,b,head,t,[.87,.05,(b-a)*.46,.93])
   f.w.detail(1,()=>{
     for(const edge of [l,h]) {
       const line=r(y+.13,t-.59)
@@ -191,7 +205,7 @@ function limewash(f,wall,left,right,bottom,top,a,b,sill,head,r) {
         chip=clamp(chip + r(-.068,.11),.047,.273)
       }
     }
-    f.panel(a-.019,(sill+y)/2,-.013,.056,sill-y,M.concrete,0x60594d,[.86,.66,.36,.42])
+    wearCard(f,a-.019,(sill+y)/2,-.013,.119,sill-y,M.wallLeak,0x60594d,[.86,.66,.36,.42])
   })
 }
 
@@ -203,7 +217,7 @@ function brickedUp(f,w,h,r,col) {
   for(let j=0;j<4;j++) f.panel((j-1.5)*.185,h-.27,-.026,.139,.104,M.plain,soot,.64)
   f.w.detail(1,()=>{
     for (const s of [-1,1]) for(let k=0;k<6;k++)
-      f.panel(s*w*.5,r(.094,h-.09),-.022,r(.068,.176),course,M.peel,tint(mortar,r(.71,1)))
+      wearCard(f,s*w*.5,r(.094,h-.09),-.022,r(.068,.176),course,M.wallFlake,tint(mortar,r(.71,1)))
   })
 }
 
@@ -212,12 +226,12 @@ function mementos(f,r) {
   // decorating the pier between the stairwell and a ground-floor household.
   f.w.detail(2,()=>{
     const paper=f.child(r(-.091,.091),r(1.192,1.562),-.021)
-    paper.face([-.09,-.161,0],[.114,-.132,0],[.082,.096,0],[-.082,.159,0],M.peel,0x827258)
+    wearCard(paper,.004,-.007,0,.239,.354,M.wallLime,0x827258)
     letting(paper,r()<.51)
     paper.face([-.073,-.127,-.007],[-.039,-.125,-.007],[-.072,-.092,-.007],[-.079,-.111,-.032],M.cloth,0xbcae8a)
     for(let i=0;i<6;i++) {
       const x=r(.097,.19), y=r(-.193,.157), v=r(.015,.047)
-      paper.face([x,y,0],[x+.024,y-.006,0],[x+v,y+.026,0],[x-.011,y+.019,0],M.peel,0xa2987f,.88)
+      wearCard(paper,x+.007,y+.009,-.001,v+.016,.039,M.wallFlake,0xa2987f,.88)
     }
   })
   f.w.detail(1,()=>{

@@ -6,7 +6,8 @@ const zh={
   calendar:'日期与时间',previous:'上个月',next:'下个月',play:'播放时间',pause:'暂停时间',timeSpeed:'时间流速',
   tracing:'光线追踪',fps:'帧率上限',sound:'环境音效',volume:'音量',sensitivity:'转向灵敏度',bob:'步行起伏',
   credit:'使用 GPT-6.3 Astra 制作',repository:'GitHub 仓库',
-  title:'重庆 · 十八梯',info:'简介',settings:'设置',language:'语言',close:'关闭',move:'移动',
+  title:'十八梯',aboutTitle:'重庆 · 十八梯',info:'简介',settings:'设置',language:'语言',close:'关闭',move:'移动',
+  disclosure:'实时编辑场景由第三方 API 提供，相关费用及生成内容与本站无关。',
   description:'从较场口顺着青石梯坎往下走，穿过改建前的老十八梯，去往下半城。',
   local:'跟随本地时间',date:'日期',time:'时间',hours:'时',minutes:'分',month:'月',day:'日',
   resolution:'分辨率',auto:'自动',unsupported:'不可用',people:'行人',retry:'重试',
@@ -15,9 +16,10 @@ const en={
   map:'Shibati map',north:'N',
   calendar:'Date & time',previous:'Previous month',next:'Next month',play:'Play time',pause:'Pause time',timeSpeed:'Time speed',
   tracing:'Ray tracing',fps:'Frame limit',sound:'Ambient sound',volume:'Volume',sensitivity:'Look sensitivity',bob:'Walking motion',
-  credit:'Built using GPT-6.3 Astra',repository:'GitHub repository',
-  title:'Shibati, Chongqing',info:'About',settings:'Settings',language:'Language',close:'Close',move:'Move',
-  description:'Follow the stone steps from Jiaochangkou to the lower city through Shibati as it was before redevelopment.',
+  credit:'Built using GPT-6.3 Astra',repository:'GitHub',
+  title:'Shibati',aboutTitle:'Shibati',info:'About',settings:'Settings',language:'Language',close:'Close',move:'Move',
+  disclosure:'A third-party API provides real-time scene editing. This site is not responsible for its charges or generated content.',
+  description:'Follow the stone steps of old Shibati from Jiaochangkou to the lower city before redevelopment.',
   local:'Use local time',date:'Date',time:'Time',hours:'Hour',minutes:'Minute',month:'Month',day:'Day',
   resolution:'Resolution',auto:'Auto',unsupported:'Unavailable',people:'Pedestrians',retry:'Retry',
 }
@@ -35,10 +37,10 @@ export function preferences(){
   const quality=read('quality')
   return {
     lang:lang==='en'||lang==='zh'?lang:navigator.language.startsWith('zh')?'zh':'en',
-    quality:['hd','4k'].includes(quality)?quality:'auto',
+    quality:['720p','1080p','2k','4k'].includes(quality)?quality:
+      quality==='hd'||matchMedia('(pointer: coarse)').matches?'720p':'1080p',
     gpu:read('gpu')!=='false'&&!!navigator.gpu,
     tracing:read('tracing')!=='false',
-    autoQuality:!['hd','4k','auto'].includes(quality),
     fps:read('fps')==='60'?60:30,
     playing:false,
     sensitivity:Math.max(.4,Math.min(1.8,Number(read('sensitivity'))||1)),
@@ -58,7 +60,6 @@ export function progress(fraction){
 }
 
 export function menu(settings,callback){
-  const local=get('local')
   const show=(id,name)=>{
     const btn=get(id),dialog=get(name)
     btn.onclick=()=>dialog.showModal()
@@ -70,14 +71,10 @@ export function menu(settings,callback){
   }
   show('clock','calendar')
   show('settings','preferences')
-  get('openCalendar').onclick=()=>{
-    get('preferences').close()
-    get('calendar').showModal()
-  }
   show('info','about')
   let date=new Date(),last=''
   const word=key=>(settings.lang==='zh'?zh:en)[key]
-  const picker=almanac(settings,()=>date,display,local,word,months)
+  const picker=almanac(settings,()=>date,display,word,months)
   function display(value,force=false){
     const m=value.getMonth(),d=Math.min(value.getDate(),monthLength[m])
     const h=value.getHours(),i=value.getMinutes()
@@ -89,7 +86,6 @@ export function menu(settings,callback){
     get('date').textContent=chinese?m+1+'月'+d+'日':months[m]+' '+d
     get('hour').textContent=pad(h)+':'+pad(i)
     get('hour').dateTime=pad(h)+':'+pad(i)
-    get('chosenDate').textContent=get('date').textContent+' · '+get('hour').textContent
     picker.sync(date)
     if(!force)callback.date(date)
   }

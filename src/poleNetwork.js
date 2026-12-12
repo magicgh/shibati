@@ -1,4 +1,4 @@
-import { M, PI, TAU, abs, blend, cos, cross, dot, hypot, min, plus, sin, sub, times, unit } from './math.js'
+import { M, PI, TAU, abs, blend, clamp, cos, cross, dot, hypot, max, min, plus, sin, sub, times, unit } from './math.js'
 
 const jacket = 0x272625
 const iron = 0x625442
@@ -8,9 +8,9 @@ const iron = 0x625442
 // Alternate between the house and alley sides to clear the projecting bays,
 // the two approach lanes and the parasols at both ends.
 const setbacks = [
-  [-1, 1.075, 5.06], [ 1, .89, 3.6, .125], [-1, 1.075, 3.075, .375], [ 1, 1.16, 2.7, .0625],
-  [ 1, .705, 1.1], [-1, 1.19, 1.1, -.125], [-1, 1.63, 3.825], [ 1, 2.185, 1.1],
-  [-1, 1.08, .83], [ 1, 3.86, .78],
+  [-1, 1.075, 5.06], [ 1, 1.04, 3.6, .125], [-1, .925, 3.075, .375], [ 1, 1.16, 2.7, .0625],
+  [ 1, 1.93, 1.36], [-1, 1.86, 3.28, -.125], [-1, 1.86, 4.343], [ 1, 1.32, 2],
+  [-1, 1.25, .809], [ 1, 3.86, .78],
 ]
 
 export function poleSites(landings, offsets = setbacks) {
@@ -72,9 +72,7 @@ export function connectPoles(f, a, b) {
   const length = hypot(b.x - a.x, b.z - a.z)
   for (let n = 0; n < a.pins.length; n++) {
     const slack = [.033, .04, .036, .049, .044, .053][n]
-    // The outside pair droops under the fig beside the grocer.
-    const extra = a.i === 10 && b.i === 12 ? [0, 0, .23, .43, 0, 0][n] : 0
-    const sag = min(1.23, length * (slack + .004 * sin(a.z + n * 2.24))) + extra
+    const sag = min(1.23, length * (slack + .004 * sin(a.z + n * 2.24)))
     span(f.w.root, a.pins[n], b.pins[n], sag, n === 3 ? .019 : n < 3 ? .009 : .012, 15)
   }
 }
@@ -97,24 +95,35 @@ function insulators(f, count, reach) {
 }
 
 export function serviceDrop(a, b, wires, reach = .19) {
+  if (!wires.length) return
   const start = insulators(a, wires.length, reach), end = insulators(b, wires.length, reach)
-  wires.forEach(({drop, radius}, i) => span(a.w.root, start[i], end[i], drop, radius, 9))
+  // Keep the small differences in tension within the pitch of the spools.
+  // Otherwise a loose upper wire can pass through a tighter lower strand.
+  const sag = wires.reduce((sum, wire) => sum + wire.drop, 0) / wires.length
+  wires.forEach(({drop, radius}, i) => {
+    const slack = sag + clamp(drop - sag, -.026, .026)
+    span(a.w.root, start[i], end[i], slack, radius, 9)
+  })
 }
 
 // A house feed leaves a lug above the reserve loop. The far hook is bolted
 // through the corner stile, inset from the downpipe and the next gable.
-export function houseFeed(hub, landing, side, corner, height) {
+export function houseFeed(hub, landing, side, corner, height, inset = .267, reach = .326) {
   const w = hub.w
   const x = side > 0 ? landing.x1 : landing.x2
-  const house = w.mapBlocks?.find(b => abs(b.door[2] - landing.z) < .025 && abs(b.door[0] - x) < .12)
+  // A wide landing has several independent addresses. Use the closest
+  // upper-storey wall on the opposite frontage, away from the open stalls.
+  const house = w.mapBlocks?.filter(b => b.levels >= 2 && abs(b.door[0] - x) < .12 &&
+    b.door[2] > landing.z1 && b.door[2] < landing.z2 && b.door[3] * side < 0)
+    .sort((a, b) => abs(hub.z - a.door[2]) - abs(hub.z - b.door[2]))[0]
   if (!house) return
-  const offset = corner * ((house.z2 - house.z1) * .5 - .115)
+  const offset = corner * ((house.z2 - house.z1) * .5 - inset)
   const wall = w.root.child(...house.door).child(offset, height, 0)
   const u = (wall.x - hub.x) * hub.c - (wall.z - hub.z) * hub.s > 0 ? .163 : -.163
   const start = hub.at(u, .126, -.178)
   hub.bar([u * .4, .042, -.173], [u, .126, -.178], .016, M.metal, iron, 5)
   hub.bar([u, .088, -.178], [u, .15, -.178], .028, M.metal, 0x645a4b, 6, .026, true)
-  const [end] = insulators(wall, 1, .326)
+  const [end] = insulators(wall, 1, reach)
   const sag = hypot(start[0] - end[0], start[2] - end[2]) * .061
   span(w.root, start, end, sag, .012, 10)
 }
@@ -123,34 +132,41 @@ export function houseFeed(hub, landing, side, corner, height) {
 // piers along the uphill edge, clear of both openings and the market below.
 export function crossingService(f, landing, piers) {
   const { y, z1, i } = landing
-  const underEave = [5, 6, 8, 10, 12].includes(i)
-  const height = ({4:2.5, 5:2.663, 9:2.608})[i] ?? (underEave ? 2.527 : 2.663)
+  // The two lanes at the river end share a landing but have opposite
+  // frontages. The lower return of 下回水沟 runs outside the projecting bay.
+  const lowerReturn = i === 18 && landing.x2 < 0
+  const reach = i === 8 || lowerReturn ? .274 : .484
+  const height = i === 2 ? 2.382 : lowerReturn ? 2.571 : 2.531
+  const offset = i === 7 || lowerReturn ? .614 : .322
   const hook = x => f.child(x, y + height, z1 - .16, PI)
   const wires = [{ drop:.15, radius:.013 }]
   if (i % 3 !== 1) wires.push({ drop:.123, radius:.009 })
-  serviceDrop(hook(piers[0] - .36), hook(piers.at(-1) + .22), wires, underEave ? .484 : .274)
+  serviceDrop(hook(piers[0] - .692), hook(piers.at(-1) + offset), wires, reach)
 }
 
-// Clear the actual balconies, trees and washing lines. The signs choose the
-// left and right house corners in their own respective façade frames.
+// Signed offsets from the two house corners in each local façade frame,
+// followed by attachment height and the reach needed to clear the eaves.
 const brackets = {
-  1:[1,-1,4.39,.357], 2:[-1,1,4.39,.433], 3:[1,-1,4.39,.357], 4:[1,-1,4.92,.257],
-  6:[1,-1,4.39,.357], 10:[-1,-1,4.05,.257], 12:[1,1,4.39,.357],
-  15:[-1,1,4.39,.357], 16:[-1,1,4.39,.257],
+  1:[.109,.267,4.39,.257], 2:[-.109,.267,3.46,.257],
+  3:[-.109,-.267,4.68,.257], 4:[-.109,-.109,4.39,.357], 6:[-.109,-.109,4.51,.257],
+  7:[.529,-.109,3.72,.433], 8:[.267,-.267,4.39,.257],
+  10:[-.267,.267,3.72,.257], 11:[.267,-.206,4.39,.257], 12:[-.109,-.109,4.39,.257],
+  15:[.267,-.267,4.39,.257], 16:[-.206,-.206,3.72,.257],
 }
 
 // The actual front walls are set back from the drainage channels by varying
 // amounts. A flight beside an open terrace may have no opposing building.
 export function stairService(w, run, wires) {
   const z = (run.z1 + run.z2) * .5
-  const [left, right, height, reach] = brackets[run.i] || [-1, -1, 4.39, .257]
+  const [left, right, height, reach] = brackets[run.i] || [-.267, -.267, 4.05, .257]
   const fronts = w.mapBlocks.filter(b => abs(b.door[2] - z) < .02)
   const hook = side => {
     const x = side < 0 ? run.x1 : run.x2
     const b = fronts.find(b => abs(b.door[0] - x) < 2.5 && b.door[3] * side > 0)
     if (!b) return
     const wall = w.root.child(...b.door)
-    return wall.child((side < 0 ? left : right) * ((b.z2 - b.z1) * .5 - .109), height, 0)
+    const inset = side < 0 ? left : right
+    return wall.child(Math.sign(inset) * ((b.z2 - b.z1) * .5 - abs(inset)), height, 0)
   }
   const a = hook(-1), b = hook(1)
   if (a && b) serviceDrop(a, b, wires, reach)
@@ -168,20 +184,44 @@ function cutByAlley(f) {
   return cut(f.w.runs, f.w.landings) || f.w.loops?.some(l => cut(l.stairs, l.flats))
 }
 
-// Short leads below the first projecting bay. Keep the hook inside the
-// exposed portion of the wall and clear of the downpipe on the right.
-export function wallCable(f, width, left, right, drop, radius) {
+// The projecting ends of a transverse alley leave only a narrow strip of
+// exposed wall. Use deeper setbacks there and a short arm above shop signs.
+// Each entry gives top wire height, jamb inset and bracket reach in metres.
+function wallRack(alongFlight, front) {
+  const shop = front.shop >= 0
+  if (alongFlight) {
+    // The three wires for the noodle counter tuck under its cloth awning.
+    if (front.room === 'noodles') return [2.458, .26, .216]
+    // The bakery and haberdashery need a longer offset to pass outside
+    // the concrete sill. Keep the service line above the painted fascia.
+    if (front.shop === 11 && !front.room) return [3.784, .073, .455]
+    if (front.shop === 10) return [3.332, .073, .455]
+    if (front.shop === 12) return [3.475, .26, .216]
+    return [shop ? 3.075 : 2.85, .26, .356]
+  }
+  if (front.drop) return shop ? [3.268, 1.149, .198] : [2.918, 1.49, .356]
+  return shop ? [3.104, .445, .356] : [2.918, .525, .356]
+}
+
+export function wallCable(f, width, left, right, drop, radius, slot = 0, total = 1, front = {}) {
   const alongFlight = abs(f.s) > .98
   if (alongFlight && cutByAlley(f)) return
-  const inset = alongFlight ? .26 : min(1.39, width * .292)
+  const [top, margin, arm] = wallRack(alongFlight, front)
+  // Stop the long transverse runs short of perpendicular corner racks.
+  const inset = min(alongFlight ? margin : max(margin, width * .078), width * .42)
+  const pitch = .077
   const corner = (s, y, distance) => {
     const x = s * (width * .5 - inset)
+    if (slot === 0) {
+      const span = (total - 1) * pitch
+      f.box(x, top + .03 - span * .5, -.008, .068, .114 + span, .032, M.metal, iron)
+    }
     f.bar([x, y + .046, .023], [x, y, -distance - .012], .014, M.metal, iron, 4)
     f.bar([x, y, .031 - distance], [x, y, -distance - .017], .026, M.metal, 0x4a3f33, 5, .019, 1)
     return [x, y, -distance]
   }
-  const y = left > 3.59 ? 3.063 : 2.949
-  const start = corner(-1, y + .049 * sin(left * 13), .39)
-  const end = corner(1, y + .06 * sin(right * 9), .405)
-  span(f, start, end, drop * .67, radius, 7, 3)
+  const y = top - pitch * slot, reach = arm + .038 * slot
+  const start = corner(-1, y + .009 * sin(left * 13), reach)
+  const end = corner(1, y + .009 * sin(right * 9), reach + .017)
+  span(f, start, end, .063 + .097 * drop + .018 * slot, radius, 7, 3)
 }

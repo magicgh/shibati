@@ -1,3 +1,4 @@
+import { wearCard } from '../wallMasks.js'
 // Small businesses sharing one tiled roof. All merchandise is inside a
 // shallow, closed shopfront. No part of a display occupies the pavement.
 import { M, PI, TAU, cos, sin, rng, min, max, floor, mix, tint } from '../math.js'
@@ -50,8 +51,8 @@ function structure(f, width, depth, r, bays, timber) {
       for(let j=-1;j<=1;j++)side.panel(p+j*.109,eaves+.26,-.009,.047,.39,M.brick,brick,.78)
       for(let j=0;j<4;j++) {
         const x=r(-.35,.35)*depth, h=r(.51,1.3), w=r(.069,.32)
-        side.face([x,.44,-.007],[x+w,.44,-.007],[x+w*.81,h,-.007],[x+w*.13,h*.94,-.007],
-          M.peel,tint(brick,r(.69,.85)),[.59,.61,.95,.95])
+        wearCard(side,x+w*.481,(h+.44)*.5,-.007,w,h-.44,
+          M.wallLime,tint(brick,r(.69,.85)),[.59,.61,.95,.95])
       }
     })
   }

@@ -1,8 +1,9 @@
 import { M, PI, sin, cos, rng } from './math.js'
+import { scuff } from './signWear.js'
 import { lettering } from './handwriting.js'
 
-// A cut square hung by one corner. Counter-rotate only the writing so the
-// whole brush impression stays upright when seen from the outer threshold.
+// The square hangs by a corner. Turn the whole brush impression another
+// half turn in the plane of the paper for 倒福. Its handedness is preserved.
 const papers=['#941e12','#9e2416','#b83021'].map((bg,index)=>({
   kind:'vector',label:'福',key:'new-year/paper-'+index,w:1,h:1,widthPx:304,heightPx:304,
   bg:0x992513,paint(ctx,w,h){
@@ -26,29 +27,17 @@ const papers=['#941e12','#9e2416','#b83021'].map((bg,index)=>({
         ctx.lineTo(52,29);ctx.lineTo(52,17);ctx.lineTo(64,17);ctx.stroke()
       }
     }
-    for(let i=0;i<1320;i++){
-      ctx.fillStyle=i%3?'#ffd28718':'#32140521'
-      ctx.fillRect(r(0,w),r(0,h),r(.3,3),r(.4,1.73))
-    }
     ctx.save()
     ctx.translate(w*.499,h*.51)
-    ctx.rotate(PI*.25+r(-.024,.016))
+    ctx.rotate(PI*1.25+r(-.024,.016))
     ctx.fillStyle=gilded?'#f7cd69':'#251917'
-    if(!lettering(ctx,'福','paint',258,255,.006)){
-      ctx.textAlign='center';ctx.textBaseline='middle'
-      ctx.font='bold 210px KaiTi,"Noto Serif CJK SC",serif'
-      ctx.fillText('福',0,3)
-    }
+    lettering(ctx,'福','paint',251,249,.005,'paint',1641+index)
     ctx.restore()
     // Fibres show through the old ink at the crease. Avoid clipping strokes.
-    for(let i=0;i<500;i++){
-      const x=r(6,w-6),y=r(2,h-4)
-      ctx.fillStyle=i%2?'#701e1336':'#f9da8422'
-      ctx.fillRect(x,y,r(.34,2.01),r(.28,1.42))
-    }
     ctx.fillStyle='#35130c1a';ctx.fillRect(149,0,2,h)
     ctx.fillStyle='#fff5b42a';ctx.fillRect(151,0,1,h)
     ctx.restore()
+    scuff(ctx,w,h,41742+index,'paper',.83+.081*index)
   }
 }))
 

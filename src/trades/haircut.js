@@ -3,6 +3,7 @@
 // The three-yuan wash is documented in an October 2010 account of Shibati.
 import { M, PI, TAU, rng, min, max, floor, sin, cos, mix, tint } from '../math.js'
 import { barberLabels } from './haircutLabels.js'
+import { mirror, recess, silverFrame, laneReflection } from './barberMirror.js'
 
 const iron=0x423c33, steel=0xada899, soot=0x282522, elm=0x674731, enamel=0xd6d4b7
 const pick=(r,arr)=>arr[floor(r(0,arr.length))]
@@ -85,7 +86,12 @@ function tenement(f,w,d,r,plaster,beam,paint){
   const roof=pick(r,[0x4d4945,0x514e46,0x595348,0x565651])
   // Keep the building shell closed even when small furniture has culled.
   f.box(0,-1.165,b,w,2.67,d,M.block,0x766e5e,[.54,.61,.83,.78])
-  f.box(0,1.40,(d+.956)*.5,w,2.46,d-.956,M.brick,0x765949,[.53,.59,.85,.77])
+  // The work bay includes a mirror aperture. Close the rear and side walls
+  // independently so a box face cannot occlude the reflected furnishings.
+  f.panel(0,1.40,d,w,2.46,M.brick,0x765949,[.53,.59,.85,.77])
+  for(const s of [-1,1]){
+    f.child(s*a,0,(d+.956)*.5,-s*PI*.5).panel(0,1.40,0,d-.956,2.46,M.brick,0x765949,[.53,.59,.85,.77])
+  }
   const ceiling=e-.123
   f.box(0,(H+ceiling)*.5,b-.028,w,ceiling-H,d+.056,M.peel,plaster,[.65,.62,.89,.75])
   for(const s of [-1,1]){
@@ -240,8 +246,7 @@ function towel(f){
   }
 }
 
-function chair(f,r){
-  const hide=pick(r,[0x723831,0x7e3927,0x583926,0x4f5650])
+function chair(f,r,hide){
   // Flared cast pedestal with a raised lip, central hydraulic piston and lever.
   f.bar([0,0,0],[0,.027,0],.267,M.metal,iron,13,.261)
   f.bar([0,.027,0],[0,.084,0],.261,M.metal,0x6c5645,13,.104,1)
@@ -308,39 +313,6 @@ function washstand(f){
   })
 }
 
-function mirror(f,r){
-  // Silvered glass with old paint under the frame and a muted view of the
-  // opposite roof. These are shallow, layered silhouettes, not a live mirror.
-  const glaze=0x81938a
-  f.box(0,0,0,1.148,1.069,.058,M.wood,0x664733,.91,1)
-  f.panel(0,0,-.032,1.098,1.029,M.metal,0x9a7c48)
-  f.panel(0,0,-.036,1.058,.991,M.glass,glaze,[.65,.5,1.19,.96])
-  f.face([-.529,-.495,-.038],[.529,-.495,-.038],[.529,.214,-.038],[-.529,-.134,-.038],M.glass,0x566660,[.63,.81,.96,.76])
-  f.face([-.529,-.095,-.04],[.529,.247,-.04],[.529,.291,-.04],[-.529,-.057,-.04],M.glass,0x424c45,.89)
-  for(let i=-1;i<=1;i++){
-    const x=.084+i*.265
-    f.face([x,-.495,-.041],[x+.16,-.495,-.041],[x+.16,-.045+x*.33,-.041],[x,-.098+x*.33,-.041],M.glass,0x414a45,.94)
-    f.panel(x+.082,-.32,-.043,.013,.341,M.glass,0x697971)
-    const h=-.194+x*.33
-    f.face([x,h,-.043],[x+.16,h+.053,-.043],[x+.16,h+.065,-.043],[x,h+.012,-.043],M.glass,0x67736a)
-  }
-  f.w.detail(1,()=>{
-    for(let j=0;j<6;j++){
-      const x=(j/6-.5)*1.054,u=x+1.054/6
-      const h=t=>.284-.144*t+.389*t*t
-      f.face([x,h(x),-.044],[u,h(u),-.044],[u,h(u)+.005,-.044],[x,h(x)+.005,-.044],M.glass,0x667066,.95)
-    }
-    for(let i=0;i<34;i++){
-      const x=r(-.511,.51),y=i%4===1?.494:-.494,u=r(.003,.026),v=r(.004,.031)*-Math.sign(y)
-      f.face([x-u,y,-.046],[x-.88*u,y+v*.52,-.046],[x+u*.41,y+v,-.046],[x+u,y,-.046],M.metal,i%2?0x564332:0x968765)
-    }
-    for(const [x,w] of [[-.409,.009],[-.39,.041],[.117,.013]]){
-      f.face([x,.001,-.047],[x+w,.042,-.047],[x+w+.148,.493,-.047],[x+.151,.493,-.047],M.glass,0x92a49b,[.632,.671,1.058,.972])
-    }
-    for(const x of [-.517,.52])for(const y of [-.317,.32])f.panel(x,y,-.049,.056,.034,M.metal,0x968d72)
-  })
-}
-
 // Four separate toiletries keep the original footprints on the dresser.
 // Each printed band follows the facets of its actual bottle wall.
 // Frame.bar chooses a world-space tangent for a vertical axis. Build these
@@ -369,7 +341,7 @@ function band(f,uv,id,radius,n,first,last,y,h){
   }
 }
 
-function bottle(f,uv,id,col,u,h){
+export function barberBottle(f,uv,id,col,u,h){
   const cap=[0xcfc6ac,0x763025,0x62411f,0x31514a][id]
   const y=h-.04
   sleeve(f,0,.008,u*.88,u,12,M.glass,tint(col,.76))
@@ -442,13 +414,15 @@ function shears(f){
   f.floor(.001,.0039,0,.002,.007,M.glass,0xc1baa7)
 }
 
-function tools(f,r,uv){
+function tools(f,r,uv,image){
   const stock=[[-.66,.044,0x497165,.194],[-.578,.078,0x95552f,.143],[-.475,.071,0xa18b55,.213],[.594,.063,0xa09f8b,.21]]
   shears(f.child(-.533,0,-.076,-.117))
   for(const [id,[x,z,col,h]] of stock.entries()){
     const u=id===3?.033:id===2?.042:.038
     foot(f,x,z,u*.876)
-    bottle(f.child(x,0,z,[.104,-.162,.078,-.142][id]),uv,id,col,u,h)
+    const yaw=[.104,-.162,.078,-.142][id]
+    barberBottle(f.child(x,0,z,yaw),uv,id,col,u,h)
+    barberBottle(image.child(x,0,z,yaw),uv,id,col,u,h)
   }
   // The squat white powder jar has a dark Bakelite lid.
   foot(f,.245,.016,.052)
@@ -580,9 +554,10 @@ function washPrice(ctx,w,h){
 
 function booth(f,r,beam,paint){
   const plaster=pick(r,[0xa79a7f,0xb09f80,0xaaa78d])
-  f.panel(0,1.329,.953,3.091,2.631,M.peel,plaster,[.47,.6,.69,.45])
-  f.panel(0,.717,.95,3.065,1.208,M.tile,0x8d9d8e,[.37,.58,.87,.72])
-  f.panel(0,1.294,.942,3.074,.047,M.tile,0x385954,.94)
+  recess(f,1.329,.953,3.091,2.631,M.peel,plaster,[.47,.6,.69,.45])
+  recess(f,.717,.95,3.065,1.208,M.tile,0x8d9d8e,[.37,.58,.87,.72])
+  recess(f,1.294,.942,3.074,.047,M.tile,0x385954,.94)
+  laneReflection(f)
   f.floor(0,2.601,.413,3.119,1.117,M.plank,0x654939,.66)
   for(const s of [-1,1]){
     f.box(s*1.511,1.371,.481,.107,2.489,.952,M.wood,beam,.8,7)
@@ -640,7 +615,7 @@ function dresser(f,r,paint){
     g.panel(x,.715,.63,.073,.013,M.metal,0x977551)
     g.panel(x,.336,.638,.46,.47,M.plank,tint(paint,.84))
   }
-  mirror(g.child(0,1.462,.901),r)
+  mirror(g.child(0,1.462,.901))
   g.box(0,2.073,.872,1.272,.039,.142,M.wood,0x876541,.77,1)
   g.box(0,2.188,.61,1.025,.059,.086,M.metal,0x817768,.92,1)
   g.bar([-.464,2.15,.59],[.464,2.15,.59],.019,M.light,0xc5dfc7,6)
@@ -663,7 +638,11 @@ function dresser(f,r,paint){
     }
   })
   f.w.detail(1,()=>{
-    chair(f.child(-.219,.173,-.006,r(2.157,2.481)),r)
+    const angle=r(2.157,2.481),hide=pick(r,[0x723831,0x7e3927,0x583926,0x4f5650])
+    const image=silverFrame(f)
+    chair(f.child(-.219,.173,-.006,angle),r,hide)
+    chair(image.child(-.219,.173,-.006,angle),rng(1793),hide)
+    washstand(image.child(.893,.173,.429))
     washstand(f.child(.893,.173,.429))
     const stool=f.child(-1.075,.173,.158,-.115)
     stool.box(0,.398,0,.571,.048,.289,M.wood,0x8f6a47,.94)
@@ -681,7 +660,7 @@ function dresser(f,r,paint){
   })
   f.w.detail(2,()=>{
     const uv=barberLabels(f.w)
-    tools(g.child(0,.882,.743),r,uv)
+    tools(g.child(0,.882,.743),r,uv,silverFrame(g).child(0,.882,.743))
     papers(g,uv)
   })
 }

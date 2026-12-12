@@ -79,7 +79,7 @@ export function sunPass(u,maps){
   })()
   return {
     resize(quality){
-      const size=quality==='4k'?3072:quality==='hd'?1024:2048
+      const size=quality==='4k'?3072:quality==='720p'?1024:quality==='2k'?2560:2048
       u.nearSize.value=size
       target.setSize(size,size)
     },

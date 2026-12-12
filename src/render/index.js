@@ -12,10 +12,9 @@ import { uniforms, setSky, makeTextures, districtMaterial, skyMaterial } from '.
 import { darkroom } from './post.js'
 import { fovFor } from '../cpu.js'
 
-export function bufferSize(w,h,quality,pixelRatio=devicePixelRatio) {
-  const scale=quality==='4k' ? 3840/Math.max(w,h)
-    :quality==='hd' ? Math.min(1,1280/Math.max(w,h))
-    :Math.min(pixelRatio,3840/Math.max(w,h))
+export function bufferSize(w,h,quality) {
+  const extent=({'720p':1280,'1080p':1920,'2k':2560,'4k':3840})[quality]??1920
+  const scale=extent/Math.max(w,h)
   return [Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale))]
 }
 

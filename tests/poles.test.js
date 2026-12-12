@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { Vector3 } from 'three'
+import { ExtendedTriangle } from 'three-mesh-bvh'
 import { World } from '../src/world.js'
 import { M, rng } from '../src/math.js'
 import { pole } from '../src/props.js'
-import { connectPoles, serviceDrop, stairService } from '../src/poleNetwork.js'
+import { connectPoles, houseFeed, serviceDrop, stairService, wallCable } from '../src/poleNetwork.js'
 
 function record(w) {
   const faces = []
@@ -80,6 +82,61 @@ test('all six sloping spans run from pin to pin after a change of street bearing
   assert.equal(b.pins.length, 6)
   assert.ok(faces.every(q => q.lod === 0))
   checkCables(faces, a.pins, b.pins)
+})
+
+test('the two inner wires pass beside the concrete shaft on both sides of a bend', () => {
+  const triangles = ({ pts }) => {
+    const [a,b,c,d] = pts.map(p => new Vector3(...p))
+    return [new ExtendedTriangle(a,b,c), new ExtendedTriangle(a,c,d)]
+  }
+  for (const side of [-1,1]) {
+    const w = new World(), faces = record(w)
+    const a = pole(w.root.child(0, 0, 0, -side * .29), 7.38, 2, side)
+    const shell = faces.filter(q => q.lod === 0 && q.m === M.concrete && q.normals &&
+      q.pts.some(p => p[1] > 5)).flatMap(triangles)
+    assert.ok(shell.length)
+    const b = pole(w.root.child(0, -4.89, 28), 7.01, 4, -side)
+    faces.length = 0
+    connectPoles(w.root, a, b)
+    const n = faces.length / a.pins.length
+    for (const q of faces.filter((_,i) => i % n < 4).flatMap(triangles)) {
+      assert.ok(!shell.some(body => q.intersectsTriangle(body, null, true)))
+    }
+  }
+})
+
+function assertSpaced(faces, sides, count, gap) {
+  const cable = faces.filter(q => q.m === M.plain)
+  const length = cable.length / count
+  assert.ok(length > 2 * sides && length % sides === 0)
+  for (let i = length; i < cable.length; i += sides) {
+    const wireY = k => centre(cable.slice(k, k + sides).map(q => q.pts[3]))[1]
+    assert.ok(Math.abs(wireY(i) - wireY(i - length)) > gap)
+  }
+}
+
+test('parallel façade and cross-street wires keep separate grooves and do not cross', () => {
+  const w = new World(), faces = record(w)
+  const a = w.root.child(-2, 4, 9, -1.57), b = w.root.child(3, 3, 11, 1.57)
+  serviceDrop(a, b, [.36,.88,.38,.87].map(drop => ({ drop, radius:.021 })))
+  assertSpaced(faces, 4, 4, .045)
+  faces.length = 0
+  for (let i = 0; i < 3; i++) {
+    wallCable(a, 4.47, 3.7 + .08 * i, 3.92 - .14 * i, i === 1 ? .35 : .04,
+      .019, i, 3, { shop:0, room:'noodles' })
+  }
+  assertSpaced(faces, 3, 3, .04)
+})
+
+test('a house feed finds an upper wall on a landing with several addresses', () => {
+  const w = new World(), faces = record(w)
+  const landing = { x1:-1, x2:2, z1:15, z2:27, z:21 }
+  const block = (z, levels) => ({ door:[-1.048, 0, z, -Math.PI / 2], z1:z-2, z2:z+2, levels })
+  w.mapBlocks = [block(17, 3), block(21, 1), block(25, 2)]
+  houseFeed(w.root.child(1, 4.26, 23.6, Math.PI / 2), landing, 1, -1, 3.72)
+  const end = centre(faces.filter(q => q.m === M.plain).slice(-4).map(q => q.pts[3]))
+  const wall = w.root.child(...w.mapBlocks[2].door)
+  assert.ok(distance(end, wall.at(-2 + .267, 3.72, -.326)) < 1e-8)
 })
 
 test('wall spans use the insulator grooves and do not end in midair beside an open terrace', () => {

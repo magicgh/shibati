@@ -2,6 +2,8 @@
 // The recessed display, shop counter and stair door share one masonry shell.
 import { rng, M, floor, min, max, sin, cos, TAU, PI, mix, tint } from '../math.js'
 import { addCard, cardUV } from '../inkAtlas.js'
+import { lettering as impression } from '../handwriting.js'
+import { scuff } from '../signWear.js'
 import benchNotes from './tailorBench.js'
 
 const iron=0x35312a, brass=0xb98e52, pine=0x795337, teal=0x506657
@@ -9,28 +11,11 @@ const fabric=[0x36516b,0x685b6e,0xb36955,0xac996b,0x853e40,0x72847a,0x38555a,0xc
 const pick=(r,colors)=>colors[floor(r(0,colors.length))]
 const bar=(f,a,b,d,c,m=M.metal)=>f.bar(a,b,d,m,c,4)
 
-// Original brush paths in a 100-unit square. The faded wood plaque and service
-// card are printed once into the shared atlas. No font or external asset.
-const hand={
- 幺:'M48 8 Q43 22 18 47 Q27 48 49 43 M70 23 Q52 49 10 82 Q42 80 80 72 M67 55 Q83 70 89 87',
- 妹:'M27 10 Q22 34 10 58 L37 78 M6 38 L42 33 Q35 77 10 90 M48 30 Q66 30 85 25 M42 50 L92 45 M66 9 L65 91 M63 50 Q56 68 37 85 M69 50 Q79 66 94 76',
- 裁:'M15 20 L50 17 M34 7 L33 30 M7 35 L91 29 M66 7 Q64 58 82 82 L91 87 L94 70 M78 10 L86 17 M32 40 L37 46 M9 51 L59 45 M31 52 Q21 68 6 77 M23 63 L21 89 L42 77 M54 54 L43 64 M34 57 Q42 66 56 71 M87 42 Q75 70 46 91',
- 缝:'M25 10 L9 38 L25 35 M30 27 Q24 43 9 61 L27 56 M7 79 L30 69 M35 21 L44 30 M33 49 L43 46 L40 69 L32 78 Q40 73 56 82 Q69 86 95 82 M65 8 L52 23 M62 15 L84 12 Q78 28 51 39 M61 21 Q70 30 94 34 M55 45 L89 41 M56 55 L86 52 M49 66 L94 62 M71 38 L70 76',
- 改:'M11 21 L41 18 L39 44 L13 48 L12 81 L44 62 M66 8 Q57 35 44 49 M58 30 L93 25 M81 31 Q73 77 37 91 M54 42 Q68 72 92 85',
- 裤:'M16 9 L24 17 M7 31 L33 26 Q27 43 5 61 M19 47 L19 90 M20 48 L34 62 M35 42 L28 51 M63 6 L70 15 M93 19 L46 23 Q46 70 32 88 M49 39 L89 34 M70 24 L51 61 L91 55 M44 77 L94 70 M74 46 L73 92',
- 脚:'M4 86 Q13 59 11 16 L29 13 L28 86 L21 84 M11 36 L28 33 M11 58 L28 54 M35 33 L61 29 M48 12 L47 48 M33 53 L63 48 M48 51 L34 81 L59 72 M54 64 L62 82 M69 92 L70 17 L90 14 L88 67 Q86 74 77 68',
- 换:'M6 33 L35 28 M20 10 L19 84 L9 78 M6 61 L34 45 M58 9 L39 33 M55 17 L75 15 L62 34 M44 57 L44 37 L82 33 L82 54 M34 60 L93 54 M63 36 Q63 78 34 90 M63 59 Q71 76 93 86',
- 拉:'M6 35 L35 28 M22 8 L20 84 L10 80 M6 63 L34 46 M57 11 L68 23 M38 37 L89 31 M45 45 L56 72 M80 41 L67 80 M31 84 L94 78',
- 链:'M23 9 L6 37 M16 25 L33 21 M11 43 L30 40 M6 60 L32 55 M20 45 L19 85 L32 74 M38 21 L45 31 M34 49 L44 47 L42 69 L34 81 Q40 73 55 83 L93 84 M51 26 L89 21 M71 8 L54 48 L90 45 M49 64 L94 59 M75 33 L74 76'
-}
+// The fascia and the little service list were lettered with different tools.
+// Use one pressure-sensitive hand per surface, including the two columns.
 function plaque(key,label,bg,fg,w,h,service=false){
  const paint=(g,W,H)=>{
-   const r=rng(15401)
    g.fillStyle=bg;g.fillRect(0,0,W,H)
-   for(let i=0;i<720;i++){
-     g.fillStyle=r()<.47?'#432d180d':'#fff9cb13'
-     g.fillRect(r(-.3,1)*W,r(0,H),r(1,W*.38),r(.33,2.2))
-   }
    if(!service){
      g.lineWidth=2; g.strokeStyle='#ddb974b5'
      g.strokeRect(6,5,W-12,H-10)
@@ -45,42 +30,38 @@ function plaque(key,label,bg,fg,w,h,service=false){
      g.beginPath();g.arc(9,-1,3.11,0,TAU);g.fillStyle='#463b28';g.fill()
      g.restore()
    }
-   g.lineJoin='round';g.lineCap='round'
+   const hand=service?'pen':'paint'
+   const rw=rng(service?654:1874)
+   g.fillStyle=fg
    for(let i=0;i<label.length;i++){
-     const paths=hand[label[i]].split(/ +M/)
+     const x=service?W*(i<3?.734:.257):W*(.17+.813*(i+.5)/4)
+     const y=service?H*((i%3)+.5)/3:H*.506
+     const width=service?W*.409:W*.176
+     const height=service?H*.264:H*.778
      g.save()
-     const x=service?W*(i<3?.74:.254):W*(.177+.801*(i+.5)/4)
-     const y=service?H*((i%3)+.5)/3:H*.52
-     g.translate(x+r(-2,2),y+r(-3,3));g.rotate(r(-.074,.052))
-     g.scale((service?W*.42:W*.161)/100,(service?H*.298:H*.77)/100)
-     g.transform(1,0,-.05,1,-47,-50)
-     // Uneven pressure and the splayed leading edge of the brush.
-     g.strokeStyle=fg
-     for(const path of paths){
-       const d=new Path2D(path[0]==='M'?path:'M'+path)
-       g.lineWidth=(service?4.4:7.35)*r(.76,1.134)
-       g.globalAlpha=r(.88,1);g.stroke(d)
-       g.save();g.translate(-1.22,1.26)
-       g.globalAlpha=.45;g.lineWidth*=1.12;g.stroke(d)
-       g.restore()
-     }
+     g.translate(x+rw(-2,2),y+rw(-2.5,2.5))
+     g.rotate(rw(-.028,.033))
+     g.globalAlpha=rw(.89,1)
+     impression(g,label[i],hand,width*rw(.94,1.04),height*rw(.968,1.031),
+       service?.004:.008,hand,153+132*i)
      g.restore()
    }
    const wash=g.createLinearGradient(0,0,0,H)
    wash.addColorStop(0,'#47231390');wash.addColorStop(.278,'#b78a5403')
    wash.addColorStop(.66,'#f9d68719');wash.addColorStop(1,'#37201561')
    g.fillStyle=wash;g.fillRect(0,0,W,H)
-   for(let i=0;i<41;i++){
-     const x=r(0,W),y=r()<.5?r(0,13):r(H-14,H-1),w0=r(1.4,24)
-     g.fillStyle=r()<.72?'#715335bc':'#35231cb0'
-     g.beginPath();g.moveTo(x,y);g.lineTo(x+w0,y+r(-2,1))
-     g.lineTo(x+w0*r(.41,.91),y+r(1,5));g.lineTo(x-2,y+r(-2,3));g.fill()
+   // The paper has been folded across the middle, taking up moisture at
+   // the crease and leaving two parallel broken ridges in the old paste.
+   if(service){
+     g.lineCap='round'
+     for(let i=0;i<2;i++){
+       g.strokeStyle=i?'#e8d5a961':'#37231552'
+       g.lineWidth=i?.85:1.27
+       g.beginPath();g.moveTo(0,159+i)
+       g.bezierCurveTo(54,159+i,117,155+i,160,156+i);g.stroke()
+     }
    }
-   for(let i=0;i<2250;i++){
-     const x=r(0,W),y=r(0,H)
-     g.fillStyle=r()<.37?'#63452e69':'#ffeab69c'
-     g.fillRect(x,y,r(.2,Math.min(x,W-x,y,H-y)<12?12:3.1),r(.5,2))
-   }
+   scuff(g,W,H,service?68831:15401,service?'paper':'wood',service?.94:1.12)
  }
  addCard(key,w,h,paint)
  return {key,label,w,h,kind:'shop',widthPx:w,heightPx:h,bg:parseInt(bg.slice(1),16),fg:parseInt(fg.slice(1),16),paint}
@@ -704,19 +685,13 @@ export default function tailor(f,width,depth,seed){
  title.box(0,0,0,1.997,.401,.116,M.wood,0x60472e,.91)
  lettering(title,0,0,-.061,1.955,.361,shop)
  for(const s of [-1,1]){
-   title.panel(s*.935,.101*s,-.065,.015,.018,M.metal,iron)
+   title.bar([s*.935,.101*s,-.061],[s*.935,.101*s,-.066],.0075,M.metal,iron,8,.006,true)
    const x=split+s*.118
-   f.panel(x,1.683,-.112,.015,.019,M.metal,iron,.79)
+   f.bar([x,1.683,-.108],[x,1.683,-.113],.0063,M.metal,iron,8,.0053,true)
  }
  f.box(split,1.489,-.079,.304,.483,.05,M.plank,0x825734)
  f.barrier(split,-.038,.309,.16)
  lettering(f,split,1.491,-.108,.284,.449,services)
- f.w.detail(2,()=>{
-   const x=split+.142,y=1.2665
-   f.face([x-.037,y,-.111],[x,y,-.111],[x,y+.041,-.111],[x,y+.041,-.111],M.plank,0x664832)
-   f.face([x-.037,y,-.112],[x,y+.041,-.112],[x-.034,y+.03,-.117],[x-.034,y+.03,-.117],
-     M.cloth,0xb6a17a,[.81,.96,.72,.72])
- })
  f.w.detail(2,()=>{
    benchNotes(table,f.child(start-.092,1.436,0),rack,side,tagged,seed,varnish)
    chalkHem(table)

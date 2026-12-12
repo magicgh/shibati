@@ -15,7 +15,7 @@ export function pathLight(renderer,state,u){
   const info={ready:false,frames:0,triangles:0,nodes:0,width:0,height:0}
   let pipeline,history,geometry,hierarchy,frame,bind,input,output,failed=false,disposed=false
   let width=1,height=1,tick=0,prevDate=NaN,prevView
-  const data=new Float32Array(52)
+  const data=new Float32Array(52+64)
   const code=device.createShaderModule({label:'Street rays',code:kernel})
   device.createComputePipelineAsync({
     label:'Indirect light and puddle reflections',layout:'auto',compute:{module:code,entryPoint:'main'}
@@ -83,6 +83,7 @@ export function pathLight(renderer,state,u){
     data.set(sky.sunPower,40)
     data.set(sky.horizon,44); data[47]=c.pools
     data.set([tick++,Number(valid),u.time.value,0],48)
+    data.set(sky.power,52)
     device.queue.writeBuffer(frame,0,data)
     const cmd=device.createCommandEncoder({label:'Trace secondary rays'})
     const pass=cmd.beginComputePass()

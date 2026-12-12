@@ -20,7 +20,7 @@ export function packGroups(groups){
     result.n+=g.n
     result.minY=min(g.minY,result.minY)
     result.maxY=max(g.maxY,result.maxY)
-    result.parts.push(g.buffer)
+    result.parts.push(g)
   }
   return Array.from(batches.values(),({parts,...g})=>{
     const n=g.n/stride
@@ -29,9 +29,11 @@ export function packGroups(groups){
     const colors=new Uint8Array(n*4)
     const light=new Uint16Array(n*4)
     let m=0,k=0
-    for(const src of parts)for(let a=0;a<src.length;a+=stride,m+=6,k+=4){
+    for(const {buffer:src,channels} of parts)for(let a=0;a<src.length;a+=stride,m+=6,k+=4){
       xyzuv[m]=src[a];xyzuv[m+1]=src[a+1];xyzuv[m+2]=src[a+2]
-      xyzuv[m+3]=src[a+6];xyzuv[m+4]=src[a+7];xyzuv[m+5]=src[a+8]
+      xyzuv[m+3]=src[a+6];xyzuv[m+4]=src[a+7];// Float32 preserves a six-bit switch number exactly in the unused
+      // fractional part of the material attribute (max offset < 0.062).
+      xyzuv[m+5]=src[a+8]+(channels?.[a/stride]??0)/1024
       normals[k]=Math.round(src[a+3]*32767)
       normals[k+1]=Math.round(src[a+4]*32767)
       normals[k+2]=Math.round(src[a+5]*32767)
@@ -75,7 +77,7 @@ export function shadowGroups(groups){
     let k=0
     for(let i=0;i<src.length;i+=stride*4){
       const m=src[i+8]
-      if(m===M.light||m===M.sticker||m===M.skyline)continue
+      if(m===M.light||m===M.sticker||m===M.skyline||(m>=M.wallFlake&&m<=M.wallSkirt))continue
       for(let j=i;j<i+stride*4;j+=stride){
         b[k++]=src[j];b[k++]=src[j+1];b[k++]=src[j+2]
         b[k++]=src[j+6];b[k++]=src[j+7];b[k++]=src[j+8]

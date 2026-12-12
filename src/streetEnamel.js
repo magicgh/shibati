@@ -255,10 +255,10 @@ function scars(f,seed) {
   }
 }
 
-function post(f,y,h,blue,seed) {
+function post(f,y,h,blue,seed,parapet) {
   const pipe=blue?0x254e72:0x908e83
-  f.barrier(0,0,.19,.19)
-  f.box(0,.025,0,.19,.05,.19,M.concrete,0x817967,.88,4)
+  if(!parapet)f.barrier(0,0,.19,.19)
+  f.box(0,.019,0,.19,.062,.19,M.concrete,0x817967,.88,4)
   f.box(0,.058,0,.159,.016,.159,M.metal,0x594d44,1,4)
   f.bar([0,.064,0],[0,.144,0],.064,M.metal,0x6c5946,12,.048,1)
   f.bar([0,.131,0],[0,y+h*.42,0],.037,M.metal,pipe,12,.037,1)
@@ -300,9 +300,10 @@ function foldedPlate(f,w,h,id,side,cut){
 // The post is centred under the sign. A wall frame is at the foot of the
 // wall, while a low frame sits at the plate centre on the stepped stonework.
 export function streetEnamel(f,name='十八梯',style='post') {
-  const standing=style==='post',low=style==='low'
-  const w=standing?1.36:low?1.05:1.2,h=w*.4
-  const y=standing?2.08+h/2:low?0:2.27
+  const parapet=style==='parapet',alley=style==='alley',low=style==='low'
+  const standing=parapet||alley||style==='post'
+  const w=alley?1.016:standing?1.36:low?1.05:1.2,h=w*.4
+  const y=parapet?2.229:standing?2.08+h/2:low?0:2.27
   const plate=f.child(0,y,standing?-.073:-.036)
   let seed=32768
   for(const ch of name)seed=Math.imul(seed,31)+ch.codePointAt(0)|0
@@ -312,7 +313,7 @@ export function streetEnamel(f,name='十八梯',style='post') {
   f.w.labels.push({label:name,kind:'street',key:'enamel:'+name+(reverse?':reverse':''),
     w,h,widthPx,heightPx:widthPx*.4,bg:0x21517c,fg:0xebe8d7,
     paint:(ctx,W,H)=>enamel(ctx,W,H,name,seed,reverse)})
-  if(standing)post(f,y,h,name==='厚慈街'||name!=='十八梯'&&(seed&1),seed)
+  if(standing)post(f,y,h,name==='厚慈街'||name!=='十八梯'&&(seed&1),seed,parapet)
   const x=w/2,v=h/2
   const side=seed&2?1:-1,cut=.008+((seed>>>5)&7)*.0016
   foldedPlate(plate,w,h,id,side,cut)
@@ -340,4 +341,33 @@ export function streetEnamel(f,name='十八梯',style='post') {
       plate.panel(u,t,-.0045,.007,.0015,M.plain,0x393127)
     }
   })
+}
+
+// Set out from the actual branch opening, inside the edge of the paved
+// passage. Each offset clears the door swings, food carts and open parasols.
+// Entries give the cross-passage edge, inset, clearance and facing angle.
+const junctions={
+  善果巷:[-1,.946,1.091,1.644],
+  水沟巷:[-1,.219,.702,1.472],
+  轿铺巷:[-1,.334,.709,1.428],
+  永兴巷:[1,.527,.705,1.356],
+  瞿家沟:[1,.577,.719,1.439],
+  下回水沟:[-1,.331,.714,1.475],
+}
+
+export function alleyPlate(f,name,c,y,left){
+  // The telephone kiosk and breakfast cart share this threshold. Fasten
+  // its smaller plate directly into the plain return of the uphill flight.
+  if(name==='清真寺巷'){
+    const approach=f.w.runs.find(a=>Math.abs(a.z2-c.z1)<.01)
+    if(approach){
+      const wall=f.child(approach.x2+.042,y+1.716,c.z1-.741,PI/2)
+      streetEnamel(wall,name,'low')
+      return
+    }
+  }
+  const [edge,inset,offset,angle]=junctions[name]??[1,.485,.7,1.47]
+  const x=left?c.x2-inset:c.x1+inset
+  const z=edge>0?c.z2-offset:c.z1+offset
+  streetEnamel(f.child(x,y,z,left?-angle:angle),name,'alley')
 }

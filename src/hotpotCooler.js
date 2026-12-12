@@ -1,6 +1,7 @@
 import { cabinetBottle } from './hotpotLabels.js'
 import { beerBottle } from './beerBottle.js'
 import weiyi from './brands/weiyi.js'
+import tianfu from './brands/sodaTianfu.js'
 import { M, rng } from './math.js'
 import { pipe, trim } from './interiorProps.js'
 import { fridgePaper } from './hotpotNotes.js'
@@ -13,7 +14,12 @@ function shelf(q,y,row){
   q.panel(0,y-.012,.018,.593,.015,M.glass,0x9caea3)
   const beer=row!==2
   for(let i=-3;i<=3;i++){
-    if((row===0&&i===2)||(row===2&&i===-1)||(row===3&&i===1))continue
+    if(row===0&&i===2)continue
+    // Two vacant bays, preserving the original sequence of all other bottles.
+    if((row===2&&i===-1)||(row===3&&i===1)){
+      tianfu(q.child(i*.084,y,.068,row===2?-.08:.126),{long:row===3,lite:true,seed:61263+row})
+      continue
+    }
     const x=i*.084+r(-.004,.004),z=.09+r(-.031,.031)
     const p=q.child(x,y,z,r(-.54,.59)+(i===row-3||i===3&&row===0?3.172:0))
     if(beer){

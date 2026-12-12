@@ -1,3 +1,6 @@
+import { wearCard } from '../wallMasks.js'
+import { lettering } from '../handwriting.js'
+import { scuff } from '../signWear.js'
 import { M, PI, TAU, abs, clamp, cos, floor, max, min, mix, rng, sin, sqrt, tint } from '../math.js'
 
 // A narrow stone arch carrying a later brick dwelling. The adjoining bay sits
@@ -35,72 +38,108 @@ function stone(f, r, points, z, bed, color, shade, wear) {
   })
 }
 
-// A few brush marks deliberately cross mortar joints. Width and paint density
-// vary along each stroke independently of the scene's type atlas.
-// Consume the same nib variations even for an erased inscription. Later
-// windows, roofing and the neighbouring wing use the original random stream.
-function brush(f, r, x, y, z, sx, sy, paths, color, pressure, visible=true) {
-  let line=0
-  for (const path of paths) {
-    for (let i=0;i<path.length-2;i+=2) {
-      const dx=(path[i+2]-path[i])*sx, dy=(path[i+3]-path[i+1])*sy
-      const len=Math.hypot(dx,dy)
-      const px=-dy/len,py=dx/len
-      const x0=x+sx*path[i],y0=y+sy*path[i+1]
-      const strip=(t,d)=>[x0+dx*t+d*px,y0+dy*t+d*py,z-line*.00036]
-      const n=Math.ceil(len/.084)
-      let a=strip(-.014,-pressure*.58),b=strip(-.014,pressure*.89)
-      for (let j=1;j<=n;j++) {
-        const t=j/n
-        const tip=j===n && i+4===path.length
-        const k=pressure*(tip?.44:r(.78,1.27))
-        const c=strip(t,k),d=strip(t,-k*r(.79,1.2))
-        const pigment=tint(color,r(.87,1.12)),shade=r(.8,1.05)
-        if(visible)f.face(a,b,c,d,M.concrete,pigment,shade)
-        a=d
-        b=c
+// Lime was brushed over a patch of stonework before the red paint went on.
+// The lime and the lettering weather together, on a single continuous skin.
+const demolition={
+  label:'拆',key:'pier/171',kind:'vector',bg:0xbaa985,fg:0xb4311d,w:.73,h:.99,
+  widthPx:512,heightPx:696,
+  paint(c,W,H){
+    const r=rng(171)
+    const wash=c.createLinearGradient(0,0,.26*W,H)
+    wash.addColorStop(0,'#897960')
+    wash.addColorStop(.27,'#bdaf8d')
+    wash.addColorStop(.52,'#c9bda0')
+    wash.addColorStop(.94,'#ae9d80')
+    wash.addColorStop(1,'#81765b')
+    c.fillStyle=wash;c.fillRect(0,0,W,H)
+    // Wide, translucent passes of the lime brush. Dry hairs drag a thinner
+    // trace at the far end of each pass.
+    c.lineCap='round'
+    for(let i=0;i<7;i++){
+      const y=i*H/6+r(-28,14),skew=r(-37,24)
+      c.strokeStyle=i%2?'#eee4bd27':'#5b45271e'
+      for(let j=0;j<48;j++){
+        const v=y+r(-65,61)
+        c.lineWidth=j===0?r(66,126):r(.4,3.1)
+        c.beginPath();c.moveTo(r(-6,56),v)
+        c.quadraticCurveTo(W*.43,v+r(-13,2),W-r(-4,47),v+skew)
+        c.stroke()
       }
     }
-    line++
+    c.save()
+    c.translate(W*.509,H*.49);c.rotate(-.049)
+    c.transform(1,-.021,-.052,1,0,0)
+    c.fillStyle='#be351d'
+    lettering(c,'拆','paint',W*.871,H*.739,.003,'paint',3423)
+    c.restore()
+    // Runs start exactly at the lower edge of wet paint and finish in a
+    // bead. Find those edges on the impression before the pigment fades.
+    const px=c.getImageData(0,0,W,H).data
+    const red=(x,y)=>px[(y*W+x)*4]-px[(y*W+x)*4+1]>70
+    for(let j=0;j<13;j++){
+      const x=floor(r(60,W-60))
+      let y=floor(r(124,H*.49))
+      while(y<H-55&&!red(x,y))y++
+      while(y<H-55&&red(x,y))y++
+      if(y>=H-55)continue
+      const v=y+r(7,55),u=x+r(-2,3)
+      c.beginPath();c.moveTo(x,y-3)
+      c.bezierCurveTo(x-2,y+2,u+2,v-11,u,v)
+      c.strokeStyle='#a52d1bb8';c.lineWidth=r(.65,2.04);c.stroke()
+      c.beginPath();c.ellipse(u,v,r(.84,1.73),r(1.3,2.92),0,0,TAU)
+      c.fillStyle='#9d351ba6';c.fill()
+    }
+    // Hairline shrinkage in the lime continues through the red.
+    for(const [x,y,dx,dy] of [[0,318,16,-3],[288,696,2,-11],[512,123,-7,5]]){
+      let u=x,v=y
+      for(let j=0;j<24;j++){
+        const a=u+dx+r(-5,6),b=v+dy+r(-6,6)
+        c.beginPath();c.moveTo(u,v);c.lineTo(a,b)
+        c.lineWidth=(1-j/24)*r(.68,2.1)
+        c.strokeStyle='#54432494';c.stroke()
+        u=a;v=b
+      }
+    }
+    scuff(c,W,H,57311,'lime',1.34)
   }
 }
 
 function oldMark(f,r,x,width,visible) {
-  const w=min(.73,width*.84), h=w*1.36
-  const g=f.child(x-w*.5,1.67-h*.5,-.034)
-  const chalk=0xcbbf99
-  // Remains of a hand-limed patch on the pier beside the door.
-  let a=[.014,.06,0],b=[w-.056,-.005,0]
-  for(let i=1;i<=9;i++){
-    const y=h*i/9
-    const c=[w+r(-.038,.04),y+r(-.022,.023),0],d=[r(-.036,.036),y+r(.003,.034),0]
-    g.face(a,b,c,d,M.peel,tint(chalk,r(.86,1.07)),.98)
-    a=d
-    b=c
+  // Reserve the original pier's random span so the windows, roof and
+  // neighbouring wing keep the same dimensions when the mark is changed.
+  for(let i=0;i<347;i++)r()
+  if(!visible)return
+  const w=min(.73,width*.84),h=w*1.36
+  const g=f.child(x-w*.5,1.67-h*.5,-.024)
+  const id=f.w.labels.push(demolition)-1
+  const rough=rng(751)
+  const point=([u,v])=>[u*w,v*h,.0014*sin(6*u+4*v)]
+  function patch(a,b,c,d,light){
+    const quads=[a,b,c,d]
+    g.face(...quads.map(point),M.sign,0xffffff,light,
+      quads.flatMap(([u,v])=>[id+.002+.996*u,.002+.996*v]))
   }
-  brush(g,r,0,0,-.003,w,h,[
-    [.036,.62,.17,.676,.34,.717],
-    [.215,.95,.218,.63,.21,.22,.155,.127,.093,.185],
-    [.035,.343,.208,.477,.369,.558],
-    [.849,.945,.705,.867,.457,.798],
-    [.486,.822,.47,.594,.446,.392,.366,.213,.285,.098],
-    [.462,.562,.694,.627,.954,.672],
-    [.748,.612,.733,.368,.724,.083],
-    [.566,.49,.66,.449,.918,.311],
-  ],0xe7482d,w*.051,visible)
-  f.w.detail(2,()=>{
-    // Fragments of flaking character strokes, lime and moss.
-    for(let j=0;j<30;j++){
-      const v=r(.01,h-.013),u=r(-.014,w+.014),s=r(.004,.041)
-      g.face([u,v,-.009],[u+s,v+.009,-.009],[u+s*.85,v+s*.86,-.009],
-        [u-.006,v+s*.49,-.009],M.stone,j%3?0x736752:chalk,.84)
+  // Keep the silhouette uneven down to a centimetre. Pin the atlas to the
+  // stone plane instead of stretching a glyph out to fit the torn edges.
+  const inner=[[.108,.105],[.892,.105],[.892,.895],[.108,.895]]
+  const outer=[[.041,.073],[.932,.043],[.964,.921],[.076,.956]]
+  patch(...inner,1)
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4,n=i%2?71:56
+    const step=(row,t)=>row[i].map((a,k)=>mix(a,row[j][k],t))
+    const back=p=>[p[0]*w,p[1]*h,.04]
+    let a=inner[i],b=outer[i]
+    for(let k=1;k<=n;k++){
+      const t=k/n,c=step(outer,t),d=step(inner,t)
+      if(k<n){
+        const depth=clamp(rough(.022,.044)+.009*sin(t*19.9)+.012*sin(t*41.14+i),.009,.069)
+        c[(i+1)%2]=i>0&&i<3?1-depth:depth
+      }
+      patch(b,c,d,a,[.82,.82,1,1])
+      g.face(back(b),back(c),point(c),point(b),M.concrete,0x867961,[.64,.64,.86,.86])
+      a=d;b=c
     }
-    for(const [x,y] of [[.193,.29],[.708,.17],[.431,.47],[.873,.335]]){
-      const u=x*w,v=y*h
-      g.face([u,v,-.008],[u+.01,v,-.008],[u+.005,v-r(.035,.097),-.008],
-        [u+.002,v-.029,-.008],M.concrete,visible?0xa53d29:0x7c715e,.8)
-    }
-  })
+  }
 }
 
 function door(f,r,radius,spring,depth) {
@@ -158,11 +197,8 @@ function door(f,r,radius,spring,depth) {
     f.face([-.529,1.226,z-.027],[-.46,1.233,z-.041],[-.451,1.258,z-.026],
       [-.539,1.256,z-.027],M.cloth,tint(paper,.75),.83)
     for(let k=0;k<4;k++) f.panel(-.436,1.321-k*.014,z-.029,r(.094,.172),.004,M.plain,0x7d7367)
-    brush(f,r,-.65,1.585,z-.022,.424,.157,[
-      [.01,.7,.12,.91,.119,.12],
-      [.385,.95,.29,.76,.261,.28,.32,.113,.446,.247,.49,.73,.428,.94,.385,.95],
-      [.652,.825,.91,.827],[.61,.461,.91,.51],[.709,.963,.683,.183],[.85,.99,.832,.21]
-    ],0xeadcb2,.009,false)
+    // Keep the same seed for the weathering below an erased door number.
+    for(let i=0;i<66;i++)r()
     for(let i=0;i<17;i++){
       const x=r(-.68,.698)
       if(abs(x)<.057)continue
@@ -254,8 +290,7 @@ function portal(f,r,width,h,showMark,seed) {
         const y=r()<.67?cap/count:cap*2/count
         const color=pick(r,[0x526032,0x465228,0x627342])
         const a=r(.023,.083)
-        f.face([x-a,y,-.024],[x+a,y,-.024],[x+.67*a,y+.041,-.024],[x-.27*a,y+.054,-.024],
-          M.stone,0x484931,.82)
+        wearCard(f,x,y+.024,-.024,a*2.31,.072,M.wallLime,0x484931,.82)
         for(let k=0;k<3;k++){
           const d=r(-.111,.091),l=r(.051,.146)
           f.face([x-.016,y,-.017],[x+.016,y,-.017],[x+d+.044,y+l,-.065],
@@ -271,8 +306,8 @@ function portal(f,r,width,h,showMark,seed) {
   if(showMark)f.w.detail(1,()=>oldMark(f,r,center,pier,seed===171))
   else {
     // On another dwelling, only traces of the old lime patch have survived.
-    f.panel(center,1.422,-.028,pier*.82,.81,M.peel,0xa69579,.89)
-    f.panel(center+.005,1.419,-.031,pier*.67,.694,M.peel,0x827565,.96)
+    wearCard(f,center,1.422,-.028,pier*.91,.912,M.wallLime,0xa69579,.89)
+    wearCard(f,center+.005,1.419,-.031,pier*.67,.694,M.wallFlake,0x827565,.96)
   }
 }
 
@@ -695,12 +730,10 @@ function portalWear(f,seed,radius,outer,spring,z,cap,half){
       const y=spring*(j+.015)/6
       const x=side*(radius+r(.05,.152))
       const v=r(.032,.114)
-      f.face([x,y,-.042],[x+side*v,y+.007,-.039],[x+side*v*.51,y+.02,-.038],[x,y+.009,-.037],
-        M.concrete,0x605a49,.89)
+      wearCard(f,x+side*v*.5,y+.009,-.041,v,.024,M.wallLime,0x605a49,.89)
       for(let k=0;k<4;k++){
         const l=r(.006,.018),a=x+v*side*r(-.29,.97),b=y+r(.009,.038)
-        f.face([a-l,b,-.042],[a+l,b+.003,-.042],[a+l*.43,b+.009,-.044],[a,b+.011,-.041],
-          M.stone,tint(0xb5a47d,r(.68,1.03)))
+        wearCard(f,a,b+.004,-.043,l*2,.015,M.wallFlake,tint(0xb5a47d,r(.68,1.03)))
       }
     }
     for(const y of [.284,1.436]){

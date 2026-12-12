@@ -1,0 +1,61 @@
+// This file is injected only into an iframe with a unique opaque origin.
+// It receives application code, public artwork and pose via a one-use port.
+// The parent never grants this frame access to its session or its network.
+addEventListener('message',async function boot(event){
+  if(event.source!==parent||event.ports.length!==1)return
+  removeEventListener('message',boot)
+  const port=event.ports[0],send=port.postMessage.bind(port)
+  const fail=()=>send({status:'error'})
+  addEventListener('error',fail)
+  addEventListener('unhandledrejection',fail)
+  try{
+    const {output,markup,images,runtime,options}=event.data
+    const blob=(parts,type)=>URL.createObjectURL(new Blob(parts,{type}))
+    const script=parts=>blob(parts,'text/javascript')
+    const pictures=Object.create(null)
+    for(const [name,svg] of Object.entries(images)){
+      pictures[name]=blob([svg],'image/svg+xml')
+    }
+    const asset=path=>pictures[path.replace(/^\.\//,'').split('?')[0]]??path
+    const body=new DOMParser().parseFromString(markup,'text/html')
+    body.querySelectorAll('script,base,iframe,frame,object,embed,meta,link,form').forEach(item=>item.remove())
+    for(const el of body.querySelectorAll('[autofocus]'))el.removeAttribute('autofocus')
+    for(const el of body.querySelectorAll('[src]'))el.src=asset(el.getAttribute('src'))
+    document.body.replaceChildren(...body.body.childNodes)
+    const css=document.createElement('style')
+    css.textContent=[output['style.css'],output['main.css'],...[...body.head.querySelectorAll('style')].map(s=>s.textContent)].join('\n')
+    document.head.appendChild(css)
+    globalThis.__ink=asset
+    globalThis.__workers={
+      lights:script([runtime,'\n',output['lights.js']]),
+      human:script([runtime,'\n',output['human.js']])
+    }
+    globalThis.__walkFrame={
+      options,
+      async ready(walk){
+        try{
+          send({status:'test'})
+          const stats=await verify(walk)
+          const tell=()=>{
+            if(!document.hidden)send({status:'pose',pose:walk.walker.pose(),lang:walk.settings.lang,
+              modal:!!document.querySelector('dialog[open]')})
+          }
+          port.onmessage=({data})=>{
+            if(data==='pause')walk.stop(true)
+            if(data==='resume')walk.stop(false)
+            if(data==='location')tell()
+          }
+          send({status:'ready',...stats})
+          tell()
+          setInterval(tell,380)
+          document.addEventListener('toggle',tell,true)
+        }catch{fail()}
+      },
+      fail
+    }
+    const tag=document.createElement('script')
+    tag.src=script([runtime,'\n',output['main.js']])
+    tag.onerror=fail
+    document.head.appendChild(tag)
+  }catch{fail()}
+})
