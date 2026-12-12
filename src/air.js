@@ -1,3 +1,4 @@
+import {gust,exposure} from './breeze.js'
 import {rng, clamp, floor, cos, sin, TAU, abs, max, min, mix, smooth} from './math.js'
 import {isOpen} from './activity.js'
 
@@ -37,7 +38,7 @@ export function roofAt(world,x,z,clock){
 function showers(state,eye) {
   const {world,sky}=state
   const ex=floor(eye.x/6),ez=floor(eye.z/6)
-  const key=[ex,ez,state.stock.key].join(',')
+  const key=[ex,ez,state.stock.key,Math.floor(sky.climate.hour*2)].join(',')
   if(state.shower?.key===key)return state.shower
   const clouds=[],drips=[]
   for(let u=ex-3;u<=ex+3;u++)for(let v=ez-3;v<=ez+3;v++){
@@ -50,7 +51,8 @@ function showers(state,eye) {
       const shelter=roofAt(world,x,z,sky.climate.hour)
       if(shelter===Infinity)continue
       const ground=floorY+.011
-      clouds.push({x,z,ground,y:max(ground,shelter),speed,offset,brightness,phase,width})
+      const lee=exposure(world,x,z,sky.climate)
+      clouds.push({x,z,ground,y:max(ground,shelter),speed,offset,brightness,phase,width,lee})
     }
   }
   const r=rng(33492)
@@ -68,18 +70,21 @@ function showers(state,eye) {
 
 export function airborne(state,t,eye,emit) {
   const {sky,stock}=state
-  const {rain,wetness,wind,hour}=sky.climate
+  const c=sky.climate
+  const {rain,wetness,direction:[dx,dz]}=c
   const dist=(x,z)=>(x-eye.x)**2+(z-eye.z)**2
   for(let i=0;i<stock.steam.length;i++){
     const {pos:[x,y,z],radius:R,weight}=stock.steam[i]
     if(dist(x,z)>215)continue
     const phase=i*5.812
+    const roof=roofAt(state.world,x,z,c.hour)
+    const wind=gust(c,t,x,z)*exposure(state.world,x,z,c,roof>y)*(roof===Infinity?.26:1)
     for(let j=0;j<18;j++){
       const seed=j*2.417+phase
       const u=frac(j/18+t*(.509+.055*cos(seed)))
       const bend=u*u*wind
-      const cx=x+sin(seed+u*2.59)*R*.65+.13*bend+.061*u*sin(t*1.69+phase+u*4)
-      const cz=z+cos(seed+u*1.71)*R*.6+.1*bend*sin(u*6+t*1.3)
+      const cx=x+sin(seed+u*2.59)*R*.65+.31*bend*dx+.061*u*sin(t*1.69+phase+u*4)
+      const cz=z+cos(seed+u*1.71)*R*.6+.31*bend*dz+.034*u*sin(u*6+t*1.3)
       const cy=y+u*(.55+R*2.4)
       const size=(.086+R*.89)*(.83+1.85*u)
       const fade=(1-u)**1.9*smooth(0,.11,u)
@@ -95,10 +100,11 @@ export function airborne(state,t,eye,emit) {
       const fade=(1-smooth(98,249,d))*smooth(.13,2,d)
       const v=frac(p.offset+p.speed*t/9.2)
       const fall=(1-v)*9.2
-      const x=p.x-fall*.052*wind,y=p.y+fall
+      const bend=gust(c,t,p.x,p.z)*.074*mix(p.lee,1,smooth(.2,7,fall))
+      const x=p.x-fall*bend*dx,y=p.y+fall,z=p.z-fall*bend*dz
       const width=max(p.width,.0019*Math.sqrt(d))
       const alpha=p.brightness*fade*(.36+rain*.35)
-      if(fall>.084)emit(streak,x,y,p.z,width,min(fall,.023*p.speed),alpha,wind*.052)
+      if(fall>.084)emit(streak,x,y,z,width,min(fall,.023*p.speed),alpha,bend*dx,bend*dz)
       if(p.y===p.ground&&d<92&&v<.23){
         const age=v/.23
         const s=.029+.166*age
@@ -110,7 +116,8 @@ export function airborne(state,t,eye,emit) {
       const v=frac(p.offset+t*p.freq*(.6+rain))
       if(v>.81)continue
       const fall=p.fall*(v/.81)**2
-      emit(streak,p.x,p.y-fall,p.z,.008,.027+.044*fall,.62,.018)
+      const drift=fall*fall*.012*gust(c,t,p.x,p.z)
+      emit(streak,p.x+dx*drift,p.y-fall,p.z+dz*drift,.008,.027+.044*fall,.62,drift*dx,drift*dz)
     }
   }
   if(sky.dayMix>.25&&rain<.05){
@@ -118,12 +125,13 @@ export function airborne(state,t,eye,emit) {
     for(let i=x0-2;i<=x0+2;i++)for(let j=z0-2;j<=z0+2;j++){
       for(let k=0;k<17;k++){
         let seed=i*81.37+j*7.48+k*163.23
-        const x=(i+frac(sin(seed)*917.14))*4+.28*sin(seed+t*.47)
-        const z=(j+frac(cos(seed)*486.37))*4+.194*sin(seed+t*.826)
+        const breeze=.31*c.wind*sin(seed+t*.36)
+        const x=(i+frac(sin(seed)*917.14))*4+.28*sin(seed+t*.47)+dx*breeze
+        const z=(j+frac(cos(seed)*486.37))*4+.194*sin(seed+t*.826)+dz*breeze
         const d=dist(x,z)
         if(d>46||d<.19)continue
         const v=frac(seed*.158+t*.064)
-        const y=3.61-4.38*v-.214*z+.17*cos(seed+t*.83)
+        const y=3.61-4.38*v-min(41,.214*z)+.17*cos(seed+t*.83)
         const size=.011+.006*cos(seed)
         const alpha=(.24+.36*sky.flux)*smooth(.19,1.3,d)*(1-smooth(16,46,d))*sin(v*Math.PI)**2
         emit(mote,x,y,z,size,size,alpha,seed)

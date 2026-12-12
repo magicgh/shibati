@@ -108,9 +108,7 @@ function calyx(f,kind,r,point,stemHeight,rich,rand){
       const mid=collar(a,.75*length,h+.026)
       for(const side of [-1,1]){
         const l=collar(a+side*.53,w,k)
-        const q=collar(a+side*.19,.69*length,h-.035)
-        f.face(root,l,q,mid,M.skin,green,[.55,.77,.862,.93])
-        f.face(mid,q,tip,tip,M.plain,tint(green,side>0?.8:1.26),[.91,.94,1,1])
+        f.face(root,l,tip,mid,M.skin,green,[.55,.77,side>0?.86:1.08,.93])
       }
     }
   }
@@ -121,8 +119,8 @@ function calyx(f,kind,r,point,stemHeight,rich,rand){
   const end=point(.086+len*.29/r,stemHeight+len/r+.056,-.14)
   const mid=point(.078+.082*len/r,stemHeight+.61*len/r+.076,.073)
   const stem=pear?0x664226:cherry?0x7e7636:tomato||orange?green:0x765234
-  f.bar(stemBase,mid,s,M.plain,tint(stem,.88),cherry?3:4,s*.79)
-  f.bar(mid,end,s*.8,M.plain,stem,cherry?3:4,s*.66,!cherry)
+  f.bar(stemBase,mid,s,M.plain,tint(stem,.88),3,s*.79)
+  f.bar(mid,end,s*.8,M.plain,stem,3,s*.66,cherry?false:1)
   if(!cherry&&!tomato&&rich&&rand()<(orange?.39:.19)){
     const l=rand(.052,.093)
     const a=f.child(...mid,rand(0,TAU))
@@ -161,7 +159,11 @@ function whole(f,item,kind,shape,cut){
   const sections=profiles[kind]
   const raised=item.h>item.r*1.1
   const rich=raised||item.contacts.length<6
-  const n=tomato?(rich?12:9):kind==='cherry'?7:soft?8:peach?12:rich?11:9
+  // Fruit supporting the next layer is mostly hidden, except for its edge.
+  // Retain the full profile, contact shading and the detailed display layer.
+  const buried=!raised&&item.contacts.some(p=>p.y>.56&&p.cover>.58)
+  const count=tomato?(rich?12:9):kind==='cherry'?7:soft?8:peach?12:rich?11:9
+  const n=buried?(soft?6:8):count
   const phase=rand(-PI,PI),freq=tomato?5:kind==='orange'?8:3
   const seam=peach||kind==='plum',plump=tomato?.054:kind==='orange'?.018:.025
   const mark=rand(-1,.8),sun=rand(0,TAU)
@@ -192,9 +194,13 @@ function whole(f,item,kind,shape,cut){
     else if(kind==='loquat')col=colorMix(col,0xe66f12,warmth*.43)
     else if(kind==='pear')col=colorMix(col,0xeac984,warmth*.64)
     else if(tomato)col=colorMix(col,0xadb335,smooth(.61,1,h+warmth*.16)*.47)
-    return [...p,ao*rand(.926,1.052),col]
+    return [p[0],p[1],p[2],ao*rand(.926,1.052),col]
   },true)
-  if(rich||kind==='cherry')calyx(g,kind,radius,point,sections.at(-1)[0],rich,rand)
+  if(rich||kind==='cherry'){
+    // Keep the leaf and stem pose independent of the fruit tessellation.
+    for(let i=n*sections.length;i<count*sections.length;i++)rand()
+    f.w.detail(2,()=>calyx(g,kind,radius,point,sections.at(-1)[0],rich,rand))
+  }
 }
 
 // Smaller soft fruit is wrapped in a second, low basket so it can be picked up
@@ -203,18 +209,18 @@ function punnet(f,rad,seed,fill){
   const r=rng(seed)
   const rim=.063,pan=f.child(0,.034,0)
   const n=28
-  grid(pan,n,5,M.wood,0xb99356,(u,v,i,j)=>{
+  // Fold the split bamboo rim into the profile. Independent tubes along
+  // each segment would leave small gaps and many hidden faces.
+  grid(pan,n,7,M.wood,0xb99356,(u,v,i,j)=>{
     const a=TAU*u
-    const extent=(.84+v*.16)*rad+((i+j)%2===0?.0018:0)
-    return [extent*cos(a),v*rim,extent*sin(a),.59+.44*v,tint(0xbe985d,r(.83,1.1))]
+    let extent=(.84+j*.034)*rad+((i+j)%2===0?.0018:0)
+    let y=j*.0136,c=0xbe985d
+    if(j===4){extent=rad+.001;y=rim-.011;c=0x805a3e}
+    if(j===5){extent=rad+.003;y=rim-.006;c=0xb17d4d}
+    if(j===6){extent=rad+.001;y=rim+.002;c=0xd6b482}
+    if(j===7){extent=rad-.005;y=rim-.001;c=0xb38652}
+    return [extent*cos(a),y,extent*sin(a),.59+.44*v,tint(c,j<6?r(.83,1.1):1)]
   },true)
-  for(const h of [rim-.009,rim]){
-    for(let i=0;i<n;i++){
-      const a=TAU*i/n,b=a+TAU/n
-      pan.bar([rad*cos(a),h,rad*sin(a)],[rad*cos(b),h,rad*sin(b)],.00345,M.wood,
-        h===rim?0xc9ae78:0x846242,4)
-    }
-  }
   pan.bar([0,0,0],[0,.006,0],rad*.85,M.wood,0x5f3b24,16,rad*.88,1)
   const diameter=rad*1.76
   const amounts=Math.max(13,floor((diameter/.214)**2*(19+23*fill)))

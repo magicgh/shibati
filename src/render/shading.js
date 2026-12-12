@@ -1,3 +1,4 @@
+import { extinction } from './atmosphere.js'
 import { shadeBroth } from "../hotpotShader.js"
 import { figSeason, balconySeason } from "../phenology.js"
 import {displacement,nearShadow} from './sun.js'
@@ -21,7 +22,7 @@ export function uniforms(){
     sun:v(), ambient:v(),sunPower:v(),zenith:v(),horizon:v(),haze:v(),
     crown:uniform(new Vector4()),balcony:uniform(new Vector4()),doy:uniform(0),canopy:uniform(0),
     dayMix:uniform(1),lampGain:uniform(1),amber:uniform(1),flux:uniform(1),
-    wetness:uniform(.4),wind:uniform(1),rain:uniform(0),mist:uniform(1),
+    wetness:uniform(.4),wind:uniform(1),drift:v(),air:v(),rain:uniform(0),mist:uniform(1),
     eye:v(),shadowAB:uniform(new Vector2()),shadowDim:uniform(new Vector2()),
     time:uniform(0), resolution:uniform(new Vector2()), angles:v(), people,
     foot:uniformArray(people,'vec4'),soles,shoe:uniformArray(soles,'vec4'),count:uniform(0,'int'),exposure:uniform(1)
@@ -31,6 +32,9 @@ export function setSky(u,sky,shadow){
   for (const k of ['sun','ambient','sunPower','zenith','horizon','haze'])u[k].value.fromArray(sky[k])
   for (const k of ['dayMix','lampGain','amber','flux'])u[k].value=sky[k]
   for (const k of ['wetness','wind','rain','mist'])u[k].value=sky.climate[k]
+  const {direction,windPhase,aerosol,inversionFog,smog}=sky.climate
+  u.drift.value.set(direction[0],direction[1],windPhase)
+  u.air.value.set(aerosol,inversionFog,smog)
   const {turn,fall,flush,droop}=figSeason(sky.climate)
   const {bloom,ivy,russet,drought}=balconySeason(sky.climate)
   u.crown.value.set(turn,fall,flush,droop)
@@ -81,14 +85,14 @@ export function skyMaterial(u, maps){
   sky.fragmentNode=Fn(()=>{
     const ray=normalize(positionGeometry.mul(vec3(1,1,-1)))
     const skyUV=ray.xz.div(abs(ray.y).add(.6))
-    const cloud=texture(maps.surfaces,skyUV.add(u.time.mul(.00074))).depth(int(0)).r
+    const cloud=texture(maps.surfaces,skyUV.sub(u.drift.xy.mul(u.time.mul(.00074).mul(u.wind)))).depth(int(0)).r
     const t=smoothstep(-.19,.62,ray.y)
     const facing=max(0,dot(ray,u.sun))
     const corona=pow(facing,20).mul(.85).add(pow(facing,300).mul(1.4)).add(pow(facing,2410).mul(4)).mul(u.flux)
     const color=mix(u.horizon,u.zenith,t)
       .add(vec3(.23,.19,.17).mul(cloud).mul(u.dayMix))
       .add(vec3(1,float(.82).sub(u.amber.mul(.23)),float(.65).sub(u.amber.mul(.42))).mul(corona))
-    return vec4(color,300)
+    return vec4(mix(u.haze,color,smoothstep(-.075,.246,ray.y)),2200)
   })()
   return sky
 }
@@ -241,8 +245,8 @@ export function districtMaterial(u,maps){
       select(is(M.night),.72,select(sign,max(0,ac.x.sub(1)),
         select(is(M.skyline).and(stain.greaterThan(.85)),u.dayMix.oneMinus().mul(.62),0))))
     result.addAssign(baseColor.mul(baseColor).mul(value).mul(emission).mul(u.lampGain.sqrt()))
-    const fog=exp(range.negate().mul(u.mist).mul(min(65,range).mul(.000174).add(.005))).oneMinus()
-    const scatter=pow(max(0,dot(dir,u.sun)),4).mul(range.mul(.006).add(.41)).add(lit.mul(.052)).mul(u.flux)
+    const fog=extinction(u,pos,range)
+    const scatter=pow(max(0,dot(dir,u.sun)),4).mul(min(range,86).mul(.006).add(.41)).add(lit.mul(.052)).mul(u.flux)
     const air=u.haze.add(vec3(1,float(.72).sub(u.amber.mul(.23)),float(.47).sub(u.amber.mul(.34))).mul(scatter))
     return vec4(mix(result,air,fog),select(wet,range.negate(),range))
   })()

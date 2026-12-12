@@ -50,7 +50,7 @@ export function parcel(f,x,y,z,w,h,d,id,angle=0,back=false){
     if(prev){
       const [l,r,rb,lb,v,k]=prev
       skin(q,[l,r,b,a],back?'back':id,[k,k*.91,shade,shade*.96],0,v,1,t-v)
-      skin(q,[lb,rb,c0,e],back?id:'reverse',[.73,.74,.82,.86],0,v,1,t-v)
+      skin(q,[rb,lb,e,c0],back?id:'reverse',[.73,.74,.82,.86],0,v,1,t-v)
       q.face(l,lb,e,a,M.cloth,c,[.61,.61,.97,.85])
       q.face(rb,r,b,c0,M.cloth,c,[.74,.81,.89,.84])
     }
@@ -68,8 +68,9 @@ function profile(q,r,h,levels,m,c,n,band){
   let prev
   for(const [j,[rise,spread,value=1]] of levels.entries()){
     const ring=[],y=h*rise
-    const paper=band&&j>band.start&&j<=band.end
-    const sides=band?.all?n:Math.round(n*.2)*2
+    const label=band?.neck&&j===9?{id:band.neck,start:8,end:9,brightness:band.brightness}:band
+    const paper=label&&j>label.start&&j<=label.end
+    const sides=label?.all?n:Math.round(n*.2)*2
     const left=(n-sides)*.5
     for(let i=0;i<=n;i++){
       const a=(i/n-.5)*TAU
@@ -83,15 +84,18 @@ function profile(q,r,h,levels,m,c,n,band){
       let mat=m,col=c,shades=quad.map(t=>t.light)
       let uv=[(i-1)/n,levels[j-1][0],1/n,rise-levels[j-1][0]]
       if(paper){
-        if(i>left&&i<=left+sides){
-          const y0=levels[band.start][0],height=levels[band.end][0]-y0
-          const tile=ink(q,band.id,(i-1-left)/sides,(levels[j-1][0]-y0)/height,1/sides,(rise-levels[j-1][0])/height)
+        const front=i>left&&i<=left+sides
+        const back=(i-1+sides*.5)%n
+        if(front||label.back&&back<sides){
+          const y0=levels[label.start][0],height=levels[label.end][0]-y0
+          const u=front?i-1-left:back
+          const tile=ink(q,front?label.id:label.back,u/sides,(levels[j-1][0]-y0)/height,1/sides,(rise-levels[j-1][0])/height)
           mat=tile[0];col=tile[1];uv=tile[2]
         }else {
           mat=M.cloth
-          col=tint(colorOf(band.id),.89)
+          col=tint(colorOf(label.id),.89)
         }
-        const shine=(.88+.113*cos(a))*(band.brightness||1)
+        const shine=(.88+.113*cos(a))*(label.brightness||1)
         shades=[shine*.9,shine*.91,shine,shine*.99]
       }
       w.emit(...quad.map(t=>t.p),mat,col,shades,uv,quad.map(t=>t.normal))
@@ -101,28 +105,38 @@ function profile(q,r,h,levels,m,c,n,band){
 }
 
 const bottles={
-  orange:[0xc8640e,0xb72b13],clear:[0x568684,0xb7c5a9],beer:[0x133d26,0xc59e56],milk:[0xede0bb,0x517f9a],
-  soy:[0x391710,0xa52614],vinegar:[0x301e12,0xbb9229],spirit:[0x728e8a,0xb42c1e],water:[0x59949e,0x22669a],
+  cola:[0x421806,0xaa1f17],lemonade:[0x517931,0xebcf82],orange:[0xc8640e,0xb72b13],clear:[0x568684,0xb7c5a9],beer:[0x133d26,0xc59e56],milk:[0xede0bb,0x517f9a],
+  lightSpirit:[0x678688,0xd5ccae],riceWine:[0xae8450,0xafa05d],
+  sesameOil:[0x9e511b,0xaa2412],chiliOil:[0x7d2d15,0xcd9c3e],soy:[0x391710,0xa52614],vinegar:[0x301e12,0xbb9229],spirit:[0x728e8a,0xb42c1e],water:[0x59949e,0x22669a],
   cooling:[0x106031,0xdec58f],shampoo:[0x3e7562,0xe5e7bb]
+}
+const foil={
+  beer:'beerMark',spirit:'spiritMark',lightSpirit:'lightMark',riceWine:'riceMark',
+  clear:'drinkMark',orange:'drinkMark',cola:'colaMark',lemonade:'drinkMark',
+  soy:'sauceMark',vinegar:'sauceMark',sesameOil:'sauceMark',chiliOil:'sauceMark'
 }
 export function softDrink(f,x,y,z,id,angle=0,h=.285,r=.037,shade=1){
   const q=f.child(x,y,z,angle)
   const [glass,cap]=bottles[id]
   const n=12,high=id==='milk'||id==='water'||id==='shampoo'
   const neck=high?.621:id==='vinegar'||id==='soy'?.514:.412
-  const shoulder=high?.807:.706
+  const drink=id==='spirit'||id==='lightSpirit'||id==='beer'||id==='riceWine'
+  const back=drink?'wineInfo':foil[id]==='sauceMark'?'oilInfo':high||id==='cooling'?'back':'drinkInfo'
+  const shoulder=high?.807:({beer:.654,riceWine:.681,lightSpirit:.73,spirit:.73}[id]||.706)
   const tone=tint(glass,shade)
   const levels=[
     [0,.89,.43],[.038,1,.76],[.179,1,.93],[.463,1],
     [shoulder-.128,1],[shoulder-.076,.927,1.21],[shoulder,.662,1.28],
-    [shoulder+.077,neck,.99],[.954,neck,1.07]
+    [shoulder+.077,neck,.99]
   ]
-  profile(q,r,h,levels,M.glass,tone,n,{id,start:2,end:3,brightness:shade})
+  if(foil[id])levels.push([.818,neck],[.921,neck])
+  levels.push([.954,neck,1.07])
+  profile(q,r,h,levels,M.glass,tone,n,{id,start:2,end:3,back,neck:foil[id],brightness:shade})
   q.bar([0,.936*h,0],[0,.96*h,0],r*(neck+.069),M.glass,tint(glass,1.19),n)
   q.bar([0,.954*h,0],[0,h,0],r*(neck+.097),M.plain,tint(cap,shade),n,r*(neck+.071),1)
   if(shade>.92){
     const rim=neck*r
-    q.panel(-rim*.52,h*.854,-rim*.925,.0019,h*.118,M.glass,0xb3c5ae,.762)
+    if(!foil[id])q.panel(-rim*.52,h*.854,-rim*.925,.0019,h*.118,M.glass,0xb3c5ae,.762)
     q.face([.481*r,h*.479,-.881*r],[.532*r,h*.479,-.86*r],[.553*r,h*.578,-.861*r],
       [.51*r,h*.578,-.88*r],M.glass,0xb8bca1,.69)
   }
@@ -195,4 +209,34 @@ export function shippingBox(f,x,y,z,w,h,d,id=1,angle=.04){
   panel(q,'back',.32*w,h*.492,-d*.5-.0012,w*.154,h*.39,.827)
   q.panel(.389*w,h*.796,-d*.5-.002,.082*w,h*.063,M.cloth,0xb33724)
   for(let i=0;i<2;i++)q.panel((i-.5)*w*.961,h*.491,-d*.5-.001,.003,h*.931,M.plain,tint(color,.71))
+}
+
+// Recipe scraps, deposit reminders and yellowed masking tape. The lower paper
+// margin rolls away from the glass, with an uneven strip of adhesive left over.
+export function sticker(f,x,y,z,w,h,id,lean=.024){
+  const p=(u,v,d=0)=>[x+(u-.5)*w-(v-.5)*h*lean,y+(v-.5)*h+(u-.5)*w*lean,z-d]
+  const curl=sin(47*x+32*y)*.0021
+  const a=p(0,0,.0041+curl),b=p(1,0,.0041-curl)
+  const c=p(1,.193,.001),d=p(0,.193,.001)
+  skin(f,[a,b,c,d],id,[.79,.94,.99,.98],0,0,1,.193)
+  skin(f,[d,c,p(1,1,.001),p(0,1,.001)],id,[.99,.99,.94,.968],0,.193,1,.807)
+  for(const t of [.151,.836]){
+    const width=.093+.008*cos(t*79)
+    const slant=.057*sin(t*5+x)
+    const r=(dx,dy)=>p(t+width*dx,.978+slant*dx+dy*.091,.0021)
+    f.face(r(-1,-1),r(1,-1),r(.991,1),r(-.943,1),M.cloth,0xbda36d,.929)
+    f.face(r(-.91,.39),r(.91,.51),r(.92,.69),r(-.9,.54),M.plain,0xd0bd8b)
+    f.face(r(.595,-.88),r(.69,-.88),r(.747,.903),r(.614,.88),M.plain,0x987c51)
+  }
+}
+
+export function residue(f,x,y,z,w,h,col,seed=0){
+  const d=sin(x*11.63+seed*4.19+y*7.63)
+  for(let j=0;j<23;j++){
+    const u=x+.423*w*sin(j*19.27+d),v=y+.452*h*cos(j*72.33+d)
+    const width=w*(.019+.073*cos(d+j*3.14/7)**2)
+    const height=h*(.023+.232*sin(j*21.54+d)**2)
+    f.face([u-width,v,z],[u+width,v-.003,z],[u+.677*width,v+height*.8,z],[u-width*.368,v+height,z],
+      M.cloth,tint(col,.763+.126*cos(j*5)))
+  }
 }

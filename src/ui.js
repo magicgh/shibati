@@ -57,10 +57,7 @@ export function progress(fraction){
 }
 
 export function menu(settings,callback){
-  const local=get('local'),month=get('month'),day=get('day'),hours=get('hours'),minutes=get('minutes')
-  const select=(el,n,start=0,format=pad)=>{
-    el.replaceChildren(...Array.from({length:n},(_,i)=>new Option(format(i+start),i+start)))
-  }
+  const local=get('local')
   const show=(id,name)=>{
     const btn=get(id),dialog=get(name)
     btn.onclick=()=>dialog.showModal()
@@ -91,11 +88,7 @@ export function menu(settings,callback){
     get('date').textContent=chinese?m+1+'月'+d+'日':months[m]+' '+d
     get('hour').textContent=pad(h)+':'+pad(i)
     get('hour').dateTime=pad(h)+':'+pad(i)
-    month.value=m
-    if(day.options.length!==monthLength[m]||force){
-      select(day,monthLength[m],1,v=>chinese?v+'日':pad(v))
-    }
-    day.value=d;hours.value=h;minutes.value=i
+    get('chosenDate').textContent=get('date').textContent+' · '+get('hour').textContent
     picker.sync(date)
     if(!force)callback.date(date)
   }
@@ -106,19 +99,13 @@ export function menu(settings,callback){
     for(const node of document.querySelectorAll('[data-text]'))node.textContent=strings[node.dataset.text]
     for(const node of document.querySelectorAll('[data-label]'))node.setAttribute('aria-label',strings[node.dataset.label])
     for(const btn of document.querySelectorAll('[data-lang]'))btn.setAttribute('aria-pressed',btn.dataset.lang===settings.lang)
-    select(month,12,0,i=>settings.lang==='zh'?i+1+'月':months[i])
     display(date,true)
-  }
-  for(const el of [month,day,hours,minutes])el.onchange=()=>{
-    picker.manual(+month.value,+day.value,+hours.value*60+ +minutes.value)
   }
   for(const btn of document.querySelectorAll('[data-lang]'))btn.onclick=()=>{
     settings.lang=btn.dataset.lang
     write('lang',settings.lang)
     translate()
   }
-  select(hours,24)
-  select(minutes,60)
   translate()
   const quality=get('quality'),gpu=get('gpu'),people=get('people')
   quality.value=settings.quality
@@ -174,6 +161,7 @@ export function menu(settings,callback){
     tick:picker.tick,
     manual:picker.manual,
     get date(){return date},
+    get second(){return picker.second},
     unsupported(){gpu.checked=settings.gpu=false;supported(false)}
   }
 }

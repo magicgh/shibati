@@ -27,6 +27,8 @@ async function boot() {
     refresh ||= index!==now.index||Math.floor(hour)!==Math.floor(now.hour)||(rain>.045)!==(now.rain>.045)
   }
   function pose(){
+    state.seconds=time
+    state.clockSecond=ui.second
     const eye=walker.pose()
     if(settings.people)actors(state,time,eye,refresh)
     else {

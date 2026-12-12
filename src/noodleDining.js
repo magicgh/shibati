@@ -1,6 +1,8 @@
 import { M, PI, TAU, sin, cos, tint, rng, ink } from './math.js'
 import { trim, cylinder, turned } from './interiorProps.js'
-import { receipt, cupRing } from './interiorWear.js'
+import { fridgeLetters,jarName,delivery } from './noodleLabels.js'
+import { noodlePrices } from './noodleMenu.js'
+import { cupRing } from './interiorWear.js'
 import { bowl, chiliOil, chopsticks, oilDrops, spoon } from './noodlePottery.js'
 
 function condiments(f,x,y,z){
@@ -24,6 +26,7 @@ function condiments(f,x,y,z){
     strip(.037,.006,0x7f271e)
     strip(.079,.008,0x7f271e)
   }
+  jarName(p,'醋',0,.06,0,.039,.045,-.677)
   bowl(q,.047,.013,0,.064,'blue')
   chiliOil(q.child(.047,.013,0),.037,.054)
   oilDrops(q,.047,.051,0,.044,11)
@@ -99,10 +102,10 @@ function diningTable(f,x,z,y,second){
   // the metal edge band has been rubbed away next to the diner.
   q.box(0,-.018,0,w,.035,d,M.wood,0x916d45,.842,2)
   const c=second?0xc7ad77:0xddc494
-  const n=12,m=7
+  const n=16,m=9
   for(let i=0;i<n;i++)for(let j=0;j<m;j++){
     const u=w*((i+.5)/n-.5),v=d*((j+.5)/m-.5)
-    const shadow=(x,z)=>.903-.27*Math.exp(-36*((x-.288)**2+(z+.09)**2))-.19*Math.exp(-71*((x-.322)**2+(z-.156)**2))-.077*Math.exp(-19*((x+.119)**2+z*z))
+    const shadow=(x,z)=>.924-.345*Math.exp(-72*((x-.288)**2+(z+.091)**2))-.348*Math.exp(-123*((x-.343)**2+(z-.14)**2))-.21*Math.exp(-138*((x-.112)**2+(z-.181)**2))-.069*Math.exp(-35*((x+.119)**2+z*z))
     q.floor(u,0,v,w/n,d/m,M.glass,c,[-1,1,1,-1].map((side,k)=>shadow(u+side*w/n*.5,v+(k<2?-1:1)*d/m*.5)))
   }
   for(const t of [-1,1]){
@@ -146,26 +149,10 @@ function diningTable(f,x,z,y,second){
 }
 
 function menu(f){
-  const width=1.18,h=.985,c=0x243631
+  const width=1.18,h=.985
   f.box(0,0,-.029,width,h,.043,M.wood,0x62462e)
-  f.panel(0,0,-.052,width-.061,h-.061,M.plain,c,1)
+  noodlePrices(f)
   trim(f,0,0,-.052,width,h,.042,0x714729)
-  const white=0xd9dab8,gold=0xe7b668
-  f.sign(.096,.349,-.056,.221,.105,'二两',c,white,'chalk')
-  f.sign(.405,.345,-.056,.217,.109,'三两',c,white,'chalk')
-  const rows=[['小面','3','4'],['豌杂','5','6'],['牛肉面','7','9']]
-  for(let i=0;i<rows.length;i++){
-    const [item,a,b]=rows[i],y=.153-i*.232
-    const w=.152*item.length
-    f.sign(-.525+w*.5,y-.004*cos(i),-.056,w,.148,item,c,white,'chalk')
-    f.sign(.088+.009*sin(i),y+.004*cos(i),-.056,.107,.157,a,c,gold,'chalk')
-    f.sign(.395+.011*cos(i),y-.009*sin(i),-.056,.103,.153,b,c,gold,'chalk')
-  }
-  for(let i=0;i<16;i++){
-    const x=i*.062-.495, y=.269+.0019*sin(i)
-    f.face([x,y,-.058],[x+.061,y+.002,-.058],[x+.061,y+.0046,-.058],[x,y+.004,-.058],
-      M.plain,i%3?0xa7a98f:0x7b8b78)
-  }
   f.box(0,-.481,-.088,width+.027,.024,.106,M.wood,0x6c432d)
   f.box(.269,-.446,-.108,.163,.041,.063,M.wood,0x89613a)
   f.box(.269,-.462,-.108,.166,.017,.065,M.cloth,0x39312b)
@@ -176,8 +163,8 @@ function menu(f){
     f.bar([t*.527,.483,-.027],[0,.709,-.02],.0036,M.metal,0x644334,4)
   }
   f.bar([0,.712,-.035],[0,.712,.032],.007,M.metal,ink,6,.009,true)
-  receipt(f,-.774,-.08,-.012,.199,.284)
-  receipt(f,-.946,-.143,-.026,.168,.224,0xc1af88)
+  delivery(f,-.774,-.08,-.012,0,.204)
+  delivery(f,-.959,-.143,-.026,1,.164)
 }
 
 function fridge(f,a,d){
@@ -192,21 +179,22 @@ function fridge(f,a,d){
   for(const [lo,hi,s] of [[.114,1.148,1],[1.166,1.778,-1]]){
     const m=(lo+hi)*.5,lim=s<0?lo+.13:hi-.13
     q.box(0,m,-.256,w-.012,hi-lo,.036,M.plain,0xc2c4b5)
-    q.panel(0,m,-.275,w-.033,hi-lo-.013,M.metal,0xe5e3ca,[.861,.811,.96,.97])
+    q.panel(0,m,-.275,w-.033,hi-lo-.013,M.glass,0xe9e3c9,[.886,.79,1.14,1.069])
+    for(let t of [-1,1]){
+      const end=t>0?hi:lo
+      q.face([-.358,end-t*.007,-.276],[.358,end-t*.007,-.276],[.353,end-t*.002,-.27],[-.353,end-t*.002,-.27],
+        M.glass,0xd5d0b8,[.86,.93,1.061,.99])
+      q.face([t*.357,lo+.007,-.276],[t*.357,hi-.007,-.276],[t*.369,hi-.009,-.264],[t*.369,lo+.009,-.264],
+        M.glass,0xc8c2ab,[.831,.981,.65,.583])
+      q.box(-.283,lim+t*.087,-.287,.049,.022,.039,M.plain,0xa2a492)
+    }
     q.panel(-.319,lim,-.277,.106,.181,M.plain,0x6b6b60)
     q.panel(-.326,lim,-.279,.064,.158,M.plain,0x363431)
     q.box(-.283,lim,-.29,.037,.197,.031,M.plain,0xc8c9b5)
     q.box(-.283,lim,-.307,.026,.171,.004,M.glass,0xaaa797)
     q.box(.332,lo-.01,-.244,.064,.019,.044,M.metal,0x72736b)
   }
-  q.panel(.183,1.662,-.277,.226,.046,M.plain,0x536658)
-  for(let j=0;j<5;j++)q.panel(.121+.031*j,1.661,-.279,.021,.019,M.plain,0xc3c6af)
-  q.panel(-.239,1.574,-.277,.146,.217,M.plain,0xbdc4ae)
-  q.panel(-.239,1.654,-.279,.137,.046,M.plain,0x427664)
-  for(let i=0;i<4;i++)q.panel(-.257+.008*i,1.6-i*.018,-.279,.073+.017*i,.013,M.plain,[0x578366,0xb8ba65,0xc39c49,0xc65832][i])
-  // A torn shop sticker, a service receipt and a discoloured drain hose.
-  q.sign(.167,.813,-.281,.324,.155,'山城啤酒',0x345449,0xe0c89d,'chalk')
-  receipt(q,-.151,.669,-.284,.174,.247)
+  fridgeLetters(q)
   q.wire([-.387,.103,.121],[-.439,1.965,.252],.328,.008,ink)
   q.box(-.439,1.943,.275,.077,.112,.034,M.plain,0xc9c0a3)
   q.box(-.439,1.928,.247,.044,.043,.035,M.plain,0x464230)

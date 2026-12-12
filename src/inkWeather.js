@@ -98,12 +98,12 @@ export function baseLayer(ctx,c,r,spare){
     if(ctx.roundRect) ctx.roundRect(d,d,W-2*d,H-2*d,(plate?.058:.015)*unit)
     else ctx.rect(d,d,W-2*d,H-2*d)
     ctx.stroke()
-    if(timber||label==='重庆小面'||label==='副食店'){
+    if(timber||label==='小面'||label==='副食店'){
       ctx.lineWidth=max(.65,unit*.0045)
       ctx.globalAlpha=.43
       ctx.strokeRect(d*.62,d*.62,W-d*1.24,H-d*1.24)
     }
-    if(label==='国营理发'){
+    if(label==='大众理发'){
       ctx.lineWidth=unit*.008
       ctx.strokeStyle='#20403f'
       ctx.globalAlpha=.6
@@ -157,7 +157,7 @@ function nail(ctx,r,x,y,d,streak) {
 function weatherMetal(ctx,c,r) {
   const {widthPx:W,heightPx:H,kind,label}=c
   const unit=min(W,H),plate=kind==='street'||kind==='number'
-  const brittle=label==='国营理发'||label==='修理电器'||label==='副食店'
+  const brittle=label==='大众理发'||label==='修理电器'||label==='副食店'
   const timber=label==='梯坎茶馆'||label==='中草药'
   const horizontal=W>H
   const strength=plate?.49:brittle?1.15:timber?.65:.89

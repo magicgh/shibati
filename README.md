@@ -4,13 +4,13 @@
 
 A first-person walk through Chongqing’s Shibati before redevelopment. Start above a neighborhood noodle shop, then follow the stone stairway from Jiaochangkou toward the lower city. Narrow lanes slip behind the houses and rejoin the steps farther downhill.
 
-The scene is built in Three.js using procedural geometry, shaders and original SVG artwork. Dimensions use metres. The street layout, interiors and addresses are a reconstruction from period material. Exact plots and individual homes are approximate.
+The scene is built in Three.js using procedural geometry, shaders, SVG illustrations and handwritten lettering. Dimensions use metres. The street layout, interiors and addresses are a reconstruction from period material. Exact plots and individual homes are approximate.
 
 Built using GPT-6.3 Astra.
 
 ## Exploring the neighborhood
 
-Look out for the red noodle-shop awning on the first landing. Farther down, you can step inside a repair shop, a family home, a small grocery and a teahouse. You can look around freely. There are no tasks, dialogue prompts or items to collect.
+Look out for the red noodle-shop awning on the first landing. You can step into the noodle shop, a hotpot restaurant, a family home, a small grocery and a teahouse. You can look around freely. There are no tasks, dialogue prompts or items to collect.
 
 Return at another hour to see the morning steamers, midday produce, evening shop lights and quieter lanes. Weather, light, plants and clothing follow the selected date. Pedestrians vary between visits. The city keeps moving while you stand still.
 
@@ -29,7 +29,7 @@ The lower-left map follows your position. Its arrow shows the direction you face
 ## Settings
 
 - Choose Chinese or English for the interface. Shop signs and handwritten notices remain in Chinese.
-- Follow your device clock or select a month, day and time. The calendar has 365 days and no year selector.
+- Click the clock, move between months with the arrows and pick a day. Enter the time or drag across the light strip. Play the clock at normal speed or accelerate it up to 900×. The calendar has 365 days and no year selector.
 - Choose automatic resolution, HD or 4K. Use HD on lower-powered devices.
 - Switch between WebGPU and WebGL 2 when the browser supports them. You can also hide the pedestrians.
 
@@ -58,4 +58,4 @@ Open [the production preview](http://127.0.0.1:4173/) to inspect the bundled sit
 
 ## License
 
-Shibati is available under the [MIT License](LICENSE). Three.js retains its [own MIT copyright notice](public/THREE-LICENSE.txt).
+Shibati is available under the [MIT License](LICENSE). Three.js retains its [own MIT copyright notice](public/THREE-LICENSE.txt). The streets use selected SVG glyphs from Long Cang, Ma Shan Zheng and Zhi Mang Xing, distributed under the [SIL Open Font License](public/LETTERING-LICENSE.txt).

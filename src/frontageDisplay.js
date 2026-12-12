@@ -147,7 +147,7 @@ function provisions(f,w,trade){
       f.panel(u,.863+h*.51,-.199,w*.081,.072,M.plain,0xb9a880)
     }
   })
-  f.sign(0,1.783,-.093,min(w*.533,.841),.238,trade===6?'山城啤酒':trade===7?'副食店':'豆花饭',
+  f.sign(0,1.783,-.093,min(w*.533,.841),.238,trade===6?(f.z>30?'散装':'香油'):trade===7?'汽水':'泡菜',
     trade===6?0x224d38:0x8d3221,0xe2d19d,'number')
 }
 

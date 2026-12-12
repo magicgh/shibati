@@ -1,7 +1,7 @@
 import { M, TAU, PI, rng, sin, cos, min, max, abs, floor, sqrt, clamp, smooth, mix, tint } from './math.js'
 import { colorMix } from './humanMesh.js'
 import { grid } from './fruitSurface.js'
-import { lining } from './fruitBasket.js'
+import { lining, pockets } from './fruitBasket.js'
 
 // Long vegetables rest along curved spines. The radii below describe a cut
 // through each crop from its blossom scar to its stem, not a straight tube.
@@ -24,7 +24,7 @@ const ranges={
 function layout(kind,width,depth,fill,seed){
   const r=rng(seed)
   const [r0,r1,l0,l1,load]=ranges[kind],sections=profile[kind]
-  const items=[],supports=[]
+  const items=[],supports=pockets(width,depth,r1*2)
   const count=Math.ceil(load*width*depth/.565*(.26+.74*fill))
   const chilli=kind==='chili'
   const rows=chilli?3:2,cols=chilli?15:kind==='aubergine'?10:12
@@ -57,12 +57,13 @@ function layout(kind,width,depth,fill,seed){
       const dz=depth*.5-.036-abs(cs)*len*.5
       const x=base?clamp(base.x+r(-.018,.018),-dx,dx):r(-dx,dx)
       const z=base?clamp(base.z+r(-.025,.025),-dz,dz):r(-dz,dz)
-      const points=spine.map(p=>({x:x+p.x*cs+p.z*sn,z:z+p.z*cs-p.x*sn,y:p.y,r:p.r}))
       let y=radius+.034
-      for(const pt of points){
-        for(const q of supports){
-          if(abs(pt.x-q.x)>.076||abs(pt.z-q.z)>.076)continue
-          const d=(pt.r+q.r)**2-(pt.x-q.x)**2-(pt.z-q.z)**2
+      for(const pt of spine){
+        const px=x+pt.x*cs+pt.z*sn,pz=z+pt.z*cs-pt.x*sn
+        const candidates=supports.near(px,pz)
+        for(let j=0;j<candidates.length;j++){
+          const q=candidates[j]
+          const d=(pt.r+q.r)**2-(px-q.x)**2-(pz-q.z)**2
           if(d>0)y=max(y,q.y-pt.y+sqrt(d))
         }
         if(y>score)break
@@ -70,14 +71,17 @@ function layout(kind,width,depth,fill,seed){
       const cost=y+.071*(x*x+.71*(z-.058)**2)
       if(cost<score){
         score=cost
-        best={x,y,z,yaw,cs,sn,spine,points,extent:len*.5,r:radius,len,
+        best={x,y,z,yaw,cs,sn,spine,extent:len*.5,r:radius,len,
           seed:floor(r(1,2147483646))}
       }
     }
-    for(const p of best.points){
-      p.y+=best.y
-      p.owner=k
-      supports.push(p)
+    // Only allocate support samples for the final pose.
+    best.points=[]
+    for(const p of spine){
+      const s={x:best.x+p.x*best.cs+p.z*best.sn,z:best.z+p.z*best.cs-p.x*best.sn,
+        y:best.y+p.y,r:p.r,owner:k,cover:null}
+      best.points.push(s)
+      supports.add(s,p.r+r1*1.04+.013)
     }
     items.push(best)
   }
@@ -85,7 +89,7 @@ function layout(kind,width,depth,fill,seed){
   for(let i=0;i<items.length;i++){
     const item=items[i]
     for(const p of item.points) {
-      p.cover=supports.filter(q=>q.owner!==i&&
+      p.cover=supports.near(p.x,p.z).filter(q=>q.owner!==i&&
         (q.x-p.x)**2+(q.y-p.y)**2+(q.z-p.z)**2<(p.r+q.r+.013)**2)
     }
   }
@@ -99,12 +103,20 @@ function pod(f,o,kind) {
   const green=pepper?r()<.46:!aubergine
   const base=tint(aubergine?colorMix(0x501f3d,0x372244,r()):
     pepper&&!green?colorMix(0xca2910,0xee4620,r()):green&&pepper?0x66882e:0x3e672d,r(.81,1.16))
-  const segments=pepper?8:10
+  // Preserve each sample on the sunlit shoulder and use a broader arc on
+  // the underside pressed against the liner or another vegetable.
+  const lower=pepper?3:4,upper=pepper?4:5,segments=lower+upper
   const streaks=pepper?3:5,phase=r(0,TAU)
   const {spine}=o
   const color=tint(aubergine?r()>.54?0x5e7233:0x765a42:0x476326,r(.91,1.16))
   grid(g,segments,spine.length-1,M.skin,base,(u,v,i,j)=>{
-    const a=u*TAU,dx=cos(a),dy=-sin(a),p=spine[j]
+    if(i===lower){
+      // The skipped underside sample had colour and surface jitter. Keep
+      // subsequent samples stable across this change of angular spacing.
+      r();r()
+      if(!pepper&&!aubergine)r()
+    }
+    const a=PI*(i<lower?i/lower:1+(i-lower)/upper),dx=cos(a),dy=-sin(a),p=spine[j]
     const ridges=cos(streaks*a+v*1.31+phase)
     const radius=p.r*(1+(pepper?.091:aubergine?.044:.061)*ridges+r(-.018,.022))
     const x=p.x+radius*dx,y=p.y+radius*dy
@@ -133,7 +145,11 @@ function pod(f,o,kind) {
     }
     return [x,y,p.z,ao*r(.937,1.044),c]
   },true)
-  const tip=spine.at(-1),R=o.r
+  f.w.detail(2,()=>stalk(g,spine,o.r,pepper,aubergine,color,phase))
+}
+
+function stalk(g,spine,R,pepper,aubergine,color,phase){
+  const tip=spine.at(-1)
   if(aubergine||pepper){
     const lip=spine.at(-2),shoulder=spine.at(-3),neck=spine.at(-4)
     const sepals=aubergine?5:4
@@ -151,11 +167,11 @@ function pod(f,o,kind) {
     }
   }
   const a=[tip.x,tip.y,tip.z-.015],b=[tip.x+.006,tip.y+.006,tip.z+.009]
-  g.bar(a,b,R*.256,M.wood,color,5,R*.197)
-  g.bar(b,[b[0]+.009,b[1]+.006,b[2]+.017],R*.194,M.wood,tint(color,1.19),5,R*.129,1)
+  g.bar(a,b,R*.256,M.wood,color,4,R*.197)
+  g.bar(b,[b[0]+.009,b[1]+.006,b[2]+.017],R*.194,M.wood,tint(color,1.19),3,R*.129,1)
   if(!pepper){
     const p=spine[0]
-    g.bar([p.x,p.y,p.z+R*.09],[p.x,p.y,p.z-.001],R*.119,M.plain,0x766339,4,R*.057,1)
+    g.bar([p.x,p.y,p.z+R*.09],[p.x,p.y,p.z-.001],R*.119,M.plain,0x766339,3,R*.057,1)
   }
 }
 
@@ -193,7 +209,7 @@ function bundle(f,o){
     const t=TAU*j/9
     const p=[.023*cos(t),.01+.022*sin(t),-.522*length-r(.001,.013)]
     const q=[.031*cos(t),.045+.025*sin(t),knot+.013]
-    g.bar(p,q,.0062,M.skin,0xd7cc96,5,.0079,true)
+    g.bar(q,p,.0079,M.skin,0xd7cc96,4,.0062,1)
   }
   // The band doubles back, with its loose ends hanging over one side.
   for(let pass=0;pass<2;pass++)for(let i=0;i<15;i++){

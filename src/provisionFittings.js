@@ -2,7 +2,7 @@ import { M, PI, cos, sin, ink, tint } from './math.js'
 import { pipe, cylinder, aluminium, anchor, trim } from './interiorProps.js'
 import { wornEdge, cupRing, receipt } from './interiorWear.js'
 import { panel, ink as art } from './provisionArt.js'
-import { price, carton, tin, jar, candyJar, shippingBox } from './provisionStock.js'
+import { price, carton, tin, jar, candyJar, shippingBox, sticker, residue } from './provisionStock.js'
 import { shelvesAt, stations } from './provisionService.js'
 
 const cream=0xd5cfb0, brass=0xb49b67, rubber=0x282722
@@ -21,7 +21,8 @@ function phone(q){
   for(let i=0;i<4;i++)for(let j=-1;j<=1;j++){
     const x=.039*j,z=-.018-.021*i
     p.box(x,.099,z,.031,.012,.015,M.plain,i===3&&j?0xa98457:cream)
-    p.floor(x,.106,z,.006,.006,M.plain,0x5c4b36)
+    const [m,c,uv]=art(p,'buttons',(j+1)/3,(3-i)/4,1/3,1/4)
+    p.floor(x,.106,z,.029,.014,m,c,.92,uv)
   }
   // Curved red receiver with two flared Bakelite ends.
   p.bar([-.096,.141,.065],[.096,.141,.065],.021,M.plain,red,9)
@@ -51,6 +52,12 @@ function phone(q){
   pad.bar([.016,.029,-.063],[.094,.03,.053],.005,M.plain,0x253f59,6,.005,1)
   pad.bar([.016,.029,-.063],[.005,.029,-.078],.005,M.metal,0xb9975c,5,.0007)
   cupRing(q,-.074,.001,.283,.052,0x897657)
+  const slip=q.child(.692,.001,-.19,-.092)
+  slip.box(0,.001,0,.119,.002,.158,M.cloth,0x97805e)
+  const [m,c,tex]=art(slip,'accounts')
+  slip.floor(0,.0025,0,.117,.156,m,c,.976,tex)
+  slip.bar([.027,.006,.046],[.083,.007,-.064],.0036,M.plain,0x803f2d,5,.0036,1)
+  slip.bar([.027,.006,.046],[.022,.006,.055],.0036,M.plain,0xd1b977,5,.0008)
 }
 
 function tillGoods(q){
@@ -91,7 +98,9 @@ function register(f,a){
   q.box(0,.101,0,1.47,.162,.674,M.plank,0x60402a)
   q.box(0,.058,0,1.496,.063,.692,M.wood,0x453424)
   q.box(0,.572,.317,1.457,.706,.041,M.plank,0x5a3f2b)
-  q.box(0,.943,0,1.547,.056,.72,M.plain,0x99a383,1,4)
+  q.box(0,.943,0,1.547,.056,.72,M.plain,0x99a383,1,6)
+  const [m,c,uv]=art(q,'counter')
+  q.floor(0,.971,0,1.547,.72,m,c,1,uv)
   q.box(0,.928,0,1.55,.025,.723,M.wood,wood,1,2)
   q.box(0,.959,0,1.551,.008,.725,M.glass,0xc3c6af,1,6)
   for(const t of [-1,1]){
@@ -112,6 +121,13 @@ function register(f,a){
   }
   q.w.detail(2,()=>{
     tillGoods(q)
+    sticker(q,.498,.853,-.351,.289,.093,'credit',-.046)
+    residue(q,-.565,.887,-.34,.118,.031,0xb59861)
+    for(let i=-1;i<=1;i++){
+      const x=i*.474
+      q.box(x,.169,-.341,.427,.047,.009,M.wood,0x65462e)
+      q.panel(x,.186,-.347,.413,.006,M.plain,0xac895e)
+    }
     wornEdge(q,0,.946,-.363,1.52,wood)
     // Hairline reflections on the clear sliding doors leave the stock visible.
     for(const x of [-.681,.566,.59]){
@@ -130,6 +146,13 @@ function phoneSign(f,a){
   q.box(0,1.52,-.033,.265,.821,.055,M.wood,0x244f43)
   q.sign(0,1.52,-.064,.241,.795,'公用电话',0x2c6353,0xf0dfac,'vertical')
   for(const y of [1.195,1.844])q.box(0,y,.027,.121,.038,.082,M.metal,0x765337)
+  const socket=f.child(-a+.027,0,1.084,-PI/2)
+  socket.box(0,1.209,0,.096,.099,.044,M.plain,0xc4b794)
+  socket.panel(0,1.209,-.024,.047,.041,M.plain,0x483821)
+  socket.panel(0,1.21,-.026,.028,.023,M.plain,0xb5a37b)
+  socket.bar([0,1.247,0],[0,2.412,0],.0045,M.plain,0x5f5039,5)
+  socket.wire([0,2.412,0],[-.862,2.778,.012],.119,.005,ink,9)
+  for(let i=0;i<4;i++)socket.box(0,1.426+.276*i,-.002,.025,.012,.013,M.plain,0x786a52)
   // An enamel call-rate placard is fixed to the inner door jamb.
   const p=f.child(-a+.346,0,.108,-PI/2)
   p.box(0,1.43,0,.306,.402,.021,M.metal,0x456759)
@@ -172,10 +195,22 @@ function fridge(q){
     q.face([x,.316,-.295],[x+.004,.316,-.295],[x+.118,1.642,-.295],[x+.116,1.649,-.295],M.glass,0xbed6c8,.678)
   }
   const side=q.child(-.342,0,0,PI/2)
+  panel(side,'enamel',0,.995,.0005,.557,1.898,.978)
   panel(side,'poster',0,1.274,-.001,.477,.654,.92)
   for(const x of [-.171,.172])side.panel(x,1.595,-.003,.092,.034,M.cloth,0xc4b783)
   for(let k=0;k<8;k++)side.panel(-.079,.272+.018*k,-.002,.274,.006,M.plain,0x59221b)
   q.w.detail(2,()=>{
+    sticker(q,-.044,1.411,-.297,.293,.106,'deposit',-.066)
+    sticker(side,.057,.709,-.002,.206,.116,'repairSlip',.033)
+    residue(q,.054,.173,-.304,.106,.024,0xb4ab8a)
+    const rear=q.child(0,0,.292,PI)
+    rear.box(0,.922,0,.519,1.461,.018,M.plain,0x413e34)
+    for(let k=-6;k<=6;k++){
+      rear.box(.039*k,.913,-.014,.007,1.381,.008,M.metal,0x4d4d3d)
+    }
+    for(let k=0;k<11;k++)rear.box(0,.27+.123*k,-.017,.492,.007,.011,M.metal,0x32332d)
+    rear.box(0,.201,-.016,.513,.192,.026,M.metal,0x534638)
+    rear.wire([-.175,.191,-.022],[-.714,.167,-.038],.126,.007,ink,8)
     shippingBox(q,.031,1.964,0,.53,.28,.377,0,.038)
     // Brittle red paint has come off in patches around the push bar.
     for(let k=0;k<17;k++){
@@ -190,26 +225,27 @@ function freezer(q){
   q.box(0,.431,0,1.151,.701,.694,M.plain,0xb8bda1)
   q.box(0,.766,0,1.169,.089,.718,M.plain,0x255866)
   q.box(0,.707,0,1.157,.011,.702,M.glass,0x788d83)
+  for(let j=0;j<3;j++){
+    const u=.166+.023*j
+    q.panel(u,.755,-.361,.006,.052,M.glass,0x8eaca6)
+  }
   q.box(0,.811,0,1.175,.028,.723,M.glass,0xd1d7bd)
   for(const t of [-1,1]){
     q.box(t*.285,.84,0,.564,.032,.648,M.plain,0x72928d)
     q.floor(t*.285,.857,0,.534,.616,M.glass,0x477074)
     q.box(t*.512,.861,-.103,.03,.019,.139,M.plain,0xe9e5d2)
   }
-  q.panel(-.071,.394,-.35,.458,.263,M.cloth,0xc0ac7a)
-  panel(q,'ice',-.069,.4,-.353,.446,.253)
-  for(let i of [-1,1])q.panel(-.071+i*.154,.526,-.354,.117,.033,M.cloth,0xb2a77c)
+  panel(q,'compressor',0,.402,-.348,1.146,.621)
+  q.panel(-.268,.426,-.349,.359,.212,M.cloth,0xb29b72)
+  sticker(q,-.266,.43,-.351,.353,.201,'ice',.022)
+  sticker(q,.117,.456,-.351,.261,.315,'iceMenu',-.044)
+  q.panel(.391,.512,-.349,.177,.061,M.plain,0x927856)
+  q.panel(.391,.512,-.35,.154,.033,M.cloth,0xb5a985)
   q.panel(.411,.248,-.349,.211,.224,M.plain,0x979578)
   for(let i=0;i<10;i++)q.panel(.413,.163+.019*i,-.35,.173,.008,M.plain,0x57584b)
   q.panel(-.469,.179,-.351,.067,.037,M.plain,0x625543)
   q.panel(-.472,.178,-.353,.026,.019,M.night,0x8da347)
-  q.w.detail(2,()=>{
-    for(let i=0;i<19;i++){
-      const x=.521*cos(43*i),y=.098+.21*sin(32*i)**4
-      q.face([x,y,-.348],[x+.011,y-.016,-.348],[x+.027,y+.037,-.348],[x+.01,y+.009,-.348],
-        M.metal,0xa08b63,.771)
-    }
-  })
+
 }
 
 function hanging(rail){
@@ -227,21 +263,24 @@ export function scale(f,x,y,z){
   const blue=0x366064
   q.box(0,.017,0,.349,.031,.243,M.plain,0x345253)
   q.box(0,.033,0,.34,.017,.227,M.glass,0x8a9480)
-  q.box(0,.167,.017,.247,.249,.173,M.plain,blue)
-  q.bar([0,.174,.072],[0,.174,-.094],.141,M.plain,blue,20,.159)
-  q.bar([0,.174,-.092],[0,.174,-.109],.158,M.glass,steel,24,.154,1)
-  // Map narrow chords of the dial so the paper face stays circular.
-  const slices=22
-  for(let i=0;i<slices;i++){
-    const lo=2*i/slices-1,hi=2*(i+1)/slices-1
-    const r=.146
-    const d=Math.sqrt(1-((lo+hi)/2)**2)
-    const [m,c,uv]=art(q,'dial',.5-.5*d,i/slices,d,1/slices)
-    q.panel(0,.174+r*(lo+hi)/2,-.111,2*d*r,(hi-lo)*r+.00007,m,c,1,uv)
+  q.box(0,.167,.017,.222,.249,.169,M.plain,blue)
+  q.bar([0,.174,.072],[0,.174,-.087],.145,M.plain,blue,32,.153)
+  q.box(0,.174,-.093,.304,.304,.032,M.plain,blue)
+  panel(q,'dial',0,.174,-.11,.293,.293)
+  // Raised spun bezel with an overhanging inner lip and four recessed screws.
+  for(let j=0;j<42;j++){
+    const p=(k,r,z)=>[r*cos(PI*k/21),.174+r*sin(PI*k/21),z]
+    q.face(p(j,.15,-.11),p(j+1,.15,-.11),p(j+1,.146,-.12),p(j,.146,-.12),M.glass,steel)
+    q.face(p(j,.146,-.12),p(j+1,.146,-.12),p(j+1,.142,-.119),p(j,.142,-.119),M.glass,0xb6baaa)
+    q.face(p(j,.142,-.119),p(j+1,.142,-.119),p(j+1,.142,-.111),p(j,.142,-.111),M.plain,0x4a453a)
+  }
+  for(const x of [-.135,.135])for(const y of [.041,.309]){
+    q.bar([x,y,-.109],[x,y,-.113],.005,M.glass,0xad9c79,8,.005,1)
+    q.panel(x,y,-.1135,.008,.0015,M.plain,rubber)
   }
   cylinder(q,0,.301,.02,.049,.062,steel,M.glass,11,.03)
   aluminium(q.child(0,.352,.022),[[0,0,.65],[0,.109],[.022,.168],[.051,.208],[.06,.215],[.062,.207],[.017,.138],[.009,.116],[.009,0]],0xafafa1,23)
-  q.bar([-.132,.047,.003],[-.186,.049,.003],.012,M.metal,brass,8,.017,1)
+  q.bar([-.104,.047,.003],[-.186,.049,.003],.012,M.metal,brass,8,.017,1)
 }
 
 export function fittings(f,a){
@@ -253,7 +292,7 @@ export function fittings(f,a){
   hanging(s.rail)
   const wall=f.child(a-.037,0,1.642,PI/2)
   wall.box(-.11,1.638,0,.698,.901,.026,M.wood,0x835934)
-  panel(wall,'poster',-.112,1.64,-.015,.658,.868)
+  panel(wall,'colaPoster',-.112,1.64,-.015,.658,.868)
   receipt(wall,.339,1.469,-.016,.178,.247)
   receipt(wall,.344,1.779,-.016,.179,.261)
   wall.wire([-.363,2.087,.002],[.155,2.087,.002],-.111,.003,ink,5)

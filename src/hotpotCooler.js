@@ -1,6 +1,7 @@
-import { M, rng, tint } from './math.js'
-import { bottle, pipe, trim } from './interiorProps.js'
-import { receipt } from './interiorWear.js'
+import { cabinetBottle } from './hotpotLabels.js'
+import { M, rng } from './math.js'
+import { pipe, trim } from './interiorProps.js'
+import { fridgePaper } from './hotpotNotes.js'
 
 const enamel=0xb6bca2,rubber=0x242e26,green=0x335647
 
@@ -12,14 +13,8 @@ function shelf(q,y,row){
   for(let i=-3;i<=3;i++){
     if((row===0&&i===2)||(row===2&&i===-1)||(row===3&&i===1))continue
     const x=i*.084+r(-.004,.004),z=.09+r(-.031,.031)
-    const p=q.child(x,y,z,r(-.31,.29))
-    const c=beer?0x2c543d:i>0?0x896533:0x61452a
-    bottle(p,0,0,0,.037,beer?.273:.227,tint(c,r(.741,1.097)),beer?0xd5b764:0xcc6739)
-    if(beer){
-      p.panel(0,.102,-.0387,.034,.019,M.plain,0x97351c)
-      p.panel(0,.105,-.04,.029,.004,M.plain,0xe2be71)
-    }
-    p.panel(.016,.135,-.035,.003,.042,M.glass,0x7fa59b)
+    const p=q.child(x,y,z,r(-.54,.59)+(i===row-3||i===3&&row===0?3.172:0))
+    cabinetBottle(p,beer?0:1,.037,beer?.273:.227)
   }
 }
 
@@ -41,7 +36,7 @@ export function drinksCooler(f){
   trim(q,0,.952,-.019,w-.014,1.364,.032,0x777a6b,M.plain)
   trim(q,0,.952,-.012,w-.072,1.311,.021,rubber,M.plain)
   q.box(0,1.761,-.031,w-.021,.19,.021,M.plain,0xe9d69a)
-  q.sign(0,1.761,-.045,w-.067,.159,'山城啤酒',0x38614b,0xe4cf87,'shop',.25)
+  q.sign(0,1.761,-.045,w-.067,.159,'冷藏陈列柜',0x38614b,0xe4cf87,'shop',.25)
   q.w.detail(2,()=>{
     for(let i=0;i<4;i++)shelf(q,.316+i*.315,i)
     for(const t of [-1,1]){
@@ -65,9 +60,7 @@ export function drinksCooler(f){
     q.box(.181,.267,-.042,.116,.059,.026,M.plain,rubber)
     q.panel(.168,.268,-.056,.063,.023,M.plain,0x722515)
     q.panel(.217,.268,-.057,.011,.011,M.night,0xe76631)
-    q.panel(.152,.556,-.019,.132,.046,M.plain,0xe2cb84)
-    q.sign(.151,.556,-.022,.123,.039,'冰冻',0xe2cb84,0x7e2d1e,'chalk')
-    receipt(q,.235,1.383,-.022,.131,.177)
+    fridgePaper(q)
     q.wire([-.311,1.944,.331],[-.452,2.331,.422],.216,.006,0x544933,11)
     // Empty cardboard case with two flaps folded out on the top of the unit.
     const p=f.child(-.031,1.871,-.015,-.119)

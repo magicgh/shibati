@@ -6,45 +6,42 @@ const surface=.056
 const red=[0x801d09,0x9e2009,0x9e1807,0xa6230a,0x771907,0x9a210e]
 const iron=0x543629
 
-// Round liquid boundary in rectangular rows. Store UVs in pot coordinates so
-// both sides of each strip carry the same flow through the material shader.
+// Each row runs a few millimetres under the iron lip. Rectangular UVs are
+// continuous from one row to the next so a moving bubble never shears across
+// a seam. Spacing tightens at the ends, where the bowl narrows quickly.
 function oil(f){
-  const n=25,span=R*2
-  const edge=j=>{
-    const z=R*sin(PI*(j/n-.5)),reach=sqrt(max(0,R*R-z*z))
-    return [z,reach]
-  }
-  const local=(z,r,i)=>[
-    r*(2*i/n-1),
-    surface+.0015*sin(89*z+2.4*i)+.0008*cos(112*z+i),
-    z
-  ]
-  for(let j=0;j<n;j++){
-    const [z,a]=edge(j),[z1,b]=edge(j+1)
-    for(let i=0;i<n;i++){
-      const p=local(z,a,i),q=local(z,a,i+1),k=local(z1,b,i+1),l=local(z1,b,i)
-      const midX=(p[0]+k[0])*.5,midZ=(z+z1)*.5
-      const height=smooth(.159,.038,Math.hypot(midX,midZ))
-      const col=Math.round(132+24*height)*65536+Math.round(26+19*height)*256+6
-      const point=x=>.95+.21*height+.031*sin(x[0]*33+x[2]*17)
-      // Arc interpolation in the outer row prevents the edges of the flow from
-      // changing scale between strips.
-      f.face(p,q,k,l,M.broth??M.glass,col,[p,q,k,l].map(point),
-        [((p[0]+l[0])*.5+R)/span,(z+R)/span,(a+b)/n/span,(z1-z)/span])
+  const rows=36,columns=10,span=R*2
+  const depth=j=>R*sin(PI*(j/rows-.5))
+  for(let j=0;j<rows;j++){
+    const z=depth(j),z1=depth(j+1)
+    const edge=sqrt(R*R-Math.min(z*z,z1*z1))
+    const step=2*edge/columns
+    for(let i=0;i<columns;i++){
+      const x=-edge+i*step
+      const point=(u,v)=>{
+        const centre=smooth(.213,.044,Math.hypot(u,v))
+        return (.81+.22*centre+.044*sin(u*27+v*13))
+      }
+      f.floor(x+step*.5,surface,(z+z1)*.5,step,z1-z,M.broth,0x9d2407,
+        [point(x,z),point(x+step,z),point(x+step,z1),point(x,z1)],
+        [(x+R)/span,(z+R)/span,step/span,(z1-z)/span])
     }
   }
 }
 
 function skimmer(f){
-  const q=f.child(.179,surface+.006,-.143,.196)
+  const q=f.child(.179,surface+.015,-.143,.196)
   const silver=0xb6afa0
-  aluminium(q,[[-.015,.017,.47],[.007,.049,.83],[.018,.051,.78],[.022,.048,1.1]],silver,15)
-  for(let j=0;j<10;j++){
-    const u=q.child(0,.007,0,TAU*j/10)
-    u.bar([0,-.002,-.027],[0,.005,-.027],.004,M.plain,0x502311,5,.004,1)
+  aluminium(q,[[-.009,.031,.47],[-.006,.042,.76],[.011,.052,.83],[.016,.052,.98],
+    [.019,.05,1.18],[.018,.048,.94],[.003,.041,.89],[-.003,.036,1],[-.004,.001,.82]],silver,22)
+  // Small punched holes have a bright lip and a dark, slightly oily bore.
+  for(const [n,r] of [[1,0],[7,.013],[13,.028]])for(let j=0;j<n;j++){
+    const a=TAU*j/n,x=r*cos(a),z=r*sin(a)
+    cylinder(q,x,-.003,z,.0038,.0005,0xc2b491,M.glass,5)
+    cylinder(q,x,-.0025,z,.0034,.0006,0x351d11,M.plain,5)
   }
   q.bar([0,.007,-.044],[.016,.059,-.198],.013,M.glass,silver,6,.009)
-  q.bar([.016,.059,-.198],[.021,.118,-.351],.013,M.metal,0x653b22,8,.016,true)
+  q.bar([.016,.059,-.198],[.021,.118,-.351],.013,M.wood,0x653b22,8,.016,true)
   q.bar([.021,.115,-.349],[.021,.122,-.357],.016,M.glass,silver,7,.014,1)
   const top=y=>[.021+.004*sin(y),.122+.007*cos(y),-.369+.007*sin(y)]
   for(let i=0;i<8;i++)q.bar(top(TAU*i/8),top(TAU*(i+1)/8),.0016,M.glass,silver,3)
@@ -65,39 +62,44 @@ function divider(f){
   }
 }
 
-function chili(f,x,z,len,a,r){
-  const q=f.child(x,surface+.003,z,a),c=red[Math.floor(r(0,red.length))]
-  const bend=r(-.009,.012),radius=r(.0036,.0068)
-  const node=u=>[len*(u-.42),.0025*sin(u*PI),bend*(sin(u*PI)-.5)]
-  const width=t=>radius*(1.13-.76*t*t)
-  const n=3
-  for(let i=0;i<n;i++){
-    const u=i/n,v=(i+1)/n
-    const p=node(u),b=node(v)
-    const at=(a,sign,t)=>[a[0],a[1]-.0016,a[2]+sign*width(t)]
-    for(const s of [-1,1]){
-      const a=at(p,s,u),d=at(b,s,v)
-      const k=[p[0],p[1]+width(u)*.73,p[2]],l=[b[0],b[1]+width(v)*.73,b[2]]
-      const points=s===-1?[a,d,l,k]:[k,l,d,a]
-      q.face(...points,M.plain,tint(c,s===1?.83:1.23),[.92,.9,1.11,1.14])
+function chili(f,x,z,len,angle,r){
+  const q=f.child(x,surface+.001,z,angle),c=red[Math.floor(r(0,red.length))]
+  const bend=r(-.015,.017),radius=r(.0036,.0071),cut=r()<.31
+  const phase=r(0,TAU)
+  const node=(i,j)=>{
+    const u=i/4
+    const a=j*PI/3
+    const size=radius*(1+.109*sin(i*5+phase))*(cut?.81+.19*u:1.23-.198*u-.97*u**3)
+    return [len*(u-.44)+.0007*cos(2*a+i),size*sin(a)-.002+.002*sin(4*u+phase),
+      bend*(sin(PI*u)-.449)+size*cos(a)]
+  }
+  for(let i=0;i<4;i++){
+    for(let j=0;j<3;j++){
+      const shade=(j===1?1.23:.88)*(.91+.13*sin(i*3+phase))
+      q.face(node(i,j),node(i+1,j),node(i+1,j+1),node(i,j+1),M.plain,tint(c,shade),
+        j===0?[.63,.71,1.04,1.14]:j===1?[1.04,1.16,1.09,.99]:[1.03,1.12,.54,.56])
     }
-    if(i===1&&r()>.57){
-      const [x,y,z]=p
-      q.face([x,y+.004,z],[x+.008,y+.004,z],[x+.006,y+.005,z+.0014],[x,y+.005,z+.0016],
-        M.glass,0xe7984a)
+    if(i===1&&r()>.43){
+      const mark=(k,h)=>{const v=node(k,h);v[1]+=.00025;return v}
+      q.face(mark(i,1.1),mark(i+.911,1.2),mark(i+.648,1.53),mark(i,1.23),M.glass,0xdd8445)
     }
   }
+  q.face(node(0,0),node(0,1),node(0,2),node(0,3),M.plain,0x48170c)
 }
 
 function spices(f,r){
-  const side=()=>r(-.25,.25)
-  for(let i=0;i<165;i++){
+  const side=()=>r(-.256,.256)
+  for(let i=0;i<305;i++){
     const x=side(),z=side(),v=Math.hypot(x,z)
-    if(v>.254||Math.abs(Math.abs(x)-.083)<.013||Math.abs(Math.abs(z)-.083)<.013)continue
-    if(i<64&&v>.061)chili(f,x,z,r(.017,.053),r(0,TAU),r)
+    if(v>.254||Math.abs(Math.abs(x)-.083)<.011||Math.abs(Math.abs(z)-.083)<.011)continue
+    if(i<99&&v>.061)chili(f,x,z,r(.016,.054),r(0,TAU),r)
     else{
-      const size=r(.002,.006),color=i%5===0?0xe7ad53:i%6===0?0x445522:0x461906,y=surface+r(.001,.006)
-      f.face([x-size,y-.001,z],[x+.001,y,z-size],[x+size,y+.001,z],[x,y+.002,z+size],M.plain,color)
+      const size=r(.0016,.005),a=r(0,TAU)
+      const c=i%5===0?0xf2ba4e:i%7===0?0x726325:0x481707
+      const seed=(t,y)=>[x+size*cos(a+t),surface+y,z+.763*size*sin(a+t)]
+      const top=[x,surface+.0043,z]
+      f.face(top,seed(0,0),seed(1.572,.0009),seed(3.14,.0007),M.plain,c)
+      f.face(top,seed(3.14,.0007),seed(4.714,.001),seed(0,0),M.plain,tint(c,.64))
     }
   }
   for(let k=0;k<3;k++){

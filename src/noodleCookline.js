@@ -1,5 +1,6 @@
-import { M, TAU, PI, sin, cos, min, max, tint, rng, ink, mix, unit } from './math.js'
-import { cylinder, pipe, drape, anchor, trim } from './interiorProps.js'
+import { M, TAU, PI, sin, cos, max, rng, ink, unit } from './math.js'
+import { cylinder, pipe, drape, anchor } from './interiorProps.js'
+import { counterLettering, boilerLabel } from './noodleLabels.js'
 import { bowlStack, chopsticks, oilDrops, steelCan } from './noodlePottery.js'
 
 const pewter=0xa6a5a0, brass=0x947144
@@ -88,9 +89,7 @@ function boiler(f){
     }
     const plate=f.child(0,.598,0,-.711)
     plate.box(0,0,-.298,.134,.087,.011,M.glass,0x79776a)
-    plate.panel(0,-.012,-.305,.117,.042,M.plain,0x554b40)
-    plate.panel(-.024,.026,-.305,.073,.011,M.plain,0x983b27)
-    for(let i=0;i<4;i++)plate.panel(0,.003-i*.009,-.306,.1-.018*(i%2),.002,M.plain,0xbdb294)
+    boilerLabel(plate)
   })
 }
 
@@ -122,7 +121,7 @@ function cart(f){
   const p=f.child(-.007,.413,-.402,.016)
   p.box(0,0,0,.789,.596,.024,M.wood,0x573525)
   p.panel(0,0,-.013,.769,.579,M.cloth,0x96271b)
-  p.sign(0,.011,-.016,.632,.285,'豌杂面',0x9d2f1e,0xf6be5a,'chalk')
+  counterLettering(p)
   for(let t of [-1,1]){
     p.panel(.356*t,0,-.016,.007,.521,M.plain,0xc6924b)
     p.panel(0,.263*t,-.016,.721,.008,M.plain,0xcaa052)

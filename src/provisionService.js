@@ -33,13 +33,13 @@ export function counterDrinks(f,c){
   }
   for(let i=0;i<5;i++)for(let j=0;j<3;j++){
     const x=.101*(i-2)+rand(-.004,.004),z=.117*(j-1)+rand(-.004,.004)
-    const id=i<2?'beer':i===2?'clear':'orange'
+    const id=['lemonade','cola','clear','orange',c.index%2?'water':'orange'][i]
     const rot=rand(-.278,.278)
     if(i!==0&&i!==4&&rand()<.046*(c.hour-10))continue
-    softDrink(q,x,.024,z,id,rot,id==='beer'?.291:.263,.039)
+    softDrink(q,x,.024,z,id,rot,id==='cola'?.282:.263,.039)
   }
   price(q,.117,.071,-.206,2,.088)
-  price(q,-.135,.071,-.206,6,.085)
+  price(q,-.135,.071,-.206,3,.085)
 }
 
 function drinks(q,c,open){
@@ -49,7 +49,7 @@ function drinks(q,c,open){
   const summer=c.season===2||c.temp>23
   const elapsed=c.hour<6||c.hour>=21?1:max(0,(c.hour-7)/14)
   const hot=summer?1:.51
-  const goods=['beer',summer?'clear':'water','orange',summer?'water':'milk']
+  const goods=['cola',summer?'clear':'water','orange',summer?'water':'milk']
   for(const [j,y] of shelvesAt.entries()){
     const id=goods[j]
     const height=[.291,.265,.271,.234][j]
@@ -57,18 +57,15 @@ function drinks(q,c,open){
     for(let k=0;k<7;k++){
       const x=(k-3)*.079+rand(-.001,.001),r=.0356
       const empty=rand(),dz=rand(-.013,.013),ang=rand(-.34,.33)
-      const product=j===3&&k<2?'milk':id
+      const product=j===3&&k<2?'milk':j===1&&k>3?'lemonade':id
       if(k>0&&k<6&&empty<rate*.77)continue
       const z=empty<rate?-.057:-.164
       softDrink(q,x,y,z+dz,product,ang,height,r,open?1:.72)
       if(k%2&&z<-.1){
-        // Goods in the second row are only seen between bottle shoulders.
-        const color=[0x224637,0x559385,0xd17e22,0x6a9991][j]
-        q.bar([x-.034,y,-.032],[x-.034,y+height*.63,-.032],r,M.glass,color,7)
-        q.bar([x-.034,y+height*.63,-.032],[x-.034,y+height*.9,-.032],r,M.glass,color,7,r*.44,1)
+        softDrink(q,x-.017,y,.021,product,ang-.589,height,r,open?.79:.66)
       }
     }
-    price(q,j%2?.09:-.138,y-.011,-.256,[6,3,2,4][j],.092)
+    price(q,j%2?.09:-.138,y-.011,-.256,[3,3,2,4][j],.092)
   }
   if(open){
     q.box(.259,.993,-.216,.011,1.331,.014,M.light,0xbcf5ff,.5)
@@ -91,9 +88,9 @@ function strings(q,c){
     ['chips','dougan','fava','plum','pickles','seeds'],
     ['pickles','fava','dougan','seeds','plum','chips']
   ][c.season]
-  const rand=rng(723811+c.index*632)
   const sales=c.hour<6||c.hour>=21?1:max(0,(c.hour-7)/14)
   for(let i=0;i<6;i++){
+    const rand=rng(723811+c.index*632+i*2479)
     const x=(i-2.5)*.187,id=menu[i],z=.018*cos(i*3.1)
     const n=3+(i%3===1?1:0)-floor(rand(.47,2.06)*sales)
     const h=rand(.164,.187),w=rand(.14,.159)
@@ -118,9 +115,10 @@ function winterGifts(q,c){
     const x=(j-1)*.265
     const n=j===1?2:c.hour<12?2:1
     for(let i=0;i<n;i++){
-      const p=q.child(x,.856+i*.196,.074,.082*cos(c.index*7+j*31+i*1.66))
+      const p=q.child(x,.858+i*.197,.074,.082*cos(c.index*7+j*31+i*1.66))
       carton(p,0,0,0,.227,.196,.237,goods)
       p.panel(-.067,.098,-.12,.006,.196,M.cloth,0xc89b46)
+      if(i!==n-1)continue
       p.floor(-.067,.197,0,.006,.238,M.cloth,0xe5c58a)
       p.floor(0,.197,.017,.227,.008,M.cloth,0xe3c587)
       p.bar([-.063,.199,.017],[-.023,.214,.012],.005,M.cloth,0xd9ba77,4,.01)
@@ -133,21 +131,21 @@ function winterGifts(q,c){
 function sundries(q,c){
   const summer=c.season===2||c.temp>24
   const goods=summer?'coil':'biscuits'
-  const x=.272
-  q.box(x,.896,.051,.457,.08,.342,M.wood,0x87613e)
+  const x=.244
+  q.box(x,.898,.051,.426,.08,.342,M.wood,0x87613e)
   for(let i=0;i<3;i++){
     const z=.015+.008*sin(c.index+i*2)
     if(c.hour>16&&i===1)continue
     if(summer){
-      carton(q,x+(i-1)*.125,.936,z,.116,.142,.093,goods,.061*cos(i*7.2))
-      softDrink(q,x+(i-1)*.125,.936,.172,'cooling',.062*sin(i),.19,.032)
-    }else parcel(q,x+(i-1)*.127,.936,z,.115,.166,.071,goods,.075*sin(i*95))
+      carton(q,x+(i-1)*.125,.938,z,.116,.142,.093,goods,.061*cos(i*7.2))
+      softDrink(q,x+(i-1)*.125,.938,.172,'cooling',.062*sin(i),.19,.032)
+    }else parcel(q,x+(i-1)*.127,.938,z,.115,.166,.071,goods,.075*sin(i*95))
   }
   price(q,x-.113,.902,-.123,summer?7:4,.091)
   if(c.wetDay){
     // A stack of inexpensive folded ponchos comes out on rainy days.
     for(let i=0;i<(c.hour>14?2:4);i++){
-      const p=q.child(-.211,.856+.039*i,.019,.086*sin(i*2.17))
+      const p=q.child(-.211,.858+.039*i,.019,.086*sin(i*2.17))
       const color=i%2?0x688581:0xe2c173
       p.box(0,.019,0,.342,.038,.242,M.plain,color)
       p.panel(0,.019,-.122,.313,.007,M.cloth,tint(color,.69))
@@ -163,11 +161,15 @@ function night(f,c){
   if(c.hour>=6&&c.hour<7){
     shippingBox(f,.043,.857,.015,.665,.336,.461,c.season===2?0:1)
   }else{
-    for(let j=0;j<6;j++){
-      const x=j*.164-.41,y=.86+.005*sin(j*2.749)
-      f.floor(x,y,0,.165,.646,M.cloth,j%2?0x71867e:0x698177)
-      f.panel(x,.784,-.372,.164,.161+.009*sin(j),M.cloth,0x586b63)
-      f.face([x-.082,.862,-.323],[x+.082,.862,-.323],[x+.082,.836,-.373],[x-.082,.836,-.373],M.cloth,0x637971)
+    const path=(i,k)=>{
+      const x=(i-5)*.097
+      const y=[.863,.863,.847,.714][k]+.004*sin(i*2.749+k*.174)
+      const z=[.322,-.342,-.37,-.376][k]-.003*cos(2.749*i)
+      return [x,y,z]
+    }
+    for(let j=0;j<10;j++)for(let k=0;k<3;k++){
+      f.face(path(j,k+1),path(j+1,k+1),path(j+1,k),path(j,k),M.cloth,
+        k===2?0x586b63:0x71867e,[.83,.93,.96,.86])
     }
   }
 }
@@ -175,7 +177,7 @@ function night(f,c){
 function change(q,c){
   const rand=rng(772+c.index)
   const n=1+floor(c.hour-7)%6
-  const p=q.child(-.314,.014,.178,-.17)
+  const p=q.child(-.285,.014,.204,-.17)
   p.box(0,0,0,.211,.027,.165,M.plain,0x8d4e36)
   p.floor(0,.014,0,.191,.144,M.cloth,0x593f30)
   for(let i=0;i<n;i++){

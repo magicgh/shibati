@@ -16,7 +16,7 @@ function skyTime(date=new Date()){
   const sun=[west,up,south]
   const dayMix=smooth(-.155,.085,up),warmth=1-smooth(.02,.57,up)
   const amber=warmth*smooth(-.104,.014,up)
-  const flux=smooth(-.02,.29,up)*(.98-.7*climate.cloud)
+  const flux=smooth(-.02,.29,up)*(.98-.7*climate.cloud)*(1-.43*climate.smog-.19*climate.riverMist)
   const brightness=.33*dayMix+.67*smooth(-.053,.305,up)
   const twilight=max(0,smooth(-.19,-.022,up)*(1-smooth(-.022,.182,up)))
   const lampGain=mix(2.42,1,brightness)
@@ -28,7 +28,14 @@ function skyTime(date=new Date()){
   const denom=max(.115,up+.214*south)
   for(let i=0;i<3;i++){
     ambient[i]*=1-.19*climate.rain
-    haze[i]*=1-.23*climate.rain
+    // Smoke and suspended particles dim the blue channel, unlike the
+    // neutral light scattered by condensing water along the river.
+    const pollution=climate.smog
+    haze[i]*=(1-.23*climate.rain)*(1+pollution*[.26,.01,-.21][i])
+    haze[i]+=pollution*[.094,.031,.002][i]*(1-dayMix)
+    horizon[i]=mix(horizon[i],haze[i],.49*pollution+.23*climate.riverMist)
+    ambient[i]*=1-pollution*[.015,.07,.157][i]
+    zenith[i]=mix(zenith[i],haze[i],pollution*.6)
     zenith[i]=mix(zenith[i],horizon[i],climate.cloud*.64)
     horizon[i]*=1-climate.rain*.26
   }

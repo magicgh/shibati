@@ -1,3 +1,4 @@
+import { gustAt, extinction } from './atmosphere.js'
 import {
   InstancedBufferGeometry, BufferAttribute, InstancedBufferAttribute, DynamicDrawUsage,
   Mesh, DoubleSide, NodeMaterial
@@ -36,9 +37,10 @@ function leaves(u) {
   const time=u.time
   const windPhase=seed.x.mul(.18).add(seed.z.mul(.57)).add(time.mul(1.44))
   const t=windPhase.add(pos.x.mul(3.9)).add(pos.z.mul(.81))
-  const stiffness=pos.x.mul(.05).mul(u.wind)
-  const breeze=vec3(sin(windPhase),sin(t).mul(.37),cos(windPhase.mul(.76))).mul(stiffness)
-  const flutter=sin(t.mul(2.23).add(leaf.z.mul(5.45))).mul(u.wind).mul(.028)
+  const gust=gustAt(u,seed)
+  const stiffness=pos.x.mul(.049).mul(gust)
+  const breeze=vec3(sin(windPhase),sin(t).mul(.37),cos(windPhase.mul(.76))).add(vec3(u.drift.x,0,u.drift.y).mul(.64)).mul(stiffness)
+  const flutter=sin(t.mul(2.23).add(leaf.z.mul(5.45))).mul(gust).mul(.027)
   const drag=select(green,leaf.y.mul(size).mul(flutter.sub(u.crown.w.mul(.14))),0)
   const q=mix(midrib,pos,size)
   const p=seed.xyz.add(rotate(q).mul(seed.w)).add(breeze).add(vec3(drag.mul(.46),drag,0))
@@ -88,7 +90,7 @@ export function canopyShader(u,maps,shadow) {
       const highlight=gloss.mul(sun).mul(u.flux).mul(u.wetness.mul(.25).add(.09))
       result.addAssign(vec3(.81,.98,.99).mul(highlight.add(edge)))
     })
-    const mist=exp(d.negate().mul(u.mist).mul(min(d,65).mul(.000174).add(.005))).oneMinus()
+    const mist=extinction(u,world,d)
     return vec4(mix(result,u.haze,mist),d)
   })()
   return mat

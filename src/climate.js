@@ -1,3 +1,4 @@
+import { atmosphere } from './breeze.js'
 import { clamp, floor, min, mix, abs, rng, smooth, sin, PI, max, exp, cos } from "./math.js"
 
 // A non-leap calendar. Shapingba station normals (1991–2020) proxy monthly
@@ -27,25 +28,53 @@ function weather(date){
     const t=(day-.5)/n-.5
     return mix(values[month],values[t<0?previous:next],abs(t))
   }
-  const seed=rng(967371+month*76983)
-  let events=Array.from({length:n},(_,i)=>({i,key:seed()})).sort((a,b)=>a.key-b.key).map(q=>q.i)
-  const r=rng(770411+index*82617),wetDay=events.indexOf(day-1)<Math.round(C.wetDays[month])
-  const volume=wetDay?C.rain[month]*(1088.8/1151.7)/C.wetDays[month]*r(.39,1.61):0
-  const start=r()<.43?r(0,6):r(6,23),duration=clamp(volume*.51+r(2.8,8.4),3.1,18)
-  const since=(hour-start+24)%24
-  const rain=wetDay&&since<duration?(.16+.77*smooth(.6,14,volume))*(.39+.61*sin(PI*since/duration)):0
+  const {wetDay,volume}=events[index]
+  const r=rng(770411+index*82617)
+  // Keep per-day cloud and temperature variations independent of timing.
+  if(wetDay)r()
+  r();r();r()
+  const interval=precipitation(index,hour)
+  const {rain,dryHours}=interval
   const humidity=average(C.humidity)*.01
   let cloud=clamp(1-.014*average(C.sunshine)+r(-.32,.18))
-  if(wetDay)cloud=max(cloud,.75+rain*.21)
-  const wetness=clamp(.14+humidity*.26+rain+(wetDay?.58*exp(-max(0,since-duration)/3.1):0)-.26*(1-cloud))
-  const nightFog=1-smooth(5,11,hour)+smooth(20,24,hour)
-  const mist=.66+.31*humidity+.38*cloud+.41*rain+.21*nightFog+.25*smooth(.76,.85,humidity)
+  if(wetDay||rain>0)cloud=max(cloud,.75+rain*.21)
+  const wetness=clamp(.108+humidity*.24+rain+.69*exp(-dryHours/3.1)-.275*(1-cloud))
   const temp=average(C.mean)+r(-2.17,2.36)+cos((hour-15)*PI/12)*(average(C.high)-average(C.mean))*(1-.22*cloud)-rain*3
   const warm=temp>23,cold=temp<13
   const season=month===11||month<2?0:month<5?1:month<8?2:3
   const period=hour<5||hour>=22?'late':hour<10?'morning':hour<14?'lunch':hour<17?'afternoon':'evening'
-  const wind=(.38+r(.03,.77)+rain*.74)*(cold?.78:1)
-  return {month,day,index,hour,period,temp,humidity,cloud,rain,wetDay,volume,wetness,mist,warm,cold,season,wind}
+  const air=atmosphere({index,hour,season,rain,humidity,cloud,dryHours,volume})
+  return {month,day,index,hour,period,temp,humidity,cloud,rain,wetDay,volume,wetness,dryHours,warm,cold,season,...air}
 }
 
+// Draw a single continuous rain calendar. A shower that begins late in the
+// evening may continue past midnight, even at the year-end seam.
+const events=monthLength.flatMap((n,month)=>{
+  const seed=rng(967371+month*76983)
+  const order=Array.from({length:n},(_,i)=>({i,key:seed()})).sort((a,b)=>a.key-b.key).map(q=>q.i)
+  return Array.from({length:n},(_,i)=>{
+    const index=yearDay(month,i+1)
+    const r=rng(770411+index*82617)
+    const wetDay=order.indexOf(i)<Math.round(climate.wetDays[month])
+    const volume=wetDay?climate.rain[month]*(1088.8/1151.7)/climate.wetDays[month]*r(.39,1.61):0
+    const start=r()<.43?r(0,6):r(6,23)
+    const duration=clamp(volume*.51+r(2.8,8.4),3.1,18)
+    return {wetDay,volume,start,duration}
+  })
+})
+export function precipitation(index,hour){
+  let rain=0,dryHours=132
+  for(let i=0;i<7;i++){
+    const {wetDay,volume,start,duration}=events[(index-i+365)%365]
+    if(!wetDay)continue
+    const since=hour+i*24-start
+    if(since<0)continue
+    if(since<duration){
+      rain=max(rain,(.16+.77*smooth(.6,14,volume))*(.39+.61*sin(PI*since/duration))
+        *smooth(0,.29,since)*smooth(0,.44,duration-since))
+    }
+    dryHours=min(dryHours,max(0,since-duration))
+  }
+  return {rain,dryHours}
+}
 export { monthLength, climate, yearDay, calendar, weather }

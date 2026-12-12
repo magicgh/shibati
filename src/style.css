@@ -22,7 +22,7 @@ html,body { overflow: hidden; margin: 0; width: 100%; height: 100%; user-select:
 #scene:active { cursor: grabbing; }
 #scene canvas { display: block; }
 #loading { display: grid; place-items: center; background: #182020; transition: opacity .48s ease; pointer-events: none; }
-#loading img { grid-area: 1 / 1; width: 51px; transform: rotate(-4deg); }
+#loading img { grid-area: 1 / 1; width: 46px; }
 #loading svg { grid-area: 1 / 1; width: 94px; opacity: .86; stroke-width: .7; }
 #progress { stroke: var(--amber); stroke-width: 1.15; stroke-dashoffset: .95; transition: stroke-dashoffset .65s ease-out; }
 #loading[aria-busy="false"] { opacity: 0; }
@@ -115,13 +115,13 @@ small { font-size: 12px; opacity: .63; margin-left: auto; }
 #preferences header { position: sticky; top: -18px; z-index: 1; padding: 9px 0; margin: -18px 0 0; background: #172421; }
 #preferences { overflow-y: auto; overscroll-behavior: contain; }
 #preferences .row { min-height: 46px; }
-.open-date { display: inline-flex; gap: 8px; border-radius: 6px; align-items: center; }
+.open-date { display: flex; width: 100%;  gap: 8px; border-radius: 6px; align-items: center; }
 .open-date svg { width: 16px; opacity: .75; }
 .range input { width: 43%; accent-color: #df9f71; touch-action: pan-y; }
 #calendar { inset: var(--top) auto auto var(--left); padding: 19px 20px 10px; width: min(335px, calc(100% - var(--right) - var(--left))); font-variant-numeric: tabular-nums; }
 .month-nav { display: flex; justify-content: space-between; margin: 5px 0; align-items: center; }
 .month-nav button { width: 34px; height: 34px; border-radius: 50%; }
-.month-nav select { font-size: 14px; text-align: center; font-weight: 600; border: 0; background-color: transparent; }
+.month-nav #calMonth { font-size: 14px; text-align: center; font-weight: 600; border: 0; background-color: transparent; }
 #dates { display: grid; grid-template-columns: repeat(7,1fr); justify-items: center; gap: 4px; margin-bottom: 12px; }
 #dates button { color: #f4f2eb; font-size: 14px; width: min(100%, 35px); aspect-ratio: 1; border-radius: 50%; }
 #dates button[aria-pressed=true] { background: #ffbb87; color: #1d2726; font-weight: 650; }
@@ -134,7 +134,17 @@ small { font-size: 12px; opacity: .63; margin-left: auto; }
 .playbar { display: flex; gap: 9px; margin-bottom: 16px; }
 #play { display: flex; justify-content: center; align-items: center; gap: 5px; height: 35px; font-weight: 550; flex: 1; color: #f9dcc0; background: #f69a5730; border-radius: 10px; }
 #play svg { height: 15px; width: 15px; fill: currentColor; }
-#timeSpeed { min-width: 82px; height: 35px; }
+#timeSpeed { font-size: 12px; height: 35px; }
+#timeSpeed button { min-width: 33px; height: 29px; padding: 3px 7px; }
+#chosenDate { margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums; color: #f7d4ad; }
+#calendar .fields { font-weight: 540; color: #f4e4d2; }
+#calendar .fields input { user-select: text; -webkit-user-select: text; width: 44px; min-height: 33px; cursor: text; background: #ffffff0f; border: 1px solid #ffffff18; font-size: 16px; font-variant-numeric: tabular-nums; text-align: center; border-radius: 8px; }
+@media (max-width:360px){
+  .playbar {flex-wrap:wrap;}
+  #timeSpeed {flex:1;}
+  #timeSpeed button {flex:1;min-width:31px;padding:3px 4px}
+  #play {min-width:84px;font-size:12px;}
+}
 #map { pointer-events: auto; }
 #map svg { stroke: none; stroke-width: initial; }
 #streetAtlas { margin: auto; inset: 0; width: min(880px,calc(100% - var(--right) - var(--left))); height: min(900px,calc(100% - var(--bottom) - var(--top))); padding: 0; overflow: hidden; background: #172b28; }

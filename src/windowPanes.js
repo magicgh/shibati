@@ -71,7 +71,7 @@ function paper(f, r, width, h) {
     [right-curl,corner-.86*curl,z-.012],M.cloth,tint(color,1.16),.94)
   strip(f,[left-.005,top-.035],[left+.046,top+.007],z-.003,.017,M.cloth,tint(color,.78))
   strip(f,[right-.037,low-bend-.003],[right+.002,low-bend+.047],z-.003,.016,M.cloth,tint(color,.76))
-  const label = r()<.5?'重庆日报':'重庆晚报'
+  const label = ['重庆日报','重庆晚报','重庆晨报','重庆商报','生活报','重庆时报'][Math.floor(r()*6)]
   f.sign(left+.348*span,top-.099*size,z-.002,.51*span,.138*span,label,0xbdb69b,0x433932,'press')
   f.panel(left+.5*span,top-.18*size,z-.001,.911*span,.003,M.plain,0x81644b)
   f.panel(left+.324*span,top-.252*size,z-.001,.52*span,.044*size,M.grate,0x8a8172,.93,[0,0,1,.28])

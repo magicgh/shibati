@@ -2,13 +2,35 @@ import { M, TAU, cos, sin, tint, floor, min, max, abs, sqrt, clamp, smooth, rng,
 import { colorMix } from './humanMesh.js'
 import { grid } from './fruitSurface.js'
 
+// Keep a small spatial index per crate. Each support covers every cell in
+// which a new piece could touch it. The final test still uses the precise
+// radius and height of the two pieces, in the original placement order.
+export function pockets(width,depth,step){
+  const dx=width*.5,dz=depth*.5,inv=1/step
+  const nx=Math.ceil(width*inv)+10,nz=Math.ceil(depth*inv)+10
+  const cells=new Array(nx*nz),empty=[]
+  const col=x=>floor((x+dx)*inv)+5
+  const row=z=>floor((z+dz)*inv)+5
+  return {
+    add(p,r){
+      const i0=col(p.x-r),i1=col(p.x+r),j0=row(p.z-r),j1=row(p.z+r)
+      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+        const k=i+nx*j
+        if(!cells[k])cells[k]=[]
+        cells[k].push(p)
+      }
+    },
+    near(x,z){return cells[col(x)+nx*row(z)]||empty}
+  }
+}
+
 // Fruit in a crate is dropped onto the upper envelope of the pieces underneath.
 // Work in a vertically compressed frame for pears, flattened mandarins etc.
 // Choosing the lowest nearby pocket favours 2- and 3-point support. Each partial
 // sale removes the last few items without reshuffling the remainder.
 export function pile(width,depth,radius,shape,amount,seed,round=false){
   const rand=rng(seed),w=width*.5,d=depth*.5
-  const items=[]
+  const items=[],supports=pockets(width,depth,radius*1.5)
   const shift=rand(-.19,.19)
   for(let k=0;k<amount;k++){
     const size=radius*rand(.857,1.095)
@@ -25,8 +47,9 @@ export function pile(width,depth,radius,shape,amount,seed,round=false){
       const edge=((u-shift)**2+.88*(v-.16)**2)*radius*1.34
       let h=size
       if(h+edge>least)return
-      for(let j=items.length-1;j>=0;j--){
-        const p=items[j]
+      const nearby=supports.near(x,z)
+      for(let j=nearby.length-1;j>=0;j--){
+        const p=nearby[j]
         const disk=(size+p.r)**2-(x-p.x)**2-(z-p.z)**2
         if(disk>0){
           h=max(h,p.h+sqrt(disk))
@@ -51,7 +74,9 @@ export function pile(width,depth,radius,shape,amount,seed,round=false){
       const angle=rand(0,TAU),x=bx,z=bz
       for(let n=0;n<7;n++)test(x+s*cos(angle+n*TAU/7),z+s*sin(angle+n*TAU/7))
     }
-    items.push({x:bx,z:bz,h:by,y:by*shape,r:size,seed:floor(rand(0,2147483647)),contacts:[]})
+    const piece={x:bx,z:bz,h:by,y:by*shape,r:size,seed:floor(rand(0,2147483647)),contacts:[]}
+    items.push(piece)
+    supports.add(piece,size+radius*1.1)
   }
   return neighbours(items)
 }
@@ -88,20 +113,27 @@ export function contact(item,x,y,z){
 // An inset cloth liner, pulled up against the crate edges and stained under
 // the actual footprints. Matching woven grain spans every quad of the grid.
 export function lining(f,width,depth,spots,base=.034,shade=0xa58a5f){
-  const nx=Math.ceil(width/.029),nz=Math.ceil(depth/.029)
+  const nx=Math.ceil(width/.036),nz=Math.ceil(depth/.036)
   const w=width-.024,d=depth-.024
-  grid(f,nx,nz,M.cloth,shade,(u,v)=>{
-    const x=(u-.5)*w,z=(v-.5)*d
-    let nearest=3
-    for(const p of spots){
-      const a=x-p.x,b=z-p.z
-      const extent=p.extent??p.r
-      if(abs(a)>extent*1.7||abs(b)>extent*1.7)continue
+  // Splat each footprint into the small area of cloth underneath it.
+  const distance=new Float32Array((nx+1)*(nz+1)).fill(3)
+  for(const p of spots){
+    const extent=p.extent??p.r,reach=extent*1.52
+    const x0=max(0,Math.ceil(((p.x-reach)/w+.5)*nx))
+    const x1=min(nx,floor(((p.x+reach)/w+.5)*nx))
+    const z0=max(0,Math.ceil(((p.z-reach)/d+.5)*nz))
+    const z1=min(nz,floor(((p.z+reach)/d+.5)*nz))
+    for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
+      const a=(i/nx-.5)*w-p.x,b=(j/nz-.5)*d-p.z
+      const k=i+j*(nx+1)
       if(p.cs!==undefined){
         const dx=a*p.cs-b*p.sn,dz=a*p.sn+b*p.cs
-        nearest=min(nearest,(dx/p.r)**2+(dz/extent)**2)
-      }else nearest=min(nearest,(a*a+b*b)/(p.r*p.r))
+        distance[k]=min(distance[k],(dx/p.r)**2+(dz/extent)**2)
+      }else distance[k]=min(distance[k],(a*a+b*b)/(p.r*p.r))
     }
+  }
+  grid(f,nx,nz,M.cloth,shade,(u,v,i,j)=>{
+    const x=(u-.5)*w,z=(v-.5)*d,nearest=distance[i+j*(nx+1)]
     const edge=1-smooth(0,.056,min(w*.5-abs(x),d*.5-abs(z)))
     const ripple=sin(x*52+sin(z*35))+sin(z*68+x*24)
     const y=base+.0016*ripple+edge*(.009+.0032*ripple)
@@ -129,7 +161,7 @@ export function woodenCrate(f,width,depth,tall,seed){
       for(const x of [-1,1]){
         const nail=x*(l*.5-.023)
         for(const y of [seam*.56,h*.84]){
-          a.bar([nail,y,z-.007],[nail,y,z-.0105],.0043,M.metal,0x563b2a,5,.0036,1)
+          a.bar([nail,y,z-.007],[nail,y,z-.0105],.0043,M.metal,0x563b2a,4,.0036,1)
           a.panel(nail,y-.007,z-.0083,.004,.012,M.wood,0x6b432a,.72)
         }
       }

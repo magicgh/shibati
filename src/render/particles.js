@@ -72,13 +72,13 @@ export function particles(scene,u,maps) {
       const s=Math.sin(eye.yaw),c=Math.cos(eye.yaw)
       const sp=Math.sin(eye.pitch),cp=Math.cos(eye.pitch)
       let k=0,n=0
-      airborne(state,t,eye,(kind,x,y,z,w,h,a,seed)=>{
+      airborne(state,t,eye,(kind,x,y,z,w,h,a,seed,fallZ=0)=>{
         if(n>=capacity||a<.004)return
         const forward=((x-eye.x)*s+(z-eye.z)*c)*cp+(y-eye.y)*sp
         if(forward<.12)return
         let ax=c*w*.5,az=-s*w*.5,by=h*.5,bx=0,bz=0
         if(kind===splash){by=0;bz=c*h*.5;bx=s*h*.5}
-        else if(kind===streak)bx=-by*seed
+        else if(kind===streak){bx=-by*seed;bz=-by*fallZ}
         else{by*=cp;bx=-s*sp*h*.5;bz=-c*sp*h*.5}
         for(let j=0;j<4;j++){
           const p=j===1||j===2?1:-1,q=j<2?-1:1

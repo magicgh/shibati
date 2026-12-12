@@ -1,6 +1,7 @@
 import { M, PI, TAU, cos, sin, rng, tint } from './math.js'
 import { drape, pipe } from './interiorProps.js'
-import { receipt, repairedTiles } from './interiorWear.js'
+import { ticket } from './hotpotNotes.js'
+import { repairedTiles } from './interiorWear.js'
 import { drinksPoster } from './hotpotPrint.js'
 
 const cable=0x352f24
@@ -172,7 +173,7 @@ export function sideWalls(f,a,d){
     agedWall(left,-1,d)
     agedWall(right,1,d)
     drinksPoster(left.child(-.411,1.639,0))
-    for(let i=0;i<2;i++)receipt(left,.125+.176*i,1.5+i*.063,-.014,.148,.227)
+    for(let i=0;i<2;i++)ticket(left.child(.125+.176*i,1.5+i*.063,-.014),1+i,.148,.227)
     coatRack(right.child(.463,1.855,0))
     chillies(right.child(-.315,1.931,-.026))
   })

@@ -121,7 +121,7 @@ function district(seed=2012){
         if(front)home(entrance,front,depth-.035,2,w.pick([2,3,5,7]),{shop:k>3.61?w.pick([-1,4,11,15,10]):-1})
         if(extend){
           const cap=f.child((a.x1+a.x2)*.5,a.y,dir===-1?a.z1-.078:a.z2+.078,dir===-1?PI:0)
-          home(cap,capWidth,3.18,w.pick([2,3]),w.pick([2,3,5,9,4]),{drop:3,shop:dir===1?6:-1})
+          home(cap,capWidth,3.18,w.pick([2,3]),w.pick([2,3,5,9,4]),{drop:3,shop:dir===1?[-1,5,-1,17,-1,8,-1][w.loops.indexOf(lane)]:-1})
         }
       }
       const g=f.child(xmin+.33,a.y,a.z1+.19,PI)

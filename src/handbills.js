@@ -1,3 +1,4 @@
+import { jot } from './handwriting.js'
 import { rng, M, clamp, min, max, cos, sin, mix, floor, tint, abs, stride } from './math.js'
 import { addCard, cardUV } from './inkAtlas.js'
 
@@ -85,6 +86,10 @@ const path = (c,d,color,width=0)=>{
 }
 
 function hand(c,r,text,x,y,width,height,color,weight=7,wobble=1){
+  if(typeof Path2D!=='undefined'&&height<50){
+    jot(c,text,x,y,width,height,color,'pen',Math.floor(r(3119,978031)),.009)
+    return
+  }
   const advance=width/text.length
   c.save()
   c.lineJoin='round'

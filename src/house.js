@@ -1,3 +1,4 @@
+import { identify } from './tenants.js'
 import { doorstepPot } from './stoop.js'
 import { wallWeather, wornPlaster } from './wallWeather.js'
 import { billWall } from './handbills.js'
@@ -23,7 +24,7 @@ function home(f,width,depth,levels,kind,opt={}){
   const open=!!opt.open
   const corner=f.at(-width/2,0,0),far=f.at(width/2,0,depth)
   ;(w.mapBlocks??=[]).push({x1:Math.min(corner[0],far[0]),z1:Math.min(corner[2],far[2]),
-    x2:Math.max(corner[0],far[0]),z2:Math.max(corner[2],far[2])})
+    x2:Math.max(corner[0],far[0]),z2:Math.max(corner[2],far[2]),trade:shop,room:opt.room,levels,door:[f.x,f.y,f.z,f.a]})
   const frame=kind===3||kind===11
   const levelH=frame?2.68:r(2.71,2.99)
   const h=levelH*(levels-1)+3.22
@@ -77,14 +78,15 @@ function home(f,width,depth,levels,kind,opt={}){
   if(!opt.blank){
     if(open)w.seeded(901+opt.number,()=>canteen(f,width,depth,shop!==0&&shop!==3&&shop!==9,opt.room))
     if(commercial){
+      const tenant=identify(f,shop,opt.room)
       if(!open&&!storefront(f,width,shop,opt)) gate(f,0,.045,width*.805,2.3,shop!==13)
-      advertisement(f,width,2.86,shop)
+      if(tenant)advertisement(f,width,2.86,shop,false,tenant)
       const choice=opt.canopy??(r()<.7?floor(r(0,6)):-1)
       if(choice>=0){
         awning(f,width-.08,r(.93,1.47),choice,2.58)
         lamp(f,r(-.47,.47),2.425,-.536,.113,shop%3!==2?1:0)
       }
-      if(opt.hanging||r()<.14)advertisement(f,width,3.26,shop,true)
+      if((opt.hanging||r()<.14)&&tenant)advertisement(f,width,3.26,shop,true,tenant)
     }else if(!open){
       const sign=r()<.5?1:-1,offset=width*.215*sign
       const w1=min(1.55,width*.39)

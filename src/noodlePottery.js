@@ -31,11 +31,10 @@ function insideRadius(k){
   return .261+1.111*k-.409*k*k
 }
 
-export function bowl(f,x,y,z,r=.107,kind='blue',depth=.18,phase=0){
+export function bowl(f,x,y,z,r=.107,kind='blue',depth=.18,phase=0,n=r>.093?20:16){
   const p=f.child(x,y,z,phase),h=r*.737
   const body=kind==='blue'?porcelain:enamel
   const rim=kind==='blue'?cobalt:0x35394b
-  const n=r>.093?20:14
   turned(p,0,0,0,[[0,r*.403,.61],[h*.151,r*.437,.711],[h*.258,r*.587,.78],[h*.523,r*.781,.91],[h*.94,r*.989,1],[h,r*1.007,1.08]],body,M.plain,n)
   // A rolled coloured lip, visible from above and below. The inner glaze
   // follows the belly so it never projects through the foot of an empty bowl.
@@ -197,19 +196,38 @@ export function garnish(f,x,y,z,r,kind,phase=1,n=47){
 // The red oil reuses the moving broth shader with a small, continuous UV
 // domain. The pale blanching water in the cauldron stays separate.
 export function chiliOil(f,y,r,c=0xa82c0c){
-  const steps=16
-  const row=t=>[r*sin(t),r*Math.max(.0001,cos(t))]
+  const steps=r>.1?18:8,cell=2*r/steps
+  const reach=z=>Math.sqrt(Math.max(.0000001,r*r-z*z))
   for(let i=0;i<steps;i++){
-    const t=(i/steps-.5)*Math.PI
-    const [v,x]=row(t),[u,w]=row(t+Math.PI/steps),d=(x+w)*.25/r
-    f.face([-x,y,v],[x,y,v],[w,y,u],[-w,y,u],M.broth,c,[.91,.863,.923,.882],
-      [.5-d,.5+.5*v/r,2*d,(u-v)*.5/r])
+    const z=i*cell-r,v=z+cell
+    const a=reach(z),b=reach(v),m=Math.min(a,b)
+    // The centre uses an undistorted rectangular grid. Only the two very
+    // short ends of each strip are tapered to meet the porcelain.
+    const dx=Math.max(.0002,m*.76)
+    const band=(l,u,s,t)=>{
+      const left=.5*(l+s),w=.5*(u+t)-left
+      f.face([l,y,z],[u,y,z],[t,y,v],[s,y,v],M.broth,c,[.91,.863,.923,.882],
+        [.5+.5*left/r,i/steps,.5*w/r,1/steps])
+    }
+    band(-a,-dx,-b,-dx)
+    band(-dx,dx,-dx,dx)
+    band(dx,a,dx,b)
+  }
+}
+
+// An underside in contact with the worktop casts a soft short shadow even
+// when the stock is regenerated without changing the static room lighting.
+export function contact(f,x,y,z,r,c){
+  const at=(i,d)=>[x+d*cos(TAU*i/12),y,z+d*sin(TAU*i/12)]
+  for(let i=0;i<12;i++){
+    f.face(at(i,r*.516),at(i+1,r*.516),at(i+1,r),at(i,r),M.plain,c,[.296,.295,.746,.753])
   }
 }
 
 export function seasoning(f,x,y,z,r,kind,phase=0,steel=false){
   const salt=spices[kind][0],q=f.child(x,y,z,phase)
   const h=steel?r*.978:r*.737,depth=kind==='soy'?.61:kind==='oil'?.75:.793+.123*cos(phase)
+  contact(q,0,-.001,0,r*(steel?1.022:.759),0x5b4f3e)
   if(steel)steelCan(q,0,0,0,r,h)
   else bowl(q,0,0,0,r,kind==='oil'?'blue':'enamel',.29,phase)
   const top=h*depth,rad=r*(steel?.928:insideRadius(depth)-.012)

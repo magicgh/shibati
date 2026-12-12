@@ -1,5 +1,5 @@
-import { trades } from "./facade.js"
-import { min, max, M, PI, ink, clamp, tint, steel, hypot, sin, cos } from "./math.js"
+import advertisement from './shopboard.js'
+import { min, max, M, PI, ink, clamp, tint, hypot, sin, cos } from "./math.js"
 import { noodles } from "./interiorNoodles.js"
 import { tea } from "./interiorTea.js"
 import { home } from "./interiorHome.js"
@@ -120,24 +120,4 @@ function canteen(f,width,depth,dry=false,kind=dry?'supplies':'noodles'){
   w.detail(1,()=>furnish(f,a,d))
   floor(f,a,d,kind,w.solids.slice(index))
 }
-function advertisement(f,width,y,trade,tall=false){
-  const [word,c,fg]=trade===18?["老灶火锅",0x882716,0xefd298]:trades[trade]
-  const horizontal=width-randomBoardGap(width)
-  function randomBoardGap(d){return min(.54,d*.12)}
-  if(!tall){
-    const h=clamp(horizontal/4.55,.47,.82)
-    f.box(0,y,-.16,horizontal,h,.207,M.metal,tint(c,.63),.96,1)
-    f.sign(0,y,-.269,horizontal-.04,h-.042,word,c,fg,'shop',.086)
-    return
-  }
-  const front=f.child(width*.36,y+.24,-.62,PI/2)
-  for(let d of [-1,1])front.box(0,d*.84,0,1.24,.042,.06,M.metal,steel)
-  front.box(0,0,0,.695,1.9,.15,M.metal,0x45392b)
-  for(let a of [0,PI]){
-    let g=front.child(0,0,0,a)
-    g.sign(0,0,-.079,.658,1.84,word,c,fg,'vertical',.26)
-  }
-  front.lamp(0,-.6,0,1,.22,1.9)
-}
-
 export { canteen, advertisement }

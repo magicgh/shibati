@@ -1,6 +1,8 @@
+import { cardUV } from './inkAtlas.js'
+import { art, pen } from './noodleInk.js'
 import { M, TAU, PI, sin, cos, max, rng, tint, ink, floor } from './math.js'
 import { cylinder, pipe, turned } from './interiorProps.js'
-import { bowl, bowlStack, chiliOil, garnish, seasoning } from './noodlePottery.js'
+import { bowl, bowlStack, chiliOil, contact, garnish, seasoning, spoon } from './noodlePottery.js'
 
 const steel=0xacaba0
 function wireBasket(p){
@@ -26,6 +28,8 @@ function wireBasket(p){
   g.bar([0,.049,.212],[0,.163,.494],.0127,M.wood,0x885232,9,.017,true)
   g.bar([0,.048,.209],[0,.064,.248],.015,M.glass,steel,9,.016)
   g.bar([0,.136,.423],[0,.14,.435],.017,M.plain,0x664129,9,.0175)
+  g.bar([0,.16,.486],[0,.163,.495],.0173,M.plain,0x724426,9,.016,1)
+  g.bar([0,.155,.496],[.003,.168,.495],.003,M.plain,ink,6,.0029,1)
 }
 
 function broth(p,c){
@@ -152,7 +156,8 @@ function beef(f,seed){
 
 function serve(f,kind,phase){
   const r=.115
-  bowl(f,0,0,0,r,phase%5?'blue':'enamel',.21,phase*.083)
+  contact(f,0,.0002,0,.081,0xc9af84)
+  bowl(f,0,0,0,r,phase%5?'blue':'enamel',.21,phase*.083,34)
   chiliOil(f,.071,.103)
   garnish(f,0,.071,0,.101,'oil',57+phase,112)
   noodleStrands(f,.071,phase*7+129)
@@ -171,13 +176,18 @@ function serve(f,kind,phase){
 
 function prepared(g,x,y,z,i){
   const r=.093
+  contact(g,x,y-.0002,z,.063,0x756a5e)
   bowl(g,x,y,z,r,'enamel',.206,i*.52)
   chiliOil(g.child(x,y,z),.027,.057,0x79260e)
   garnish(g,x,y+.028,z,.054,'oil',i+120,21)
   garnish(g,x+.021,y+.029,z+.006,.021,'scallions',i+17,16)
 }
 
-function noodleBundle(f,x,y,z,i){
+const wrapper=art('fresh',106,136,'小面',0xd0ba81,
+  '<rect width="106" height="136" fill="#ccb684"/><path d="M5 6h96v124H5Z" stroke="#823e28" fill="none" stroke-width="4"/>'+
+  pen('小',53,35,52,0,'#953723',438,8)+pen('面',53,98,57,0,'#953723',354,8))
+
+function noodleBundle(f,x,y,z,i,signs){
   const g=f.child(x,y,z,.16*sin(i))
   for(let j=0;j<13;j++){
     const theta=TAU*(j/13+i*.042)
@@ -190,12 +200,51 @@ function noodleBundle(f,x,y,z,i){
     pipe(g,path,.0043,j%2?0xe7ca85:0xf3dcaa,M.plain,3)
   }
   g.box(0,.037,0,.045,.048,.051,M.cloth,i%2?0xab9671:0x987551)
+  const uv=cardUV(signs,wrapper.key)
+  if(uv)g.panel(0,.037,-.0266,.036,.045,M.sign,0xffffff,1,uv)
+}
+
+function freshGreens(f,x,y,z,count){
+  const q=f.child(x,y,z)
+  for(let j=0;j<count;j++){
+    const g=q.child(.02*cos(j*7),.009,.02*sin(j*9),j*2.533)
+    const w=.034+.009*cos(j*7),run=.114+.016*sin(j*5),h=.091+.038*sin(j*4)
+    const c=[0x396531,0x537632,0x6f8839,0x4c7927][j%4]
+    const at=(i,v)=>{
+      const width=w*sin(PI*(v*.98+.012))**.64
+      const spread=width*i*(1+.167*cos(17*v+j))
+      const elevation=h*(.96*v+.16*sin(PI*v))-.015*i*i+.011*sin(12*v+j)*i
+      return [spread+.014*sin(4*v+j),elevation,.025+run*v]
+    }
+    g.bar([0,0,0],at(0,.4),.013,M.plain,0x98ac5b,4,.006)
+    for(let k=0;k<6;k++){
+      const a=k/6,b=(k+1)/6
+      for(let side of [-1,1])g.face(at(0,a),at(side,a),at(side,b),at(0,b),M.plain,c,[.873,.7,.817,1])
+      g.bar(at(0,a),at(0,b),.006-.0008*k,M.plain,0x8caa4e,3,.0052-.0008*k)
+    }
+  }
+}
+
+function prepFood(f,a,c){
+  const q=f.child(-a.half+.817,.859,a.depth-.373)
+  freshGreens(q,1.662,.024,-.054,c.hour<14?13:8)
+  const p=q.child(1.128,.069,-.078,-.604)
+  const r=rng(2763+c.index)
+  for(let i=0;i<9;i++){
+    const v=.0091*i-.06,h=.005+(i%3===1?.009:0),tip=r(.118,.158)
+    p.bar([-.043,h,v],[.046,h+.002,v+.007],.005,M.plain,0xe0d39c,5,.0063,true)
+    p.bar([.046,h+.002,v+.007],[tip,h+.002,v+r(-.024,.036)],.0063,M.plain,i%2?0x709438:0x9aad46,5,.0042,1)
+  }
+  garnish(p,-.086,.0002,.019,.066,'scallions',97+c.day,92)
+  const dish=q.child(.588,.002,-.139)
+  chiliOil(dish,.052,.076,0x80270f)
+  spoon(dish,0,.05,-.003,.39,.184)
 }
 
 // Called on the same half-hour inventory changes as other street stalls.
 // The kitchen remains explorable after closing, with the steam off, lids on,
 // and the day's service bowls washed and stacked instead of exposed.
-export function refreshNoodleShop(f,a,c,open,steam){
+export function refreshNoodleShop(f,a,c,open,steam,signs){
   const {half,tableX,front,back,tableY}=a
   const pot=f.child(-half+1.311,0,.846)
   const cart=f.child(-half+.489,0,.858)
@@ -206,13 +255,14 @@ export function refreshNoodleShop(f,a,c,open,steam){
     bowlStack(cart,.042,.811,.16,7,.109,'enamel',.4)
     return
   }
+  prepFood(f,a,c)
   broth(pot,c)
   toppings(cart,c)
   const rush=c.period==='morning'||c.period==='lunch'
   const trays=rush?6:c.hour>18?2:4
   for(let i=0;i<trays;i++)prepared(shelf,-.566+i*.215,.86,-.067,i)
   const count=rush?4:2
-  for(let i=0;i<count;i++)noodleBundle(shelf,-.401,1.24+floor(i*.5)*.047,-.029+i%2*.094,i)
+  for(let i=0;i<count;i++)noodleBundle(shelf,-.401,1.24+floor(i*.5)*.047,-.029+i%2*.094,i,signs)
   const left=f.child(tableX-.078,tableY+.001,front+.027,.15)
   const right=f.child(tableX-.132,tableY+.001,back-.031,-.29)
   const seed=(c.index*19+floor(c.hour*2))%214

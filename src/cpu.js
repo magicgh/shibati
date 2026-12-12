@@ -179,7 +179,7 @@ function raster(scene,eye,w,h,fast=false){
       let glow=mat===M.light?max(.1,shade)*2.5:mat===M.night?.72:letter?max(0,shade-1):0
       if(mat===M.skyline&&stain>.85)glow=(1-dayMix)*.62
       if(glow){glow*=sqrt(lampGain);R+=glow*r*r*tone;G+=glow*g*g*tone;B+=glow*b*b*tone}
-      const fog=1-exp(-range*skyColor.climate.mist*(.005+.000174*min(65,range)))
+      const fog=1-exp(-range*skyColor.climate.mist-.0018*min(43,range))
       const warmth=forward**4,scat=(warmth*(.41+.006*range)+lit*.052)*flux
       R=mix(R,haze[0]+scat,fog);G=mix(G,haze[1]+scat*(.72-.23*amber),fog);B=mix(B,haze[2]+scat*(.47-.34*amber),fog)
     }

@@ -1,6 +1,5 @@
 import { M, cos, sin, rng } from './math.js'
 import { addCard } from './inkAtlas.js'
-import { inkPaths } from './glyphs.js'
 
 // Each illustration is an inline SVG. The same packed sign atlas is used for
 // the paper, glass and chalk surfaces on both WebGL and WebGPU.
@@ -31,7 +30,7 @@ const strokes={
 function words(text,x,y,size,color,line,lean=-.097){
   let paths=''
   for(let i=0;i<text.length;i++){
-    const pathsForChar=strokes[text[i]]||inkPaths[text[i]]
+    const pathsForChar=strokes[text[i]]
     for(const stroke of pathsForChar.split(' ')){
       paths+='<path d="'
       for(let j=0;j+1<stroke.length;j+=2){

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { inventory } from '../src/activity.js'
 import { calendar, weather } from '../src/climate.js'
+import { specialCards } from '../src/inkAtlas.js'
 import { Walker } from '../src/nav.js'
 import { canteen } from '../src/room.js'
 import { World } from '../src/world.js'
@@ -59,5 +60,23 @@ test('permanent kitchen furniture blocks walking while serving and clearing meal
   assert.deepEqual(world.solids, solids)
   for (const pass of [world, breakfast, afternoon, night]) {
     for (const group of pass.groups) assert.ok(group.buffer.every(Number.isFinite))
+  }
+})
+
+
+test('noodle-shop labels resolve to inline SVG, including the model plate, handwritten order and menu', () => {
+  const entries = world.labels.filter(label => label.key?.startsWith('noodles/'))
+  const cards = new Map(entries.map(label => [label.key, specialCards.get(label.key)]))
+  for (const [key, card] of cards) {
+    assert.ok(card, key)
+    assert.match(card.artwork, /^<svg /)
+    assert.doesNotMatch(card.artwork, /undefined|NaN|<image\b/)
+  }
+  assert.match(cards.get('noodles/plate').artwork, /双门电冰箱/)
+  assert.match(cards.get('noodles/repair').artwork, /十八梯家电维修/)
+  for (const key of ['noodles/order', 'noodles/prices', 'noodles/counter']) {
+    const { artwork } = cards.get(key)
+    assert.match(artwork, /<path /)
+    assert.doesNotMatch(artwork, /<text /)
   }
 })

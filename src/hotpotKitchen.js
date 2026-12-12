@@ -1,6 +1,8 @@
+import { cabinetBottle } from './hotpotLabels.js'
 import { M, TAU, cos, sin, tint, rng } from './math.js'
-import { aluminium, bottle, cupboard, cylinder, drape, mug, pipe, shelves, thermos, turned } from './interiorProps.js'
-import { receipt, cupRing, wornEdge } from './interiorWear.js'
+import { aluminium, cupboard, cylinder, drape, mug, pipe, shelves, thermos, turned } from './interiorProps.js'
+import { ledger, ticket } from './hotpotNotes.js'
+import { cupRing, wornEdge } from './interiorWear.js'
 import { blackboard } from './hotpotMenu.js'
 import { kitchenWindow } from './hotpotVent.js'
 import { drinksCooler } from './hotpotCooler.js'
@@ -46,21 +48,7 @@ function counter(f){
     mug(p,-.441,.002,-.101)
     cupRing(p,-.391,.001,.074)
     // Clothbound ledger and a simple pocket calculator.
-    const ledger=p.child(-.127,0,-.049,-.071)
-    ledger.box(0,.011,0,.315,.022,.231,M.cloth,0x3b3e32)
-    for(const s of [-1,1]){
-      const u=.078*s
-      ledger.box(u,.025,0,.149,.011,.228,M.plain,0xbba982)
-      ledger.floor(u,.031,0,.148,.225,M.cloth,0xe5d5ae)
-      ledger.floor(u,.032,.083,.131,.002,M.plain,0x9a4934)
-      ledger.floor(u-.036,.032,0,.001,.217,M.plain,0x9a4934)
-      for(let i=0;i<11;i++){
-        const z=.063-i*.014
-        ledger.floor(u,.032,z,.132,.001,M.plain,0x967f5c)
-        if(i<7)ledger.floor(u+.005*sin(i),.0326,z+.005,.052+.025*cos(i*47.8),.002,M.plain,0x5b5445)
-      }
-    }
-    ledger.bar([-.111,.037,-.033],[.019,.037,.015],.004,M.plain,0x2b453f,6,.005)
+    ledger(p.child(-.127,0,-.049,-.071))
     const calc=p.child(.186,0,-.087,.15)
     calc.box(0,.009,0,.123,.018,.132,M.plain,0x352e26)
     calc.floor(0,.019,.046,.103,.031,M.glass,0x6b7255)
@@ -157,7 +145,7 @@ function prep(f){
   const x=.781,w=2.451,h=.871,depth=.527
   f.barrier(x,0,w,depth)
   const q=f.child(x,h,0)
-  q.box(0,-.485,0,w-.045,.679,depth-.051,M.plain,0x625b48,1,5)
+  q.box(0,-.507,0,w-.045,.633,depth-.051,M.plain,0x625b48,1,5)
   q.box(0,-.091,-.239,w-.025,.107,.036,M.metal,0x8c8976)
   q.box(0,-.099,.232,w-.016,.121,.036,M.metal,metal)
   for(let i=0;i<4;i++){
@@ -167,13 +155,13 @@ function prep(f){
     q.box(u,-.821,0,.054,.076,.432,M.plain,0x483f34)
   }
   q.box(-.3545,-.026,0,w-.709,.052,depth,M.glass,0xaaa894,1,0)
-  q.box(.862,-.092,0,.71,.091,depth-.073,M.metal,metal)
+  q.box(.862,-.204,0,.71,.044,depth-.073,M.metal,metal)
   washBasin(q.child(.871,0,0))
   q.w.detail(2,()=>{
     seasonings(q.child(-.832,.001,-.062))
     chopping(q.child(-.204,.001,-.023))
     for(const i of [-1,1]){
-      bottle(q,.197+i*.062,.001,.084,.037,.242,i===1?0x63502d:0x392c22,0xb47536)
+      cabinetBottle(q.child(.197+i*.062,.001,.084,.23*i),i===1?2:3,.037,.242)
     }
     crockery(q.child(.311,.001,-.091),4,.109)
     jar(q.child(-.511,.001,.141,.061),0x824522,.069,true)
@@ -192,7 +180,7 @@ function storage(f){
     q.box(0,.277,0,.627,.281,.374,M.plain,0x4b5130)
     for(let i=0;i<5;i++)q.panel(0,.212+.037*i,-.189,.588,.015,M.plain,0x2b3825)
     for(let i=-4;i<=4;i++)q.panel(.068*i,.275,-.19,.011,.209,M.plain,0x75743d)
-    q.sign(0,.277,-.191,.319,.101,'山城啤酒',0x556040,0xb7ae73,'street')
+    q.sign(0,.277,-.191,.319,.101,'空瓶回收',0x556040,0xb7ae73,'street')
     stockpan(q.child(-.141,.533,-.001),.158)
     jar(q.child(.177,.533,-.029),0x7b4224,.116)
     for(let i=-1;i<=1;i++){
@@ -214,5 +202,5 @@ export function kitchen(f,a,d){
   prep(p)
   storage(p)
   blackboard(f.child(-1.284,1.846,d-.052))
-  for(let i=0;i<3;i++)receipt(f,-1.601+i*.203,1.164,d-.05-i*.001,.14,.208)
+  for(let i=0;i<3;i++)ticket(f.child(-1.546+i*.185,1.164+i*.006,d-.048-i*.001),i)
 }

@@ -11,7 +11,7 @@ const names={
   '大隧道':'Old tunnel', '较场口方向':'Jiaochangkou', '长江方向':'Yangtze River'
 }
 const locations={
-  home:['老民居','Family home'],noodles:['重庆小面','Noodle shop'],
+  home:['老民居','Family home'],noodles:['小面','Noodle shop'],
   supplies:['副食店','Grocery'],hotpot:['老灶火锅','Hotpot'],
   tea:['梯坎茶馆','Teahouse'],repair:['家电修理','Repair stand'],
   cool:['凉虾凉糕','Dessert cart']

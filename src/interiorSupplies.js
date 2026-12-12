@@ -4,6 +4,7 @@ import { wornEdge, receipt, cupRing } from './interiorWear.js'
 import { panel, registerArt } from './provisionArt.js'
 import { price, carton, parcel, jar, tin, candyJar, softDrink, shippingBox } from './provisionStock.js'
 import { fittings, scale } from './provisionFittings.js'
+import { wallCalendar } from './provisionCalendar.js'
 
 function crock(f,x,y,z,id,angle){
   const q=f.child(x,y,z,angle)
@@ -45,8 +46,8 @@ function dryGoods(q,x,y,ids,count,h=.238,z=-.103){
 function sauce(q,x,y,ids){
   for(let i=0;i<7;i++){
     const u=x+(i-3)*.099,z=-.14+.02*sin(i*1.873+y)
-    const id=ids[i<4?0:1]
-    const h=id==='spirit'?.307:id==='vinegar'?.26:.287
+    const id=ids[Math.floor(i*ids.length/7)]
+    const h={spirit:.309,lightSpirit:.267,riceWine:.251,vinegar:.263,sesameOil:.242,chiliOil:.218}[id]||.287
     softDrink(q,u,y,z,id,.314*cos(i*1.275+x),h,.043)
     if(i%2)softDrink(q,u-.044,y,z+.144,id,.247*sin(i+x),h,.043,.737)
   }
@@ -71,16 +72,16 @@ function pantry(f,d){
   q.w.detail(2,()=>{
     const a=-1.212,b=-.404,c=.404,e=1.212
     sauce(q,a,.973,['soy','vinegar'])
-    sauce(q,b,.973,['spirit','beer'])
-    sauce(q,c,.973,['vinegar','soy'])
+    sauce(q,b,.973,['spirit','riceWine','lightSpirit','beer'])
+    sauce(q,c,.973,['sesameOil','chiliOil','soy'])
     for(let i=0;i<5;i++){
       const x=e+(i-2)*.14,z=-.114+.017*cos(i)
       jar(q,x,.973,z,i<3?'chilli':'broad',.117*sin(i*17),.063,.164)
       if(i<3)jar(q,x,1.138,z,'chilli',.208*cos(i*91),.063,.164)
     }
     for(const [x,y,k] of [[a-.091,.953,6],[a+.217,.952,5],[b-.081,.948,9],[c+.173,.95,6],[e-.123,.951,7]])price(q,x,y,-.266,k,.117)
-    dryGoods(q,b,1.373,['pickles','dougan'],5,.223)
-    dryGoods(q,e,1.373,['sugar','salt'],4,.245)
+    dryGoods(q,b,1.373,['pickles','spice','dougan'],5,.223)
+    dryGoods(q,e,1.373,['sesame','sugar','salt'],4,.245)
     for(let j=0;j<4;j++){
       const x=a+(j-1.5)*.179,z=-.118+.011*sin(71*j)
       const id=j<2?'broad':'chilli'
@@ -140,7 +141,7 @@ function household(f,a){
       carton(q,.253+.183*i,.991+j*.073,-.068,.167,.073,.19,'soap',.054*sin(i+j*3.8))
     }
     for(let i=0;i<3;i++)for(let j=0;j<(i===1?3:4);j++){
-      carton(q,-.756+i*.297,1.348+.059*j,-.096,.27,.059,.128,'tooth',.066*sin(i+3.4*j))
+      carton(q,-.756+i*.297,1.348+.059*j,-.096,.27,.059,.128,i===1||i===2&&j===3?'herb':'tooth',.066*sin(i+3.4*j))
     }
     for(let i=0;i<7;i++)softDrink(q,.218+.104*i,1.348,-.104+.013*sin(i*43),i<3?'cooling':'shampoo',.176*cos(i),i<3?.223:.282,.046)
     for(const [x,y,k] of [[-.307,.587,9],[.49,.581,10],[-.413,.972,6],[.423,.968,3],[-.544,1.327,5],[.339,1.326,10],[.652,1.326,13]])price(q,x,y,-.233,k)
@@ -179,8 +180,8 @@ function teaRack(f,a){
     }
     for(let i=-2;i<=2;i++){
       const x=i*.151
-      tin(q,x,1.422,-.099+.012*sin(i),i<0?'tea':'powder',.066,i<0?.213:.259,.167*cos(i*7.41))
-      if(i!==1)carton(q,x,1.814,-.066,.137,.206,.177,i<0?'gift':'tea',.057*sin(i))
+      tin(q,x,1.422,-.099+.012*sin(i),i<0?'jasmine':'powder',.066,i<0?.213:.259,.167*cos(i*7.41))
+      if(i!==1)carton(q,x,1.814,-.066,.137,.206,.177,i<0?'gift':'jasmine',.057*sin(i))
     }
     price(q,-.174,1.401,-.222,11)
     price(q,.201,1.392,-.223,13)
@@ -214,6 +215,7 @@ export function supplies(f,a,d){
   registerArt(f)
   anchor(f,'supplies','provisionService',0,0,0,{half:a,depth:d})
   fittings(f,a)
+  wallCalendar(f.child(-a+.013,0,.841,-PI/2),'supplies',0,1.718,0,.501)
   pantry(f,d)
   household(f,a)
   teaRack(f,a)

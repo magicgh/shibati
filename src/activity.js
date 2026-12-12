@@ -1,3 +1,4 @@
+import { calendarPage } from "./provisionCalendar.js"
 import { provisionService } from "./provisionService.js"
 import { refreshNoodleShop } from "./noodleService.js"
 import { hotpotService } from "./hotpotService.js"
@@ -117,9 +118,10 @@ export function inventory(state){
   for(const a of world.timeProps){
     if(a.kind==='fan')fans.push(a)
     else if(a.kind==='tv')screens.push(a)
-    else if(a.kind==='hotpotTable')hotpotService(inside.root.child(...a.pos,a.angle),a.table,c,isOpen('hotpot',c.hour),steam)
+    else if(a.kind==='calendar')calendarPage(inside.root.child(...a.pos,a.angle),a,c,state.signs)
+    else if(a.kind==='hotpotTable')hotpotService(inside.root.child(...a.pos,a.angle),a.table,c,isOpen('hotpot',c.hour),steam,state.signs)
     else if(a.kind==='provisionService')provisionService(inside.root.child(...a.pos,a.angle),a,c,isOpen('supplies',c.hour),state.signs)
-    else if(a.kind==='noodleService')refreshNoodleShop(inside.root.child(...a.pos,a.angle),a,c,isOpen('noodles',c.hour),steam)
+    else if(a.kind==='noodleService')refreshNoodleShop(inside.root.child(...a.pos,a.angle),a,c,isOpen('noodles',c.hour),steam,state.signs)
     else if(a.kind==='steam'){
       if(isOpen(a.interior,c.hour)&&(a.radius!==.105||c.hour<11)){
         steam.push({...a,weight:c.period==='morning'||c.period==='lunch'?1:.65})

@@ -31,9 +31,14 @@ export function almanac(settings,readDate,display,local,translate,months) {
   const month=get('calMonth'),hour=get('calHour'),minute=get('calMinute')
   const days=get('dates'),scrub=get('scrub'),play=get('play'),speed=get('timeSpeed')
   let dateKey='',monthKey='',seconds=0
-  const options=(el,n,format)=>el.replaceChildren(...Array.from({length:n},(_,i)=>new Option(format(i),i)))
-  options(hour,24,pad)
-  options(minute,60,pad)
+  let rate=300
+  const rates=speed.querySelectorAll('button')
+  function setRate(button){
+    rate=Number(button.dataset.speed)
+    for(const b of rates)b.setAttribute('aria-pressed',b===button)
+  }
+  for(const button of rates)button.onclick=()=>setRate(button)
+  setRate(rates[2])
   const check=get('calLocal')
   function switches() {
     check.checked=local.checked=settings.local
@@ -47,8 +52,7 @@ export function almanac(settings,readDate,display,local,translate,months) {
     if(mon!==monthKey){
       monthKey=mon
       const zh=settings.lang==='zh'
-      options(month,12,k=>zh?k+1+'月':months[k])
-      month.value=m
+      month.textContent=zh?m+1+'月':months[m]
       const count=monthLength[m]
       const buttons=Array.from({length:count},(_,i)=>{
         const btn=document.createElement('button')
@@ -65,8 +69,8 @@ export function almanac(settings,readDate,display,local,translate,months) {
       for(let i=0;i<days.children.length;i++)days.children[i].setAttribute('aria-pressed',i===d-1)
       scrub.style.background=twilight(m,d)
     }
-    hour.value=date.getHours()
-    minute.value=date.getMinutes()
+    hour.value=pad(date.getHours())
+    minute.value=pad(date.getMinutes())
     scrub.value=currentMinutes(date)
     scrub.setAttribute('aria-valuetext',pad(date.getHours())+':'+pad(date.getMinutes()))
     switches()
@@ -85,11 +89,41 @@ export function almanac(settings,readDate,display,local,translate,months) {
     const now=readDate()
     manual((12+now.getMonth()+step)%12,now.getDate())
   }
-  month.onchange=()=>manual(+month.value,readDate().getDate())
   get('previous').onclick=()=>shift(-1)
   get('next').onclick=()=>shift(1)
-  hour.onchange=minute.onchange=()=>manual(+month.value,readDate().getDate(),+hour.value*60+ +minute.value)
-  scrub.oninput=()=>manual(+month.value,readDate().getDate(),+scrub.value)
+  const enterTime=()=>{
+    const current=readDate()
+    const h=hour.value===''?current.getHours():Math.min(23,+hour.value)
+    const m=minute.value===''?current.getMinutes():Math.min(59,+minute.value)
+    manual(current.getMonth(),current.getDate(),h*60+m)
+  }
+  for(const el of [hour,minute]){
+    el.onfocus=()=>el.select()
+    el.onclick=()=>el.select()
+    el.oninput=()=>{
+      el.value=el.value.replace(/[^0-9]/g,'').slice(0,2)
+      stop()
+      if(el.value.length===2)enterTime()
+    }
+    el.onblur=()=>{
+      const current=readDate()
+      if(el.value!==pad(el===hour?current.getHours():current.getMinutes()))enterTime()
+    }
+    el.onkeydown=e=>{
+      if(e.key==='Enter'){e.preventDefault();enterTime();el.blur()}
+      if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+        e.preventDefault()
+        const n=el===hour?24:60
+        el.value=pad((Number(el.value)+n+(e.key==='ArrowUp'?1:-1))%n)
+        enterTime()
+        el.select()
+      }
+    }
+  }
+  scrub.oninput=()=>{
+    const date=readDate()
+    manual(date.getMonth(),date.getDate(),+scrub.value)
+  }
   local.onchange=check.onchange=event=>{
     settings.local=event.currentTarget.checked
     settings.playing=false
@@ -98,6 +132,7 @@ export function almanac(settings,readDate,display,local,translate,months) {
     switches()
   }
   play.onclick=()=>{
+    if(settings.local)seconds=new Date().getSeconds()
     settings.local=false
     settings.playing=!settings.playing
     switches()
@@ -108,11 +143,11 @@ export function almanac(settings,readDate,display,local,translate,months) {
       elapsed+=dt
       if(elapsed>=1){elapsed%=1;display(new Date())}
     } else if(settings.playing){
-      seconds+=dt*Number(speed.value)
+      seconds+=dt*rate
       if(seconds<60)return
       display(advanceClock(readDate(),seconds/60))
       seconds%=60
     }
   }
-  return {sync,tick,manual}
+  return {sync,tick,manual,get second(){return settings.local?new Date().getSeconds():seconds}}
 }

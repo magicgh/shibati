@@ -1,3 +1,4 @@
+import { gust, exposure as windExposure } from './breeze.js'
 import { TAU, abs, min, max, sin, cos, floor, exp, hypot, clamp, smooth, rng } from './math.js'
 import { isOpen } from './activity.js'
 import { roofAt } from './air.js'
@@ -463,7 +464,8 @@ function streetScene(ctx, state) {
       0.22 * sin(0.816 * t + 0.27 * eye.x) +
       0.09 * sin(2.347 * t + 0.12 * eye.z) +
       0.06 * cos(3.17 * t)
-    const rustle = breeze * c.wind
+    const rustle = breeze * gust(c, state.seconds ?? t, eye.x, eye.z)
+      * (.47 + .53 * windExposure(world, eye.x, eye.z, c, covered))
     const damp = clamp(c.rain * 1.52)
     city(
       (0.098 + road * 0.12) * exposure * amount * (1 + 0.091 * sin(t * 0.57)),

@@ -6,7 +6,7 @@ import { cylinder } from './interiorProps.js'
 // from the shop differently from its outside.
 const cream=0xdfd4b7,blue=0x385270
 const power=(v,n)=>Math.sign(v)*abs(v)**n
-function dish(f,rx,rz,y,square=false,dark=false,depth=12){
+function dish(f,rx,rz,y,square=false,dark=false,depth=19){
   const clay=dark?0x765038:cream
   const outline=(r,h,k)=>{
     const t=TAU*k/depth
@@ -25,33 +25,34 @@ function dish(f,rx,rz,y,square=false,dark=false,depth=12){
     const a=outline(.58,.272,k),b=outline(.58,.272,k+1),o=[0,.272*y,0]
     f.face(o,a,b,b,M.plain,clay,.72)
     const outer=outline(.54,0,k),inner=outline(.54,0,k+1)
-    f.face([outer[0]*1.93,.0016,outer[2]*1.93],[inner[0]*1.93,.0016,inner[2]*1.93],inner,outer,
-      M.wood,0x44231a,[.88,.88,.53,.53])
+    f.face([outer[0]*1.43,.0002,outer[2]*1.43],[inner[0]*1.43,.0002,inner[2]*1.43],inner,outer,
+      M.wood,0x693a23,[1.09,1.09,.51,.55])
   }
 }
 
 function slice(f,r,id){
   const color=[0xb53c2e,0x94261b,0x9b2d22,0xba3832,0xc3463b][id%5]
-  const width=r(.0133,.0163),len=r(.061,.083)
-  const q=f.child(0,0,0,r(-.091,.122))
+  const width=r(.016,.021),len=r(.061,.079)
+  const q=f.child(0,0,0,r(-.138,.077))
   const point=(i,v)=>{
     const t=i/6
     const z=(t-.5)*2*len
     const u=width*(1-.35*abs(2*t-1)**4)*(1+.119*sin(t*17-id))
-    const y=.006*cos(t*6.1+.15*id)+.003*sin(19*t+id)+.007*(1-v*v)+.002*v
-    return [u*v+.003*sin(i*1.21),y,z]
+    const y=.01*cos(t*6.1+.77*id)+.004*sin(19*t+id)+.01*(1-v*v)+.006*v
+    return [u*v+.005*sin(i*1.21+id*.61),y,z]
   }
   for(let j=0;j<6;j++){
-    const v=.52+.196*cos(id*11+j*1.6),v1=.52+.196*cos(id*11+(j+1)*1.6)
+    const edge=i=>.78+.136*cos(id*11+i*1.6)-.165*abs(sin(id+2*i))
+    const v=edge(j),v1=edge(j+1)
     const e=point(j,-1),e1=point(j+1,-1),p=point(j,v),p1=point(j+1,v1)
     const mid=point(j,0),mid1=point(j+1,0)
     const a=point(j,1),b=point(j+1,1)
     q.face(e,mid,mid1,e1,M.plain,tint(color,r(.91,1.1)),[.69,.96,1.2,.85])
     q.face(mid,p,p1,mid1,M.plain,tint(color,1.13),[1,.81,.89,1.14])
-    q.face(p,a,b,p1,M.plain,0xe0b5a0,[.96,.76,.77,1])
-    if(j%2===0){
+    q.face(p,a,b,p1,M.plain,0xe0ada3,[.99,.69,.81,1])
+    if(r()<.66){
       const mark=(i,t)=>{const a=point(i,t);a[1]+=.0011;return a}
-      q.face(mark(j,-.8),mark(j,-.67),mark(j+1,.32),mark(j+1,.28),M.plain,0xe5b1a2)
+      q.face(mark(j,-.8),mark(j,-.67),mark(j+1,.21),mark(j+1,.19),M.plain,0xe5b1a2)
     }
     const lip=a=>[a[0],a[1]-.008,a[2]]
     q.face(a,lip(a),lip(b),b,M.plain,tint(color,.61))
@@ -60,55 +61,96 @@ function slice(f,r,id){
 }
 
 function meat(f,r){
-  for(let i=0;i<6;i++)slice(f.child((i-2.5)*.025,.034+r(-.004,.006),r(-.009,.009)),r,i)
+  for(let i=0;i<6;i++)slice(f.child((i-2.5)*.024,.037+r(-.004,.009),r(-.012,.012)),r,i)
 }
 
 // Folding the textured black leaves gives a different silhouette from the flat
 // red slices. Tight rows of small papillae follow the folds of the tripe.
 function tripe(f,r){
   for(let k=0;k<5;k++){
-    const q=f.child((k-2)*.03,.043+r(-.004,.006),r(-.009,.009),r(-.023,.123))
+    const q=f.child((k-2)*.03,.043+r(-.004,.006),r(-.009,.009),r(-.159,.138))
     const curve=(i,t,h=0)=>{
       const z=(i/7-.5)*.144
-      const w=.025+.004*sin(i*3+k)
+      const w=.026+.006*sin(i*3+k)
       const y=h+.015*cos(2.3*t)+.006*sin(1.52*i+3*t+.57*k)+.0013*cos(i*6+k)
-      return [t*w+.003*sin(2*i+k),y,z]
+      return [t*w+.005*sin(1.18*i+k),y,z+.006*cos(6*t+k)]
     }
     for(let i=0;i<7;i++)for(let j=0;j<4;j++){
       const u=.5*j-1,v=u+.5
-      const c=j===3?0xab8468:j===0?0x85604a:0x573d2b
-      const tone=.82+.19*cos(k)
+      const c=j===3?0xb7947c:j===0?0x936f57:0x70523c
+      const tone=.95+.139*cos(k)
       q.face(curve(i,u),curve(i,v),curve(i+1,v),curve(i+1,u),M.render,tint(c,tone))
-      if(j===0||j===3)continue
+      if(j===0||j===3){
+        const t=j===0?u:v,v1=t*.891
+        q.face(curve(i,t,.001),curve(i,v1,.002),curve(i+1,v1,.002),curve(i+1,t,.001),M.plain,0xd1aa8a)
+        continue
+      }
       for(let b=0;b<2;b++){
         const t=i+r(.16,.86),p=u+r(.063,.41)
         q.face(curve(t-.098,p,.0007),curve(t,p+.112,.0021),curve(t+.097,p,.003),curve(t,p-.092,.0018),M.plain,
-          r()>.45?0x2f211b:0xa98661)
+          r()>.51?0x30261f:0xbfa285)
       }
     }
   }
 }
 
+// Wedges of pale root flesh surround real openings. The wet outside skin is
+// darker and the cut edges catch the light even when several slices overlap.
 function lotus(f,r){
-  const n=16
-  for(let k=0;k<7;k++){
-    const q=f.child((k-3)*.014,.014+.005*k,r(-.021,.017),r(-.416,.64))
-    const point=(i,h)=>{
-      const t=i*TAU/n
-      return [.043*cos(t),h-.007*cos(t),.046*sin(t)]
+  const sections=7
+  for(let k=0;k<5;k++){
+    const q=f.child((k-2)*.02,.021+.0069*k,r(-.021,.017),r(-.21,.23))
+    const tilt=-.183,radius=r(.042,.049),color=k%2?0xebd5ab:0xf1dcb2
+    const point=(a,d,h)=>[d*cos(a),h+tilt*d*cos(a)+.084*d*sin(a),d*sin(a)]
+    const depth=p=>[p[0],p[1]-.0057,p[2]]
+    for(let i=0;i<sections;i++){
+      const t=TAU*i/sections,delta=PI/sections
+      const perimeter=[point(t,0,0),point(t-delta,.026,0),point(t-delta,radius,0),
+        point(t,radius*1.053,.0013),point(t+delta,radius,0),point(t+delta,.026,0)]
+      const inner=[point(t,radius*.306,0),point(t-.324,radius*.476,0),point(t-.18,radius*.763,0),
+        point(t,radius*.817,0),point(t+.17,radius*.756,0),point(t+.308,radius*.459,0)]
+      for(let j=0;j<6;j++){
+        const b=(j+1)%6,p=perimeter[j],p1=perimeter[b],l=inner[j],l1=inner[b]
+        q.face(p,p1,l1,l,M.plain,color,[.98,1,.93,.96])
+        q.face(l,l1,depth(l1),depth(l),M.plain,0xc2a372,[1.04,.94,.49,.66])
+        if(j===2||j===3)q.face(p,p1,depth(p1),depth(p),M.plain,0xb9915e,[1.13,.96,.66,.72])
+      }
     }
-    for(let i=0;i<n;i++){
-      q.face(point(i,0),point(i+1,0),point(i+1,.006),point(i,.006),M.plain,0xb89157)
-      q.face([0,.006,0],point(i,.006),point(i+1,.006),point(i+1,.006),M.plain,0xecca86)
+  }
+}
+
+function duck(f,r){
+  for(let j=0;j<4;j++){
+    const q=f.child(r(-.016,.012),.028+j*.007,r(-.014,.014),r(0,TAU))
+    const path=(i,k)=>{
+      const t=i/19,a=t*TAU*1.07
+      const radius=.049+.017*sin(3*a+j)+.008*cos(5*a-j)-.013*t
+      const h=.008*cos(5*a)+.011*sin(2*a+j)
+      const roll=sin(3*a+.83*j)
+      const w=radius+.011*k*cos(roll)
+      return [w*cos(a),h+.008*roll*k+.007*(1-k*k),w*sin(a)]
     }
-    for(let j=0;j<7;j++){
-      const a=TAU*j/7
-      const p=(s,v)=>[.029*cos(a)+.009*cos(a)*s-.006*sin(a)*v,
-        .007-(.029*cos(a)+.009*cos(a)*s-.006*sin(a)*v)*.007/.043,
-        .031*sin(a)+.009*sin(a)*s+.006*cos(a)*v]
-      const tint=j%3?0x966b35:0x86562c
-      q.face(p(-1,-.24),p(0,-1),p(.84,-.54),p(1,.07),M.plain,tint)
-      q.face(p(-1,-.24),p(1,.07),p(.3,.9),p(-.718,.71),M.plain,tint)
+    for(let i=0;i<19;i++){
+      const a=path(i,0),b=path(i+1,0)
+      q.face(path(i,-1),a,b,path(i+1,-1),M.plain,0xe5af88,[.69,.94,.93,.72])
+      q.face(a,path(i,1),path(i+1,1),b,M.plain,0xeab697,[1.09,.8,.73,1])
+      const edge=(u,k)=>{const p=path(u,k);p[1]+=.0008;return p}
+      q.face(edge(i,-.15),edge(i,.13),edge(i+1,.067),edge(i+1,-.139),M.plain,0xf7cfb1)
+    }
+  }
+}
+
+function tofu(f,r){
+  // Ruffled sheets of bean curd, pleated and stacked on the side plate.
+  for(let j=0;j<5;j++){
+    const q=f.child((j-2)*.029,.033+r(-.005,.009),r(-.011,.011),.016*r(-6,6))
+    const point=(i,k)=>{
+      const angle=i*.85
+      return [.016*sin(angle),.011*cos(angle)+.003*sin(k*2.19+i*.479),.021*(k-3)+.003*sin(angle)]
+    }
+    for(let i=0;i<9;i++)for(let k=0;k<6;k++){
+      q.face(point(i,k),point(i,k+1),point(i+1,k+1),point(i+1,k),M.plain,i%2?0xe1ab5e:0xecc17c,
+        [.96,.86,1.04,.79])
     }
   }
 }
@@ -117,16 +159,16 @@ function greens(f,r){
   const colors=[0x456329,0x739135,0x829543,0x6f8c2f,0x729748]
   for(let j=0;j<12;j++){
     const q=f.child(r(-.045,.045),r(.019,.048),r(-.027,.031),r(-.959,.852))
-    const size=r(.017,.033),height=r(.024,.105),reach=r(.057,.101)
+    const size=r(.019,.04),height=r(.024,.087),reach=r(.071,.12)
     const curve=(i,side)=>{
       const t=i/4
-      const w=size*side*(.12+.88*sin(PI*t))
-      const y=t*height+.027*sin(2.4*t)+.006*abs(side)*sin(8*t+.7*j)
+      const w=size*side*(.127+.875*sin(PI*t))*(1+.235*sin(29*t+side*3.81+j*3.741))
+      const y=t*height+.027*sin(2.4*t)+.009*abs(side)*sin(8*t+.7*j)-.035*t**5
       return [w+.009*sin(t*4+j),y,.026+t*reach*.568-.034*cos(t*2+j)]
     }
     const c=colors[j%5]
     const base=[0,-.008,-.069]
-    q.bar(base,curve(0,0),.005,M.plain,0xc9c971,4,.004)
+    q.bar(base,curve(0,0),.005,M.plain,0xb0bb66,4,.004)
     for(let i=0;i<4;i++){
       const a=curve(i,0),b=curve(i+1,0)
       q.face(curve(i,-1),a,b,curve(i+1,-1),M.plain,c,[.8,.87,.97,1.22])
@@ -146,10 +188,10 @@ function mushrooms(f,r){
   }
 }
 
-const recipes={tripe,meat,greens,lotus,mushrooms}
+const recipes={tripe,meat,greens,lotus,mushrooms,duck,tofu}
 export function platter(f,kind,seed){
   const square=kind==='tripe'||kind==='meat'
-  dish(f,.104,.096,.036,square,false,square?16:14)
+  dish(f,.104,.096,.036,square,false,square?24:22)
   recipes[kind](f,rng(seed))
 }
 

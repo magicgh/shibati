@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1600" viewBox="0 0 600 800" fill="none" stroke="#221712" stroke-width="7.1" stroke-linecap="round" stroke-linejoin="round">
+  <title>熟食摊、茶筒和老街沿巷店招的手书</title>
+  <!-- Brushed cinnabar on the hanging plaque. -->
+  <g id="yao" stroke="none" fill="#21140c">
+    <path d="M42 6Q51 4 58 13L52 18 26 42 56 38 50 46Q29 49 17 54L9 44Q38 20 42 6Z"/>
+    <path d="M69 19Q79 21 83 29L76 34Q56 57 24 76L79 68 81 76Q39 81 12 89L5 83 5 78C37 60 61 35 69 19Z"/>
+    <path d="M68 52Q82 56 93 80C97 90 88 95 84 87L65 55ZM21 45L40 42 30 45ZM18 88L64 79 35 86Z"/>
+  </g>
+  <g id="ge" stroke="none" fill="#21140c" transform="translate(100)">
+    <path d="M10 14Q48 12 83 7L93 12 91 15Q64 15 18 21L10 17ZM64 14L76 13 73 40 68 46 56 40 63 38Z"/>
+    <path d="M18 26L26 24 30 43 22 46ZM26 25L53 21 56 24 53 41 29 44 26 38 45 35 46 29 26 32Z"/>
+    <path d="M5 50Q37 49 86 43L96 48 93 51Q45 52 12 58L5 54ZM66 50L79 50 76 84Q73 97 66 96L53 84 65 86Q69 67 66 50Z"/>
+    <path d="M15 64L23 61 27 85 19 88ZM23 62L51 58 55 61 52 82 23 85 24 78 43 76 44 66 24 69ZM9 54L43 50 19 54ZM68 84L71 55 71 73Z"/>
+  </g>
+  <g id="lu" stroke="none" fill="#21140c" transform="translate(200)">
+    <path d="M41 5Q46 1 54 8L52 36 43 37Q46 13 41 5ZM48 18L78 13 86 17 83 21 49 25Z"/>
+    <path d="M12 36L21 35 24 86 20 96Q14 95 14 85ZM18 35Q52 31 83 29L90 35 87 86Q85 96 79 94L75 87 78 39Q47 39 19 44Z"/>
+    <path d="M20 84Q42 83 77 79L82 87 20 92ZM60 42L70 48Q53 68 27 78L27 74Q50 58 60 42Z"/>
+    <path d="M30 48Q57 52 70 68L67 76Q61 75 55 69L29 51ZM16 82L16 51 18 65ZM79 82L81 45 82 74Z"/>
+  </g>
+  <g id="cai" stroke="none" fill="#21140c" transform="translate(300)">
+    <path d="M7 17L86 10 94 16 91 19Q58 18 13 24ZM23 6L33 4 38 28 30 30ZM63 4L74 5Q72 19 60 28L58 25Z"/>
+    <path d="M69 23L77 28Q59 35 17 38L14 34ZM19 39Q30 37 34 50L28 55 22 48ZM40 36Q50 35 54 47L47 51ZM70 32L81 36Q78 43 60 52L60 49Z"/>
+    <path d="M5 61L84 53 94 58 91 61Q45 62 12 68ZM42 51L53 49 53 86 49 96Q44 96 44 91Z"/>
+    <path d="M38 62L47 65Q34 84 4 91L7 87ZM52 63Q70 74 96 80L85 90Q66 85 49 67ZM20 60L41 58 30 60Z"/>
+  </g>
+  <g id="jin-today" transform="translate(400)">
+    <path d="M48 8Q34 29 7 43M49 9Q68 26 93 34M41 34L56 45"/>
+    <path d="M17 58L80 52Q67 75 44 91" stroke-width="8"/>
+    <path d="M49 87L67 72M16 59L43 57" stroke-width="3.3" transform="translate(1)"/>
+  </g>
+  <g id="ri" transform="translate(500)">
+    <path d="M22 15Q24 48 23 90M23 16Q47 12 80 10L76 90M25 84L76 80" stroke-width="8.8"/>
+    <path d="M24 51L74 46M24 89L25 65M77 88L78 73" stroke-width="6.8"/>
+  </g>
+  <!-- Paper labels, tea canisters and an uneven barbershop slip. -->
+  <g id="xian" transform="translate(0 100)">
+    <path d="M9 19L34 15M21 19L20 73M8 46L33 41M6 81L36 66M44 15L43 58M44 16L84 12 81 56" stroke-width="6.7"/>
+    <path d="M64 28Q61 75 30 91M65 56Q62 81 66 86Q87 92 90 82L93 69"/>
+  </g>
+  <g id="e" transform="translate(100 100)" stroke-width="5.6">
+    <path d="M30 10L9 18M6 38L51 33M21 16L19 91 9 85M5 68L32 52M35 8Q33 63 48 84L53 75M45 13L51 20M49 45Q44 66 28 79"/>
+    <path d="M73 7L66 19M58 21L87 16 84 45 74 41M66 28L74 33M58 21L56 58 93 53Q90 80 83 92L73 86M52 76L79 71"/>
+  </g>
+  <g id="gan" transform="translate(200 100)">
+    <path d="M17 22L81 16M8 55C39 51 59 48 92 47M51 20L49 92" stroke-width="8.5" stroke-linecap="square"/>
+    <path d="M12 54L35 52M50 88L52 27" stroke-width="5"/>
+  </g>
+  <g id="xi" transform="translate(300 100)" stroke-width="6.6">
+    <path d="M12 12L24 24M7 37L20 47M9 84Q17 73 26 58M45 16Q42 30 32 41M41 31L85 25M62 8L60 50M31 54L91 48"/>
+    <path d="M48 52Q46 81 26 91M69 51C68 67 61 90 74 88L87 86 93 74" stroke-width="7.9"/>
+  </g>
+  <g id="tou" transform="translate(400 100)">
+    <path d="M21 15L35 26M14 36L29 46M8 62Q53 56 91 55"/>
+    <path d="M56 9Q56 69 13 91M54 62Q67 77 88 87" stroke-width="7.9"/>
+    <path d="M52 39L44 61M28 83L23 87" stroke-width="4.1"/>
+  </g>
+  <g id="tuo" transform="translate(500 100)">
+    <path d="M12 12L25 23M7 36L19 44M10 86Q17 66 27 54M54 7L64 17M39 25L34 38M40 25L92 20 87 35"/>
+    <path d="M48 39C46 52 41 81 49 86Q61 92 87 85L92 70M83 44Q73 56 45 63" stroke-width="7.6"/>
+  </g>
+  <g id="mao" transform="translate(0 200)">
+    <path d="M73 9Q49 19 17 23M15 43Q42 41 84 33M8 67Q44 61 91 51"/>
+    <path d="M43 20Q35 86 45 89Q68 94 85 85L90 69" stroke-width="8.1"/>
+    <path d="M41 27L38 59M73 10L54 18" stroke-width="3.2"/>
+  </g>
+  <g id="feng" transform="translate(100 200)" stroke-width="5.7">
+    <path d="M8 29L7 78 32 71M21 12L19 73M34 25L32 78M59 7Q52 20 40 28M54 16L82 12Q70 31 37 43M49 23Q63 35 94 38"/>
+    <path d="M44 50L86 46M47 62L85 58M38 77L92 71M66 40L63 93" stroke-width="6.3"/>
+  </g>
+  <g id="lv" transform="translate(200 200)" stroke-width="6.2">
+    <path d="M27 9L8 39 29 35M35 22L9 65 34 57M7 86L34 74M46 15L82 11 78 41M42 30L80 25M35 46L93 40"/>
+    <path d="M63 44L60 91 49 84M42 56L50 65M34 83L60 66M86 51L73 62M63 56Q75 74 93 83"/>
+  </g>
+  <g id="yin" transform="translate(300 200)" stroke-width="6.6">
+    <path d="M7 22L92 16M28 8L32 31M68 6L62 28M14 41L12 92M15 41L41 36 30 56Q53 79 24 76"/>
+    <path d="M55 38Q54 75 40 92M55 38L87 33 84 90 75 84M56 54L84 50M52 72L84 68"/>
+  </g>
+  <!-- Enamel signs with squared-off paint. -->
+  <g id="gong" transform="translate(400 200)" stroke-linecap="square">
+    <path d="M34 12Q27 30 9 44M63 11Q72 29 92 41M49 37Q37 63 18 84L81 78M65 59L86 89" stroke-width="8.5"/>
+    <path d="M10 44L21 34M68 20L77 31M20 84L57 80" stroke-width="5.4"/>
+  </g>
+  <g id="yong" transform="translate(500 200)" stroke-linecap="square">
+    <path d="M21 14Q22 75 10 88M22 15L84 12 83 89 73 86M22 38L83 35M20 62L82 59M53 16L51 86" stroke-width="7.9"/>
+  </g>
+  <g id="dian" transform="translate(0 300)" stroke-linecap="square">
+    <path d="M15 26L16 72M17 26L79 22 78 68M18 48L78 45M16 69L77 65M47 8Q45 76 48 86C52 91 75 89 86 88L91 77" stroke-width="8.1"/>
+  </g>
+  <g id="hua" transform="translate(100 300)" stroke-linecap="square">
+    <path d="M12 11L25 23M7 41L22 38 21 82 36 69M82 9Q65 16 41 19M36 41L91 36M64 15L62 58M43 60L44 91M44 60L85 56 84 89M45 87L84 84" stroke-width="7.6"/>
+  </g>
+  <g id="shan" transform="translate(200 300)" stroke-linecap="square">
+    <path d="M14 35L14 87M15 82L86 79M87 31L86 85M50 10L49 80" stroke-width="11.2"/>
+  </g>
+  <g id="cheng" transform="translate(300 300)" stroke-linecap="square">
+    <path d="M8 35L31 31M21 16L20 70M7 78L32 65M42 28Q43 68 30 88M43 28L90 24M43 48L57 46 54 72 47 70"/>
+    <path d="M65 10Q68 74 88 88L93 74M81 10L87 16M88 40Q81 65 54 89"/>
+  </g>
+  <g id="pi" transform="translate(400 300)" stroke-width="6.2" stroke-linecap="square">
+    <path d="M8 25L9 77M9 25L27 22 26 72 10 74M58 8L51 19M40 21L40 56M42 20L85 17 84 50 41 54M42 37L85 34M64 20Q64 52 49 66M35 73L92 68M69 56L68 91"/>
+  </g>
+  <g id="jiu" transform="translate(500 300)" stroke-width="6.6" stroke-linecap="square">
+    <path d="M12 13L23 23M8 38L20 46M11 84L25 60M34 15L92 12M37 36L38 90M38 36L88 32 86 89M54 15Q56 47 43 59M71 14L69 52Q75 56 86 53M39 70L85 67M39 86L85 83"/>
+  </g>
+  <!-- Broad flat brushes dipped in blue lime wash, then a finer hair brush. -->
+  <g id="wu" transform="translate(0 400)" stroke-linecap="square">
+    <path d="M16 17L85 13M43 18L30 84M22 48L72 44 68 82M8 89L92 84" stroke-width="9.4"/>
+  </g>
+  <g id="jin" transform="translate(100 400)" stroke-linecap="square">
+    <path d="M49 9Q33 32 8 42M49 11Q66 29 92 38M27 42L74 39M17 60L84 56M49 42L50 86M23 70L32 79M77 67L67 78M9 90L91 86" stroke-width="7.8"/>
+  </g>
+  <g id="zhang" transform="translate(200 400)">
+    <path d="M8 17L36 12 34 36 11 39 8 61 36 57Q35 83 28 90L16 84M56 9L54 90 73 79M40 49L92 42M83 15Q76 28 56 39M58 49Q70 70 92 83" stroke-width="7.35"/>
+    <path d="M57 87L58 58M82 17L70 31M30 91L23 87" stroke-width="4.3"/>
+  </g>
+  <g id="cai-cut" transform="translate(300 400)" stroke-width="6.3">
+    <path d="M13 20L54 16M35 8L34 32M7 35L91 29M64 7Q65 67 87 89L93 73M78 10L86 17M86 42Q76 72 45 92"/>
+    <path d="M29 40L36 47M11 55L58 49M31 55Q22 69 7 77M23 65L22 89 43 77M55 57L45 67M34 60L55 73"/>
+  </g>
+  <g id="feng-sew" transform="translate(400 400)" stroke-width="5.85">
+    <path d="M23 11L7 37 24 33M30 24L8 62 28 56M6 81L27 70M34 22L43 32M32 50L43 47 40 69 32 80C48 78 57 93 94 85"/>
+    <path d="M67 7L52 24M62 15L85 12Q76 30 52 40M62 23Q70 31 94 34M55 46L89 42M56 57L86 53M50 68L93 64M71 38L70 77"/>
+  </g>
+  <g id="xiu" transform="translate(500 400)" stroke-width="6.8">
+    <path d="M28 7L6 42M16 30L14 91M33 30L31 69M60 7Q54 18 42 28M55 17L83 13Q69 35 39 45M50 24Q68 38 94 40"/>
+    <path d="M71 45L49 59M83 55Q70 67 48 74M90 70Q77 85 41 92"/>
+  </g>
+  <g id="qi" transform="translate(0 500)" stroke-width="6.65" stroke-linecap="square">
+    <path d="M15 13L16 33M16 14L40 12 39 32 16 33M59 12L59 32M60 12L84 10 83 30 60 32M8 50L92 45M49 38Q44 57 7 65M51 49Q66 58 93 61M68 38L74 44"/>
+    <path d="M16 72L17 91M16 72L40 70 39 89 17 91M59 70L60 89M60 70L84 68 83 87 60 89"/>
+  </g>
+  <g id="bai" transform="translate(100 500)" stroke-linecap="square">
+    <path d="M9 18L91 13M47 16L39 36M22 37L23 91M23 37L79 33 77 90M24 61L78 57M24 87L77 83" stroke-width="8.8"/>
+  </g>
+  <g id="huo-goods" transform="translate(200 500)">
+    <path d="M39 9Q26 23 7 30M24 21L23 43M56 8Q53 31 56 37C59 42 83 39 88 36L92 25M84 12Q75 21 56 26" stroke-width="7.7"/>
+    <path d="M22 54L21 79M23 54L78 49 77 76M49 61Q47 84 9 91M57 77Q72 80 89 90" stroke-width="8.1"/>
+  </g>
+  <g id="kai" transform="translate(300 500)">
+    <path d="M14 18L86 13M7 50L91 45M35 20Q37 78 11 91M67 18L65 92" stroke-width="9.2"/>
+    <path d="M34 45L31 60M9 49L28 47M65 92L63 74" stroke-width="5.1"/>
+  </g>
+  <g id="suo" transform="translate(400 500)" stroke-width="6.45">
+    <path d="M23 7L7 35M17 22L35 18M12 40L33 37M7 59L36 54M22 41L19 88 37 73M44 16L54 29M67 8L65 37M86 13L77 28"/>
+    <path d="M45 39L45 75M45 39L85 35 84 73M66 48Q64 82 35 92M71 70Q84 76 92 89"/>
+  </g>
+  <g id="pei" transform="translate(500 500)" stroke-width="5.8">
+    <path d="M6 17L49 13M9 36L9 91M10 36L48 32 46 87 10 90M21 16Q24 49 12 58M35 16L34 52 47 51M10 69L46 66"/>
+    <path d="M58 16L87 11 84 44 60 46M59 45Q53 86 62 88Q77 91 88 85L93 70" stroke-width="7.25"/>
+  </g>
+  <g id="shi-key" transform="translate(0 600)" stroke-width="6.6">
+    <path d="M15 14L15 40M16 14L46 10 45 38 16 40M17 27L45 24M6 55L52 50M31 54L30 80M30 68L49 65M17 65Q17 79 7 91M16 76Q33 91 62 91"/>
+    <path d="M65 11C65 33 59 79 66 85Q74 90 88 85L93 72M88 30L65 50" stroke-width="7.6"/>
+  </g>
+  <g id="zhong" transform="translate(100 600)" fill="#180e0b" stroke="none">
+    <path d="M7 29Q13 26 20 30L25 68 20 73Q13 71 12 60ZM17 30L76 24 84 21 94 28Q88 45 87 62L79 65 74 61 79 33Q49 33 19 40Z"/>
+    <path d="M19 59Q40 59 79 53L83 61 22 68ZM41 6L49 3 58 8Q53 24 55 81L50 96Q43 96 43 88L45 29ZM42 81L43 60 44 78Z"/>
+  </g>
+  <g id="cao" transform="translate(200 600)">
+    <path d="M7 22L91 16M29 8L33 32M69 6L62 30M22 38L23 65M23 38L78 34 77 63M23 51L77 47M23 64L77 60" stroke-width="7.3"/>
+    <path d="M7 80L92 74M51 63L49 93" stroke-width="8.6"/>
+    <path d="M11 81L48 78M47 92L47 79M71 7L68 21" stroke-width="4.5"/>
+  </g>
+  <g id="yao-drug" transform="translate(300 600)">
+    <path d="M7 21L91 16M29 8L33 31M68 6L61 30M29 37L10 59 30 55M40 43L13 75 38 68M8 92L40 81"/>
+    <path d="M61 32Q54 48 44 58M55 45L90 40Q89 78 80 91L67 85M57 60L69 72" stroke-width="7.9"/>
+    <path d="M82 87L87 66M82 92L74 90M17 56L28 44" stroke-width="4.1"/>
+  </g>
+  <g id="zhao" transform="translate(400 600)" stroke-width="7">
+    <path d="M12 15L13 65M13 15L39 13 37 61 14 64M13 39L37 36M48 15L88 11Q86 36 79 36L70 33M65 15Q61 32 45 39M50 47L51 65M51 47L84 43 83 63 52 65"/>
+    <path d="M21 75Q18 85 8 92M36 75L42 90M55 74L65 89M75 72L91 88" stroke-width="8.3"/>
+  </g>
+  <g id="xiang" transform="translate(500 600)">
+    <path d="M8 36L43 32M26 9L23 92M24 36Q19 57 6 73M26 45L42 60"/>
+    <path d="M53 17L54 91M54 17L88 12 85 89M54 41L86 37M54 63L85 59M54 87L85 83" stroke-width="7.65"/>
+  </g>
+  <g id="zhong-clock" transform="translate(0 700)">
+    <path d="M24 8Q20 20 6 35M17 22L35 19M12 41L34 38M6 61L38 54M23 40L20 89 38 75"/>
+    <path d="M44 33L45 66M45 33L90 29 88 62 46 64M67 8L66 92" stroke-width="7.7"/>
+  </g>
+  <g id="biao" transform="translate(100 700)" stroke-width="6.75">
+    <path d="M17 23L82 17M23 36L76 32M7 53L92 47M50 8L48 50M41 52Q28 70 7 78M31 65L30 92 52 81M51 53Q65 76 92 84M82 56L65 69"/>
+  </g>
+  <g id="zhuang" transform="translate(200 700)">
+    <path d="M45 7L56 17M19 27L91 20M19 27Q21 76 7 91M33 55L85 50M58 33L57 85M22 89L92 85" stroke-width="8.3"/>
+    <path d="M7 89L13 79M18 29L58 24M22 88L53 87" stroke-width="4.7"/>
+  </g>
+  <g id="xie" transform="translate(300 700)" stroke-width="6.1">
+    <path d="M6 22L46 18M17 10L18 34 36 32 36 8M10 46L11 61M11 46L43 43 42 59 11 61M6 75L46 71M27 34L26 92"/>
+    <path d="M55 26L88 22M72 8L70 44M50 46L93 42M55 68L88 64M71 52L70 87M49 90L94 85" stroke-width="6.9"/>
+  </g>
+  <g id="za" transform="translate(400 700)" stroke-linecap="square">
+    <path d="M18 23L63 19 61 39 82 38 86 30M41 8Q39 33 15 45M9 61L90 56M50 45L48 91 36 86M31 70L13 85M66 68L87 82" stroke-width="7.5"/>
+  </g>
+  <g id="dou" transform="translate(500 700)" stroke-linecap="square">
+    <path d="M13 18L87 13M21 33L23 55M23 33L78 29 76 51 23 55M30 65L40 82M69 62L55 84M9 89L92 84" stroke-width="8.4"/>
+  </g>
+</svg>

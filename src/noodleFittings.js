@@ -1,8 +1,8 @@
 import { M, PI, TAU, sin, cos, tint, ink, rng } from './math.js'
 import { rings, oval } from './model.js'
-import { basin, bottle, cylinder, drape, pipe, turned } from './interiorProps.js'
+import { basin, cylinder, drape, pipe, turned } from './interiorProps.js'
 import { bowlStack, steelCan, oilDrops } from './noodlePottery.js'
-import { receipt } from './interiorWear.js'
+import { delivery, jarName, cartonLabel } from './noodleLabels.js'
 
 const steel=0x949383
 
@@ -25,14 +25,21 @@ function sack(f,x,y,z,c,angle=0){
   }
 }
 
+export function condimentBottle(f,x,y,z,r,h,c,b,name){
+  const p=f.child(x,y,z)
+  turned(p,0,0,0,[[0,r*.926,.49],[.01,r],[h*.63,r*.978],[h*.758,r*.545],[h*.81,r*.452],[h*.984,r*.446]],c,M.glass,12)
+  cylinder(p,0,h*.24,0,r*1.015,h*.244,b,M.plain,12,r*1.015,false)
+  cylinder(p,0,h*.972,0,r*.586,h*.047,0x8a2f1b,M.plain,10)
+  cylinder(p,0,h*.427,0,r*1.021,h*.017,0xc4a259,M.plain,8,r*1.021,false)
+  jarName(p,name,0,h*.357,0,r*1.051,h*.161,.119*cos(x*21))
+}
+
 function crock(f,x,y,z,body,lid){
   const q=f.child(x,y,z)
   turned(q,0,0,0,[[0,.089,.52],[.026,.111,.77],[.09,.126],[.202,.12],[.237,.082],[.244,.079,.73],[.267,.104],[.296,.104]],body,M.glass,14)
   cylinder(q,0,.291,0,.111,.019,lid,M.glass,14,.106)
   cylinder(q,0,.309,0,.065,.029,lid,M.cloth,12,.024)
-  q.panel(0,.163,-.124,.097,.072,M.cloth,0xb08854)
-  q.panel(-.003,.173,-.126,.072,.009,M.plain,0x68402a)
-  q.panel(.003,.156,-.126,.061,.006,M.plain,0x68402a)
+  jarName(q,x>0?'酸菜':'芽菜',0,.162,0,.127,.097,-.07)
 }
 
 // Slender, pitted, open shelving. The two clear work levels receive the bowls
@@ -74,11 +81,12 @@ export function rack(f,a){
       const x=-.525+i*.26
       bowlStack(g,x,1.631,-.037+.057*sin(i*4),[6,4,9,6,5][i],.116,i===1?'enamel':'blue',i*.46)
     }
-    for(let i=0;i<4;i++)bottle(g,-.592+i*.116,2.056,.017+.037*cos(i),.049,.267+.042*sin(i),i%3?0x4a2d1b:0x463325,i%3?0xad813a:0x983e21)
+    for(let i=0;i<4;i++)condimentBottle(g,-.592+i*.116,2.056,.017+.037*cos(i),.049,.267+.042*sin(i),
+      i%3?0x4a2d1b:0x463325,i%3?0xad813a:0x983e21,['椒油','醋','醋','酱油'][i])
     steelCan(g,.031,2.056,.001,.131,.184)
     basin(g,.428,2.056,.023,.197,0x833722)
     basin(g,.431,2.098,.012,.19,0x655040)
-    receipt(g,.643,1.487,-.243,.169,.239)
+    delivery(g,.59,1.5,-.243,2,.164)
     oilDrops(g,.369,.861,-.022,.169,467)
     oilDrops(g,-.451,.861,-.027,.154,484)
     const rag=g.child(-.734,.825,.012,-PI*.5)
@@ -126,12 +134,12 @@ export function prepBench(f,a,d){
       const u=-1.015+.456*i
       for(let k=0;k<3;k++)basin(q,u,.475+.035*k,.025,.177+.004*sin(i),[0x77533f,0x74443b,0x586868][(i+k)%3])
     }
-    for(let i=0;i<5;i++)bottle(q,.165+i*.109,.475,-.067+.081*cos(i),.046,.24+.032*(i%2),i%2?0x58351e:0x553219,i%2?0x915638:0xb89545)
+    for(let i=0;i<5;i++)condimentBottle(q,.165+i*.109,.475,-.067+.081*cos(i),.046,.24+.032*(i%2),
+      i%2?0x58351e:0x553219,i%2?0x915638:0xb89545,['酱油','酱油','辣油','椒油','醋'][i])
     const crate=q.child(.968,.475,-.021)
     crate.box(0,.118,0,.432,.236,.339,M.cloth,0x896435)
     crate.panel(0,.121,-.171,.058,.229,M.cloth,0x9b7943)
-    crate.panel(.116,.166,-.174,.126,.064,M.plain,0xb0996e)
-    crate.panel(.098,.166,-.176,.082,.016,M.plain,0x66442b)
+    cartonLabel(crate,'酱油',.112,.149,-.175,.141,.082)
     oilDrops(q,-.851,top+.001,-.213,.11,223)
     oilDrops(q,.065,top+.001,-.108,.157,231)
   })

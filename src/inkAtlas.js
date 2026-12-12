@@ -1,3 +1,4 @@
+import { loadHandwriting } from './handwriting.js'
 // Special cards share the same atlas as static shop boards. Register once at
 // module evaluation, before the street is built. No texture uploads per frame.
 export const specialCards = new Map()
@@ -16,7 +17,7 @@ export function cardUV(signs, key) {
   return signs?.cards?.get(key) ?? null
 }
 
-const sheets = new Map(['noodles', 'barber', 'teahouse', 'menu'].map(k => ['ink:' + k, k + '.svg']))
+const sheets = new Map(['noodles', 'barber', 'teahouse', 'menu', 'vendors', 'chalk', 'market', 'lanes'].map(k => ['ink:' + k, k + '.svg']))
 
 function decode(source) {
   const img = new Image()
@@ -30,7 +31,7 @@ function decode(source) {
 export async function loadInk() {
   const images = new Map()
   if (typeof Image === 'undefined') return images
-  const jobs = []
+  const jobs = [loadHandwriting(import.meta.env?.BASE_URL ?? './').catch(e=>console.warn(e))]
   const load = (key, source) => jobs.push(
     decode(source).then(img => images.set(key, img)).catch(() => {})
   )

@@ -11,9 +11,9 @@ const walls=[
   [M.render,0x8f9e91],[M.peel,0xc4bba5],[M.brick,0x995c43],[M.plank,0x89684c]
 ]
 const trades=[
-  ['重庆小面',0xa5301c,0xffddb0],['五金日杂',0x255974,0xdcd5a8],['国营理发',0xe6dcc0,0x8e2316],
+  ['小面',0xa5301c,0xffddb0],['五金日杂',0x255974,0xdcd5a8],['大众理发',0xe6dcc0,0x8e2316],
   ['梯坎茶馆',0x4f291b,0xe9c287],['公用电话',0x236454,0xe5d793],['老张裁缝',0x4f747e,0xefddb2],
-  ['山城啤酒',0x126040,0xece5c6],['副食店',0x982e20,0xf3daa5],['修理电器',0x25344d,0xefdfbc],
+  ['油盐酱醋',0x445646,0xf2dcb4],['副食店',0x982e20,0xf3daa5],['修理电器',0x25344d,0xefdfbc],
   ['豆花饭',0x912616,0xf8e4a9],['百货',0x39535a,0xe4d4b3],['陈记烧饼',0xb53e28,0xffce64],
   ['开锁配匙',0xc9b951,0x8e211b],['中草药',0x323222,0xce9b56],['照相馆',0x692424,0xe3ceaa],
   ['钟表修理',0xb5aa91,0x3f2519],['面庄',0x8b2c20,0xffffcf],['干洗店',0x286277,0xe9d9b6]
@@ -68,7 +68,7 @@ function gate(f,x,y,width,h,roller=false){
       f.box(x+side*.027,y+h/2,-.181,.051,h,.079,M.wood,tint(c,.74))
       f.box(x+side*.11,y+.97,-.204,.064,.151,.046,M.metal,0x886a4c)
       f.bar([x+side*.107,y+.98,-.245],[x+side*.107,y+.89,-.252],.017,M.metal,0x655740,5)
-      if(width>1.05&&r()<.67)f.sign(x+side*width*.25,y+1.48,-.226,.29,.32,'福',0xa01e11,0xe5b45b,'seal')
+      if(width>1.05&&r()<.096&&side===-1)f.sign(x+side*width*.25,y+1.48,-.166,.273,.29,'福',0x96311f,0xd7af69,'seal')
     }
     f.box(x,y+.844,-.225,.225,.036,.049,M.metal,0x433934)
     f.box(x+.032,y+.802,-.267,.063,.083,.034,M.metal,0xb29467)

@@ -1,3 +1,4 @@
+import { gust } from './breeze.js'
 import { clamp, smooth, rng, sin, cos, TAU, floor, min, max, tint, M } from './math.js'
 
 // The old leaves of Chongqing's Ficus virens persist through winter. Individual
@@ -78,7 +79,9 @@ export function driftingLeaves(world,moving,c,t,eye){
       const sz=r(.075,.162),col=tint(r()>.48?0xdabd51:0xbe823b,r(.69,1.1))
       if(u>.59||r()>fall+.16)continue
       const f=u/.59
-      const x=x0+.26*sin(phase+t*speed)+f*.81*c.wind,z=z0+.22*cos(phase+t*speed*.78)
+      const drift=f*.92*gust(c,t,x0,z0)
+      const x=x0+.26*sin(phase+t*speed)+drift*c.direction[0]
+      const z=z0+.22*cos(phase+t*speed*.78)+drift*c.direction[1]
       const y=tree.y+tree.height*(.85-f*.97)+.156*cos(phase+13*f)
       if(world.interiors.some(p=>x>p.x1-.3&&x<p.x2+.3&&z>p.z1-.3&&z<p.z2+.3))continue
       if(world.shelters.some(p=>y<p.y+.02&&x>p.x1-.12&&x<p.x2+.12&&z>p.z1-.12&&z<p.z2+.12))continue

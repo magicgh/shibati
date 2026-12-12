@@ -1,22 +1,15 @@
+import { sleeve } from './hotpotLabels.js'
 import { M, PI, TAU, cos, sin, tint } from './math.js'
 import { turned, cylinder } from './interiorProps.js'
 
-export function beer(f,open=true,angle=0){
-  const q=f.child(0,0,0,angle),green=0x234225,cream=0xe2bc64
+export function beer(f,open=true,angle=0,signs){
+  const q=f.child(0,0,0,angle),green=0x234225
   turned(q,0,0,0,[[0,.031,.31],[.005,.038,.82],[.016,.04],[.193,.04],[.213,.037],[.233,.024],[.249,.017],
     [.304,.014],[.309,.016],[.312,.015],[.316,.014]],green,M.glass,12)
-  turned(q,0,0,0,[[.053,.0405,.77],[.058,.0406],[.116,.0406],[.121,.0404]],cream,M.plain,12)
-  for(const h of [.052,.116])cylinder(q,0,h,0,.041,.004,0xbd361b,M.plain,12,.041,false)
+  sleeve(q,0,.04,.316,12,signs,true)
   cylinder(q,0,.298,0,.016,.007,0x386034,M.glass,10,.017,false)
   cylinder(q,0,.314,0,.016,.004,open?green:0xb8ae85,M.glass,9,.016,!open)
   if(open)cylinder(q,0,.313,0,.012,.001,0x15261b,M.plain,9)
-  q.panel(0,.092,-.041,.047,.026,M.plain,0x962f1a)
-  q.panel(0,.098,-.0416,.037,.004,M.plain,0xe8d698)
-  q.panel(0,.089,-.0417,.022,.003,M.plain,0xf1d695)
-  for(const x of [-.009,.006]){
-    q.panel(x,.092,-.0416,.002,.012,M.plain,0xe8d698)
-    q.panel(x,.07,-.0417,.013,.005,M.plain,0x466544)
-  }
   for(let i=0;i<2;i++){
     const p=q.child(0,0,0,i*PI+.42)
     p.panel(0,.168,-.039,.004,.041,M.glass,0x739268)

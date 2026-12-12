@@ -1,3 +1,4 @@
+import { gustAt } from './atmosphere.js'
 import { canopyShader } from './canopy.js'
 import {
   Scene, NodeMaterial, DoubleSide, OrthographicCamera,
@@ -19,8 +20,12 @@ export function displacement(u,pos,a) {
   const softness=select(is(M.ivy),a.y.mul(.066),select(is(M.leaf).or(is(M.creeper)).or(is(M.flower)),a.y.mul(.021),0))
   const curl=sin(wave.add(pos.x.mul(3.4)).sub(pos.z.mul(2.8)))
   const hem=select(is(M.laundry),a.y.oneMinus().mul(.11),0)
-  const billow=vec3(curl,sin(wave).mul(.15),sin(wave.mul(1.27))).mul(hem).mul(u.wind)
-  return pos.add(billow).add(vec3(sin(wave),sin(wave.mul(.71)).mul(.23),sin(wave.mul(.55))).mul(softness).mul(u.wind))
+  const open=attribute('occlusion','vec4').y
+  const strength=gustAt(u,pos).mul(clamp(open.mul(.84).add(.29),.26,1))
+  const stream=vec3(u.drift.x,.0,u.drift.y)
+  const billow=vec3(curl.mul(.61),sin(wave).mul(.15),sin(wave.mul(1.27)).mul(.74))
+    .add(stream.mul(.53)).mul(hem).mul(strength)
+  return pos.add(billow).add(vec3(sin(wave),sin(wave.mul(.71)).mul(.23),sin(wave.mul(.55))).add(stream.mul(.46)).mul(softness).mul(strength))
 }
 
 // The near cascade follows the walker. The distant map spans the entire district.
