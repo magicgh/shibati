@@ -1,3 +1,4 @@
+import { unpack } from './packed.js'
 import { develop } from "./develop.js"
 import { shadowAt } from "./lighting.js"
 import { mix, smooth, PI, sin, cos, max, min, floor, abs, M, stride, clamp, sqrt, pow, exp } from "./math.js"
@@ -10,7 +11,7 @@ function fovFor(aspect){
 const drawRange=[78,38,20,11]
 function visible(g,view,limit=1){
   if(g.lod===-1)return true
-  return (g.x-view.x)**2+(g.z-view.z)**2<(drawRange[g.lod]*limit+7.5)**2
+  return (g.x-view.x)**2+(g.z-view.z)**2<(drawRange[g.lod]*limit+(g.radius??7.5))**2
 }
 function raster(scene,eye,w,h,fast=false){
   const {world,tex,signs,shadow}=scene
@@ -64,7 +65,7 @@ function raster(scene,eye,w,h,fast=false){
   for(group=0;group<world.groups.length;group++){
     const g=world.groups[group]
     if(!visible(g,eye,fast?.6:1))continue
-    buf=g.buffer
+    buf=unpack(g)
     for(off=0;off<buf.length;off+=stride*4){
       let out=31
       for(let i=0,k=off;i<4;i++,k+=stride){

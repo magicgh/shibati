@@ -18,7 +18,7 @@ function chestGrip(p,sign){
   const y=pack?.299:.306
   const mass=.56+.44*p.build
   const fill=p.coat?.018:p.jacket?.01:0
-  const z=(p.feminine?.144:.13)*mass+fill+(pack?-.013:.027)
+  const z=(p.feminine?.144:.13)*mass+fill+(pack?.001:.027)
   const axis=unit(pack?[-.09*sign,1,-.047]:[.912*sign,1,-.098])
   return {point:[x,y,z],axis}
 }
@@ -52,7 +52,14 @@ function digit(f,profile,side,color,n,axis,nail){
       j===3?1.06:.98,horn,normal]
   })
 }
-function hand(f,p,lod,i){
+// Shared boundary for the forearm and the open palm. It carries the
+// same normal and continuous skin coordinates on either side of the seam.
+function wristRing(p,u,y){
+  const c=cos(TAU*u),s=sin(TAU*u),r=.854+.146*p.build
+  return [.0227*c*r,y,.027*s*r,.988,p.skin,unit([c,-.027,.86*s]),u,-1.263]
+}
+
+function hand(f,p,lod,i,joined=false){
   const a=1-2*i
   const {skin}=p,held=grip(p,i)
   if(lod>=2){
@@ -64,10 +71,27 @@ function hand(f,p,lod,i){
     [-.093,.002,.002,.007,.022,.76],[-.084,0,.001,.014,.034,.92],
     [-.075,-.001,.001,.019,.039,.99],[-.059,-.003,.001,.02,.04,.97],
     [-.042,-.002,.002,.021,.039,.99],[-.023,0,.002,.024,.034,.96],
-    [-.012,0,0,.024,.031,.94],[0,0,0,.025,.03,.98],
-    [.013,0,0,.025,.029,.94],[.022,0,0,.019,.023,.88],[.029,0,0,.003,.004,.81]
+    [-.012,0,0,.024,.03,.981],[0,0,0,.024,.029,.986],
+    [.009,0,0,.023,.026,.976],[.016,0,0,.017,.02,.92],[.024,0,0,.003,.004,.81]
   ].map(([y,x,z,r,w,shade])=>[x*a,y<0&&held?y*.812:y,z,r*width,w*width,shade])
-  rings(f,palm,M.skin,skin,lod===0?12:8)
+  if(lod===0){
+    const pink=colorMix(skin,0xe8a586,.33)
+    const darker=colorMix(skin,0x783427,.26)
+    if(joined)palm.splice(8)
+    grid(f,18,palm.length-1,M.skin,skin,(u,v,i,j)=>{
+      if(joined&&j===palm.length-1)return wristRing(p,u,0)
+      const [x,y,z,w,d,shade]=palm[j]
+      const c=cos(TAU*u),s=sin(TAU*u)
+      const dorsal=max(0,-c*a),inner=max(0,c*a)
+      const wave=cos(11.4*s+.74)
+      const knuckle=max(0,1-2460*(y+.073)**2)
+      const wrist=max(0,1-7210*(y+.002)**2)
+      const t=knuckle*dorsal
+      const tendon=dorsal*(knuckle*.00171+.00081*sin(Math.PI*v))*wave
+      const pigment=colorMix(colorMix(skin,pink,inner),darker,.69*t+.179*wrist)
+      return [x+c*(w+tendon+.002*t),y,z+d*s,shade*(1+.048*t*wave),pigment,null,u,3*y-1.263]
+    },true)
+  }else rings(f,palm,M.skin,skin,8)
   // Thenar eminence and the fleshy sweep from the wrist to the thumb.
   oval(f,a*.013,-.034,.021,.015,.027,.017,M.skin,skin,lod===0?9:6)
   if(lod===0){
@@ -88,16 +112,22 @@ function hand(f,p,lod,i){
             r*bulge,r*bulge,k===3||k===6?.863:.98])
         }
       }else{
-        const curl=.69+.092*j+.161*sin(p.variant*17.3+i*4.8)
+        // Relaxing the fingers against a flat wiping cloth uses a longer
+        // reach than the loosely curled hand of a walking visitor.
+        const wipe=p.vendor&&!i
+        const curl=wipe?.69+.092*j+.161*sin(p.variant*17.3):
+          1.13-.052*j+.136*sin(p.variant*17.3+i*4.8+j*.241)
         const root=-.074+(j===0?.008:0)
         const knuckles=[
           [-.24,-.002,1.25,.84],[-.03,-.002,1.08,.92],[.129,0,1.038,1],
           [.33,.003,.938,.96],[.51,.006,1.037,.92],[.56,.008,.958,.84],
-          [.71,.013,.888,.98],[.799,.017,.889,.89],[.897,.023,.797,.98],
-          [.958,.027,.69,1],[1,.031,.054,.94]
+          [.693,.014,.888,.98],[.764,.021,.889,.89],[.821,.027,.797,.98],
+          [.851,.033,.69,1],[.867,.036,.054,.94]
         ]
+        if(wipe)knuckles.splice(6,5,[.71,.013,.888,.98],[.799,.017,.889,.89],
+          [.897,.023,.797,.98],[.958,.027,.69,1],[1,.031,.054,.94])
         for(const [t,x,size,shade] of knuckles){
-          const spread=(j-1.37)*.0031*clamp(t)
+          const spread=(j-1.37)*(wipe?.0031:.0019)*clamp(t)
           row.push([a*x*curl,root-t*span,z+spread,r*size,r*size,shade])
         }
       }
@@ -124,4 +154,4 @@ function hand(f,p,lod,i){
   digit(f,thumb.map(([x,...r])=>[a*x,...r]),a,skin,lod===0?8:5,[a,0,0],lod===0)
 }
 
-export { grip, chestGrip, hand }
+export { grip, chestGrip, hand, wristRing }

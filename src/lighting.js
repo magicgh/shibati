@@ -1,24 +1,25 @@
+import { grade, lightRect } from './geography.js'
 import { abs, stride, M, max, min, floor, clamp, sqrt, cos, sin, smooth, pow, mix } from "./math.js"
 import { skyTime } from "./solar.js"
 
 // Orthographic light projection onto the average hillside, keeping texel size steady downhill.
 function lightMap(w,tex,A,B,W,sky=false){
-  const H=2*W, sx=W/64, sz=H/200
+  const H=4*W, sx=W/lightRect.w, sz=H/lightRect.h
   const map=new Float32Array(W*H)
   map.fill(-100)
   const {pixels,N,D}=tex
   for(let g of w.groups){
-    if(g.lod===-1||abs(g.x)>39||g.z>190||g.z<-20||(sky&&g.lod>1))continue
-    const d=g.buffer
-    for(let p=0;p<d.length;p+=4*stride){
-      const m=d[p+8], alpha=m===M.leaf||m===M.ivy||m===M.creeper
-      if(d[p+1]+.214*d[p+2]<-3.47||m===M.light||m===M.sticker||m===M.skyline||(sky&&m===M.leaf))continue
+    if(g.lod<0||abs(g.x)>47||g.z>287||g.z<-28||(sky&&g.lod>1))continue
+    const d=g.buffer,step=g.compact?6:stride,coord=g.compact?3:6
+    for(let p=0;p<d.length;p+=4*step){
+      const m=d[p+coord+2], alpha=m===M.leaf||m===M.ivy||m===M.creeper
+      if(d[p+1]+grade*d[p+2]<-3.47||m===M.light||m===M.sticker||m===M.skyline||(sky&&m===M.leaf))continue
       for(let part=0;part<2;part++){
-        const l=p+stride*(part+1),j=l+stride
-        const a=d[p+1]+.214*d[p+2],b=d[l+1]+.214*d[l+2],c=d[j+1]+.214*d[j+2]
-        const x=(d[p]-A*a+32)*sx,y=(d[p+2]-B*a+14)*sz
-        const X=(d[l]-A*b+32)*sx,Y=(d[l+2]-B*b+14)*sz
-        const q=(d[j]-A*c+32)*sx,r=(d[j+2]-B*c+14)*sz
+        const l=p+step*(part+1),j=l+step
+        const a=d[p+1]+grade*d[p+2],b=d[l+1]+grade*d[l+2],c=d[j+1]+grade*d[j+2]
+        const x=(d[p]-A*a-lightRect.x0)*sx,y=(d[p+2]-B*a-lightRect.z0)*sz
+        const X=(d[l]-A*b-lightRect.x0)*sx,Y=(d[l+2]-B*b-lightRect.z0)*sz
+        const q=(d[j]-A*c-lightRect.x0)*sx,r=(d[j+2]-B*c-lightRect.z0)*sz
         const y0=max(0,Math.ceil(min(y,Y,r))),y1=min(H-1,floor(max(y,Y,r)))
         const x0=max(0,Math.ceil(min(x,X,q))),x1=min(W-1,floor(max(x,X,q)))
         if(x0>x1||y0>y1)continue
@@ -46,8 +47,8 @@ function lightMap(w,tex,A,B,W,sky=false){
             const depth=a+(b-a)*u+(c-a)*v
             if(depth<=map[k])continue
             if(alpha){
-              const U=d[p+6]+(d[l+6]-d[p+6])*u+(d[j+6]-d[p+6])*v
-              const V=d[p+7]+(d[l+7]-d[p+7])*u+(d[j+7]-d[p+7])*v
+              const U=d[p+coord+0]+(d[l+coord+0]-d[p+coord+0])*u+(d[j+coord+0]-d[p+coord+0])*v
+              const V=d[p+coord+1]+(d[l+coord+1]-d[p+coord+1])*u+(d[j+coord+1]-d[p+coord+1])*v
               if(pixels[4*(D*m+floor(N*clamp(U,0,.99999))+N*floor(N*clamp(V,0,.99999)))]<51)continue
             }
             map[k]=depth
@@ -70,8 +71,8 @@ function bake(w,tex,size=1536,samples=9,sky=skyTime()){
       if(g.lod===-1)continue
       const d=g.buffer
       for(let k=0;k<d.length;k+=stride){
-        const h=d[k+1]+.214*d[k+2]
-        const x=floor((d[k]-A*h+32)*sx+.5),y=floor((d[k+2]-B*h+14)*sz+.5)
+        const h=d[k+1]+grade*d[k+2]
+        const x=floor((d[k]-A*h-lightRect.x0)*sx+.5),y=floor((d[k+2]-B*h-lightRect.z0)*sz+.5)
         if(x<0||x>=W||y<0||y>=H){d[k+13]+=1/samples;continue}
         const diff=map[y*W+x]-h
         const visible=1-smooth(.09,.42,diff)*(.77+.23/(1+.33*diff))
@@ -96,8 +97,8 @@ function bake(w,tex,size=1536,samples=9,sky=skyTime()){
   return lightMap(w,tex,sky.A,sky.B,size)
 }
 function shadowAt(S,x,y,z,n=1){
-  const h=y+.214*z
-  const u=(x-S.A*h+32)*S.sx,v=(z-S.B*h+14)*S.sz
+  const h=y+grade*z
+  const u=(x-S.A*h-lightRect.x0)*S.sx,v=(z-S.B*h-lightRect.z0)*S.sz
   const i=floor(u),j=floor(v)
   if(i<0||j<0||i>=S.W-1||j>=S.H-1)return 1
   const t=h+.016+(1-clamp(n))*80/S.W,p=i+j*S.W,d=S.map

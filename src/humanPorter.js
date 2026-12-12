@@ -146,11 +146,13 @@ function checkBag(f,p,lod,join){
     return tint((i+j)%2?black:pale,.976+.072*sin(8.31*i+2.98*j))
   })
   for(const t of [0,1]){
-    surface(f,4,n,(j,a)=>{
-      const k=t?1-j*.333:j*.333
-      const [x,y,z]=shape(a,t)
-      return [x*k,mix(t?-.236:-.696,y,k),z*k,.73+.17*k]
-    },M.cloth,t?colorMix(black,pale,.458):web)
+    // All angular samples converge at each end. Give this one point
+    // an explicit normal because its circumferential tangent is zero.
+    grid(f,n,3,M.cloth,t?colorMix(black,pale,.458):web,(u,v)=>{
+      const k=t?1-v:v
+      const [x,y,z]=shape(TAU*u,t)
+      return [x*k,mix(t?-.236:-.696,y,k),z*k,.73+.17*k,null,k?null:[0,t?1:-1,0]]
+    },true)
   }
   if(lod<=1){
     const top=[]
@@ -326,4 +328,54 @@ function porterGear(part,p,lod){
     else carton(f,p,lod,join)
   })
 }
-export { hookDistance, polePoint, porterGear }
+// In hot weather a folded cotton towel lies over the shoulder opposite
+// the pole. Fit each end to its own side of the shirt and gather the
+// material more tightly where it turns across the trapezius.
+function shoulderTowel(f,p,lod,sample){
+  const dye=p.variant>.54?0x546b76:0x90544c
+  const cotton=p.variant>.66?0xc4b599:0xb9b6a4
+  const hem=0xa39a87
+  // Local height, displacement towards the front or back, woven stripe.
+  const rows=[
+    [.212,1,hem],[.218,1],[.227,1],[.231,1,dye],[.236,1],
+    [.24,1,dye],[.245,1],[.268,1],[.309,1],[.353,1],[.392,1],[.417,1],
+    [.439,.854],[.451,.58],[.462,.244],[.464,-.057],[.46,-.399],
+    [.449,-.719],[.432,-.917],[.408,-1],[.374,-1],[.336,-1],[.31,-1],
+    [.303,-1,dye],[.298,-1],[.294,-1,dye],[.29,-1],[.276,-1],[.271,-1,hem]
+  ]
+  const width=lod===0?16:8
+  const profile=lod?rows.filter((_,j)=>j%2===0):rows
+  function point(u,j){
+    const t=j/(profile.length-1),[y,side,col]=profile[j]
+    const turn=1-abs(side)
+    const free=1-smooth(.227,.433,y)
+    const fold=sin(17*u+3*t+.721*sin(11*t))+.49*cos(24*u-4*t)
+    const mid=-.117+.021*free+.006*sin(9*t+p.variant*4)
+    const x=mid+(u-.5)*(.082+.006*fold-.019*turn)
+    const face=sample(x,min(y,.416),side)
+    const relief=.012+.0041*fold+.0034*sin(PI*u)+.007*free
+    const py=mix(face[1],y,smooth(.412,.438,y))
+      +free*(.008*sin(3*u+.53)+.014*(u-.5))+.0043*fold*turn
+    const z=mix(-.004,face[2],abs(side))+side*relief
+    const shade=.899+.111*fold+.047*turn-.072*free
+    return [x,py,z,shade,col||cotton,null,u*.358,1.27*t]
+  }
+  grid(f,width,profile.length-1,M.cloth,cotton,(u,v,i,j)=>point(u,j))
+  if(lod)return
+  for(const side of [0,1]){
+    const edge=profile.map((_,j)=>point(side,j).slice(0,3))
+    line(f,edge,.00189,M.cloth,hem,4)
+  }
+  for(const j of [0,profile.length-1]){
+    const end=[]
+    for(let i=0;i<=width;i++){
+      const p=point(i/width,j)
+      end.push(p.slice(0,3))
+      if(i%3)f.bar(end.at(-1),[p[0]+.0017*sin(i),p[1]-.0049+.0016*cos(i),p[2]+.0016],
+        .00109,M.cloth,hem,3)
+    }
+    line(f,end,.0022,M.cloth,cotton,4)
+  }
+}
+
+export { hookDistance, polePoint, porterGear, shoulderTowel }

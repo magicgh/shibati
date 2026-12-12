@@ -1,0 +1,150 @@
+import { M, PI, TAU, sin, cos, rng, tint, hypot } from './math.js'
+import { aluminium, cylinder, pipe, turned } from './interiorProps.js'
+import { cartInk } from './doufunaoPrint.js'
+import { curdPot, scoopful } from './doufunaoFood.js'
+
+export const top=.84
+export const vat=f=>f.child(-.317,top,.046)
+const steel=0xaea998,bakelite=0x292522
+const loop=0x7b776a,rim=.337,wall=.232
+
+function lugs(f){
+  for(const s of [-1,1]){
+    const g=f.child(wall*s,.235,0,-PI*s/2)
+    g.box(0,0,-.001,.088,.067,.008,M.metal,loop)
+    for(const i of [-1,1])for(const k of [-1,1]){
+      const x=i*.032,y=k*.022
+      g.bar([x,y,-.004],[x,y,-.011],.0049,M.metal,0x686358,7,.004,1)
+    }
+    g.bar([-.027,.002,-.013],[.027,.002,-.013],.011,M.metal,steel,8,.011,true)
+    pipe(g,[[-.053,-.067,-.022],[-.062,-.053,-.025],[-.054,-.014,-.019],
+      [-.027,.002,-.013],[.027,.002,-.013],[.055,-.013,-.019],[.062,-.054,-.026],
+      [.052,-.067,-.022],[-.053,-.067,-.022]],.0044,loop,M.glass,6)
+    g.bar([-.043,-.067,-.022],[.043,-.067,-.022],.009,M.plain,0x413124,7,.009,true)
+  }
+}
+
+export function vatShell(f){
+  const ink=cartInk(f)
+  cylinder(f,0,0,0,.223,.008,0x423527,M.plain,32)
+  aluminium(f,[[.005,.215,.41],[.009,.233,.74],[.018,.236,.86],
+    [.027,.236,.93],[.032,.232,.66],[.037,.232,.87]],steel,36)
+  const n=40
+  for(let i=0;i<n;i++){
+    const p=(i,y)=>{
+      const a=TAU*(i/n-.5)
+      return [wall*sin(a),y,-wall*cos(a)]
+    }
+    f.face(p(i,.034),p(i+1,.034),p(i+1,.28),p(i,.28),M.sticker,0xffffff,
+      [.81,.83,.965,.954],ink('jacket',i/n,0,1/n,1))
+  }
+  // A rolled stainless inner well, separate from the worn insulated jacket.
+  aluminium(f,[[.277,.232,.49],[.28,.235,1.07],[.287,.235,.86],[.29,.231,.68],
+    [.32,.231,.95],[.325,.238,1.13],[.331,.239,.81],[rim,.234,1.15],
+    [rim,.219,1.04],[.333,.215,.71],[.317,.215,.89],[.04,.206,.48]],steel,40)
+  cylinder(f,0,.037,0,.207,.003,0x787366,M.metal,28)
+  lugs(f)
+  // The top crosspiece and the rolled edge of the deck retain the lid
+  // behind the urn while bowls are being filled.
+  pipe(f,[[-.127,0,.327],[-.127,.03,.325],[-.127,.328,.312],[.127,.328,.312],
+    [.127,.03,.325],[.127,0,.327]],.0062,loop,M.metal,6)
+  f.box(0,.014,.348,.348,.028,.009,M.metal,0x777269)
+  f.w.detail(2,()=>{
+    for(const t of [-.121,.121]){
+      f.box(t,.004,.326,.032,.008,.048,M.metal,steel)
+      cylinder(f,t,.007,.309,.0047,.005,loop,M.metal,6)
+    }
+    const r=rng(841)
+    for(let i=0;i<53;i++){
+      const a=r(0,TAU),w=r(.011,.092),y=i%4?r(.012,.031):r(.292,.321)
+      const d=y>.28?.2314:.23643
+      const p=(t,h)=>[d*sin(t),h,-d*cos(t)]
+      f.face(p(a,y),p(a+w,y+.0009),p(a+w*.83,y+.003),p(a,y+.0018),
+        M.plain,i%2?0xbeb79d:0x796044)
+    }
+    for(let i=0;i<2;i++){
+      const g=f.child(0,0,0,i?PI:0)
+      g.box(0,.29,-.234,.035,.039,.009,M.metal,0x847562)
+      g.bar([-.023,.301,-.245],[.023,.301,-.245],.006,M.glass,steel,7,.006,true)
+      g.box(0,.261,-.249,.025,.067,.009,M.metal,loop)
+      g.box(0,.231,-.251,.03,.009,.012,M.plain,bakelite)
+    }
+  })
+}
+
+function lid(f,open){
+  // The same spun lid lies on the gasket or stands tipped in the rear rack.
+  const a=open?1.417:0,c=cos(a),s=sin(a),rise=open?.241*s-.003*c:rim,shift=open?.301:0
+  const point=([x,y,z])=>[x,rise+y*c-z*s,shift+z*c+y*s]
+  const g={
+    face:(a,b,c,d,...rest)=>f.face(point(a),point(b),point(c),point(d),...rest),
+    bar:(a,b,...rest)=>f.bar(point(a),point(b),...rest)
+  }
+  aluminium(g,[[0,.215,.54],[0,.239,.77],[.003,.241,1.1],[.009,.241,.86],
+    [.013,.22,.98],[.019,.212,1.03],[.021,.189,.91],[.025,.18,1.14],
+    [.035,.151,1],[.043,.112,.91],[.048,.065,.94],[.048,.017,.85]],
+    0xb2b3aa,32)
+  if(open){
+    aluminium(g,[[.044,.019,.76],[.041,.118,.78],[.024,.182,.75],
+      [.012,.189,.81],[.009,.215,.61],[0,.215,.84]],0xbcb9a9,24)
+    cylinder(g,0,.034,0,.021,.01,0x62563f,M.metal,9,.021,true)
+  }
+  cylinder(g,0,.046,0,.047,.008,bakelite,M.plain,18,.043)
+  cylinder(g,0,.053,0,.026,.022,0x40372b,M.plain,14,.018)
+  cylinder(g,0,.071,0,.034,.009,bakelite,M.plain,18,.039)
+  cylinder(g,0,.079,0,.039,.009,0x3b3028,M.plain,18,.034)
+  cylinder(g,0,.088,0,.006,.0018,loop,M.metal,6)
+  f.w.detail(3,()=>{
+    const r=rng(3347)
+    for(let i=0;i<32;i++){
+      const t=r(-PI,PI),d=r(.127,.173)
+      const x=d*cos(t),z=d*sin(t)
+      const y=open?.041-(d-.118)*.265:.043-(d-.112)*.269
+      const dot=r(.0008,.0027)
+      g.bar([x,y-.0015,z],[x,y+.0008,z],dot,M.plain,
+        i%4?0xafa78b:0x6e6653,4,dot*.62,1)
+    }
+  })
+}
+
+function skimmer(f,y,ink){
+  // A shallow sheet-metal scoop, its shaft supported at the rolled rim.
+  // A depleted pot tips the same handle more steeply.
+  const p=f.child(0,y,0,.434)
+  const lip=.013
+  let slope=(rim-y-lip)/.158
+  // Solve for tangency on the steeper of the two rolled edges. Radius is
+  // measured perpendicular to the handle, including on the last steep dip.
+  for(let i=0;i<4;i++){
+    const radius=.009-.003*Math.min(.95,.158*hypot(1,slope)/.295)
+    const rise=rim-y-lip+radius*hypot(1,slope)
+    slope=Math.max(rise/.158,(rise-.004)/.154)
+  }
+  const bowl=(t,r,h)=>[.061*r*cos(t),h+.004*r*cos(t),.051*r*sin(t)]
+  for(let j=0;j<20;j++){
+    const t=j*TAU/20,u=(j+1)*TAU/20
+    p.face(bowl(t,0,-.001),bowl(t,.66,.003),bowl(u,.66,.003),bowl(u,.66,.003),
+      M.glass,0xbcb9a9,[.84,1,.96,.84])
+    p.face(bowl(t,.66,.003),bowl(u,.66,.003),bowl(u,1,.009),bowl(t,1,.009),
+      M.glass,tint(steel,.95+.21*cos(4*t)))
+    p.bar(bowl(t,1,.009),bowl(u,1,.009),.0017,M.glass,0xd3d0c2,4)
+  }
+  scoopful(p,ink)
+  const at=(d,z=0)=>[.061+d,lip+slope*d,z]
+  const m=1/hypot(1,slope)
+  p.bar(at(-.014),at(.295*m),.009,M.glass,steel,6,.006,1)
+  p.bar(at(.284*m),at(.299*m),.012,M.metal,0x665a45,10,.012,1)
+  p.bar(at(.296*m),at(.395*m),.012,M.wood,0x714727,9,.016,true)
+  p.bar(at(.387*m),at(.403*m),.016,M.wood,0x52341f,9,.013,1)
+  for(const d of [.305,.374,.382])p.bar(at(d*m),at((d+.003)*m),.0155,M.metal,0x665642,9)
+}
+
+export function serveVat(f,open,remaining,seed,steam,ink){
+  lid(f,open)
+  if(!open)return
+  const y=.098+.188*remaining
+  const r=.206+.009*(y-.04)/.277
+  curdPot(f,y,r,seed,ink,remaining)
+  skimmer(f,y+.004,ink)
+  steam.push({pos:f.at(-.04,y+.022,.035),radius:.122,weight:.41,heat:'stove',offset:0})
+}

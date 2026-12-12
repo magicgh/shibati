@@ -58,7 +58,7 @@ function anatomy(p){
   const r0=skin>>16,g0=(skin>>8)&255,b0=skin&255
   function sectionMM(y){
     const t=y<0?y/height:y
-    const vertical=smooth(-78,-10,t)
+    const vertical=smooth(-96,-13,t)
     const muscle=gonion*g(t+77,0,13.73,1)+cheekWidth*g(t+24,0,17.46,1)
       +temporal*g(t-29,0,22.51,1)+jawFat*2.74*g(t+57,0,17.36,1)
     const w=cubic(skull,t,2)*wide*mix(jaw,1,vertical)*(1+chinWidth*smooth(-74,-104,t))
@@ -82,8 +82,8 @@ function anatomy(p){
     const cheek=g(dx+1.6,y+32-cheekHeight,19.57,18.37)
     const hollow=g(dx-17,y+52+side*.85,15.5,20.7)
     const temple=g(dx-36,y-5,11.9,23.4)
-    const bag=g(dx+.9,orbitY+8.67-.018*dx*dx,14.2,4.03)
-    const bagShadow=g(dx+2.8,orbitY+13.72-.014*dx*dx,16.7,3.49)
+    const bag=g(dx+.9,orbitY+8.74-.017*dx*dx,14.21,4.43)
+    const bagShadow=g(dx+2.8,orbitY+14.38-.014*dx*dx,15.83,2.89)
     const tear=g(dx+9,orbitY+9.51+.57*(dx+9),7.93,2.81)
 
     const ny=y/noseHeight,nx=abs(x-skew*g(0,ny+33,1,17))/nose
@@ -113,20 +113,22 @@ function anatomy(p){
     const jowl=g(dx-10,y+65,17.21,16.7)
     const downturn=g(d-lipWidth+.27*(y-mouth),y-mouth+7.3,3.74,9.03)
     const glabellar=g(d-6-.2*(y-16),y-16,2.53,8.61)
-    const crow=g(dx-18,orbitY+3.71+.43*(dx-18),8.1,2.12)
+    const crow=g(dx-18,orbitY+3.71+.43*(dx-18),8.1,1.84)
+    const eyeTurn=g(dx-14,orbitY+1.98+.412*(dx-14),7.41,2.19)
+    const furrow=g(dx-13,orbitY+6.72+.707*(dx-13),6.83,2.1)
     const mobile=g(dx-6,y+56.1+.32*(dx-6),9.21,12.3)
     const bulge=(4.72*cheekSize*zygoma+(1.59+2.39*mass)*cheek
-      -(.51+4.48*lean)*hollow-(1.35+1.71*lean)*temple
+      -(.42+3.49*lean)*hollow-(1.35+1.71*lean)*temple
       -6.13*socket-1.13*innerOrbit+((feminine?2.27:3.93)+browDepth)*browRidge
-      +1.46*browOuter+1.09*glabella+(.68+1.89*mature)*bag
-      -(.27+.4*mature)*bagShadow-(.21+.61*mature)*tear
-      +ridge+(10.26+2.33*flare)*alar+(1.59+1.49*tipShape)*tip+1.69*nasalRoot-2.43*nostril-1.39*lateral
+      +1.46*browOuter+1.09*glabella+(.821+2.74*mature)*bag
+      -(.281+.911*mature)*bagShadow-(.281+.84*mature)*tear
+      +ridge+(10.82+2.11*flare)*alar+(1.59+1.49*tipShape)*tip+1.69*nasalRoot-2.43*nostril-1.39*lateral
       +2.61*septum+1.55*sill-1.68*crease
-      -(1.06+2.21*mature+foldDepth)*fold+(1.69+2.63*mature)*foldOuter
-      +4.43*muzzle+2.53*upperLip+1.71*lowerLip-.81*philtrum+.86*tubercle
+      -(1.06+2.21*mature+foldDepth)*fold+(1.68+3.84*mature)*foldOuter
+      +4.23*muzzle+2.69*upperLip+2.53*lowerLip-.81*philtrum+.86*tubercle
       -1.39*lipDip-1.66*corner
       +1.63*chin+(1.34+3.16*jawFat)*mature*jowl-1.34*mature*downturn
-      +mature*(-1.13*glabellar-.89*crow-1.25*mobile))
+      +mature*(-1.13*glabellar-1.36*crow-1.89*mobile+.976*eyeTurn-.93*furrow))
     const depth=z+radius*k**mix(plane,.725,smooth(0,34,y))+bulge*k
     if(!pigment)return depth
 
@@ -136,17 +138,17 @@ function anatomy(p){
     const jawHair=smooth(-52,-89,y)*(.73+.21*abs(sin(x*.32)))
     const beard=follicle*(.15*moustache+.157*jawHair)*(traits.whiskers>.72?1.54:1)
     const weathered=.52*mature+.48*variant
-    const cheeks=zygoma*.53+alar*.64+cusp*.47+bag*.32
+    const cheeks=zygoma*.775+alar*.69+cusp*.55+bag*.39+.19*jawFat*jowl
     const bronze=.035*weathered*(temple+smooth(12,34,y))
     const rough=.0071*sin(x*8.6+y*9.2)*cos(y*3.9-x*12.7)
       +.012*sin(.18*x+.21*y)*sin(.29*x-.19*y+variant*31)
     const r=r0*(1+.076*cheeks-.058*socket-.023*bagShadow-beard-bronze+rough)
     const gr=g0*(1-.034*cheeks-.124*socket-.063*bagShadow-.74*beard-.72*bronze+rough)
     const b=b0*(1-.029*cheeks-.09*socket-.015*bagShadow-.28*beard-.5*bronze+rough)
-    const shade=base*(1-.234*socket-.072*innerOrbit-.088*bagShadow-.072*tear
+    const shade=base*(1-.234*socket-.072*innerOrbit-(.081+.084*mature)*bagShadow-.096*tear
       -.062*temple-.066*hollow-.237*g(nx,ny+39.48,16,4.81)
-      -.294*nostril-.271*crease-.144*lateral-.157*lipDip-.281*corner-.143*mature*downturn-.092*mature*glabellar-.091*mature*crow
-      -(.063+.174*mature)*fold-.073*philtrum-.061*jawHair)
+      -.294*nostril-.271*crease-.144*lateral-.157*lipDip-.281*corner-.143*mature*downturn-.092*mature*glabellar-.165*mature*crow-.163*mature*furrow
+      -(.072+.223*mature)*fold-.073*philtrum-.061*jawHair)
     return [depth,shade,rgb(r,gr,b)]
   }
   function sample(x,y,color){
@@ -189,16 +191,16 @@ function skullSurface(f,p,lod,h){
 function orbital(h,side){
   const {eye,halfEye,tilt,variant,lid,canthus,hood}=h
   const centre=side*eye+.31
-  const irisX=centre-.48*side+1.74*sin(variant*11)
-  const irisY=-.83+.71*cos(variant*14)
+  const irisX=centre-.246*side+2.12*sin(variant*11)
+  const irisY=-.87+.903*cos(variant*14)
   const opening=lid*(1+.038*side*sin(28*variant))
   function at(u){
     const a=2*u-1,x=centre+side*a*halfEye
     const line=-.49+tilt*a-.31*a*a+side*.47*cos(12.1*variant)
     const k=max(0,1-a*a)**(.73+.128*canthus)
-    const top=line+opening*k*(4.31-(.66+.57*canthus)*a+.16*a*a-.39*hood)
+    const top=line+opening*k*(4.37-(.83+.596*canthus)*a-.11*a*a-.41*hood)
       -(1.41+.64*canthus)*g(u-.078,0,.126,1)*k
-    const bottom=line-opening*k*(3.17+(.51-.34*canthus)*a+.11*a*a)-.51*k*(1-u)
+    const bottom=line-opening*k*(2.967+(.813-.397*canthus)*a+.167*a*a)-.553*k*(1-u)+.435*h.mature*k*k
     const close=line-1.27*k-.44*k*a
     const radial=1-a*a
     function dome(y){
@@ -212,9 +214,9 @@ function orbital(h,side){
 function eyeSurface(f,p,lod,h,side){
   const {at,irisX,irisY}=orbital(h,side)
   const w=[26,12,8][lod],j=[9,5,3][lod]
-  const radius=5.71-.18*h.mature
+  const radius=5.84-.207*h.mature
   const limbus=0x211b17
-  const sclera=colorMix(0xbbb0a4,0x988674,.66*h.mature)
+  const sclera=colorMix(0xcfc4b9,0xad9a87,.727*h.mature)
   grid(f,w,j,M.plain,sclera,(u,v)=>{
     const {x,line,k,top,bottom,dome}=at(u)
     const y=mix(bottom,top,v)
@@ -227,7 +229,7 @@ function eyeSurface(f,p,lod,h,side){
     const blood=colorMix(0x995143,sclera,smooth(.03,.58,k)*(.95+.05*k))
     const color=colorMix(pupil,blood,smooth(radius-.44,radius+.41,d))
     const normal=unit([.074*dx+.093*side,.081*(y-line),1])
-    const shade=(.41+.44*hump(v)**.61)*(.43+.57*k)*(1-.397*v**2)
+    const shade=(.469+.429*hump(v)**.61)*(.522+.478*k)*(1-.413*v**2)
     const q=h.point(x,y,.21+dome(y),shade,color,normal)
     // Eye-specific UVs store the offset from the pupil in iris radii.
     q[6]=-64+dx/radius
@@ -265,15 +267,15 @@ function blinkLayer(f,p,closed=0,lod=0){
         const k=smooth(.015,.643,q.k)
         const crease=g(v-(upper?.42-.091*h.hood:.45),0,upper?.094:.156,1)
         const roll=g(v-(upper?.578:.25),0,upper?.163:.207,1)
-        const margin=q.dome(q.y)+(upper?1.18:.931)
-        const relief=upper?(.336+.75*h.hood)*roll-.29*crease:.317*roll-.181*crease
+        const margin=q.dome(q.y)+(upper?1.16:.867)
+        const relief=upper?(.482+1.257*h.hood)*roll-.43*crease:.547*roll-.281*crease
         // The two speed curves meet at the same margin. Keep the inner
         // surface outside the cornea through the entire blink, including
         // the thin triangular areas next to the tear ducts.
         const outside=sign*(y-(upper?q.top:q.bottom))
         const shell=(q.dome(y)+.83+.51*closed)*smooth(2.31,.48,outside)
         const extra=max(shell,k*(margin*(1-smooth(.04,.986,v)**.849)+relief))-.071*v
-        const shade=1+k*(upper?.077-(.089+.11*h.hood)*crease+.084*roll:.078+.104*roll-.093*crease)*(1-v)
+        const shade=1+k*(upper?.051-(.11+.186*h.hood)*crease+.078*roll:.041+.099*roll-.129*crease)*(1-v)
         const tone=upper?0x9e5546:0xa76054
         return h.patch(q.x,y,extra,shade,tone,(upper?.27:.175)*(1-v)*k)
       },false,front)
@@ -310,7 +312,7 @@ function brows(f,p,lod,h,side){
   const root=colorMix(hair,0x523827,.55)
   function shape(t){
     const x=side*(h.eye-17.87+42.33*t)
-    const y=h.brow-2.38+sin(t*.856*PI)*h.arch-3.41*t**4+h.browSlant*(2*t-1)
+    const y=h.brow-2.89+sin(t*.89*PI)*h.arch-3.82*t**4+h.browSlant*(2*t-1)
       +side*(.64*cos(h.variant*21)+.27*t)-.59*h.mature*t
     const r=(.31+.98*hump(t)**.58)*(.75-.437*t)*width
     return {x,y,r}
@@ -384,14 +386,14 @@ function lips(f,p,lod,h){
   const {lipWidth,mouth,lipHeight,upperVolume,bow,parted,smile,mature,variant,skin,feminine}=h
   const base=colorMix(skin,feminine?0xb75255:0x9a4f42,(feminine?.636:.527)-.07*mature)
   const upper=tint(base,.935),lower=tint(base,1.16)
-  const line=colorMix(base,0x3b1b14,.739)
+  const line=colorMix(base,0x32140f,.661)
   const n=[32,14,8][lod]
   function shape(u){
     const a=2*u-1,x=a*lipWidth,d=abs(a)
     const k=max(0,1-a*a)**.781
     const y=mouth+.52*bow*g(d-.39,0,.263,1)-.49*bow*g(d,0,.149,1)
-      +smile*d*d+.97*a*sin(variant*17)-.11*a+.19*sin(a*4.62+variant*31)
-    const gap=parted*k*k*.71
+      +smile*d**2.31+1.47*a*sin(variant*17)-.11*a+.379*sin(a*4.62+variant*31)
+    const gap=parted*k*k*.819
     const top=y+gap*.31+lipHeight*upperVolume*k*(4.36+1.12*bow*g(d-.284,0,.224,1)-1.93*d)
     const bottom=y-gap*.69-lipHeight*k*(6.46+.66*g(d,0,.43,1)-.57*d)
     return {x,y,k,top,bottom,a,gap}
@@ -404,7 +406,7 @@ function lips(f,p,lod,h){
       const b=mix(y+gap*(up?.31:-.69),up?top:bottom,v)
       const roll=up?.35+.31*g(a,0,.29,1):.89+.32*g(abs(a)-.269,0,.28,1)
       const d=(.54+roll*hump(v)**.97)*(1-v**2)*k
-      const edge=1-smooth(.53,1,v)
+      const edge=1-smooth(.38,1,v)
       const fold=1-(up?.231:.227)*(1-smooth(0,.41,v))-(up?.114:0)*hump(v)
       const ridge=.21*sin(34*a-v*.83)*hump(v)*k
       const tone=tint(up?upper:lower,1+.069*ridge)
@@ -416,7 +418,7 @@ function lips(f,p,lod,h){
   grid(f,n,lod===0?2:1,M.plain,line,(u,v)=>{
     const {x,y,k,gap}=shape(u)
     const pigment=colorMix(tint(line,1-.17*gap),base,(1-k)*.09+.18*abs(2*v-1))
-    return h.point(x,y+(.5-v)*(.58+.66*k)+(.31-v)*gap,.23+.94*k,.78+.15*k,pigment,front)
+    return h.point(x,y+(.5-v)*(.438+.598*k)+(.31-v)*gap,.23+.94*k,.78+.15*k,pigment,front)
   })
 }
 function nose(f,p,lod,h,side){
@@ -465,7 +467,7 @@ function ear(f,p,lod,h,side){
     const lobe=g(z-1.81,y+25.1,10.64,7.59)
     const relief=4.76*rim+3.94*fold+3.13*fork+3.53*root+5.51*tragus+3.32*antitragus
       +4.37*lobe-2.45*concha-1.39*channel-2.3*notch
-    const outer=7.51-z*(.367+earOut*.138)+y*.126+relief-1.78*smooth(.91,1,r)+earLobe*lobeWeight*1.31
+    const outer=8.26-z*(.451+earOut*.191)+y*.162+relief-1.78*smooth(.91,1,r)+earLobe*lobeWeight*1.31
     const lateral=cheek+scale*(outer-back*(7.2+4.21*(1-r)))
     const shade=.84+.127*rim+.12*fold+.092*fork+.13*tragus-.239*concha-.236*channel
       -.14*notch+.129*lobe-.13*back

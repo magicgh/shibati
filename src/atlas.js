@@ -1,6 +1,9 @@
+import { northUp, degrees } from './geography.js'
+import { cartography } from './cartography.js'
 import { clamp } from './math.js'
 
 const names={
+  '水沟巷':'Shuigou Lane', '清真寺巷':'Qingzhensi Lane',
   '十八梯':'Shibati', '大巷子':'Daxiangzi', '储奇门大巷子':'Chuqimen Daxiangzi',
   '凤凰台街':'Fenghuangtai', '凤凰台':'Fenghuangtai', '永兴巷':'Yongxing Lane',
   '轿铺巷':'Jiaopu Lane', '响水桥街':'Xiangshuiqiao', '善果巷':'Shanguo Lane',
@@ -11,9 +14,11 @@ const names={
   '大隧道':'Old tunnel', '较场口方向':'Jiaochangkou', '长江方向':'Yangtze River'
 }
 const locations={
+  school:['厚慈街小学','Houci School'],arch:['老门楼','Stone gate'],
   home:['老民居','Family home'],noodles:['小面','Noodle shop'],
   supplies:['副食店','Grocery'],hotpot:['老灶火锅','Hotpot'],
   tea:['梯坎茶馆','Teahouse'],repair:['家电修理','Repair stand'],
+  doufunao:['豆腐脑','Tofu pudding'],well:['老水井','Old well'],shine:['擦鞋摊','Shoeshine'],
   cool:['凉虾凉糕','Dessert cart'],coldNoodles:['凉面摊','Cold noodles']
 }
 const ns='http://www.w3.org/2000/svg'
@@ -25,8 +30,6 @@ function tag(name,attrs,text){
 }
 const get=id=>document.getElementById(id)
 const R=x=>Number(x.toFixed(3))
-const rect=(x,z,w,h)=>'M'+R(x)+' '+R(z)+'h'+R(w)+'v'+R(h)+'h'+R(-w)+'Z'
-
 // The large map is north up. The small map is aligned with the downhill view.
 // Both use the very same collision patches and entrances as the walking model.
 export function atlas(world,settings){
@@ -39,24 +42,16 @@ export function atlas(world,settings){
     tag('circle',{r:10,fill:'#1d3932',stroke:'#f6dfbe','stroke-width':1.5}),
     tag('path',{d:'M0 -9 6 6 0 3.6-6 6Z',fill:'#fdaf76'}))
   drawing.append(land,labels,player)
-  let minX=1e3,maxX=-1e3,minZ=1e3,maxZ=-1e3,walk='',stairs='',halls='',roof=''
+  const {minX,maxX,minZ,maxZ,roads,treads,rooms,low,high,shops,trees}=cartography(world,northUp)
   const features=[]
   const keyPlaces=new Set()
   function pin(x,z,name,kind=0,side=1){
-    features.push({x:-x,z,name,kind,side})
-  }
-  for(const p of world.patches){
-    const {x1,x2,z1,z2,steps:n}=p,w=x2-x1,h=z2-z1
-    minX=Math.min(minX,-x2);maxX=Math.max(maxX,-x1)
-    minZ=Math.min(minZ,z1);maxZ=Math.max(maxZ,z2)
-    walk+=rect(-x2-.025,z1-.025,w+.05,h+.05)
-    if(n)for(let i=1;i<n;i++)stairs+=rect(-x2+.16,z1+i*h/n-.038,w-.32,.076)
+    const [east,south]=northUp(x,z)
+    features.push({x:east,z:south,name,kind,side})
   }
   for(const r of world.interiors){
-    halls+=rect(-r.x2+.045,r.z1+.045,r.x2-r.x1-.09,r.z2-r.z1-.09)
-    pin(r.pos[0],r.pos[2],r.kind,2,-Math.sign(r.pos[0])||1)
+    pin(r.pos[0],r.pos[2],r.kind,2,-Math.sign(Math.sin(r.angle))||1)
   }
-  for(const r of world.mapBlocks??[])roof+=rect(-r.x2,r.z1,r.x2-r.x1,r.z2-r.z1)
   for(const r of world.mapPins??[]){
     pin(r.x,r.z,r.name,r.kind??0,r.side??1)
     keyPlaces.add(r.name)
@@ -64,21 +59,25 @@ export function atlas(world,settings){
   for(const q of world.loops){
     if(keyPlaces.has(q.name))continue
     const g=q.flats[Math.floor(q.flats.length/2)]
-    pin(q.x,g.z,q.name,0,-Math.sign(q.x))
+    pin((g.x1+g.x2)*.5,g.z,q.name,0,-Math.sign(q.x))
   }
   const top=world.landings[0],bottom=world.landings.at(-1)
-  pin(0,top.z,'较场口',1,-1)
+  if(!keyPlaces.has('较场口'))pin(0,top.z1,'较场口',1,1)
   pin(.47,(top.z+bottom.z)*.5,'十八梯',1,1)
-  if(!keyPlaces.has('下回水沟'))pin(.26,bottom.z,'下回水沟',1,-1)
-  land.append(tag('path',{d:roof,fill:'#365049',stroke:'#273e38','stroke-width':.15}),
-    tag('path',{d:walk,fill:'#dbdac2',stroke:'#ece2c3','stroke-width':.14}),
-    tag('path',{d:stairs,fill:'#6c8173'}),
-    tag('path',{d:halls,fill:'#df9261',stroke:'#ffe2b4','stroke-width':.19}))
+  if(!keyPlaces.has('厚慈街'))pin(.26,bottom.z,'厚慈街',1,-1)
+  const path=(d,fill,stroke,width,opacity=1)=>tag('path',{d,fill,stroke,
+    'stroke-linejoin':'round','stroke-width':width,opacity})
+  land.append(path(low,'#344f47','#203831',.19),path(high,'#446054','#1f372f',.22),
+    path(shops,'none','#abac7a',.72),path(trees,'#527e5a','#294c34',.26,.72),
+    path(roads,'#d9d6bb','#e6dcc0',.18),path(treads,'none','#51746b',.098),
+    path(rooms,'#e69a67','#ffe4b5',.21))
+  features.sort((a,b)=>b.kind-a.kind)
   let w=0,h=0,zoom=1,fit=1,look,center=[0,0]
   const midpoint=()=>[(minX+maxX)/2,(minZ+maxZ)/2]
   const marker=()=>{
-    player.setAttribute('transform','translate('+R(w/2+(-look.x-center[0])*zoom)+' '+
-      R(h/2+(look.z-center[1])*zoom)+') rotate('+R(180+look.yaw*180/Math.PI)+')')
+    const [px,pz]=northUp(look.x,look.z)
+    player.setAttribute('transform','translate('+R(w/2+(px-center[0])*zoom)+' '+
+      R(h/2+(pz-center[1])*zoom)+') rotate('+R(180+degrees+look.yaw*180/Math.PI)+')')
   }
   function draw(){
     if(!look||!dialog.open)return
@@ -92,19 +91,22 @@ export function atlas(world,settings){
       if(j<8||j>w-8||k<5||k>h-6)continue
       const hot=site.kind===2,primary=site.kind===1
       const name=locations[site.name]?.[zh?0:1]??(zh?site.name:names[site.name]??site.name)
-      const size=hot?13:primary?14:12
+      const size=w<442?hot?12:primary?12:10.7:hot?13:primary?13:12
       const width=(zh?name.length*size:name.length*size*.57)+10
       const dir=site.side
       const fill=hot?'#ffbd8c':primary?'#fff6cd':'#c4d9c9'
       const r=hot?3.8:2.4
       let chosen
-      for(const delta of [0,-18,18,-34,34,50,-50]){
+      // Keep room and street labels on the outside of the lane, using a
+      // short leader whenever the viewport would force a collision.
+      for(const delta of [0,-20,20,-40,40,60,-60,80,-80]){
         for(const side of [dir,-dir]){
-          const px=j+side*(12+Math.abs(delta)*.31),py=k+delta
+          const px=j+side*((w>475?34:19)+Math.abs(delta)*.21),py=k+delta
           const a=side===1?px-3:px-width+3,b=a+width
           if(a<4||b>w-4||py<13||py>h-13)continue
-          if(a<67&&py<58)continue
+          if(a<67&&py<58||a<112&&py>h-46)continue
           if(positions.some(o=>o.a<b+5&&o.b>a-5&&Math.abs(o.y-py)<18))continue
+          if(features.some(other=>other.kind>=site.kind&&x+zoom*other.x>a-8&&x+zoom*other.x<b+8&&Math.abs(y+zoom*other.z-py)<12))continue
           positions.push({a,b,y:py})
           chosen={px,py,side}
           break
@@ -131,7 +133,7 @@ export function atlas(world,settings){
   function overview(){
     w=holder.clientWidth;h=holder.clientHeight
     drawing.setAttribute('viewBox','0 0 '+w+' '+h)
-    fit=clamp(Math.min((w-60)/(maxX-minX+3),(h-51)/(maxZ-minZ+3)),.22,10)
+    fit=Math.min((w-53)/(maxX-minX+5),(h-63)/(maxZ-minZ+6),10)
     zoom=fit;center=midpoint()
     draw()
   }

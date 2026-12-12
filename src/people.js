@@ -62,7 +62,7 @@ function gait(person,seconds){
     i=>path[wrap(i,n+1)]:
     i=>path[n-abs(wrap(i,n*2)-n)]
   const a=get(step-1),b=get(step),c=get(step+1)
-  const side=wrap(step,2),cycle=stepCycle(person,a,b,c,t,side)
+  const side=wrap(step,2),cycle=stepCycle(person,a,b,c,t,side,get(step+2))
   // Quadratic B-spline between consecutive contact midpoints. The
   // incoming and outgoing velocities agree at each change of support.
   const u=.5*(1-t)**2,v=.5*t*t

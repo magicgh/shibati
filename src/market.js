@@ -1,3 +1,4 @@
+import { doufunao } from './doufunao.js'
 import { coldNoodles } from './coldNoodles.js'
 import { repairKit, repairWares, servingKit, bagBundle } from './marketOdds.js'
 import { coolCart } from './coolCart.js'
@@ -6,17 +7,17 @@ import { frame, tieBack } from './marketFrame.js'
 import { umbrellaPost, tools } from './marketKit.js'
 import { parasol } from './marketCanopy.js'
 
-const vendors=[
+function vendors(L){return [
   // Landing, center, facing, trade, stall width, paint, canopy.
   [0, 2.95, 2.15, PI/2, 'fruit',1.58,0x47635c,0x913a27],
   [1, 2.055, 10.06, PI/2, 'bread',1.48,0x815638,0],
-  [2, 4.73, 16.71, PI, 'phone',1.21,0x385454,0x3b656b],
-  [5,-5.55, 48.65, 0, 'greens',1.75,0x714835,0x976039],
-  [9, 4.88, 83.37, PI/2,'fruit',1.92,0x6a513d,0x47665f],
-  [12,7.58,107.27, PI,'snacks',1.37,0x945035,0x9e362b],
-  [16,-4.42,145.76,0,'greens',1.76,0x766247,0],
-  [18,2.65,165.48,PI/2,'snacks',1.6,0x6a3426,0xaf7248],
-]
+  [2, L[2].x2+1.55, L[2].z1+.715, PI, 'phone',1.21,0x385454,0x3b656b],
+  [7,L[7].x1-2.02, L[7].z2-.69, 0, 'greens',1.75,0x714835,0x976039],
+  [9, L[9].x1+.81, L[9].z+4.21, -PI/2,'fruit',1.92,0x6a513d,0x47665f],
+  [12,L[12].x1-3.15,L[12].z-1.22, PI,'snacks',1.37,0x945035,0x9e362b],
+  [16,L[16].x1-1.76,L[16].z2-.645,0,'greens',1.76,0x766247,0],
+  [18,L[18].x2-2.32,L[18].z+1.85,PI/2,'snacks',1.6,0x6a3426,0xaf7248],
+]}
 
 // Woodwork and iron fittings remain after the last customers have gone.
 export function market(w) {
@@ -29,13 +30,20 @@ export function market(w) {
   w.coolCart={pos:cart.at(0,0,0),angle:cart.a,groundY:a.y}
   w.mapPins??=[]
   w.mapPins.push({x:cart.x,z:cart.z,name:'cool',kind:1,side:1})
+  // At the mouth of the first westbound alley opposite the phone stand.
+  // Keep enough room behind the vat for someone to ladle out a helping.
+  const step=w.landings[2]
+  const breakfast=w.root.child(step.x2+1.135,step.y+.002,step.z2-1.13,.127)
+  w.seeded(28097,()=>doufunao(breakfast))
+  w.doufunao={pos:breakfast.at(0,0,0),angle:breakfast.a}
+  w.mapPins.push({x:breakfast.x,z:breakfast.z,name:'doufunao',kind:1,side:-1})
   const junction=w.landings[8]
   const noodle=w.root.child(junction.x2+2.21,junction.y+.001,junction.z2-.958,.119)
   w.seeded(43271,()=>coldNoodles(noodle))
   w.coldNoodles={pos:noodle.at(0,0,0),angle:noodle.a}
   w.mapPins.push({x:noodle.x,z:noodle.z,name:'coldNoodles',kind:1,side:-1})
   w.seeded(10452,()=>{
-    for(const [landing,x,z,angle,trade,width,paint,canopy] of vendors) {
+    for(const [landing,x,z,angle,trade,width,paint,canopy] of vendors(w.landings)) {
       const f=w.root.child(x,w.landings[landing].y+.008,z,angle)
       const height=trade==='greens'?.405:trade==='phone'?.68:.785
       const depth=trade==='bread'?.696:.76

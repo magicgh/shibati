@@ -1,16 +1,10 @@
+import { flights, backstreets } from './geography.js'
 import { wornStone, gutter } from './erosion.js'
 import { max, min, scales, M, tint, PI, smooth, mix } from "./math.js"
 
 function streets(w){
   const rand=w.random,f=w.root,L=w.landings
-  const steps=[11,13,10,15,12,8,14,11,15,13,10,14,11,12,14,10,12,15]
-  const widths=[4.9,4.3,4,3.8,4.6,5.2,4.1,3.7,3.9,4.7,4.2,4,3.5,4.8,4.3,3.9,4.1,4.7]
-  const axes=[.32,.66,.15,-.84,-1.5,-1.32,-.26,.84,1.35,2.4,3.55,2.88,1.26,.9,.52,-.72,-.24,.95]
-  const flats=[7,4.5,4.8,5.4,4.1,6.2,3.6,4.3,5.3,4.8,4.6,4.2,5.1,4.3,4.7,4.8,5.1,4.8,7.2]
-  const backstreets=[
-    [0,4,-15.5,2.75,'大巷子'],[2,6,16,3.1,'凤凰台街'],[5,9,-17,2.48,'永兴巷'],
-    [8,12,18,2.86,'轿铺巷'],[10,15,-14,3,'善果巷'],[14,18,16.25,2.64,'响水桥街'],[16,18,-15,3.1,'守备街']
-  ]
+  const {treads:steps,widths,axes,landings:flats}=flights
   let z=-flats[0]*.5,y=0
   for(let i=0;i<=18;i++){
     let u=max(0,i-1),v=min(17,i)
@@ -28,13 +22,14 @@ function streets(w){
     }
   }
   w.loops=[]
-  for(const [start,end,x,width,name] of backstreets){
+  for(const [start,end,x,width,name,axis] of backstreets){
     const lane={start,end,x,name,flats:[],stairs:[]}
     w.loops.push(lane)
     for(let i=start;i<=end;i++){
       const a=L[i],link=i===start||i===end
       const spread=link?.35:rand(.14,.57)+((i-start===2)?1:0)
-      const l={...a,links:{},name,x1:x-width/2-spread,x2:x+width/2+spread}
+      const u=axis[max(0,i-start-1)],v=axis[min(axis.length-1,i-start)]
+      const l={...a,links:{},name,x1:min(u,v)-width/2-spread,x2:max(u,v)+width/2+spread}
       lane.flats.push(l)
       if(link){
         a.links[Math.sign(x)]=l
@@ -42,7 +37,7 @@ function streets(w){
       }
       if(i<end){
         const t=w.runs[i]
-        lane.stairs.push({...t,x1:x-width/2,x2:x+width/2,name})
+        lane.stairs.push({...t,x1:v-width/2,x2:v+width/2,name})
       }
     }
   }
@@ -110,7 +105,10 @@ function streets(w){
     lane.flats.forEach(flat);lane.stairs.forEach(stairs)
     for(const a of [lane.flats[0],lane.flats[lane.flats.length-1]]){
       let b=L[a.i],left=lane.x<0
-      flat({...a,x1:left?a.x2:b.x2,x2:left?b.x1:a.x1})
+      const width=a.z2-a.z1
+      const span=width>7.25?(a.i===11?5.21:3.17+Math.abs(Math.sin(a.i*4.6))*.95):width
+      a.crossing={x1:left?a.x2:b.x2,x2:left?b.x1:a.x1,z1:a.z-span/2,z2:a.z+span/2}
+      flat({...a,...a.crossing})
     }
   }
   // Terrace foundations disappear into a stepped hillside beyond the streets.

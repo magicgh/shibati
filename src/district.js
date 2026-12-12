@@ -1,3 +1,8 @@
+import { distant } from './horizon.js'
+import { lots, building } from './lots.js'
+import brick from './blocks/brick.js'
+import timber from './blocks/timber.js'
+import terrace from './blocks/terrace.js'
 import {streetEnamel} from './streetEnamel.js'
 import { doorstep } from './stoop.js'
 import { animalHomes } from './animals.js'
@@ -18,41 +23,13 @@ function district(seed=2012){
   const end=L.length-1
   w.interiors=[]
   w.timeProps=[]
-  const rooms = {1:['noodles',-1,0],5:['hotpot',1,18],8:['home',-1,-1],10:['supplies',1,7],16:['tea',1,3]}
   function border(a,t){return t<0?a.x1:a.x2}
-  function stream(flats,runs,main){
+  function stream(flats,runs,main,lane){
     for(let j=0;j<flats.length;j++){
       const a=flats[j],i=a.i
       for(const side of [-1,1]){
         if(a.links[side])continue
-        const d=a.z2-a.z1,x=border(a,side)
-        let g=f.child(x+side*.048,a.y,a.z,side*PI/2)
-        const entry=main&&i===0,shop=main?w.pick([0,1,2,3,4,5,6,7,8,9,10,12,15,-1,-1,-1,-1,-1]):r()<.16?floor(r(0,trades.length)):-1
-        const focus=main&&((i===1&&side===-1)||(i===7&&side===1)||(i===14&&side===-1))
-        const room=main&&rooms[i]?.[1]===side?rooms[i][0]:null
-        const open=!!room
-        const kind=focus?3:entry?5:floor(r(0,walls.length))
-        let trade=open?rooms[i][2]:entry?7:focus?(i===7?3:14):shop
-        if(main&&i===1&&side===1)trade=2
-        const levels=focus||entry?2:kind===3||kind===11?2:w.pick([2,2,2,3,3,4])
-        home(g,d-.02,3.94,levels,kind,{open,room,shop:trade,number:4*i+side+2,canopy:focus?0:entry?2:undefined,hanging:focus,gable:true,drop:3})
-        if(main&&i>0&&i<18){
-          w.detail(1,()=>{
-            if(room==='noodles'||trade===3){
-              const x=side<0?-1.24:1.31
-              let zone=g.child(x,0,room==='noodles'?-1.12:-.88,0)
-              table(zone,0,0,0,.87,.66);zone.barrier(0,0,.88,.67)
-              for(const dx of [-.65,.65]){
-                stool(zone,dx,.012,0,.31,true);zone.barrier(dx,0,.29,.29)
-              }
-            }else if(!open&&r()<.58){
-              let x=d*.5-.51
-              let m=g.child(x,0,-.54,r(-.28,.28))
-              stool(m,0,.014,0,.276,r()<.39);g.barrier(x,-.54,.31,.31)
-              tub(g,x-.396,.014,-.39)
-            }
-          })
-        }
+        lots(a,f,side,main,lane)
       }
     }
     for(const a of runs){
@@ -96,20 +73,22 @@ function district(seed=2012){
     }
   }
   stream(L,w.runs,true)
-  w.loops.forEach(l=>stream(l.flats,l.stairs,false))
+  w.loops.forEach(l=>stream(l.flats,l.stairs,false,l))
   const crossings=[]
   for(const lane of w.loops){
     let lo=lane.flats[0],hi=lane.flats[lane.flats.length-1]
     for(const a of [lo,hi]){
       const b=L[a.i],left=lane.x<0
+      const c=a.crossing
       const xmin=left?a.x2:b.x2,xmax=left?b.x1:a.x1
       const bridgeWidth=xmax-xmin
       let center=(xmin+xmax)*.5
       const n=max(1,floor(bridgeWidth/4))
       const piers=Array.from({length:n+1},(_,j)=>mix(xmin+1.012,xmax-1.012,j/n))
       for(let dir of [-1,1]){
-        let entrance=f.child(center,a.y,(dir===-1?a.z1:a.z2)+dir*.06,dir===-1?PI:0)
+        let entrance=f.child(center,a.y,(dir===-1?c.z1:c.z2)+dir*.06,dir===-1?PI:0)
         const extend=dir===-1?a===lo:a===hi
+        const wing=(c.z1-a.z1)>.35
         const k=bridgeWidth-7.52
         const behind=w.runs[dir===-1?a.i-1:a.i]
         const depth=behind?Math.min(2.72,behind.z2-behind.z1-.24):2.72
@@ -117,14 +96,28 @@ function district(seed=2012){
         const wallEnd=left&&behind?Math.min(xmax,behind.x1):xmax
         const offset=left?xmin:wallStart
         entrance.panel(dir*((offset+wallEnd)*.5-center),1.83,depth,wallEnd-offset,9,M.peel,0x908271,.7)
-        const front=k>1.43?max(k+.6,2.61):0
+        const front=wing?bridgeWidth:k>1.43?max(k+.6,2.61):0
         const capWidth=extend?a.x2-a.x1+2.32:0
         crossings.push({a,lane,xmin,xmax,dir,behind,front,capWidth,piers})
-        if(front)home(entrance,front,depth-.035,2,w.pick([2,3,5,7]),{shop:k>3.61?w.pick([-1,4,11,15,10]):-1})
+        if(wing){
+          const n=Math.max(1,Math.round(bridgeWidth/7.2))
+          for(let j=0;j<n;j++){
+            const seed=4712+a.i*17639+dir*95781+j*6521
+            const box=entrance.child(((j+.5)/n-.5)*bridgeWidth,0,0)
+            const inset=dir===-1?c.z1-a.z1:a.z2-c.z2
+            const form=[brick,timber,terrace,timber][seed&3]
+            building(box,form,bridgeWidth/n-.012,inset+depth-.15,seed)
+          }
+        }else if(front)home(entrance,front,depth-.035,2,w.pick([2,3,5,7]),{shop:k>3.61?w.pick([-1,4,11,15,10]):-1})
         if(extend){
           const cap=f.child((a.x1+a.x2)*.5,a.y,dir===-1?a.z1-.078:a.z2+.078,dir===-1?PI:0)
           home(cap,capWidth,3.18,w.pick([2,3]),w.pick([2,3,5,9,4]),{drop:3,shop:dir===1?[-1,5,-1,17,-1,8,-1][w.loops.indexOf(lane)]:-1})
         }
+      }
+      if(c.z1>a.z1+.35){
+        const marker=f.child(xmin+1.36,a.y,c.z1-.003,PI)
+        streetEnamel(marker,lane.name,'wall')
+        continue
       }
       const g=f.child(piers[0],a.y,a.z1-.152,PI)
       streetEnamel(g,lane.name,'wall')
@@ -144,7 +137,7 @@ function district(seed=2012){
   guardCrossings(w,crossings)
   const top=L[0],bottom=L[end]
   const entry=f.child(.24,0,top.z1-.08,PI)
-  home(entry,10.24,4.58,3,8,{number:1,shop:3})
+  home(entry,10.24,4.58,3,8,{number:208,shop:14})
   const deck=f.child(.26,bottom.y,bottom.z2,0)
   deck.box(0,-2.11,0,10.22,4.89,.32,M.block,0x7c806e)
   railing(deck,0,.339,0,9.66,.916)
@@ -170,31 +163,6 @@ function district(seed=2012){
   animalHomes(w)
   distant(w)
   return w.finish()
-}
-function distant(w){
-  const f=w.root,r=w.random,m=w.landings[18]
-  w.lod=-1
-  for(let i=-2;i<=18;i++)for(let side of [-1,1]){
-    let z=i*10
-    for(let k=0;k<2;k++){
-      let h=r(9,22),d=r(6,12),x=side*(k===0?26:36)
-      const g=f.child(x,-z*.214-5,z,side*PI/2)
-      g.box(0,h*.5,d*.5,10.64,h,d,M.skyline,w.pick([0xa49e86,0xaba89c,0x918c78,0x838372,0x899083]),1,5)
-      g.box(0,h,d*.5,10.9,.42,d+.19,M.concrete,0x827e6d)
-    }
-  }
-  for(let j=0;j<60;j++){
-    let x=r(-116,116),z=r(199,301),h=r(27,106),u=r(8,21),v=r(8,20)
-    if(j<19){x=r(-92,92);z=r(-108,-39)}
-    if(j>46){x=w.pick([-1,1])*r(44,101);z=r(-10,202)}
-    const g=f.child(x,z<0?-18:-62,z,r(-.48,.48))
-    const c=w.pick([0x998670,0xa39683,0x9d856e,0x908d80,0x84887f,0xa0917c])
-    g.box(0,h/2,0,u,h,v,M.skyline,c,1,4)
-    g.box(-u*.13,h+1.05,.04,u*.59,2.18,v*.65,M.concrete,c)
-    g.box(u*.28,h*.51,-v*.5,u*.18,h*1.056,1.4,M.concrete,tint(c,1.18))
-  }
-  f.floor(0,m.y-12,m.z+70,295,180,M.glass,0x838c85)
-  w.lod=0
 }
 
 export { district, distant }

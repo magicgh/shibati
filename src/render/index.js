@@ -30,15 +30,15 @@ export async function view(state,gpu=false) {
   renderer.setPixelRatio(1)
   await renderer.init()
 
-  const scene=new Scene(), camera=new PerspectiveCamera(63,1,.042,395)
+  const scene=new Scene(), camera=new PerspectiveCamera(63,1,.042,2240)
   const u=uniforms(),maps=makeTextures(state)
   const sunlight=sunPass(u,maps)
   const material=districtMaterial(u,maps)
-  const world=streetscape(scene,state.world,material)
+  const world=streetscape(scene,state.world,material,renderer.backend.isWebGPUBackend)
   const trees=foliage(scene,u,maps,state.world)
   const skin=crowdSkin(renderer,scene,material)
   const walkers=new MovingBatch(scene,material)
-  const dome=new Mesh(new SphereGeometry(261,32,16),skyMaterial(u,maps))
+  const dome=new Mesh(new SphereGeometry(1970,40,16),skyMaterial(u,maps))
   dome.frustumCulled=false
   dome.renderOrder=100
   scene.add(dome)

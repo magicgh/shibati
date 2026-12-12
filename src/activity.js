@@ -1,3 +1,4 @@
+import { doufunaoStock } from './doufunao.js'
 import { coldNoodleStock, coldNoodleFan } from './coldNoodles.js'
 import { coolVendor } from './coolVendor.js'
 import { coolService } from './coolCart.js'
@@ -15,7 +16,7 @@ import { sunshade } from './market.js'
 
 export const hours={
   fruit:[6,19.5], greens:[5.5,17.5], bread:[5.5,18.5], snacks:[7,21.5], phone:[9,19.5],
-  noodles:[5.5,20.5], tea:[6,22], hotpot:[10.5,23.5], supplies:[7,21], repair:[9,18.5], cool:[10,21.5], home:[6,23.5]
+  noodles:[5.5,20.5], tea:[6,22], hotpot:[10.5,23.5], supplies:[7,21], repair:[9,18.5], doufunao:[6,10.5], cool:[10,21.5], home:[6,23.5]
 }
 export function isOpen(kind,hour){
   const [begin,end]=hours[kind]
@@ -121,6 +122,12 @@ export function inventory(state){
   const shelf=new World(9581+c.index),inside=new World(744+c.index)
   const steam=[],items=[]
   const fans=[],screens=[],clocks=[]
+  if(world.doufunao){
+    const {pos,angle}=world.doufunao
+    const hot=isOpen('doufunao',c.hour)
+    doufunaoStock(shelf.root.child(...pos,angle),c,hot,state.signs,steam)
+    if(hot)items.push('doufunao')
+  }
   if(world.coldNoodles){
     const {pos,angle}=world.coldNoodles
     coldNoodleStock(shelf.root.child(...pos,angle),c,noodleOpen,state.signs)

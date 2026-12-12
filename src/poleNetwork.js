@@ -8,8 +8,8 @@ const iron = 0x625442
 // Alternate between the house and alley sides to clear the projecting bays,
 // the two approach lanes and the parasols at both ends.
 const setbacks = [
-  [-1, 1.075, 5.06], [ 1, .89, 3.74, .125], [-1, 1.075, 3.74, .375], [ 1, 1.815, 2.75, .0625],
-  [ 1, .705, 1.1], [-1, 2, 1.1, -.125], [-1, 1.63, 4.07], [ 1, 2.185, 1.1],
+  [-1, 1.075, 5.06], [ 1, .89, 3.6, .125], [-1, 1.075, 3.075, .375], [ 1, 1.16, 2.7, .0625],
+  [ 1, .705, 1.1], [-1, 1.19, 1.1, -.125], [-1, 1.63, 3.825], [ 1, 2.185, 1.1],
   [-1, 1.08, .83], [ 1, 3.86, .78],
 ]
 
@@ -101,12 +101,30 @@ export function serviceDrop(a, b, wires, reach = .19) {
   wires.forEach(({drop, radius}, i) => span(a.w.root, start[i], end[i], drop, radius, 9))
 }
 
+// A house feed leaves a lug above the reserve loop. The far hook is bolted
+// through the corner stile, inset from the downpipe and the next gable.
+export function houseFeed(hub, landing, side, corner, height) {
+  const w = hub.w
+  const x = side > 0 ? landing.x1 : landing.x2
+  const house = w.mapBlocks?.find(b => abs(b.door[2] - landing.z) < .025 && abs(b.door[0] - x) < .12)
+  if (!house) return
+  const offset = corner * ((house.z2 - house.z1) * .5 - .115)
+  const wall = w.root.child(...house.door).child(offset, height, 0)
+  const u = (wall.x - hub.x) * hub.c - (wall.z - hub.z) * hub.s > 0 ? .163 : -.163
+  const start = hub.at(u, .126, -.178)
+  hub.bar([u * .4, .042, -.173], [u, .126, -.178], .016, M.metal, iron, 5)
+  hub.bar([u, .088, -.178], [u, .15, -.178], .028, M.metal, 0x645a4b, 6, .026, true)
+  const [end] = insulators(wall, 1, .326)
+  const sag = hypot(start[0] - end[0], start[2] - end[2]) * .061
+  span(w.root, start, end, sag, .012, 10)
+}
+
 // The cross alley has open ends. Anchor to the exposed faces of the brick
 // piers along the uphill edge, clear of both openings and the market below.
 export function crossingService(f, landing, piers) {
   const { y, z1, i } = landing
   const underEave = [5, 6, 8, 10, 12].includes(i)
-  const height = i === 5 ? 2.663 : underEave ? 2.527 : i === 4 ? 2.5 : i === 9 ? 2.608 : 2.663
+  const height = ({4:2.5, 5:2.663, 9:2.608})[i] ?? (underEave ? 2.527 : 2.663)
   const hook = x => f.child(x, y + height, z1 - .16, PI)
   const wires = [{ drop:.15, radius:.013 }]
   if (i % 3 !== 1) wires.push({ drop:.123, radius:.009 })
@@ -138,14 +156,32 @@ export function stairService(w, run, wires) {
   if (a && b) serviceDrop(a, b, wires, reach)
 }
 
-// Short cables alongside a house. Each iron hook runs from the corner post
-// into the folded end of the cable, right out to the outside edge of the sag.
+// A cross street cuts back into both neighbouring houses on the slope.
+// Their short service wires would run through that perpendicular gable.
+function cutByAlley(f) {
+  const side = f.s < 0 ? -1 : 1
+  const cut = (runs, flats) => runs.some((m, i) => {
+    if (abs((m.z1 + m.z2) * .5 - f.z) > .03) return false
+    const d = side * (f.x - (side < 0 ? m.x1 : m.x2))
+    return d > 0 && d < 2.5 && (flats[i].links[side] || flats[i + 1].links[side])
+  })
+  return cut(f.w.runs, f.w.landings) || f.w.loops?.some(l => cut(l.stairs, l.flats))
+}
+
+// Short leads below the first projecting bay. Keep the hook inside the
+// exposed portion of the wall and clear of the downpipe on the right.
 export function wallCable(f, width, left, right, drop, radius) {
+  const alongFlight = abs(f.s) > .98
+  if (alongFlight && cutByAlley(f)) return
+  const inset = alongFlight ? .26 : min(1.39, width * .292)
   const corner = (s, y, distance) => {
-    const x = s * (width * .5 - .066)
-    f.bar([x, y + .056, .023], [x, y, -distance - .012], .014, M.metal, iron, 4)
+    const x = s * (width * .5 - inset)
+    f.bar([x, y + .046, .023], [x, y, -distance - .012], .014, M.metal, iron, 4)
     f.bar([x, y, .031 - distance], [x, y, -distance - .017], .026, M.metal, 0x4a3f33, 5, .019, 1)
     return [x, y, -distance]
   }
-  span(f, corner(-1, left, .31), corner(1, right, .34), drop, radius, 7, 3)
+  const y = left > 3.59 ? 3.063 : 2.949
+  const start = corner(-1, y + .049 * sin(left * 13), .39)
+  const end = corner(1, y + .06 * sin(right * 9), .405)
+  span(f, start, end, drop * .67, radius, 7, 3)
 }

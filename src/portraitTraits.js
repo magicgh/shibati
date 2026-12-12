@@ -15,24 +15,24 @@ export function facialTraits(p){
   const length=shape()
   const breadth=.76*shape()-.46*length
   const mandible=shape()
-  const height=(feminine?.966:1)+.055*length
-  const wide=(feminine?.956:1.004)*(1+.059*breadth+.047*(mass-.5)-.013*mature)
-  const jaw=clamp((feminine?.962:1.009)+.058*mature-.037*lean+.11*mandible,.921,1.132)
+  const height=(feminine?.94:.989)+.063*length+.008*mature
+  const wide=(feminine?.969:1.012)*(1+.059*breadth+.061*(mass-.5)-.008*mature)
+  const jaw=clamp((feminine?.968:1.006)+.042*mature-.024*lean+.099*mandible,.938,1.101)
   const chinDepth=shape()*3.63-(feminine?1.66:0)
   const chinWidth=.131*shape()+.066*mandible-(feminine?.048:0)
-  const gonion=3.09*mandible+2.33*(mass-.5)
+  const gonion=2.58*mandible+2.11*(mass-.5)
   const temporal=2.61*shape()
-  const cheekWidth=2.6*shape()+1.86*(mass-.5)
-  const cheekSize=.998+.41*shape()+.28*(mass-.5)-.107*mature
+  const cheekWidth=1.29+2.91*shape()+2.43*(mass-.5)
+  const cheekSize=1.13+.451*shape()+.413*(mass-.5)-.043*mature
   const cheekHeight=shape()*4.43-4.6*mature
   const jawFat=clamp(.54*mass+.46*mature+.17*shape())
-  const plane=.74+.087*shape()
+  const plane=.707+.121*shape()
 
   // The nasal root, dorsum, tip, column and paired alae have separate
   // controls. A change of tip angle also moves the visible nostril margin.
-  const nose=(feminine?.92:.99)*(1+.096*shape())+.072*mature
+  const nose=(feminine?.934:1.007)*(1+.105*shape())+.092*mature
   const noseHeight=height+.067*shape()+.019*mature
-  const projection=(feminine?.906:1.023)+.134*shape()+.049*mature
+  const projection=(feminine?.931:1.047)+.164*shape()+.043*mature
   const skew=shape()*1.48
   const tipShape=shape()
   const tipDrop=.86*mature+1.65*shape()
@@ -41,22 +41,22 @@ export function facialTraits(p){
   const flare=shape()
 
   const mouth=-59.66*height-3.61*mature+2.18*shape()
-  const lipWidth=(feminine?23.17:24.98)*(1+.113*shape())+2.74*mature
-  const lipHeight=(feminine?1.043:.967)*(1.15+.214*shape()-.331*mature)
+  const lipWidth=(feminine?23.48:25.46)*(1+.102*shape())+2.84*mature
+  const lipHeight=(feminine?1.113:1.01)*(1.18+.225*shape()-.267*mature)
   const upperVolume=.94+.18*shape()
   const bow=.99+.47*shape()
-  const smile=2.47*shape()+.18-2.11*mature
+  const smile=3.46*shape()+1.11-2.59*mature
   const parted=random()<.238?random(.54,1.87)+.64*mature:0
 
   const eye=(feminine?30.36:31.72)+1.98*shape()+.78*breadth-.46*mature
   const halfEye=(feminine?13.41:13.94)+1.14*shape()-.856*mature
-  const tilt=(feminine?1.01:.82)+1.04*shape()-1.41*mature
+  const tilt=(feminine?1.23:.866)+1.21*shape()-1.67*mature
   const lid=(feminine?1.013:.947)*(.979+.152*shape()-.263*mature)
   const canthus=shape()
   const hood=clamp(.46+.41*shape()+.26*mature)
   const creaseHeight=shape()*1.41+.09
   const brow=13.2+(feminine?2.87:.47)+2.63*shape()-.73*mature
-  const arch=(feminine?3.69:2.87)+1.89*shape()
+  const arch=(feminine?4.44:3.68)+2.46*shape()+.736*mature
   const browDepth=shape()*1.11
   const browWidth=.98+.24*shape()
   const browSlant=shape()*1.45

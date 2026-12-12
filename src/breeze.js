@@ -1,6 +1,8 @@
+import { toward } from './geography.js'
+import { region } from './terrain.js'
 import { PI, TAU, sin, cos, smooth, clamp, mix, rng, min, exp } from './math.js'
 
-// World +x points west, +z south. The Yuzhong rail extension survey describes
+// Apply the bearing of the steps to the local wind. The Yuzhong rail extension survey describes
 // a light northerly flow with a shift to north-west in summer. This is a
 // seasonal distribution for an imaginary year, never an AQI measurement.
 export function atmosphere({index,hour,season,rain,humidity,cloud,dryHours,volume}){
@@ -10,7 +12,7 @@ export function atmosphere({index,hour,season,rain,humidity,cloud,dryHours,volum
   const afternoon=smooth(7.5,14,hour)*(1-smooth(15.5,21,hour))
   const azimuth=(r()<.35?r(-1,1)*PI:(season===2?-PI*.25:0)+r(-1.32,1.32))
     +.24*sin(hour*.63+r(0,TAU))-.18*afternoon
-  const direction=[sin(azimuth),cos(azimuth)]
+  const direction=toward(sin(azimuth),cos(azimuth))
   const speed=(.28+1.94*r()+.3*afternoon-.14*early)*(1-.17*winter)+rain*1.46
   const wind=clamp(speed*.78,.1,2.6)
   const calm=1-smooth(.51,1.99,speed)
@@ -47,8 +49,7 @@ export function exposure(world,x,z,c,covered=false){
   for(let i=1;i<7;i++){
     const dist=.58*i
     const u=x-dx*dist,v=z-dz*dist
-    const candidates=world.lanesAt?.(u,v)??world.patches
-    if(!candidates.some(b=>b.x1<=u&&b.x2>=u&&b.z1<=v&&b.z2>=v))
+    if(!region(world,u,v))
       return base*mix(.22,1,smooth(.1,4.32,dist))
   }
   return base

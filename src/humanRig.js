@@ -55,7 +55,8 @@ function posture(person,pose) {
   const spinePitch=.034+.073*old+.15*up+.041*down+(porter?.112:0)
     +(.009+.016*stairs)*cos(2*angle-.41)+(haul?.049:0)
   const twist=porter?.021:(.064-.019*stairs)*(1-.157*old)
-  const pelvisZ=-.042-.01*shift-.019*up+down*(.027+.027*shift)-(porter?.016:0)
+  const back=pose.shoeBack?.5*(pose.shoeBack[0]+pose.shoeBack[1])/person.scale:0
+  const pelvisZ=-.042-.01*shift-.019*up+down*(.027+.027*shift)-(porter?.016:0)-back
   const hip=basis([sway,0,pelvisZ],(.069-.024*stairs)*swing,0,.036*wave)
   const body=basis(hip.p,-twist*swing,spinePitch,-.028*wave+(haul?-.023:0))
   return {hip,body,angle,wave,swing,porter,haul,old,up,down,stairs,slope,spinePitch,twist}
@@ -85,6 +86,7 @@ function frameFor(person,pose) {
   const {hip,body,angle,wave,swing,porter,haul,old,up,down,stairs,spinePitch,twist}=trunk
   const paceTime=pose.seconds??phase
   const shoulder=(person.feminine?.16:.18)*(.58+build*.42)
+  const layers=person.coat?1:person.jacket?.48:0
   const stepWidth=(person.feminine?.064:.076)*(.84+.16*build)
   const hips=.089*(.73+.27*build)
   const neckForward=.035*age+.015+(haul?.011:0)
@@ -99,7 +101,7 @@ function frameFor(person,pose) {
     const local=times(sub(foot[side],center),1/scale)
     const base=[dot(turn.x,local),local[1],dot(turn.z,local)]
     const yaw=(footYaw?.[side]??heading)-heading
-    const offset=rotate(basis([0,0,0],yaw),[sign*stepWidth,0,0])
+    const offset=rotate(basis([0,0,0],yaw),[sign*stepWidth,0,-(pose.shoeBack?.[side]||0)/scale])
     const pitch=pose.footPitch?.[side]??0
     const angle=yaw+sign*(.044+.022*old)
     const pivot=rotate(basis([0,0,0],angle),footRoll(person,pitch))
@@ -129,22 +131,23 @@ function frameFor(person,pose) {
 
     const shoulderJoint=at(body,[shoulder*sign,.382,-.003])
     const lift=(porter?.113:.172-.052*stairs)*(.959-.091*old)*cos(angle-.17)*sign
-    const wrist=at(body,[sign*(shoulder+.054+.023*stairs+.009*old),
-      -.137+.034*swing*swing+.017*swing*sign+.011*stairs,
+    const wrist=at(body,[sign*(shoulder+.054+.018*stairs+.006*old+.025*layers+(person.feminine?.007+.008*layers:0)),
+      -.132+.036*swing*swing+.017*swing*sign+.012*stairs+.012*layers,
       .051+lift+.072*up+.025*down])
-    let bend=[sign*(.17+.196*stairs),-.35,-1]
+    let bend=[sign*(.256+.114*stairs+.437*layers+(person.feminine?.115:0)),-.35,-1]
     let hand
     const grasp=grip(person,side)
     if(gear===1&&!side){
       wrist[0]=shoulderJoint[0]-.11
-      wrist[1]=shoulderJoint[1]-.524
+      wrist[1]=shoulderJoint[1]-.513+.008*layers
       wrist[2]=top[2]+.044+lift*.32
+      bend=[-.51-.32*layers,-.36,-1]
       hand=basis(wrist,-.067,-.075*swing)
       bones.shopping=basis(at(hand,grasp.center),-.067,-.075*swing)
     }
     if(gear===3&&!side){
-      wrist.splice(0,3,...at(body,[-.154,.205,.156]))
-      bend=[-.372,-1,-.35]
+      wrist.splice(0,3,...at(body,[-.176,.205,.166]))
+      bend=[-.79,-1,-.25]
       const lean=clamp(pose.canopyLean||0,-.18,.18)/(.922+.048*variant)
       const shaft=bones.umbrella=basis(wrist,.073*sin(.43*paceTime),.035*sin(angle*2),.066+lean)
       hand=compose(shaft,basis([0,0,0],0,-Math.PI*.5))
@@ -175,7 +178,7 @@ function frameFor(person,pose) {
       hand=compose(body,{p:point,x,y:cross(axis,x),z:axis})
       hand.p=sub(hand.p,rotate(hand,grasp.center))
       wrist.splice(0,3,...hand.p)
-      bend=[.438*sign,-1,.026]
+      bend=[.476*sign,-1,.026]
     }
     if(porter&&side){
       hand=compose(bones.pole,basis(polePoint(haul?.416:.332),0,Math.PI,.139))
@@ -188,7 +191,9 @@ function frameFor(person,pose) {
     bones['lower'+side]=bone(elbow,wrist,forearm,humerus)
     const pitch=-.745*Math.atan2(wrist[2]-elbow[2],elbow[1]-wrist[1])
     bones['hand'+side]=hand||basis(wrist,.093*sign,pitch,.035*wave)
-
+    // Use the forearm's frame at the wrist for the root of an open palm.
+    // This keeps the moving seam under the skin as the elbow swings past.
+    if(!grasp)bones['wrist'+side]={...bones['lower'+side],p:wrist}
   }
   for(const k in bones)bones[k]=compose(turn,{
     p:times(bones[k].p,scale),

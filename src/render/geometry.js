@@ -1,6 +1,6 @@
 import {
   BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute,
-  BufferAttribute, DynamicDrawUsage, Mesh, Sphere, Vector3
+  DataUtils, BufferAttribute, Float16BufferAttribute, DynamicDrawUsage, Mesh, Sphere, Vector3
 } from 'three/webgpu'
 import { stride } from '../math.js'
 
@@ -16,7 +16,31 @@ export function geometry(data, dynamic) {
   for (const [name, size, offset] of layouts) {
     geo.setAttribute(name, new InterleavedBufferAttribute(verts, size, offset))
   }
-  const count = data.length / stride
+  return indexed(geo,data.length/stride)
+}
+
+function packedGeometry(b,webgpu) {
+  const geo=new BufferGeometry()
+  const vertices=new InterleavedBuffer(b.xyzuv,6)
+  geo.setAttribute('position',new InterleavedBufferAttribute(vertices,3,0))
+  geo.setAttribute('surfaceUV',new InterleavedBufferAttribute(vertices,3,3))
+  geo.setAttribute('faceNormal',new BufferAttribute(b.normals,4,true))
+  geo.setAttribute('pigment',new BufferAttribute(b.colors,4,true))
+  // WebGPU widens non-normalized Uint16Array inputs to uint32. Present
+  // the same half bits through a float view there, or expand on legacy JS.
+  let light
+  if(webgpu&&typeof Float16Array==='undefined'){
+    light=new BufferAttribute(Float32Array.from(b.light,DataUtils.fromHalfFloat),4)
+  }else{
+    light=new Float16BufferAttribute(0,4)
+    light.array=webgpu?new Float16Array(b.light.buffer,b.light.byteOffset,b.light.length):b.light
+    light.count=b.light.length/4
+  }
+  geo.setAttribute('occlusion',light)
+  return indexed(geo,vertices.count)
+}
+
+function indexed(geo,count){
   const indices = count > 65535 ? new Uint32Array(count * 1.5) : new Uint16Array(count * 1.5)
   for (let i = 0, j = 0; i < count; i += 4) {
     indices[j++] = i; indices[j++] = i + 1; indices[j++] = i + 2
@@ -36,10 +60,10 @@ export function makeMesh(geo, material) {
   return mesh
 }
 
-export function streetscape(scene, world, material) {
+export function streetscape(scene, world, material,webgpu=false) {
   const batches = []
   for (const g of world.groups.slice(0, world.staticCount ?? world.groups.length)) {
-    const geo = geometry(g.buffer, false)
+    const geo = g.packed?packedGeometry(g.packed,webgpu):geometry(g.buffer, false)
     geo.computeBoundingSphere()
     const mesh = makeMesh(geo, material)
     mesh.name = 'lane ' + g.x + '/' + g.z + '/' + g.lod
@@ -51,7 +75,7 @@ export function streetscape(scene, world, material) {
     cull(eye) {
       for (const {group:g,mesh} of batches) {
         mesh.visible = g.lod < 0 ||
-          (g.x-eye.x)**2 + (g.z-eye.z)**2 <= (ranges[g.lod]+7.5)**2
+          (g.x-eye.x)**2 + (g.z-eye.z)**2 <= (ranges[g.lod]+(g.radius??7.5))**2
       }
     },
     dispose() {

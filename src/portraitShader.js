@@ -8,9 +8,9 @@ export function shadePortrait(u,maps,a,dir,normal,result,ac,lit,range){
   // Taper the tips of the fringe into interleaved fibres. The pattern
   // stays on the lock as the wearer turns and walks.
   If(abs(a.z.sub(M.hair)).lessThan(.3).and(a.y.greaterThan(2.78)),()=>{
-    const grain=sin(a.x.mul(891).sub(a.y.mul(3.72))).mul(.038)
-      .add(sin(a.x.mul(2146).add(a.y.mul(4.6))).mul(.022))
-    const edge=sin(a.x.mul(164).sub(a.y.mul(2.9))).mul(.029)
+    const grain=sin(a.x.mul(891).sub(a.y.mul(3.72))).mul(.021)
+      .add(sin(a.x.mul(2146).add(a.y.mul(4.6))).mul(.014))
+    const edge=sin(a.x.mul(164).sub(a.y.mul(2.9))).mul(.018)
       .add(sin(a.x.mul(67)).mul(.021)).add(grain).add(2.911)
     If(a.y.greaterThan(edge),()=>{Discard()})
   })
@@ -79,9 +79,9 @@ export function shadePortrait(u,maps,a,dir,normal,result,ac,lit,range){
 // Soft compression along one side of a fold and a little bounced light
 // along the opposite ridge. Width and offset are in facial millimetres.
 function crease(d,w) {
-  const line=smoothstep(.03,w,abs(d)).oneMinus()
+  const line=smoothstep(.021,w,abs(d)).oneMinus()
   const roll=smoothstep(.03,w*1.61,abs(d.add(w*.87))).oneMinus()
-  return line.sub(roll.mul(.31))
+  return line.sub(roll.mul(.499))
 }
 
 function ageLines(x,y,age,grain,seed) {
@@ -108,7 +108,7 @@ function ageLines(x,y,age,grain,seed) {
     .add(crease(corner.sub(outer.mul(.17)).sub(.39),.68).mul(.72))
     .add(crease(corner.add(outer.mul(.84)).add(.73),.58).mul(.48))
     .mul(smoothstep(-2,4,outer)).mul(smoothstep(6,16,outer).oneMinus())
-  const upperFace=front.mul(.31).add(furrow.mul(.279)).add(eyelid.mul(.291)).add(fan.mul(.285))
+  const upperFace=front.mul(.393).add(furrow.mul(.326)).add(eyelid.mul(.337)).add(fan.mul(.439))
 
   // The creases around the cheeks and mouth deepen on older faces.
   const cheek=d.sub(41).add(y.add(32).mul(.72)).add(wave)
@@ -121,7 +121,7 @@ function ageLines(x,y,age,grain,seed) {
   const folds=crease(d.sub(12).sub(y.add(50).mul(.36)).add(grain),.87)
     .mul(smoothstep(-57,-53,y)).mul(smoothstep(-51,-39,y).oneMinus())
   const weight=age.mul(age).mul(age)
-  return upperFace.mul(age).add(lowerFace.mul(.151).add(lip.mul(.242)).add(folds.mul(.17)).mul(weight))
+  return upperFace.mul(age).add(lowerFace.mul(.198).add(lip.mul(.278)).add(folds.mul(.21)).mul(weight))
 }
 
 function complexion(u,maps,a,normal,result,range){
@@ -130,7 +130,7 @@ function complexion(u,maps,a,normal,result,range){
   const age=mod(floor(a.y).sub(4),16).div(15)
   const p=vec2(fract(a.x).sub(.5).mul(200),fract(a.y).sub(.5).mul(250))
   const pixels=u.angles.z.div(range).mul(.001)
-  const fade=smoothstep(.43,1.82,pixels)
+  const fade=smoothstep(.319,1.57,pixels)
   // Sample at a physical scale small enough for pores. The explicit mip
   // keeps the detail stable as the camera approaches or walks past.
   const fine=texture(maps.surfaces,p.mul(.0217).add(group.mul(.173))).depth(int(M.skin)).level(float(3).sub(fade.mul(3)))
@@ -154,7 +154,7 @@ function complexion(u,maps,a,normal,result,range){
   const size=seed.mul(.168).add(.041)
   const fleck=smoothstep(.01,size,spot).oneMinus().mul(smoothstep(.53,.81,seed))
   const zone=smoothstep(.54,1.32,cheek).oneMinus().mul(smoothstep(-12,1,p.y).oneMinus())
-  const stain=zone.mul(fleck).mul(age.mul(.33).add(.073)).mul(fade)
+  const stain=zone.mul(fleck).mul(age.mul(.414).add(.079)).mul(fade)
   result.mulAssign(vec3(1).sub(vec3(.74,.96,.97).mul(stain)))
 
   If(male,()=>{

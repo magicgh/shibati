@@ -1,9 +1,8 @@
 import {M, rng, sin, cos, tint, abs, min, floor, unit, sub, cross, smooth, mix} from './math.js'
 
 // Origin on the Yuzhong waterline. x runs along the river, z points to Nan'an.
-// This is the only use of M.glass in this file. Replace WATER to shade the river
-// separately. The long UV axis follows the current, the short one crosses it.
-const WATER = M.glass
+// The long UV axis follows the current, the short one crosses it.
+const WATER = M.river
 const tar=0x292e2d, iron=0x535b58, red=0xa04432, linen=0xddd6be
 
 function current(f,r){
@@ -22,7 +21,7 @@ function current(f,r){
       row.push({p:[x+dx,h,z+dz],s:light,z})
       if(i&&last){
         const a=last[i-1],b=last[i],c=row[i],e=row[i-1]
-        // Across the current, sample the fine streaks of the fallback glass.
+        // Across the current, sample the fine streaks of the water surface.
         // A long, skewed wavelength suppresses repeated vertical columns.
         const u=.68*a.z,v=x*.019
         f.face(b.p,c.p,e.p,a.p,WATER,0x6e7255,[b.s,c.s,e.s,a.s],[u,v,.68*(z-a.z),-44*.019])

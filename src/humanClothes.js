@@ -1,4 +1,5 @@
-import { hand } from './humanHands.js'
+import { grip, hand, wristRing } from './humanHands.js'
+import { shoulderTowel } from './humanPorter.js'
 import { grid, colorMix } from './humanMesh.js'
 import { M, abs, clamp, cos, max, min, mix, sin, smooth, tint, PI, TAU } from './math.js'
 import { line, oval, rings, surface } from './model.js'
@@ -43,10 +44,12 @@ function fabric(f,rows,c,n,lod,kind,seed){
 }
 
 function shoe(f,p,lod,side){
+  const work=p.gear===4&&p.porter
   const casual=p.style===0||p.style===1||p.motif===2
-  const upper=casual?(p.style===1?0xa3937f:0x404853):p.style===4?0x5b3429:0x322e29
-  const rubber=casual?0xb1a896:0x3d362d
-  const n=[16,12,8,6][lod]
+  const canvas=p.variant>.38?0x747344:0x575e3d
+  const upper=work?canvas:casual?(p.style===1?0xa3937f:0x404853):p.style===4?0x5b3429:0x322e29
+  const rubber=work?0x413f2d:casual?0xb1a896:0x3d362d
+  const n=work&&lod===0?22:[16,12,8,6][lod]
   const size=p.feminine?.935:1
   // The overshoe tapers towards the toes, with a raised instep and heel.
   const layers=[
@@ -65,7 +68,8 @@ function shoe(f,p,lod,side){
   }
   if(lod<=1)surface(f,4,n,(i,a)=>row(layers[i],a),M.plain,rubber)
   const rows=lod===0?layers.slice(3):lod===1?[3,5,7,9,11].map(i=>layers[i]):[0,5,8,11].map(i=>layers[i])
-  surface(f,rows.length,n,(i,a)=>row(rows[i],a),M.plain,upper)
+  surface(f,rows.length,n,(i,a)=>row(rows[i],a),work?M.cloth:M.plain,upper)
+  if(work&&lod<=1)canvasShoe(f,lod,n,row,layers,upper,rubber)
   // The underside comes into view on toe-off. Close it against the sole
   // perimeter, including the small upsweep at the front of each shoe.
   const sole=tint(rubber,.51)
@@ -81,6 +85,7 @@ function shoe(f,p,lod,side){
         f.bar([span*sign,y,z*size],[.003*sign,y,z*size-.009],.001,M.plain,tint(sole,.67),4)
       }
     }
+    if(work)return
     const lace=casual?tint(rubber,1.07):tint(upper,1.72)
     for(let i=0;i<4;i++){
       const y=.069+.0098*i,z=(.083-.015*i)*size
@@ -89,6 +94,63 @@ function shoe(f,p,lod,side){
     line(f,[[side*.043,.026,-.052],[side*.047,.046,-.012],
       [side*.049,.043,.049],[side*.042,.027,.077]],.0022,M.cloth,tint(upper,1.17),4)
     if(casual)line(f,[[side*.044,.038,-.062],[side*.05,.055,-.024],[side*.047,.054,.041]],.0041,M.cloth,rubber,4)
+  }
+}
+
+// Worn green canvas work shoes. Sample the upper directly for the welt,
+// rubber toe, eyelet panels and lacing so they all flex with the same shoe.
+function canvasShoe(f,lod,n,row,layers,upper,rubber){
+  const binding=0xa99572
+  const point=(index,a,d=.0014)=>{
+    const i=Math.floor(index),t=index-i
+    const p=row(layers[i],a),q=row(layers[i+1],a)
+    const top=smooth(5.1,8.2,index)*max(0,sin(a))**2
+    return [mix(p[0],q[0],t)+d*cos(a),mix(p[1],q[1],t)+d*top,
+      mix(p[2],q[2],t)+d*sin(a)*(1-.69*top)]
+  }
+  grid(f,n,1,M.cloth,binding,(u,v)=>point(3.11+.85*v,u*TAU,.00096),true)
+  const cap=lod?5:10
+  function toe(u,v){
+    const a=PI*.5+.831*(2*u-1)*(1-.177*v)
+    const index=2.43+v*(.79+2.55*sin(u*PI)**.68)
+    return point(index,a,.00292)
+  }
+  grid(f,cap,lod?3:6,M.plain,tint(rubber,1.31),(u,v)=>{
+    const p=toe(u,v)
+    return [...p,.863+.21*v]
+  },false,[0,0,1])
+  if(lod)return
+  const rim=Array.from({length:cap+1},(_,i)=>toe(i/cap,1))
+  line(f,rim,.0015,M.cloth,binding,4)
+  grid(f,n,1,M.plain,0x343225,(u,v)=>point(2.53+.39*v,u*TAU,.00111),true)
+  grid(f,n,1,M.cloth,tint(upper,.739),(u,v)=>point(9.53+.59*v,u*TAU),true)
+  const eye=(sign,j,d)=>point(6.58+.683*j,PI*.5+sign*(.405+.042*j),d)
+  const lace=tint(upper,1.29)
+  line(f,[eye(-1,0,.0036),point(6.58,PI*.5,.00541),eye(1,0,.0036)],.00236,M.cloth,lace,5)
+  for(const sign of [-1,1]){
+    grid(f,5,5,M.cloth,tint(upper,1.06),(u,v)=>{
+      const a=PI*.5+sign*(.194+.184*v+u*(.975+.652*v))
+      return point(6.09+3.28*v-1.54*u*(1-v),a,.00241)
+    },false,[sign*-1,.71,0])
+    for(let j=0;j<4;j++){
+      const a=eye(sign,j,.00185),b=eye(sign,j,.00347)
+      f.bar(a,b,.00478,M.metal,0x837e6a,6,.00457,true)
+      f.bar(b,eye(sign,j,.00378),.00295,M.plain,0x242318,5,.00294,true)
+    }
+    for(let j=0;j<3;j++){
+      const high=sign===1?.0088:.006
+      const strand=[eye(sign,j,.0036),point(6.918+.683*j,PI*.5,high),
+        eye(-sign,j+1,.0036)]
+      line(f,strand,.0026,M.cloth,lace,5)
+    }
+    const knot=point(8.6,PI*.5,.00731)
+    const bow=[eye(sign,3,.00378),knot]
+    for(let j=1;j<=8;j++){
+      const t=j/8,x=(1-cos(t*TAU))*.0171
+      bow.push([knot[0]+x*sign,knot[1]-.42*x+.00263*sin(PI*t),knot[2]+.0054*sin(TAU*t)+.007*sign*t])
+    }
+    bow.push(point(8.07,PI*.5+.548*sign,.00631),point(7.89,PI*.5+.962*sign,.00718))
+    line(f,bow,.00212,M.cloth,lace,4)
   }
 }
 
@@ -173,7 +235,8 @@ function torso(part,p,lod){
     [0,.46,-.002,chest*.567,depth*.612,.86],
     [0,.467,.003,.071,.063,.72],[0,.472,.003,.047,.046,.56]
   ]
-  if(p.porter&&p.gear===4){
+  const carrier=p.porter&&p.gear===4
+  if(carrier){
     // A habitual curve below the shoulder blades, in addition to the
     // changing lean at the hips. Every button and seam follows these rows.
     for(const row of rows){
@@ -225,7 +288,7 @@ function torso(part,p,lod){
   const pattern=!jacket&&(motif===1||motif===3)&&!feminine
   const flowers=!jacket&&feminine&&(motif===0||motif===3)
   const stripe=!jacket&&motif===2
-  const gridWidth=lod===0?pattern?64:36:lod===1?20:lod===2?12:8
+  const gridWidth=lod===0?pattern?64:carrier?48:36:lod===1?20:lod===2?12:8
   const phi=6.283*p.variant
   function sample(row,a,offset=0){
     const [x,y,z,w,d,ao=1]=row
@@ -238,7 +301,9 @@ function torso(part,p,lod){
     const v=sin(a*5+5*y+phi)+.61*sin(a*8-3.7*y)
     const rumple=sin(98*y+2.61*sin(3*a)+phi)+.47*cos(147*y+4*a)
     const diagonal=cos(50*y+11*abs(c)+phi)*front
-    const wrinkle=k*(.0023*v+.0032*rumple*belt+.0037*armpit*diagonal)
+    const loaded=carrier?max(0,c)*smooth(.218,.429,y):0
+    const tension=sin(12*a+71*y+1.12*cos(13*y)+phi)*loaded
+    const wrinkle=k*(.0023*v+.0032*rumple*belt+.0037*armpit*diagonal)+.0027*tension
     const r=offset+wrinkle
     const x1=mix(x+w*c,edge[0],neck)+c*r
     const y1=y+(edge[1]-.472)*tail+.0025*k*(v*.73+rumple*.47)
@@ -248,6 +313,15 @@ function torso(part,p,lod){
     if(pattern){
       const threads=abs(sin(8*a+.073))*abs(cos((y-.013)*43))
       col=tint(shirt,.804+.413*threads)
+    }
+    if(carrier&&lod<=1){
+      const rub=loaded*max(0,1-abs(s)*1.274)
+      const back=max(0,-s)**4*smooth(.138,.311,y)
+      const damp=p.wet?.137*smooth(.137,.45,y):p.warm?.187*back+.21*armpit:0
+      const patch=sin(12*a+41*y)*cos(23*a+36*y)
+      const dust=smooth(.167,-.011,y)*(.13+.074*patch)
+      col=tint(col,1+.101*rub+.037*patch-damp-dust)
+      col=colorMix(col,0x8b7656,dust*.429)
     }
     return [x1,y1,z1,crease,col,null,a/TAU,(y-hem)*1.367]
   }
@@ -264,8 +338,12 @@ function torso(part,p,lod){
     },true)
   }
   part('body',f=>{
-    const profile=lod===0?rows:lod===1?rows.filter((v,j)=>j<3||j%2===0||j>=rows.length-5):
+    const profile=lod===0?rows.slice():lod===1?rows.filter((v,j)=>j<3||j%2===0||j>=rows.length-5):
       [hem-.009,hem,max(.074,hem+.012),.159,.31,.406,.439,.472].map(y=>section(rows,y))
+    if(carrier&&lod===0)for(let j=profile.length-1;j>0;j--){
+      const a=profile[j-1],b=profile[j]
+      if(b[1]-a[1]>.029)profile.splice(j,0,a.map((value,k)=>.5*(value+b[k])))
+    }
     grid(f,gridWidth,profile.length-1,M.cloth,shirt,(u,v,i,j)=>sample(profile[j],TAU*u),true)
     if(lod<=1){
       if(!tucked)band(f,hem+.004,.006,tint(shirt,.78))
@@ -370,9 +448,23 @@ function torso(part,p,lod){
             const seam=[panel(0,.08),panel(0,.965),panel(.5,.963),panel(1,.965),panel(1,.08)]
             line(f,seam,.0012,M.cloth,tint(shirt,1.14),3)
             oval(f,...front(sign*.084,.327,.009),.0046,.0046,.0027,M.plain,0xb4a38c,7)
+            if(carrier&&sign>0&&p.variant<.65){
+              // A pen secured to the outside of the chest-pocket seam.
+              const start=front(.068,.34,.0048),end=front(.066,.37,.0069)
+              f.bar(start,end,.0043,M.plain,0x202631,6,.0045,true)
+              f.bar(end,front(.066,.373,.007),.0044,M.metal,0x98876d,6,.0041,true)
+              line(f,[end,front(.065,.367,.012),front(.068,.333,.0106)],.00119,M.metal,0x8a8076,4)
+            }
           }
         }
       }
+    }
+    if(carrier&&p.warm&&!jacket&&!p.wet&&p.variant>.21&&lod<=1){
+      shoulderTowel(f,p,lod,(x,y,side)=>{
+        const row=section(rows,y)
+        const a=Math.acos(clamp((x-row[0])/row[3],-1,1))
+        return sample(row,side<0?-a:a)
+      })
     }
   },'hip',.22,.012)
   part('body',f=>{
@@ -517,6 +609,47 @@ function torso(part,p,lod){
   return tucked?null:{hem,rx:.158*mass+fill,rz:.107*mass+fill}
 }
 
+// At the elbow the ulna projects to the rear. The ridge on the thumb
+// side winds towards the wrist as the forearm narrows into the hand.
+function forearm(f,p,side,outline,joined){
+  const contour=[]
+  if(joined)outline.splice(0,2,[0,-.541,0,.0227,.027,.988])
+  for(let i=1;i<outline.length;i++){
+    const a=outline[i-1],b=outline[i]
+    const count=Math.ceil((b[1]-a[1])/.016)
+    for(let k=0;k<count;k++)contour.push(a.map((x,j)=>mix(x,b[j],k/count)))
+  }
+  contour.push(outline.at(-1))
+  const loaded=p.gear===4&&side===1
+  const definition=(p.feminine?.68:1)*(loaded?1.26:1)
+  const dark=colorMix(p.skin,0x86382c,.273)
+  const cool=colorMix(p.skin,0x716950,.317)
+  grid(f,joined?18:22,contour.length-1,M.skin,p.skin,(u,v,i,j)=>{
+    if(joined&&!j)return wristRing(p,u,-.541)
+    const [,y,,w,d,shade]=contour[j]
+    const c=cos(TAU*u),s=sin(TAU*u),outer=c*side
+    const peak=(k,h)=>max(0,1-k*k/(h*h))**2
+    const elbow=peak(y+.292,.042)
+    const wrist=peak(y+.517,.033)
+    const muscle=peak(y+.374,.098)
+    const bicep=peak(y+.175,.112)*max(0,s)**2
+    const bone=elbow*max(0,-s)**4
+    const inner=elbow*max(0,s)**4
+    const line=.436-3.8*(y+.391)+.073*sin(y*51)
+    const ridge=peak(s-line,.52)*max(0,outer)*muscle
+    const tendon=peak(y+.498,.053)*(peak(s-.43,.266)+.49*peak(s+.231,.231))
+    const vein=peak(s+.223+sin(y*21.5)*.18,.235)*peak(y+.43,.104)*max(0,outer)
+    const relief=.0068*bone-.0037*inner+.0021*wrist*outer*outer+
+      definition*(.0047*ridge+.00167*tendon+.00082*vein+.0041*bicep)
+    const thin=1-.081*peak(y+.484,.086)-.021*muscle
+    const width=(w*thin+relief)*(.798+.202*p.build)
+    const depth=(d*thin+relief)*(.798+.202*p.build)
+    const skin=colorMix(p.skin,dark,.607*elbow+.551*bone+.39*wrist)
+    return [c*width,y,s*depth-.0028*elbow,
+      shade*(1-.097*inner+.024*ridge),colorMix(skin,cool,vein*definition),null,u,.36+3*y]
+  },true)
+}
+
 function arms(part,p,lod){
   const {feminine,build,skin,jacket,coat,warm,shirt,style}=p
   const short=!jacket&&(warm||style===1||style===0)
@@ -525,6 +658,8 @@ function arms(part,p,lod){
   const r=(feminine?.05:.056)*(.67+.33*build)+(coat?.011:jacket?.006:0)
   const cuff=short?-.186:rolled?-.346:-.523
   for(let i=0;i<2;i++){
+    const wrist=!p.vendor&&lod<=1&&!grip(p,i)?'wrist'+i:null
+    const joined=wrist&&lod===0&&(short||rolled)
     part('upper'+i,f=>{
       if(jacket){
         rings(f,[[0,-.565,0,.006,.008,.71],[0,-.547,0,.024,.027,.86],
@@ -537,7 +672,9 @@ function arms(part,p,lod){
           [0,-.29,0,.039,.042,.93],[0,-.24,0,.044,.046,.97],
           [0,-.162,0,.048,.053,.91],[0,-.091,0,.047,.056,.73]
         ]
-        rings(f,outline.filter((row,j)=>row[1]<cuff+.093&&(lod<=1||j%2===0||j===9)),M.skin,skin,n)
+        const exposed=outline.filter((row,j)=>row[1]<cuff+.093&&(lod<=1||j%2===0||j===9))
+        if(lod===0&&(short||rolled))forearm(f,p,sideOf(i),exposed,joined)
+        else rings(f,exposed,M.skin,skin,n)
       }
       const fit=short?1.08:rolled?1:.79
       const rows=[
@@ -572,7 +709,7 @@ function arms(part,p,lod){
         }
       }
     },'lower'+i,-.248,-.33)
-    part('hand'+i,f=>hand(f,p,lod,i))
+    part('hand'+i,f=>hand(f,p,lod,i,joined),wrist,-.033,0)
   }
 }
 

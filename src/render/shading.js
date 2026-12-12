@@ -1,3 +1,6 @@
+import { patina } from './patina.js'
+import { riverLight } from './yangtze.js'
+import { grade, field, lightRect } from '../geography.js'
 import { bottleGlass } from './bottle.js'
 import { rainSlopes, waterMask, reflectWater } from './water.js'
 import { shadePortrait } from "../portraitShader.js"
@@ -68,15 +71,15 @@ export function makeTextures(state) {
   const water=new DataTexture(contact.water,contact.width,contact.height,RGFormat)
   water.minFilter=water.magFilter=LinearFilter
   water.needsUpdate=true
-  const diffuse=new DataTexture(new Uint8Array(104*368*4),104,368)
+  const diffuse=new DataTexture(new Uint8Array(field.cols*field.rows*4),field.cols,field.rows)
   diffuse.minFilter=diffuse.magFilter=LinearFilter
   diffuse.needsUpdate=true
   return {surfaces,shopSigns,light,floor,water,diffuse}
 }
 
 function solarShadow(u,light,world,incidence){
-  const h=world.y.add(world.z.mul(.214))
-  const st=world.xz.sub(u.shadowAB.mul(h)).add(vec2(32,14)).div(vec2(64,200))
+  const h=world.y.add(world.z.mul(grade))
+  const st=world.xz.sub(u.shadowAB.mul(h)).sub(vec2(lightRect.x0,lightRect.z0)).div(vec2(lightRect.w,lightRect.h))
   const texel=st.mul(u.shadowDim)
   const ij=ivec2(texel),blend=fract(texel)
   const bias=abs(incidence).oneMinus().mul(74).div(u.shadowDim.x).add(.014)
@@ -118,7 +121,7 @@ export function districtMaterial(u,maps){
     const range=length(ray)
     const dir=normalize(ray)
     const sign=is(M.sign).or(is(M.sticker)), leaves=is(M.leaf).or(is(M.ivy)).or(is(M.creeper))
-    const albedo=texture(maps.surfaces,a.xy).depth(int(a.z.add(.1))).toVar()
+    const albedo=texture(maps.surfaces,a.xy).depth(int(select(is(M.river),M.glass,a.z.add(.1)))).toVar()
     const letters=texture(maps.shopSigns,a.xy).rgb.toVar()
     const skin=is(M.skin),hair=is(M.hair)
     const baseColor=color.toVar()
@@ -155,9 +158,9 @@ export function districtMaterial(u,maps){
     })
     const facing=select(dot(nrm,dir).greaterThan(0),nrm.negate(),nrm)
     const flat=abs(facing.y).greaterThan(.72)
-    const fieldUV=pos.xz.add(vec2(24,8)).div(vec2(48,184))
+    const fieldUV=pos.xz.sub(vec2(field.x0,field.z0)).div(vec2(field.w,field.h))
     const patch=texture(maps.floor,fieldUV).toVar()
-    const altitude=abs(pos.y.add(pos.z.mul(.214)).sub(patch.b.mul(5).sub(2.5)))
+    const altitude=abs(pos.y.add(pos.z.mul(grade)).sub(patch.b.mul(255/field.unit).sub(field.zero)))
     const ground=smoothstep(.096,.32,altitude).oneMinus()
     const wet=flat.and(is(M.stone)).and(patch.g.greaterThan(.21))
     const saturation=patch.g.mul(u.wetness)
@@ -177,10 +180,11 @@ export function districtMaterial(u,maps){
     const macro=texture(maps.surfaces,grainUV.mul(vec2(.151,.207))).depth(int(M.detail)).g
     const rough=is(M.stone).or(is(M.block)).or(is(M.render)).or(is(M.peel)).or(is(M.concrete)).or(is(M.brick)).or(is(M.bark))
     const surface=select(rough,1,select(sign,.24,select(is(M.plain).or(leaves).or(skin).or(hair),.1,.39)))
-    const granular=micro.r.sub(.579).mul(.59).add(macro.sub(.53).mul(.42))
+    const granular=micro.r.sub(.575).mul(.379).add(macro.sub(.53).mul(.223))
+    const chips=patina(u,maps,is,a.xy,grainUV,facing,dir,range,altitude,dirt,damp,ac.y,macro,value,baseColor)
     value.mulAssign(surface.mul(granular).add(1))
     const normalTex=albedo.ba.sub(128/255).mul(bump)
-      .add(micro.ba.sub(128/255).mul(surface).mul(.75))
+      .add(micro.ba.sub(128/255).mul(surface).mul(.55)).add(chips)
       .div(range.mul(.084).add(1))
     const uvNormal=select(flat,vec3(normalTex.x,0,normalTex.y),
       select(abs(facing.x).greaterThan(abs(facing.z)),vec3(0,normalTex.yx),vec3(normalTex,0)))
@@ -272,9 +276,10 @@ export function districtMaterial(u,maps){
       result.mulAssign(max(.14,shadow.oneMinus()))
     })
     const emission=select(is(M.light),max(.1,ac.x).mul(2.5),
-      select(is(M.night),.72,select(sign,max(0,ac.x.sub(1)),
+      select(is(M.night),u.dayMix.oneMinus().mul(.66).add(.06),select(sign,max(0,ac.x.sub(1)),
         select(is(M.skyline).and(stain.greaterThan(.85)),u.dayMix.oneMinus().mul(.62),0))))
     result.addAssign(baseColor.mul(baseColor).mul(value).mul(emission).mul(u.lampGain.sqrt()))
+    If(is(M.river),()=>riverLight(u,pos,dir,color,ac.x,result))
     const fog=extinction(u,pos,range)
     const scatter=pow(max(0,dot(dir,u.sun)),4).mul(min(range,86).mul(.006).add(.41)).add(lit.mul(.052)).mul(u.flux)
     const air=u.haze.add(vec3(1,float(.72).sub(u.amber.mul(.23)),float(.47).sub(u.amber.mul(.34))).mul(scatter))

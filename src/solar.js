@@ -1,3 +1,4 @@
+import { grade, toward } from './geography.js'
 import { weather } from "./climate.js"
 import { lightMap } from "./lighting.js"
 import { PI, TAU, cos, sin, smooth, max, mix } from "./math.js"
@@ -13,7 +14,8 @@ function skyTime(date=new Date()){
   const hour=((mins+eq+4*longitude-480)/4-180)*PI/180
   const up=sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(hour)
   const west=cos(dec)*sin(hour),south=sin(lat)*cos(dec)*cos(hour)-cos(lat)*sin(dec)
-  const sun=[west,up,south]
+  const [across,down]=toward(west,south)
+  const sun=[across,up,down]
   const dayMix=smooth(-.155,.085,up),warmth=1-smooth(.02,.57,up)
   const amber=warmth*smooth(-.104,.014,up)
   const flux=smooth(-.02,.29,up)*(.98-.7*climate.cloud)*(1-.43*climate.smog-.19*climate.riverMist)
@@ -25,7 +27,7 @@ function skyTime(date=new Date()){
   const zenith=[.012+.545*dayMix+.11*amber,.027+.89*dayMix+.17*twilight,.061+1.15*dayMix+.51*twilight]
   const horizon=[.052+1.49*brightness+.54*amber+.31*twilight,.081+1.42*brightness+.27*amber+.32*twilight,.143+1.14*brightness+.49*twilight]
   const haze=[.026+.566*dayMix+.22*amber,.054+.661*dayMix+.083*amber+.058*twilight,.088+.644*dayMix+.189*twilight]
-  const denom=max(.115,up+.214*south)
+  const denom=max(.115,up+grade*down)
   for(let i=0;i<3;i++){
     ambient[i]*=1-.19*climate.rain
     // Smoke and suspended particles dim the blue channel, unlike the
@@ -39,7 +41,7 @@ function skyTime(date=new Date()){
     zenith[i]=mix(zenith[i],horizon[i],climate.cloud*.64)
     horizon[i]*=1-climate.rain*.26
   }
-  return {climate,sun,sunPower,ambient,zenith,horizon,haze,dayMix,lampGain,amber,A:west/denom,B:south/denom,mins,flux,twilight}
+  return {climate,sun,sunPower,ambient,zenith,horizon,haze,dayMix,lampGain,amber,A:across/denom,B:down/denom,mins,flux,twilight}
 }
 function moveSun(scene,calendar){
   const sky=skyTime(calendar),prev=scene.shadow

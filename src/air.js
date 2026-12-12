@@ -1,3 +1,4 @@
+import { grade } from './geography.js'
 import { wetPoint } from './runoff.js'
 import { vapour } from './warmth.js'
 import { region, surfaceHeight, near, inside } from './terrain.js'
@@ -145,7 +146,7 @@ export function airborne(state,t,eye,emit) {
         const d=dist(x,z)
         if(d>46||d<.19)continue
         const v=frac(seed*.158+t*.064)
-        const y=3.61-4.38*v-min(41,.214*z)+.17*cos(seed+t*.83)
+        const y=3.61-4.38*v+eye.y-1.58-grade*(z-eye.z)+.17*cos(seed+t*.83)
         const size=.011+.006*cos(seed)
         const alpha=(.24+.36*sky.flux)*smooth(.19,1.3,d)*(1-smooth(16,46,d))*sin(v*Math.PI)**2
         emit(mote,x,y,z,size,size,alpha,seed)

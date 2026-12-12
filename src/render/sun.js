@@ -1,3 +1,4 @@
+import { grade } from '../geography.js'
 import { gustAt } from './atmosphere.js'
 import { canopyShader } from './canopy.js'
 import {
@@ -10,7 +11,7 @@ import {
 } from 'three/tsl'
 import { M } from '../math.js'
 
-const planeHeight=p=>p.y.add(p.z.mul(.214))
+const planeHeight=p=>p.y.add(p.z.mul(grade))
 const project=(p,u)=>p.xz.sub(u.slope.mul(planeHeight(p))).sub(u.area.xy).div(u.area.z).add(.5)
 
 // Both passes use identical displaced vertices so shadows move with the cloth.
@@ -85,7 +86,7 @@ export function sunPass(u,maps){
     render(renderer,scene,eye,sky) {
       // Snap the light-space origin to its texel grid to eliminate shimmer.
       const extent=34,scale=u.nearSize.value/extent
-      const h=eye.y-1.5+.214*eye.z
+      const h=eye.y-1.5+grade*eye.z
       const cx=eye.x-sky.A*h+Math.sin(eye.yaw)*4
       const cz=eye.z-sky.B*h+Math.cos(eye.yaw)*4
       u.area.value.set(Math.round(cx*scale)/scale,Math.round(cz*scale)/scale,extent)
