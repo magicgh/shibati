@@ -117,3 +117,28 @@ test('both ends of an angled counter stay approachable without walking through t
     }
   }
 })
+
+test('a shoulder load has two grounded panniers and no metal running gear below them',async()=>{
+  const {doufunao}=await import('../src/doufunao.js')
+  const {frame}=await import('../src/marketFrame.js')
+  const builds=[coolCart,doufunao,coldNoodles]
+  for(const [landing,trade,width,height] of [[0,'fruit',1.58,.785],[1,'bread',1.48,.785],
+    [7,'greens',1.75,.405],[12,'snacks',1.37,.785],[16,'greens',1.76,.574],[18,'snacks',1.6,.695]]){
+    builds.push(f=>frame(f,{landing,trade,width,height,depth:.76,paint:0x815638}))
+  }
+  for(const build of builds){
+    const sample=mesh(build),contacts=new Set(),ties=new Set()
+    let span=0
+    vertices(sample,(v,i)=>{
+      const x=v[i],y=v[i+1],m=v[i+8]
+      if(y<.01&&m===M.wood)contacts.add(Math.sign(x))
+      // The folding stools have small hinge pins above the wooden feet.
+      if(y<.015&&m===M.metal)assert.fail('metal part touching the paving')
+      if(y>.8&&m===M.cloth&&Math.abs(x)>.47)ties.add(Math.sign(x))
+      if(y>.89&&m===M.wood)span=Math.max(span,Math.abs(x))
+    })
+    assert.deepEqual(contacts,new Set([-1,1]))
+    assert.deepEqual(ties,new Set([-1,1]))
+    assert.ok(span>.6)
+  }
+})

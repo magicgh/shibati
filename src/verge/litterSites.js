@@ -134,7 +134,7 @@ export function marketLitter(world,mesh,chosen,hash){
     else if(trade==='greengrocer')scatter(trade,x,z,a,-2.1,1.97,.896,3)
     else scatter(trade,x,z,a,-1.56,1.56,.47,typeof form==='string'?2:1)
   }
-  // Lightweight offcuts where a handcart turned or a pole meets the
+  // Lightweight offcuts where a load was set down or a pole meets the
   // service wall. The empty central strip remains free of bulky refuse.
   for(const road of world.patches??[]){
     if(road.meta!=='厚慈街'||road.x2-road.x1<20)continue

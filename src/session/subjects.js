@@ -8,7 +8,7 @@ const names=[
   /行人|路人|老人|老伯|大爷|婆婆|棒棒|\b(npcs?|pedestrians?|persons?|people|porters?)\b/,
   /扶梯|\bescalators?\b/,/平台|升降台|\bplatforms?\b/,/传送带|输送带|\b(conveyors?|belts?)\b/,
   /箱|盒|\b(boxes|box|crates?|cases?)\b/,/包裹|\b(parcels?|packages?)\b/,
-  /招牌|标志|牌子|\b(signs?|signboards?)\b/,/推车|摊车|\bcarts?\b/,
+  /招牌|标志|牌子|\b(signs?|signboards?)\b/,/推车|摊车|挑担|扁担|箩筐|\bcarts?\b/,
   /雕[像塑]|\b(statues?|sculptures?)\b/,/鸟|鸽|\b(birds?|pigeons?)\b/,
 ]
 const materials=[

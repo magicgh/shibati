@@ -53,7 +53,7 @@ export const expectation=prompt=>describe(prompt).expect
 export const targetSubject=prompt=>describe(prompt).subject
 export function shortContext(prompt){
   return prompt.length<175&&!staticArt.test(prompt)&&(recipes.test(prompt)||people.test(prompt)||transit.test(prompt))&&expectation(prompt).adding
-    && !/推车|商店|改造|地图|\b(cart|storefront|market|shop|redesign|factory|map)\b/i.test(prompt)
+    && !/推车|挑担|扁担|箩筐|商店|改造|地图|\b(cart|storefront|market|shop|redesign|factory|map)\b/i.test(prompt)
 }
 
 // Only unambiguous history commands are local. A request such as "undo

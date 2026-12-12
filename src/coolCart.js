@@ -1,14 +1,14 @@
-// A handcart on a converted cycle axle. Local origin at ground, front -z.
-// The 1.50 x .72 m solid shares the exact extents of the counter and handle.
+// Liangxia and lianggao, served on a board laid across a pair of panniers.
+import { carryingStand } from './marketYoke.js'
 // Place coolService in the stock world at the same local frame as coolCart.
 // Regenerate for changes in c.index, floor(c.hour*2), c.temp > 22 or open.
 import { M, TAU, PI, cos, sin, rng, tint, floor, max, clamp } from './math.js'
-import { paving, counterBarrier } from './coldFood/paving.js'
+import { counterBarrier } from './coldFood/paving.js'
 import { cartPrint } from './coolCartPrint.js'
 import { lianggao, liangxia, pool, shavedIce } from './coldFood/sweets.js'
 
 const top=.875, milk=0xe8e1c8, blue=0x294275, teal=0x427770, rust=0x744635
-const iron=0x47423b, pewter=0x918f80, nickel=0xbbb8aa, rubber=0x302e2c
+const iron=0x47423b, pewter=0x918f80, nickel=0xbbb8aa
 const pans=[[-.211,-.078],[.204,-.083]]
 const bucket=[-.566,.027], syrup=[.535,-.056]
 
@@ -34,68 +34,9 @@ function shadow(f,r){
   lathe(f,[[r*.90,.001,0,0,.45],[r*1.115,.001,0xa4a49c,M.metal,.925]],12)
 }
 
-// The tyre flattens a little at the stone. The rim is laced to two separate
-// hub flanges, with the spokes alternating in direction on each side.
-function wheel(f,s){
-  const n=24
-  const point=(i,r,z)=>[r*cos(TAU*i/n),max(-.234,r*sin(TAU*i/n)),z*s]
-  const belt=[
-    [.19,-.011],[.207,-.014,0x81786a],[.231,-.017,0x423e39],
-    [.236,-.009,rubber],[.236,.01,0x44413a],[.227,.019,0x363432],
-    [.206,.016,rubber],[.191,.011,0xa29178],[.19,-.011,iron]
-  ]
-  for(let i=0;i<n;i++){
-    for(let j=1;j<belt.length;j++){
-      const [r,z]=belt[j-1], [R,Z,c]=belt[j]
-      f.face(point(i,r,z),point(i+1,r,z),point(i+1,R,Z),point(i,R,Z),
-        j>1&&j<7?M.detail:M.metal,tint(c,.97+.076*sin(i*4.23)))
-    }
-  }
-  f.bar([0,0,-s*.04],[0,0,.019*s],.024,M.metal,0x6c5745,8,.021,1)
-  f.w.detail(2,()=>{
-    f.bar([0,0,.018*s],[0,0,.03*s],.015,M.metal,pewter,6,.014,1)
-    f.bar([0,0,.03*s],[0,0,.036*s],.008,M.metal,rust,6,.007,1)
-    for(let i=0;i<n;i++){
-      const j=(i%2?1:-1),q=(i%4<2?1:-1)
-      f.bar(point(i+q*4,.021,j*.012),point(i,.193,j*.005),.00155,M.metal,i%5?0x9b9383:0x6d5340,3)
-      if(i%3===0)f.bar(point(i,.181,j*.005),point(i,.193,j*.005),.0036,M.metal,iron,5)
-    }
-    f.bar(point(8.4,.193,0),point(8.4,.164,0),.0045,M.plain,rubber,5)
-  })
-}
-
-function carriage(f){
-  const touch=paving(f)
-  const axle=[-1,1].map(s=>.234+touch(-.215,.318*s,.001,.0104))
-  const hub=s=>axle[s>0?1:0]
-  f.bar([-.215,hub(-1),-.32],[-.215,hub(1),.32],.021,M.metal,iron,8)
-  for(const s of [-1,1]){
-    wheel(f.child(-.215,hub(s),.318*s),s)
-    for(const q of [-1,1]){
-      f.bar([-.215,hub(s),.261*s],[-.215+q*.19,.375,.26*s],.016,M.metal,iron,5)
-    }
-    f.bar([.602,.38,.24*s],[.634,.016,.265*s],.021,M.metal,iron,5)
-    f.bar([.39,.37,.235*s],[.622,.132,.257*s],.011,M.metal,rust,5)
-    const foot=touch(.634,.265*s,.031,.0275)
-    f.box(.634,.012+.5*foot,.265*s,.062,.024-foot,.055,M.plain,rubber)
-    f.box(-.036,.375,.258*s,1.368,.044,.038,M.metal,iron)
-    f.box(-.038,.835,.319*s,1.385,.045,.039,M.metal,0x494941)
-    f.bar([.622,.811,s*.267],[.734,.853,s*.267],.015,M.metal,pewter,6)
-    for(const x of [-.699,.624]){
-      f.box(x,.602,.275*s,.038,.47,.025,M.metal,0x40554b)
-      f.bar([x,.763,.278*s],[x,.9,.306*s],.019,M.metal,iron,6)
-    }
-  }
-  f.bar([.734,.853,-.278],[.734,.853,.278],.016,M.metal,0x584537,8,.016,true)
-  f.bar([.63,.082,-.26],[.63,.082,.26],.012,M.metal,iron,5)
-  f.box(-.038,.598,0,1.346,.426,.546,M.plank,0x395752)
-  for(const s of [-1,1]){
-    const x=s*.665-.038,g=f.child(x,.605,0,-s*PI/2)
-    g.box(0,0,-.014,.527,.411,.011,M.wood,teal)
-    for(let i=-2;i<=2;i++)g.panel(.1*i,0,-.021,.005,.394,M.metal,0x394940)
-    for(const y of [-.165,.165])g.box(0,y,-.023,.519,.026,.013,M.metal,iron)
-    g.bar([-.235,-.16,-.03],[.235,.16,-.03],.011,M.metal,0x6f6251,4)
-  }
+function servingBoard(f){
+  carryingStand(f,1.49,.71,.807,8420,1.49,-.086)
+  f.box(-.039,.824,0,1.395,.034,.683,M.plank,0x746144)
   f.box(-.039,.858,-.007,1.397,.034,.704,M.metal,pewter,1,2)
   f.floor(-.039,top,-.007,1.397,.704,M.metal,0xa4a49c,.94,[.49,.313,.50,.25])
   // Rolled lip and a narrow brass strip. The gap is for the damp rag.
@@ -107,8 +48,10 @@ function carriage(f){
 
 function paintwork(f){
   const random=rng(8420)
-  f.box(-.037,.644,-.299,1.364,.337,.036,M.wood,teal)
-  for(const y of [.495,.803])f.box(-.037,y,-.321,1.36,.018,.012,M.metal,0x384d41)
+  for(const x of [-.384,.281]){
+    f.box(x,.648,-.314,.654,.291,.022,M.wood,teal)
+    for(const s of [-1,1])f.box(x+s*.222,.791,-.312,.024,.091,.028,M.wood,0x82613f)
+  }
   // A pair of enamelled boards, retained with folded tabs.
   for(const [x,y,name,bg,fg] of [[-.384,.648,'凉虾',0xe2cb8e,0xa12516],[.281,.642,'凉糕',0xe6d098,0x9a2719]]){
     f.box(x,y,-.328,.644,.276,.012,M.metal,0x5e4a38)
@@ -125,83 +68,12 @@ function paintwork(f){
       }
     })
   }
-  // Two unmatched cupboard doors at the vendor's side.
-  const g=f.child(-.038,.608,.28,PI)
-  for(const s of [-1,1]){
-    const h=g.child(.315*s,0,0)
-    h.box(0,0,-.006,.618,.393,.018,M.wood,s>0?teal:0x416b64)
-    h.panel(0,-.012,-.016,.54,.31,M.plank,s>0?0x36514c:0x49615c)
-    for(const y of [-.136,.134]){
-      h.box(s*.288,y,-.024,.086,.039,.012,M.metal,rust)
-      h.box(s*.318,y,-.032,.013,.056,.01,M.metal,pewter)
-    }
-    h.bar([-.22*s,.109,-.018],[-.22*s,.109,-.057],.012,M.wood,iron,8,.022,1)
-  }
-  g.box(0,.042,-.029,.135,.021,.013,M.metal,iron)
-  g.box(.019,.028,-.046,.04,.045,.022,M.metal,0x9c7747)
-  f.w.detail(2,()=>{
-    for(let i=0;i<38;i++){
-      const x=random(-.69,.61),y=i%2 ? .854 : .491
-      f.panel(x,y+random(-.006,.006),i%2?-.360:-.328,random(.003,.038),random(.001,.006),M.metal,i%3?rust:nickel)
-    }
-  })
 }
 
-// Reused striped oilcloth stretched across a shallow curved frame. The
-// scalloped rain lip follows a different fold pattern along each long side.
-function hood(f){
-  const x0=-.747, x1=.715, n=36
-  const xx=i=>x0+(x1-x0)*i/n
-  const ridge=(x,t)=>2.056+.155*(1-t*t)+.012*x-.018*cos(x*4.7)*(1-t*t)
-  const pt=(i,t)=>[xx(i),ridge(xx(i),t)+.004*sin(3*i+t),.348*t]
-  for(const x of [-.697,.624]){
-    for(const s of [-1,1]){
-      const z=s*.303
-      f.bar([x,.873,z],[x,ridge(x,z/.348)-.019,z],.011,M.metal,0x746e5e,7)
-      f.bar([x,.873,z],[x,.984,z],.017,M.metal,iron,6)
-      f.bar([x,1.895,z],[x,2.187,.083*s],.008,M.metal,iron,5)
-      f.w.detail(2,()=>{
-        for(const y of [1.098,1.89,1.916])f.bar([x,y,z],[x,y+.014,z],.014,M.cloth,0x825a38,5)
-      })
-    }
-    for(let k=-3;k<3;k++){
-      const p=j=>[x,ridge(x,j/3)-.009,.348*j/3]
-      f.bar(p(k),p(k+1),.009,M.metal,iron,5)
-    }
-  }
-  for(const s of [-1,1])f.bar([x0,2.042,.339*s],[x1,2.061,.339*s],.008,M.metal,iron,6)
-  for(let i=0;i<n;i++){
-    const col=tint(floor(i/4)%2?0xd7bd99:0x944535,.925+.05*sin(i*1.4)+.04*cos(i))
-    for(let j=-3;j<3;j++){
-      const a=j/3,b=(j+1)/3
-      f.face(pt(i,a),pt(i+1,a),pt(i+1,b),pt(i,b),M.cloth,col,[.91,1,.98,.9])
-    }
-    for(const s of [-1,1]){
-      const hem=(k,dh)=>[xx(k),ridge(xx(k),s)-(s<0 ? .113 : .082)-.016*cos(k*PI/2-PI)+.01*sin(k*.51+s)+dh,
-        s*(.347+.011*sin(k*2.63+s))]
-      f.face(hem(i,0),hem(i+1,0),pt(i+1,s),pt(i,s),M.cloth,col,[.92,1,.96,.85])
-      f.w.detail(2,()=>f.face(hem(i,-.008),hem(i+1,-.008),hem(i+1,0),hem(i,0),M.cloth,0x864b32))
-    }
-  }
-  f.w.detail(2,()=>{
-    // An old canvas repair and two rows of uneven hand-sewn stitches.
-    const patch=(k,v)=>[.226+k*.091,1.989+v*.035+k*.009,-.3595]
-    f.face(patch(-1,-1),patch(1,-1.08),patch(.91,.97),patch(-1.09,1),M.cloth,0xa38a67)
-    for(let i=0;i<9;i++)for(const v of [-1,1]){
-      const [x,y]=patch(i*.2-.85,.89*v)
-      f.panel(x,y+.002*sin(i*7.1),-.36,.011,.0019,M.cloth,0x503f2c)
-    }
-    for(const x of [-.696,.624]){
-      f.bar([x,2.021,-.35],[x,2.021,-.359],.012,M.metal,0xa08c60,7,.011,1)
-      f.panel(x,2.021,-.36,.01,.011,M.plain,iron)
-      f.wire([x,2.021,-.358],[x,1.898,-.307],.011,.002,0xb99d73,4)
-      f.wire([x+.002,1.895,-.313],[x+.036,1.819,-.315],.031,.0025,0x91714b,4)
-    }
-  })
-  for(const i of [0,n])for(let j=-3;j<3;j++){
-    const edge=k=>[xx(i),2.049+.012*xx(i),.348*k/3]
-    f.face(edge(j),edge(j+1),pt(i,j/3+1/3),pt(i,j/3),M.cloth,i?0x903f32:0x923c31)
-  }
+// The old price slip hangs from a split bamboo peg beside the ice pail.
+function pricePeg(f){
+  f.bar([-.697,.873,-.304],[-.697,1.405,-.31],.011,M.wood,0x886536,7,.008,true)
+  for(const y of [1.38,1.388,1.396])f.bar([-.697,y,-.31],[-.697,y+.005,-.31],.014,M.cloth,0x6b5038,7)
 }
 
 // Slightly flared sheet-steel basins with a rolled blue edge. The flowers
@@ -450,9 +322,14 @@ function ticket(f,print){
 // Static geometry. Call exactly once on the main world, before letters().
 export function coolCart(f){
   counterBarrier(f,1.5,.72)
-  carriage(f)
+  servingBoard(f)
   paintwork(f)
-  hood(f)
+  pricePeg(f)
+  // A little clip lamp shares the trading hours of the dessert stall.
+  f.bar([.089,1.484,.035],[.089,1.411,.035],.008,M.plain,0x413527,6)
+  f.bar([.089,1.427,.035],[.089,1.382,.035],.019,M.metal,teal,14,.071,true)
+  f.bar([.089,1.382,.035],[.089,1.351,.035],.025,M.glass,milk,10,.017,true)
+  f.lamp(.089,1.341,.035,.89,.28,1.85)
   f.w.detail(1,()=>{
     const print=cartPrint(f.w)
     ticket(f,print)

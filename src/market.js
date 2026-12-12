@@ -24,12 +24,10 @@ function vendors(L){return [
 export function market(w) {
   w.stalls=[]
   const a=w.landings[0]
-  // Leave a metre at the hardware-shop corner. Both tyres and the two
-  // rubber feet bear on the raised parts of the worn paving here.
+  // Leave a metre at the hardware-shop corner for passing the dessert seller.
   const cart=w.root.child(a.x1+1.296,a.y+.0036,a.z2-1.87,-PI/2-.084)
   w.seeded(25311,()=>coolCart(cart))
   cart.barrier(0,.71,.82,.69)
-  cart.lamp(0,1.72,-.11,.89,.28,1.85)
   w.coolCart={pos:cart.at(0,0,0),angle:cart.a,groundY:a.y}
   w.mapPins??=[]
   w.mapPins.push({x:cart.x,z:cart.z,name:'cool',kind:1,side:1})

@@ -24,7 +24,7 @@ const locations={
   supplies:['副食店','Grocery'],hotpot:['老灶火锅','Hotpot'],
   tea:['梯坎茶馆','Teahouse'],repair:['家电修理','Repair stand'],
   doufunao:['豆腐脑','Tofu pudding'],well:['老水井','Old well'],shine:['擦鞋摊','Shoeshine'],
-  cool:['凉虾凉糕','Dessert cart'],coldNoodles:['凉面摊','Cold noodles']
+  cool:['凉虾凉糕','Dessert stall'],coldNoodles:['凉面摊','Cold noodles']
 }
 const ns='http://www.w3.org/2000/svg'
 function tag(name,attrs,text){

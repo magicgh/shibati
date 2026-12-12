@@ -198,3 +198,12 @@ test('both pedestrian lanes clear street furniture and follow individual steps',
     }
   }
 })
+
+test('the south edge of the Houci Street footway stays clear at the delivery bay',()=>{
+  const walk=new Walker(world),base=landings.at(-1)
+  for(let dx=0;dx<=2.4;dx+=.12)for(const offset of [.55,.83,1.11]){
+    const x=10.06+dx,z=base.z2+3.63+offset
+    assert.ok(walk.valid(x,z))
+    assert.equal(walk.height(x,z,true),base.y)
+  }
+})

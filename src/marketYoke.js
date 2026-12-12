@@ -1,6 +1,7 @@
 import { M, TAU, cos, sin, tint } from './math.js'
 import { cylinder, aluminium } from './interiorProps.js'
 import { basketFruit } from './fruitTree.js'
+import { paving } from './coldFood/paving.js'
 import { hamper } from './marketWeave.js'
 import { ticket } from './marketInk.js'
 import { jot } from './handwriting.js'
@@ -54,13 +55,13 @@ function scale(f){
     [.055,.185,1.12],[.056,.18,.96],[.043,.168,.86],[.016,.097,.78],[.014,.001,.88]],0xb2a996,24)
 }
 
-function shoulder(f,x){
+function shoulder(f,x,half=.806){
   const p=(u,k,d)=>{
-    const t=u/.806
+    const t=u/half
     return [u,poleY-.094*t*t+.019*k+.003*cos(u*4)+.004*d,.119+.029*d+.013*t]
   }
   for(let i=0;i<32;i++){
-    const a=.806*(i/16-1),b=.806*((i+1)/16-1)
+    const a=half*(i/16-1),b=half*((i+1)/16-1)
     const col=i%9?0xb68f56:0x926233
     for(const t of [-1,1]){
       f.face(p(a,-1,t),p(b,-1,t),p(b,1,t),p(a,1,t),M.wood,col,[.71,.72,1.024,.98])
@@ -68,7 +69,7 @@ function shoulder(f,x){
     }
   }
   for(const s of [-1,1]){
-    const u=.806*s
+    const u=half*s
     f.face(p(u,-1,-1),p(u,-1,1),p(u,1,1),p(u,1,-1),M.wood,0x87522c)
     for(let j=0;j<8;j++){
       const t=x*s+j*.006-.02
@@ -77,6 +78,54 @@ function shoulder(f,x){
     }
     const [a,b,c]=p(x*s,-1.088,0)
     f.bar([a,b,c],[a,poleY-.156,c],.012,M.cloth,0x644323,7,.016,1)
+  }
+}
+
+// A removable serving board lies across two separate loads. The bamboo
+// rests in forked sticks at the ends, leaving the centre clear for ladling.
+// Each sling runs down the outside of the board, then under its own basket.
+export function carryingStand(f,width,depth,seat,seed,rise=1.38,offset=0){
+  const touch=paving(f),half=width*.5-.012,end=half-.078
+  const z0=.119+offset,leg=half-.022
+  const y=rise-.094*(end/half)**2
+  shoulder(f.child(0,rise-poleY,offset),end,half)
+  for(const s of [-1,1]){
+    const x=s*width*.251,hook=s*end,z=z0+.013*hook/half
+    const r=Math.min(width*.217,depth*.407),base=r*(s>0?.803:.852)
+    const height=Math.min(.393+.072*cos(seed+s),seat-.081),bottom=seat-height-.012
+    const color=tint(s===1?0x996b3e:0xb38247,.91+.118*sin(seed+5*s))
+    const twine=s>0?0x917248:0x775232
+    // Two independent folding stools follow the eroded paving.
+    for(const a of [-1,1]){
+      const pz=a*base*.63
+      for(const t of [-1,1]){
+        const px=x+t*base*.78,ground=touch(px,pz,.023,.023)
+        f.bar([px,ground+.014,pz],[x-t*base*.72,bottom-.012,pz+.022*t],.019,M.wood,wood,5)
+        f.box(px,ground+.009,pz,.048,.027,.047,M.wood,0x47311e)
+      }
+      f.bar([x,bottom*.5,pz-.031],[x,bottom*.5,pz+.032],.009,M.metal,0x685544,6,.011,true)
+    }
+    f.box(x,bottom-.016,0,base*2+.024,.032,base*1.91,M.plank,0x805434)
+    hamper(f.child(x,bottom,0,.215*s),r,height,base,seed+s,color,.021)
+    cylinder(f,x,seat-.017,0,r+.01,.031,0x714829,M.wood,26)
+    const post=s*leg
+    f.bar([post,seat-.04,z],[hook,y+.004,z],.016,M.wood,0x89633d,7)
+    f.bar([x+s*r*.78,seat-.046,z],[post,seat-.046,z],.023,M.wood,wood,5)
+    for(const a of [-1,1]){
+      f.bar([hook,y-.046,z],[hook,y+.035,z+a*.043],.009,M.wood,wood,5)
+      const front=a*depth*.47
+      const points=[[hook,rise-.156,z],[s*(half+.004),seat+.04,front],
+        [x+s*r*.63,seat-.038,a*r*.81],[x+s*base*.57,bottom-.023,a*base*.86]]
+      for(let j=1;j<points.length;j++)f.bar(points[j-1],points[j],.0065,M.cloth,twine,5)
+      f.w.detail(1,()=>{
+        for(let j=0;j<4;j++){
+          const u=seat+.029+j*.006
+          f.bar([s*(half-.016),u,front-.005],[s*(half+.011),u-.003,front+.007],.004,M.cloth,rope,4)
+        }
+      })
+    }
+    const u=x+s*base*.57
+    f.bar([u,bottom-.024,-base*.86],[u,bottom-.024,base*.86],.0065,M.cloth,twine,5)
   }
 }
 

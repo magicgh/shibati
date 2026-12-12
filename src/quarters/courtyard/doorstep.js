@@ -161,7 +161,7 @@ function chair(g) {
       for(const y of [.124,.195])rod(g,[x,y,-.218],[x,y,.201],.014,0x876433)
       rod(g,[-.234,.165,s*.196],[.234,.165,s*.196],.016,gold)
       // The back and arm are bound at the tenon. A narrower band at the
-      // front leg is an old repair made from a strip of bicycle tube.
+      // front leg is an old repair made from a strip of rubber.
       for(const [a,b,rad,c] of [[side(s,.416),side(s,.474),.027,0x795432],
         [[x,.525,-.211],[x,.548,-.21],.023,s===1?0x39332c:0x795436],
         [[x,.572,-.241],[x,.575,-.205],.022,0x785236],

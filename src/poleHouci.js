@@ -1,6 +1,5 @@
 // Thick feeder at the foot of the stairs. The axes are those of the street
-// frame at its centre line. Keep the previous pole footprints clear of the
-// tricycle and the openings at each end. Heights refer to the top channel.
+// frame at its centre line. Heights refer to the top channel.
 import { oldPole } from './poles.js'
 import { connectPoles } from './poleNetwork.js'
 

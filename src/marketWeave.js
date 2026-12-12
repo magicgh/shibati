@@ -3,8 +3,8 @@ import { cylinder, turned } from './interiorProps.js'
 
 // The slats remain visible between courses of bamboo. Pull the two edges of
 // every other strip in opposite directions to catch a highlight at each rib.
-export function hamper(f,R,H,base,seed,straw=0xab7743){
-  const r=rng(seed),n=R>.25?32:22,ribs=n*2,courses=Math.ceil(H/.012)
+export function hamper(f,R,H,base,seed,straw=0xab7743,spacing=.012){
+  const r=rng(seed),n=R>.25?32:22,ribs=spacing>.015?n:n*2,courses=Math.ceil(H/spacing)
   const p=(i,t,d=0)=>{
     const a=TAU*i/ribs
     const k=base*(1-t)+R*t+.006*sin(t*3.14)+d

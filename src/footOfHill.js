@@ -14,7 +14,6 @@ import * as buns from './quarters/buns.js'
 import * as wash from './quarters/wash.js'
 import * as cinema from './quarters/cinema.js'
 import * as charred from './quarters/charred.js'
-import tricycle from './quarters/tricycle.js'
 
 const shops={houci,greengrocer,skewers,buns,wash,cinema,charred}
 export function quarter(f,key,seed){
@@ -130,5 +129,4 @@ export function lowerMarket(w){
   building(street.child((end+right)/2,0,0),brick,right-end,5.58,7314)
   serviceLines(f.child(0,0,(a+b)/2))
   streetEnamel(f.child(-4.011,.005,a+.48,.127),'厚慈街')
-  tricycle(f.child(11.26,.004,a+.83,-1.49),27)
 }

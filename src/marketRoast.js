@@ -2,10 +2,11 @@ import { M, PI, TAU, cos, sin, abs, clamp, tint, rng } from './math.js'
 import { pipe, cylinder, turned } from './interiorProps.js'
 import { grid } from './fruitSurface.js'
 import { colorMix } from './humanMesh.js'
+import { carryingStand } from './marketYoke.js'
 import { ticket } from './marketInk.js'
 
 const ovenX=.321,ovenZ=.012,rack=.381,trayX=-.386,trayZ=-.049
-const iron=0x50443b,steel=0x83786a,brass=0x897355,red=0x793225
+const iron=0x50443b,steel=0x83786a,brass=0x897355
 
 function barrel(g){
   // The rolled seams and the return on the opening sit above the sides
@@ -58,29 +59,13 @@ function barrel(g){
   })
 }
 
-// Low iron chassis. The axle runs under the oven while the other end
-// rests on a separate folding prop. The two levels leave room for fuel.
-export function roastFrame(f,s,wheel){
+// The fuel is stacked under the tray opposite the roasting drum.
+// Keep the bamboo well to the front, clear of the rising lid.
+export function roastFrame(f,s){
   const h=s.height
-  for(const side of [-1,1]){
-    const z=side*.263
-    f.box(0,.344,z,1.527,.044,.061,M.metal,iron)
-    f.bar([-.614,.349,z],[-.677,.018,z],.019,M.metal,iron,6)
-    f.box(-.676,.014,z,.103,.027,.072,M.metal,red)
-    f.bar([-.296,.339,z],[-.673,.087,z],.013,M.metal,0x60432f,5)
-    for(const x of [-.69,-.063,.67]){
-      const a=x<0?h+.018:h-.028
-      f.bar([x,.348,z],[x,a,z],.021,M.metal,red,6)
-      f.box(x,a-.067,z,.061,.055,.063,M.metal,iron)
-    }
-    f.bar([-.765,h-.061,z],[.756,h-.061,z],.021,M.metal,brass,7,.02,true)
-    f.bar([-.792,h-.061,z],[-.562,h-.061,z],.027,M.wood,0x876240,9,.028,true)
-    f.w.detail(1,()=>wheel(f.child(.186,.281,side*.342),side))
-  }
-  for(const x of [-.529,-.104,.578])f.box(x,.364,.002,.05,.027,.594,M.metal,iron)
-  f.bar([.691,h-.061,-.271],[.691,h-.061,.271],.021,M.metal,brass,7,.02,true)
-  f.bar([.186,.281,-.383],[.186,.281,.383],.028,M.metal,iron,9,.029,true)
-  for(const z of [-.231,.231])f.box(.186,.303,z,.127,.063,.077,M.metal,red)
+  carryingStand(f,1.6,.74,.358,68222,1.453,-.401)
+  for(const x of [-.697,-.063])for(const z of [-.243,.247])
+    f.box(x,.508,z,.044,.298,.041,M.wood,0x704326)
   f.box(0,.367,0,1.511,.018,.607,M.plank,0x77523c)
   f.box(trayX,h-.029,0,.728,.058,.681,M.wood,0x835936)
   f.box(trayX,h-.122,-.304,.698,.164,.022,M.plank,0x704730)

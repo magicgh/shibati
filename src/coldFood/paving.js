@@ -1,6 +1,6 @@
 import { M, stride, min, max, abs, clamp } from '../math.js'
 
-// A trolley's rubber feet touch the *drawn* slabs, which are a few mm
+// A stand's wooden feet touch the *drawn* slabs, which are a few mm
 // above or below the level used for walking. The support of a broad foot
 // is the highest point under it, even if its centre sits over a joint.
 // Read nearby triangles once, before the lighting worker takes the buffers.
@@ -34,7 +34,7 @@ export function paving(f){
       }
     }
     // Small pads compress slightly. An isolated contact should not drop
-    // the full depth of a broken joint or change the trolley's frame.
+    // the full depth of a broken joint or change the stand's frame.
     return Number.isFinite(top)?clamp(top-.00023,-.009,.008):0
   }
 }
