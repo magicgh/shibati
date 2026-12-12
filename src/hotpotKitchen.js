@@ -3,6 +3,7 @@ import { M, TAU, cos, sin, tint, rng } from './math.js'
 import { aluminium, cupboard, cylinder, drape, mug, pipe, shelves, thermos, turned } from './interiorProps.js'
 import { ledger, ticket } from './hotpotNotes.js'
 import tianfu from './brands/sodaTianfu.js'
+import hotpotBase, { cutBase } from './brands/hotpotBase.js'
 import { cupRing, wornEdge } from './interiorWear.js'
 import { blackboard } from './hotpotMenu.js'
 import { kitchenWindow } from './hotpotVent.js'
@@ -116,6 +117,7 @@ function chopping(f){
     f.face([x,.072,z],[x+a,.072,z+.042],[x+a+.001,.072,z+.041],[x+.001,.072,z],M.wood,i%3?0x8b5e36:0xcca071)
   }
   const q=f.child(-.001,.074,.016,-.723)
+  cutBase(q.child(-.037,-.003,.082))
   q.box(-.027,0,0,.169,.003,.076,M.glass,0xaca690)
   q.floor(-.027,.002,0,.158,.01,M.glass,0xc8bfa2)
   q.bar([.051,0,.028],[.178,.005,.028],.007,M.wood,0x694428,7,.012,true)
@@ -161,6 +163,8 @@ function prep(f){
   washBasin(q.child(.871,0,0))
   q.w.detail(2,()=>{
     seasonings(q.child(-.832,.001,-.062))
+    // The opened concentrate rests on the 49 mm sill, clear of the cleaver.
+    hotpotBase(q.child(-.287,.1845,.149,-.156),{variant:'hong99',seed:193,open:true})
     chopping(q.child(-.204,.001,-.023))
     for(const i of [-1,1]){
       cabinetBottle(q.child(.197+i*.062,.001,.084,.23*i),i===1?2:3,.037,.242)

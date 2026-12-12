@@ -1,3 +1,5 @@
+import {service as parlorService,blades as parlorBlades} from './parlor/index.js'
+import { counter } from './footOfHill.js'
 import { doufunaoStock } from './doufunao.js'
 import { domestic, entrances, seasonalGroups, fanAngle, markHeat, tendHeat } from './routines/daily.js'
 import { calendar, weather } from './climate.js'
@@ -145,7 +147,9 @@ export function inventory(state){
   }
   for(const a of world.timeProps){
     const begin=steam.length
-    if(a.kind==='clock')clocks.push(a)
+    if(a.kind==='quarter')counter(a,shelf,service,state.signs,steam)
+    else if(a.kind==='parlorService')parlorService(inside.root.child(...a.pos,a.angle),a.a,a.d,service,state.signs,steam)
+    else if(a.kind==='clock')clocks.push(a)
     else if(a.kind==='fan')fans.push(a)
     else if(a.kind==='tv')screens.push(a)
     else if(a.kind==='calendar')calendarPage(inside.root.child(...a.pos,a.angle),a,c,state.signs)
@@ -204,7 +208,8 @@ export function household(state,t,eye) {
   }
   for(const a of stock.fans)if(near(a)){
     const angle=fanAngle(a,t,c,isOpen(a.interior,c.hour))
-    fan(moving.root.child(...a.pos,a.angle+angle),a.radius)
+    if(a.caged)parlorBlades(moving.root.child(...a.pos,a.angle),angle)
+    else fan(moving.root.child(...a.pos,a.angle+angle),a.radius)
   }
   const tvOn=(c.hour>6.5&&c.hour<8.5)||(c.hour>11.8&&c.hour<13.5)||(c.hour>=17.5&&c.hour<23)
   for(const screen of stock.screens)if(near(screen)){

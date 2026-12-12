@@ -44,6 +44,20 @@ addEventListener('message',async function boot(event){
             if(data==='pause')walk.stop(true)
             if(data==='resume')walk.stop(false)
             if(data==='location')tell()
+            if(data?.restore){
+              const {x,z,yaw,pitch}=data.restore
+              const w=walk.walker
+              if([x,z,yaw,pitch].every(Number.isFinite)&&w.valid(x,z)){
+                Object.assign(w,{x,z,yaw,pitch,y:w.height(x,z)+1.58,speedX:0,speedZ:0})
+                walk.draw()
+              }
+              tell()
+            }
+          }
+          const api=document.getElementById('openApi')
+          if(api){
+            api.hidden=false
+            api.addEventListener('click',e=>{if(e.isTrusted)send({status:'api'})})
           }
           send({status:'ready',...stats})
           tell()

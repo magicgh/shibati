@@ -164,7 +164,6 @@ const goods={
   sugar:['白砂糖',0xe7dcc0,0xab2622,'cane'],
   biscuits:['牛奶饼干',0xc9422a,0xfde5b8,'cookie'],
   sesame:['黑芝麻糊',0x493631,0xcfa960,'seeds'],
-  spice:['火锅底料',0xb5341a,0xe7dd9e,'pepper'],
   jasmine:['茉莉花茶',0x456839,0xecdb8b,'leaf'],
   tea:['重庆沱茶',0xb6a262,0x294a2a,'hill'],
   vinegar:['陈醋',0xa1351e,0xf7dc90,'hill'],
@@ -241,7 +240,7 @@ for(const [id,[label,bg,fg,graphic]] of Object.entries(goods)){
     if(!long){
       seal(a,26,25,red,14)
       const maker={vinegar:'保宁风味',pickles:'涪陵特产',
-        spice:'牛油老灶',suds:'洁白清香',tea:'渝州茶厂',jasmine:'渝州茶厂',
+        suds:'洁白清香',tea:'渝州茶厂',jasmine:'渝州茶厂',
         biscuits:'食品三厂',powder:'麦芽营养',orange:'重庆出品'}
       text(maker[id]||'两江出品',69,28,61,11,fg)
       rect(120,25,52,1.9,fg)

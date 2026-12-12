@@ -1,3 +1,4 @@
+import {providers} from './providers.js'
 import {panel} from './panel.js'
 import {observe} from './look.js'
 import {requestEdit,applyEdits} from './model.js'
@@ -22,8 +23,10 @@ export function install({state,walker,settings,ui,stop,audio}){
   }
   new MutationObserver(()=>{if(!active)useLanguage(settings.lang)})
     .observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
-  const config=()=>({base:p.apiBase.value.trim(),key:p.apiKey.value.trim(),model:p.apiModel.value.trim()})
+  const config=()=>({provider:p.apiProvider.value,base:p.apiBase.value.trim(),key:p.apiKey.value.trim(),model:p.apiModel.value.trim()})
   const values=read(preferences)
+  p.apiProvider.value=values&&Object.hasOwn(providers,values.provider)?values.provider:values?'compatible':'openai'
+  p.apiBase.value=providers[p.apiProvider.value]
   if(values){
     p.apiBase.value=values.base??''
     p.apiKey.value=values.key??''
@@ -33,43 +36,70 @@ export function install({state,walker,settings,ui,stop,audio}){
   const credentials=[p.apiBase,p.apiKey,p.apiModel]
   function persist(){
     p.clearKey.hidden=!p.apiKey.value
-    if(!save(preferences,config()))p.editError.textContent=text.storage
+    p.apiError.textContent=save(preferences,config())?'':text.storage
   }
+  // A provider change or host edit must never carry the previous key to
+  // a new endpoint. Only the selected provider lives in this tab.
+  p.apiProvider.onchange=()=>{
+    p.apiBase.value=providers[p.apiProvider.value]
+    p.apiKey.value=p.apiModel.value=''
+    persist()
+  }
+  p.apiBase.addEventListener('input',()=>{p.apiKey.value=''})
   credentials.forEach(input=>input.addEventListener('input',persist))
   p.clearKey.hidden=!p.apiKey.value
   p.btn.setAttribute('aria-pressed','false')
   p.clearKey.onclick=()=>{
     p.apiKey.value=''
-    p.apiOptions.open=true
     persist()
     p.apiKey.focus()
   }
+  function openApi(){
+    if(job||p.apiOptions.open)return
+    p.apiOptions.showModal()
+    credentials.find(f=>!f.value.trim())?.focus()
+  }
+  p.openApi.onclick=openApi
+  p.closeApi.onclick=()=>p.apiOptions.close()
+  p.saveApi.onclick=()=>{
+    persist()
+    if(!p.apiError.textContent)p.apiOptions.close()
+  }
+  p.apiOptions.onclick=e=>{
+    if(e.target!==p.apiOptions)return
+    const r=p.apiOptions.getBoundingClientRect()
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)p.apiOptions.close()
+  }
+  p.apiOptions.onclose=()=>{if(p.el.open)p.editPrompt.focus()}
   function show(){
     if(!p.el.open){
-      p.apiOptions.open=!configured()
-      p.editError.textContent=''
+      p.btn.classList.remove('unread')
       p.el.showModal()
+      p.resize()
       active?.send('pause')
     }
   }
   const cancel=()=>job?.abort()
   p.btn.onclick=show
-  p.closeEdit.onclick=()=>{cancel();p.el.close()}
-  p.el.addEventListener('cancel',cancel)
+  p.closeEdit.onclick=()=>p.el.close()
   p.el.addEventListener('close',()=>{active?.send('resume');active?.frame.focus()})
   p.el.addEventListener('click',event=>{
-    if(event.target!==p.el||job)return
+    if(event.target!==p.el)return
     const r=p.el.getBoundingClientRect()
     if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)p.el.close()
   })
   p.cancelEdit.onclick=cancel
   function editing(value){
     p.el.setAttribute('aria-busy',String(value))
+    p.btn.setAttribute('aria-busy',String(value))
+    p.openApi.disabled=value
     p.editPrompt.disabled=p.applyEdit.disabled=p.clearKey.disabled=value
-    for(const f of credentials)f.disabled=value
-    p.editSteps.hidden=p.cancelEdit.hidden=!value
+    for(const f of [...credentials,p.apiProvider])f.disabled=value
+    p.editSteps.hidden=!value
+    p.cancelEdit.hidden=!value
     p.resetEdit.hidden=!active||value
-    if(value)p.apiOptions.open=false
+    p.applyEdit.hidden=value
+    p.resize()
   }
   function reset(){
     save(current,null)
@@ -94,13 +124,13 @@ export function install({state,walker,settings,ui,stop,audio}){
     if(!restoring){
       if(!p.editPrompt.value.trim()){p.editPrompt.focus();return}
       if(!configured()){
-        p.apiOptions.open=true
-        credentials.find(f=>!f.value.trim())?.focus()
+        openApi()
         return
       }
       if(!save(preferences,config())){p.editError.textContent=text.storage;return}
     }
-    show()
+    p.btn.classList.remove('unread')
+    p.el.close()
     job=new AbortController()
     const {signal}=job
     editing(true)
@@ -136,6 +166,7 @@ export function install({state,walker,settings,ui,stop,audio}){
       const options={view,visit,clock,settings:{lang,quality,gpu,people,tracing,sensitivity,bob,fps,volume,local}}
       trialView=await trial({output,markup:scene['index.html'],...assets},options,signal,{
         test(){progress('test',.97)},
+        api(){if(active===trialView)openApi()},
         lost(){
           if(active&&active===trialView){
             reset();show();p.editError.textContent=text.failed
@@ -152,7 +183,11 @@ export function install({state,walker,settings,ui,stop,audio}){
       if(!save(current,{patches,view,visit,clock}))throw Error('storage')
       const previous=active
       active=trialView
-      location=view
+      // The requested change stays anchored at the submitted view, but
+      // the viewer may have continued walking while it was compiled.
+      const here=restoring?view:(location??walker.pose())
+      location=here
+      active.send({restore:{x:here.x,z:here.z,pitch:here.pitch,yaw:here.yaw}})
       stop(true)
       void audio.enable(false)
       const sound=document.getElementById('sound')
@@ -164,7 +199,8 @@ export function install({state,walker,settings,ui,stop,audio}){
       previous?.dispose()
       progress('done',1)
       p.editPrompt.value=''
-      p.el.close()
+      if(!p.el.open)active.frame.focus()
+      if(!restoring&&!p.el.open)p.btn.classList.add('unread')
     }catch(error){
       trialView?.dispose()
       if(signal.aborted&&signal.reason!=='timeout')return
@@ -173,7 +209,7 @@ export function install({state,walker,settings,ui,stop,audio}){
         restoring?text.expired:legalMessage&&error instanceof Error?error.message:
         ['storage','unwired'].includes(error?.message)?text[error.message]:text.failed
       p.editError.textContent=message+(error?.where?' · '+error.where:'')
-      if(!restoring&&legalMessage&&!configured())p.apiOptions.open=true
+      if(!p.el.open)p.btn.classList.add('unread')
     }finally{
       clearTimeout(deadline)
       job=null

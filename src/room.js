@@ -1,3 +1,4 @@
+import { parlor } from './parlor/index.js'
 import { wallCalendar } from './provisionCalendar.js'
 import { quartzClock } from './timepieces.js'
 import advertisement from './shopboard.js'
@@ -10,6 +11,7 @@ import { hotpot } from "./interiorHotpot.js"
 import { repairedTiles, plasterEdge } from "./interiorWear.js"
 
 const decor={
+  parlor:[M.concrete,0x9c9380,0xc6bba1,M.render,0x657c71],
   noodles:[M.tile,0xa69c87,0xd4c8a8,M.tile,0x699183],
   tea:[M.concrete,0x9b9181,0xc5ae87,M.plank,0x774d33],
   hotpot:[M.concrete,0x8c8171,0xc6b697,M.tile,0xa3a98e],
@@ -39,7 +41,7 @@ function wall(p,width,kind){
 }
 
 function roomShell(f,width,a,d,kind){
-  const wood=kind==='tea'||kind==='home'
+  const wood=kind==='parlor'||kind==='tea'||kind==='home'
   wall(f.child(0,0,d),a*2+.02,kind)
   for(let t of [-1,1]){
     const l=f.child(t*a,0,d/2,t*PI/2)
@@ -118,7 +120,7 @@ function canteen(f,width,depth,dry=false,kind=dry?'supplies':'noodles'){
   rooms.push({...w.patches.at(-1),kind,type:kind,pos:f.at(0,0,0),angle:f.a,width,depth})
   const index=w.solids.length
   roomShell(f,width,a,d,kind)
-  const furnish={noodles,tea,home,supplies,hotpot}[kind]
+  const furnish={noodles,tea,home,supplies,hotpot,parlor}[kind]
   w.detail(1,()=>{
     furnish(f,a,d)
     if(kind==='home'){

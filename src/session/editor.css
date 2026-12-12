@@ -1,33 +1,5 @@
 #edit svg { width: 58%; }
 #edit[aria-pressed=true] { color: #ffd397; border-color: #f3c98c9e; background: #372c21db; }
-#editPanel { width: min(535px,calc(100vw - 32px)); padding: 23px; overflow: auto; overscroll-behavior:contain; }
-#editPanel::backdrop { background: #0713135c; backdrop-filter: blur(3px); }
-#editPanel header { margin-bottom: 16px; }
-#editPanel label { display:grid; gap: 6px; font-size: 12px; font-weight: 500; color: #d2d5c9; min-width:0; }
-#editPanel :is(input,textarea) { user-select:text; touch-action:auto; cursor:text; width:100%; min-width:0; padding:10px 12px; border:1px solid #ffffff27; border-radius:9px; background:#0a17166e; color:#fff9ec; font-size:14px; font-family:inherit; }
-#editPanel :is(input,textarea):focus{ outline:1px solid #e5ae73; outline-offset:0; }
-#editPanel :is(input,textarea)::placeholder{ color:#c5cec17f; opacity:1; }
-#editPanel textarea { display:block; resize:none; line-height:1.52; padding:14px; background:#ffffff0c; font-size:16px; min-height:101px; }
-#editPanel details { border-bottom: 1px solid #eee4cd20; padding-bottom:13px; margin: 14px 0; }
-#editPanel summary { cursor:pointer; font-size:13px; color:#f7eddb; }
-#editPanel fieldset { padding:12px 0 0; margin:0; display:grid; grid-template-columns:1fr 1fr; gap:12px; border:0; }
-#editPanel fieldset label:first-child {grid-column:1/-1}
-#editPanel .edit-privacy { margin:0 0 15px; font-size:12px; color:#b7c0b7; line-height:1.5; }
-#editPanel .edit-actions { display:flex; gap:10px; align-items:center; }
-#editPanel .edit-actions button { font-size:13px; padding: 9px 5px; border-radius:9px; }
-#editPanel #applyEdit { margin-left:auto; font-weight:600; color:#2c2013; background:#ffd297; padding:10px 17px; display:flex; gap:9px; }
-#editPanel #applyEdit svg { width:17px; }
-#editPanel #applyEdit:hover { background:#ffe0b5; }
-#editPanel #applyEdit:disabled { opacity:.48; cursor:wait; }
-#editPanel #clearKey { color:#c4c9be; }
-#editPanel #cancelEdit {color:#ffd297}
-#editPanel .edit-state { display:flex; justify-content:space-between; font-size:13px; margin-bottom:8px; gap:10px; }
-#editPanel progress { display:block; width:100%; height:4px; appearance:none; border:0; margin:0 0 17px; border-radius:6px; overflow:hidden; background:#ffffff1c; }
-#editPanel progress::-webkit-progress-bar { background:transparent; }
-#editPanel progress::-webkit-progress-value { background:#ffce91; transition:width .2s; }
-#editPanel progress::-moz-progress-bar { background:#ffce91; }
-#editPanel [role=alert] { color:#ffb99b; font-size:13px; line-height:1.55; margin-bottom:14px; overflow-wrap:anywhere; }
-#editPanel [role=alert]:empty { display:none; }
 .trial { position:fixed; inset:0; height:100%; width:100%; opacity:.001; pointer-events:none; border:0; z-index:2; }
 .trial.live { opacity:1; pointer-events:auto; }
 .edited #hud {z-index:3}
@@ -36,11 +8,65 @@
 .edited #scene { visibility:hidden; }
 @media (max-width:650px),(max-height:525px) {
   #editPanel { padding:17px; }
-  #editPanel input { font-size:16px; }
-  #editPanel .edit-actions button { font-size:12px; }
   .edited #tools { right:calc(var(--right) + (var(--unit) + 8px)*2); }
 }
-@media (max-width:360px){
-  :root { --unit:34px;--gutter:12px; }
+@media (max-width:350px){
+  .edited #tools { right:calc(var(--right) + (var(--unit) + 5px)*2); }
   #clock {padding:0 9px;gap:.4em}
 }
+#editPanel { width: min(654px,calc(100% - var(--right) - var(--left))); }
+#editPanel header { margin-bottom: 14px; }
+#apiOptions { width: min(425px,calc(100% - var(--right) - var(--left))); }
+#apiOptions label { display: grid; gap: 6px; margin: 14px 0; font-size: 14px; color: #d6d6d6; }
+#apiOptions input, #apiOptions select {
+  user-select: text; -webkit-user-select: text; touch-action: auto; width: 100%; min-width: 0;
+  padding: 10px 13px; height: 44px; border: 1px solid #ffffff2b; border-radius: 12px; background: #323232;
+  color: #f6f6f6; font: inherit; font-size: 15px;
+}
+#apiOptions input { cursor: text; }
+#apiOptions :is(input,select):focus-visible { outline: none; border-color: #aaa; }
+#apiOptions .api-actions { display: flex; align-items: center; margin-top: 23px; }
+#apiOptions button { font-size: 14px; }
+#clearKey, #resetEdit { color: #c6c6c6; }
+#resetEdit { margin: 13px 6px 0; font-size: 14px; }
+#saveApi { border-radius: 24px; margin-left: auto; background: white; padding: 9px 20px; color: #202020; font-weight: 560; }
+#editPanel .composer {
+  display: flex; align-items: flex-end; background: #303030; border: 1px solid #ffffff12;
+  border-radius: 29px; gap: 10px; padding: 9px 9px 9px 20px;
+}
+#editPanel .composer:focus-within { border-color: #ffffff2e; }
+#editPrompt {
+  display: block; flex: 1 1 auto; min-width: 0; color: #fafafa; appearance: none; resize: none;
+  user-select: text; -webkit-user-select: text; touch-action: auto; cursor: text;
+  background: transparent; font: inherit; font-size: 16px; line-height: 24px; padding: 7px 0;
+  border: none; outline: none; min-height: 38px; max-height: min(32dvh,240px); scrollbar-width: thin;
+}
+#editPrompt::placeholder, #apiOptions input::placeholder { color: #aaa; }
+.composer button { flex: 0 0 38px; margin-left: auto; width: 38px; height: 38px; color: #141414; background: #fafafa; border-radius: 50%; }
+.composer button:disabled { background: #696969; color: #282828; cursor: default; }
+.composer button:enabled:hover,#saveApi:hover { background: #ddd; }
+.composer button svg { width: 65%; stroke-width: 2.2; }
+#editSteps { margin: 18px 6px 3px; }
+.edit-state { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: #ddd; }
+#editProgress { display:block; width:100%; height:4px; appearance:none; border:0; margin-top:11px; border-radius:8px; overflow:hidden; background:#ffffff20; }
+#editProgress::-webkit-progress-bar { background:transparent; }
+#editProgress::-webkit-progress-value { background:#eee; transition:width .2s; }
+#editProgress::-moz-progress-bar { background:#eee; }
+#editError, #apiError { margin: 12px 5px 0; color: #ffb99b; font-size: 14px; overflow-wrap: anywhere; }
+#editError:empty, #apiError:empty { display: none; }
+body:has(#apiOptions[open]) :is(#editPanel,#preferences) { visibility:hidden; }
+body:has(#apiOptions[open]) :is(#editPanel,#preferences)::backdrop { background: transparent; backdrop-filter: none; }
+@media(max-width:650px) { #apiOptions input, #apiOptions select { font-size: 16px; } }
+#edit { position: relative; }
+#edit[aria-busy=true]::before {
+  content: ""; position: absolute; inset: -2px; border: 2px solid #ffffff24;
+  border-top-color: white; border-right-color: white; border-radius: 50%;
+  animation: work 1s linear infinite;
+}
+#edit[aria-busy=true] svg { width: 49%; }
+#edit.unread::after {
+  content: ""; position: absolute; top: -1px; right: 0; width: 10px; height: 10px;
+  border-radius: 50%; background: #ff574e; box-shadow: 0 0 0 2px #272727;
+}
+@keyframes work { to { transform: rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { #edit[aria-busy=true]::before { animation: none; } }

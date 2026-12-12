@@ -5,7 +5,7 @@ import { abs, clamp, cos, floor, sin, smooth } from './math.js'
 export const hours={
   fruit:[6,19.5], greens:[5.5,17.5], bread:[5.5,18.5], snacks:[7,21.5], phone:[9,19.5],
   noodles:[5.5,20.5], tea:[6,22], hotpot:[10.5,23.5], supplies:[7,21], repair:[9,18.5],
-  doufunao:[6,10.5], cool:[10,21.5], home:[6,23.5]
+  doufunao:[6,10.5], cool:[10,21.5], home:[6,23.5], parlor:[8,22]
 }
 export const circuits=Object.fromEntries(Object.keys(hours).map((item,i)=>[item,i+4]))
 export function isOpen(kind,hour){
@@ -34,7 +34,7 @@ export function supply(c,daylight){
     const lit=low+(1-low)*clamp(night+.4*cloud)
     out[id]=working*lit
   }
-  for(let j=17;j<32;j++){
+  for(let j=18;j<32;j++){
     const begin=6.32+hash(j,261)*2.6
     const end=18.9+hash(j,612)*3.7
     const awake=t>=begin&&t<end
@@ -75,7 +75,7 @@ export function wireDistrict(w){
     if(w.coolCart&&Math.hypot(x-w.coolCart.pos[0],z-w.coolCart.pos[2])<.49)l.channel=circuits.cool
     if(l.channel)continue
     const value=hash(Math.round(x*13),Math.round(z*11))
-    l.channel=l.r>3.26||value<.28?1:17+floor(value*15)
+    l.channel=l.r>3.26||value<.28?1:18+floor(value*14)
   }
 }
 export function runLights(w,levels){

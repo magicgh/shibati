@@ -11,6 +11,7 @@ import soy, {size as sauce} from './brands/huanghuayuan.js'
 import soda, {size as cola} from './brands/soda.js'
 import pastry, {size as cake, riceSize, cartonSize} from './brands/pastry.js'
 import pickles, {size as mustard, saltSize} from './brands/pickles.js'
+import hotpotBase, {baseSizes} from './brands/hotpotBase.js'
 import {price} from './brands/prices.js'
 
 const goods={
@@ -18,7 +19,10 @@ const goods={
   cow:[cow,freshMilk],huashengyuan:[bread,loaf],huanghuayuan:[soy,sauce],
   soda:[soda,cola],pastry:[pastry,cake],pickles:[pickles,mustard],
   single:[pastry,cartonSize,'single'],rice:[pastry,riceSize,'rice'],
-  salt:[pickles,saltSize,'salt']
+  salt:[pickles,saltSize,'salt'],
+  hong99:[hotpotBase,baseSizes.hong99,'hong99'],
+  qiaotou:[hotpotBase,baseSizes.qiaotou,'qiaotou'],
+  qiuxia:[hotpotBase,baseSizes.qiuxia,'qiuxia']
 }
 
 // The stall widths are inherited from the original street. Preserve aspect

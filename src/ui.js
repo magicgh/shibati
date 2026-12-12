@@ -2,18 +2,18 @@ import { almanac } from './calendar.js'
 import {monthLength,calendar} from './climate.js'
 
 const zh={
-  map:'十八梯街巷图',north:'北',
+  apiSettings:'接口设置',map:'十八梯街巷图',north:'北',
   calendar:'日期与时间',previous:'上个月',next:'下个月',play:'播放时间',pause:'暂停时间',timeSpeed:'时间流速',
   tracing:'光线追踪',fps:'帧率上限',sound:'环境音效',volume:'音量',sensitivity:'转向灵敏度',bob:'步行起伏',
   credit:'使用 GPT-6.3 Astra 制作',repository:'GitHub 仓库',
   title:'十八梯',aboutTitle:'重庆 · 十八梯',info:'简介',settings:'设置',language:'语言',close:'关闭',move:'移动',
-  disclosure:'实时编辑场景由第三方 API 提供，相关费用及生成内容与本站无关。',
+  disclosure:'实时场景编辑由第三方 API 提供，相关费用及生成内容与本站无关。',
   description:'从较场口顺着青石梯坎往下走，穿过改建前的老十八梯，去往下半城。',
   local:'跟随本地时间',date:'日期',time:'时间',hours:'时',minutes:'分',month:'月',day:'日',
   resolution:'分辨率',auto:'自动',unsupported:'不可用',people:'行人',retry:'重试',
 }
 const en={
-  map:'Shibati map',north:'N',
+  apiSettings:'API settings',map:'Shibati map',north:'N',
   calendar:'Date & time',previous:'Previous month',next:'Next month',play:'Play time',pause:'Pause time',timeSpeed:'Time speed',
   tracing:'Ray tracing',fps:'Frame limit',sound:'Ambient sound',volume:'Volume',sensitivity:'Look sensitivity',bob:'Walking motion',
   credit:'Built using GPT-6.3 Astra',repository:'GitHub',

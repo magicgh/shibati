@@ -98,6 +98,10 @@ function foilPacket(q,id,w,h,d,lean,back){
 }
 
 export function parcel(f,x,y,z,w,h,d,id,angle=0,back=false){
+  if(id==='hong99'||id==='qiaotou'||id==='qiuxia'){
+    item(f,id,x,y,z,angle+(back?Math.PI:0),back||w<.115,{maxWidth:w,maxHeight:h,maxDepth:d})
+    return
+  }
   if(id==='chips'||id==='dougan'||id==='plum'){
     const bag=f.child(x,y,z,angle),lean=sin(9*x+63*y+17*z)
     f.w.detail(2,()=>foilPacket(bag,id,w,h,d,lean,back))

@@ -107,7 +107,7 @@ function bake(w,tex,size=1536,samples=9,sky=skyTime()){
         if(power>best){best=power;main=l.channel??0}
         d[k+14]+=l.warm*power;d[k+15]+=(1-l.warm)*power
       }
-      if(main&&(!channel[id]||mat===M.night&&best>.081&&main<17))channel[id]=main
+      if(main&&(!channel[id]||mat===M.night&&best>.081&&main<18))channel[id]=main
       if(!channel[id]&&mat===M.light)channel[id]=1
     }
   }

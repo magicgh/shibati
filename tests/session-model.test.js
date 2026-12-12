@@ -301,3 +301,40 @@ test('refusals, truncated output, bad edits and oversized replies abort the whol
     assert.equal(files[path].includes(after),false)
   }
 })
+
+test('Five explicit providers use a single selected protocol and keep keys in request headers',async t=>{
+  const text=JSON.stringify(changes)
+  const calls=transport(t,n=>[
+    json({output:[{type:'message',content:[{type:'output_text',text}]}]}),
+    json({content:[{type:'thinking',thinking:'skip'},{type:'text',text}],stop_reason:'end_turn'}),
+    json({candidates:[{finishReason:'STOP',content:{parts:[{text:'omit',thought:true},{text}]}}]}),
+    ok(),ok()
+  ][n-1])
+  const settings=[
+    ['openai','https://api.openai.com/v1','/responses'],
+    ['claude','https://api.anthropic.com','/v1/messages'],
+    ['gemini','https://generativelanguage.googleapis.com/v1beta','/models/user-choice:generateContent'],
+    ['openrouter','https://openrouter.ai/api/v1','/chat/completions'],
+    ['compatible','https://another.invalid/v1','/chat/completions']
+  ]
+  for(const [provider,base,path] of settings){
+    assert.deepEqual(await requestEdit({...defaults,provider,base}),changes)
+    const {url,body,options}=calls.at(-1)
+    assert.equal(url,base+path)
+    assert.equal(options.body.includes(defaults.key),false)
+    const headers=options.headers
+    if(provider==='claude'){
+      assert.equal(headers['x-api-key'],defaults.key)
+      assert.ok(headers['anthropic-version'])
+      assert.equal(body.messages[0].role,'user')
+      assert.ok(body.max_tokens>0&&body.system)
+    }else if(provider==='gemini'){
+      assert.equal(headers['x-goog-api-key'],defaults.key)
+      assert.equal(body.contents[0].role,'user')
+      assert.ok(body.systemInstruction.parts[0].text.includes('patches'))
+    }else assert.equal(headers.Authorization,'Bearer '+defaults.key)
+  }
+  await assert.rejects(requestEdit({...defaults,provider:'unknown'}))
+  await assert.rejects(requestEdit({...defaults,provider:'gemini',model:'../wrong'}))
+  assert.equal(calls.length,5)
+})

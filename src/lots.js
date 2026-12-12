@@ -29,9 +29,9 @@ const left={
 const right={
   0:[7],1:[2],3:[arch,timber],4:[water,11],5:['hotpot'],7:[haircut],
   9:[-1,'well',brick],10:['supplies'],12:[terrace,'repair',stalls,12],
-  13:[9,'shine',-1],15:[clinic,10],16:['tea'],17:[timber,-1]
+  13:['parlor','shine',-1],15:[clinic,10],16:['tea'],17:[timber,-1]
 }
-const interior={noodles:0,home:-1,hotpot:18,supplies:7,tea:3}
+const interior={parlor:-1,noodles:0,home:-1,hotpot:18,supplies:7,tea:3}
 const design={
   3:[7.56,7.64],4:[5.06,3.74],6:[5.75,5.05],9:[4.53,3.03,6.44],
   12:[6.23,3.11,6.32,3.54],13:[5.14,2.54,4.52],14:[5.7,6.8,4.3],15:[7.73,5.57],17:[6.15,4.65]

@@ -1,3 +1,4 @@
+import roofFittings from './quarters/roof.js'
 import { riverside, riversideRoad } from './riverside.js'
 import { ridgeBay } from './ridgeWindows.js'
 import tower from './tower.js'
@@ -153,17 +154,27 @@ function tenement(f,d,h,bays,seed){
       }
     }
   }
-  if(quality&&r()<.58){
+  const aerial=quality&&r()<.58
+  const flat=r()<.53
+  const dressed=flat&&quality>0&&width>8.8&&d>=6.2
+  if(aerial&&!dressed){
     const a=f.child(width*.217,h+1.88,d*.52)
     a.bar([0,-1.94,0],[0,2.86,0],.053,M.metal,cap,5)
     a.bar([-.15,2.27,-1.43],[.164,2.24,1.19],.048,M.metal,0xb3a58e,4)
     for(let j=-3;j<=3;j++)a.bar([-.56,2.26,j*.36],[.58,2.26,j*.36],.031,M.metal,cap,4)
   }
-  const flat=r()<.53
   if(flat){
     f.box(0,h,d*.5,width+.32,.41,d+.46,M.concrete,cap)
-    f.box(width*.19,h+.96,d*.41,width*.32,2.12,d*.57,kind,col)
-    f.bar([-width*.25,h,d*.3],[-width*.25,h+2.01,d*.3],1.05,M.metal,0x737365,7,1.03,1)
+    if(dressed)roofFittings(f.child(0,h+.205,d*.5),width,d,seed)
+    else {
+      const a=width*r(-.23,.21)
+      f.box(a,h+.96,d*.41,width*.31,2.12,d*.5,kind,col)
+      f.box(a,h+2.07,d*.41,width*.31+.31,.18,d*.5+.31,M.concrete,cap)
+      if(r()<.54){
+        const x=(a>0?-.291:.291)*width
+        f.bar([x,h,d*.51],[x,h+2.01,d*.51],1.05,M.metal,0x737365,8,1.03,1)
+      }
+    }
   }else{
     const z=d*.42,high=h+d*.19
     for(const s of [-1,1]){
@@ -214,7 +225,8 @@ function ridges(world){
       const z=265+row*19+r(-2.29,2.1)
       const h=r(5.1,11.7)+row*r(.4,1.1)
       const g=f.child((x+wd*.5)*b,-44-row*2.44,z,r(-.184,.227))
-      tenement(g,r(8.3,14.4),h,bays,floor(r(1,1000000)))
+      const depth=r(8.3,14.4),seed=floor(r(1,1000000))
+      if(row||x>29)tenement(g,depth,h,bays,seed)
       x+=wd+r(1.38,3.34)
     }
   }
@@ -228,6 +240,16 @@ function ridges(world){
     bank.face([-433,y,a],[433,y,a],[433,t,b],[-433,t,b],M.render,0x585e50,.72,[0,0,11.63,2.31])
   }
   f.face([-236,-41.7,233],[226,-41.7,233],[226,-55.2,410],[-236,-55.2,410],M.render,0x534c3f,.54,[0,0,17.4,7.75])
+  // City foundations are kept even after a nearby block leaves its LOD.
+  // The sloping apron overlaps the stone core, the downhill bank and
+  // the outer rows of tenements. No view can reach the back of the sky.
+  for(let z=-156;z<264;z+=14){
+    const level=q=>q>0?-.144*q-6.28:-6.28
+    for(let x=-264;x<240;x+=24){
+      f.face([x,level(z),z],[x+24,level(z),z],[x+24,level(z+14),z+14],[x,level(z+14),z+14],
+        M.block,0x605c4f,.78)
+    }
+  }
   world.faces+=batch.faces
   river(world.root.child(rx,-67,rz,-angle),2010)
 }

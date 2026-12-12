@@ -115,7 +115,7 @@ test('every tread is level, has the specified rise, and joins continuous landing
 })
 
 test('each interior has a continuous central aisle from its street in both directions', () => {
-  assert.ok(world.interiors.length > 0 && world.interiors.length <= 5)
+  assert.deepEqual(world.interiors.map(a=>a.kind).sort(),['home','hotpot','noodles','parlor','supplies','tea'])
   for (const room of world.interiors) {
     const {pos:[x,y,z],angle} = room
     const s = Math.sin(angle), c = Math.cos(angle)
@@ -156,7 +156,10 @@ test('rails and the top and bottom of the district stop a sprint without closing
       assert.ok(w.valid(w.x,w.z))
     }
   }
-  for (const [p,s] of [[landings[0],-1],[landings.at(-1),1]]) {
+  const lower=world.patches.filter(p=>p.meta==='厚慈街').at(-1)
+  const approach=spawn(center(landings.at(-1)))
+  walk(approach,[center(lower),[-22,lower.z1+2.73],[22,lower.z1+2.73]],true)
+  for (const [p,s] of [[landings[0],-1],[lower,1]]) {
     const w = spawn(center(p))
     for (let i = 0; i < 20; i++) w.update(.1,0,s,true)
     assert.ok(w.z > p.z1+.21 && w.z < p.z2-.21)

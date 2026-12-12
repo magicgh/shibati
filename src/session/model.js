@@ -1,3 +1,4 @@
+import { providers, apiHeaders, apiBody, nativeText } from './providers.js'
 // Only the scene sources cross this boundary. The host editor, the API
 // credential and earlier prompts are never part of the scene's context.
 const KiB=1024, maxPatches=48, maxChange=256*KiB, maxReply=768*KiB
@@ -37,13 +38,33 @@ class EditError extends Error {
 }
 function fail(lang,reason){throw new EditError(lang,reason)}
 
-function endpoint(base,lang){
+function endpoint(base,lang,provider,model){
   let url
   try{url=new URL(base)}catch{fail(lang,'url')}
   const local=/^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/.test(url.hostname)
   if((url.protocol!=='https:'&&!(url.protocol==='http:'&&local))||
       !/^https?:\/\//i.test(base)||/[\s\\?#]/.test(base)||url.username||url.password)fail(lang,'url')
   const path=url.pathname.replace(/\/+$/,'')
+  if(!Object.hasOwn(providers,provider))fail(lang,'endpoint')
+  if(provider==='claude'){
+    url.pathname=path.endsWith('/messages')?path:(path.endsWith('/v1')?path:path+'/v1')+'/messages'
+    return {url:url.href}
+  }
+  if(provider==='gemini'){
+    const id=model.replace(/^models\//,'')
+    if(!/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(id))fail(lang,'fields')
+    const prefix=path.replace(/\/models(?:\/[^/]+:generateContent)?$/,'')
+    url.pathname=(/\/v\d+(?:beta|alpha)?$/.test(prefix)?prefix:prefix+'/v1beta')+'/models/'+id+':generateContent'
+    return {url:url.href}
+  }
+  if(provider==='openrouter'&&path===''){
+    url.pathname='/api/v1/chat/completions'
+    return {url:url.href}
+  }
+  if(provider==='openai'&&url.hostname==='api.openai.com'&&(!path||path==='/v1')){
+    url.pathname='/v1/responses'
+    return {url:url.href,responses:true}
+  }
   const responses=path.endsWith('/responses')
   if(responses||path.endsWith('/chat/completions'))url.pathname=path
   else url.pathname=path+(/\/v\d+(?:\.\d+)?(?:beta|alpha)?$/.test(path)?'':'/v1')+'/chat/completions'
@@ -377,17 +398,18 @@ function instructions(lang){
     'For a new file use before:"" and the complete source in after. Only .js, .wgsl, .css and .svg under src/ may be created. Use simple ASCII filenames. Import each new file from an edited existing module, directly or indirectly. Use relative paths with explicit extensions. For inline SVG use import art from "./art.svg?raw". Never delete files.',
     'Edit only project code, never the editor (src/session.js or src/session/), host, storage, credentials, networking or sandbox. Use existing dependencies and procedural geometry or inline SVG. No remote assets, model calls or external side effects. If no change is possible return an empty patches array.',
     'For requested new scenery prefer src/additions.js, already called before w.finish(). Replace its placement comment or import and invoke a new local module there. Build visible geometry in the existing street. Do not make a separate page or world.',
-    'In additions(w, view), view.spots are safe ground positions in front of the player, y is ground elevation, yaw points local -Z toward the viewer. Use the available width. Check that a spot exists. Example: const p=view?.spots?.[0]; if(!p)return; const f=w.root.child(p.x,p.y,p.z,p.yaw); f.box(0,.15,0,.6,.3,.4,M.wood,0x755d42); f.barrier(0,0,.6,.4).',
+    'In additions(w, view), view.spots are safe ground positions in front of the player, y is ground elevation, yaw points local -Z toward the viewer. Use the available width. Check that a spot exists. Ground every contact point, preserve doors and walking space, and align cast shadows with the existing scene.',
+    'Use physically plausible, film-scale forms. Reuse project geometry, existing rig and material builders when possible. Construct recognizable silhouettes, fitted joints, curved profiles, fine features, surface wear, roughness and varied local colours appropriate to the real subject. Do not substitute a toy, sign, extruded icon, static sprite or a pile of primitives unless explicitly requested.',
+    'Design animation around function. Animate living subjects with independent joint motion, weight and contact. Animate machinery around its real pivots. Respond to elapsed time, light, wind or weather where relevant. Reuse the existing frame loop. Keep rigid scenery still. Work economically and return the smallest complete change.',
     'Frame units are metres. +Y is up. box(x,y,z,width,height,depth,material,color) uses the center. bar([x,y,z],[x,y,z],radius,material,color,sides,endRadius,caps) draws a rod. barrier(x,z,width,depth) covers solid objects only. child(x,y,z,yaw) returns a local frame. Use M.plain, M.wood, M.metal, M.glass, M.cloth, M.stone, M.brick or M.concrete from math.js and numeric RGB colors.',
     'Use Chinese for in-world writing. Preserve existing controls and bilingual UI unless the request changes them.'
   ].join('\n')
 }
 
-function payload(model,prompt,sources,view,responses,lang){
+function payload(model,prompt,sources,view,responses,lang,provider){
   const system=instructions(lang)
   const user=JSON.stringify({task:prompt,view,sources})
-  if(responses)return {model,instructions:system,input:user,store:false}
-  return {model,messages:[{role:'system',content:system},{role:'user',content:user}],store:false}
+  return apiBody(provider,model,system,user,responses)
 }
 
 async function readReply(response,lang){
@@ -420,10 +442,10 @@ async function readReply(response,lang){
   try{return JSON.parse(text)}catch{fail(lang,'reply')}
 }
 
-async function send(url,key,body,signal,lang){
+async function send(url,key,body,signal,lang,provider){
   const response=await fetch(url,{
     method:'POST',signal,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
-    headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},
+    headers:{'Content-Type':'application/json',...apiHeaders(provider,key)},
     body:JSON.stringify(body)
   })
   return readReply(response,lang)
@@ -435,11 +457,11 @@ function content(parts){
   return parts.map(p=>typeof p?.text==='string'?p.text:'').join('')
 }
 
-function parseReply(raw,lang){
+function parseReply(raw,lang,provider){
   const message=raw?.choices?.[0]?.message
   if(raw?.error||message?.refusal||raw?.status==='incomplete'||
     ['length','content_filter'].includes(raw?.choices?.[0]?.finish_reason))fail(lang,'reply')
-  const text=content(message?.content)||content(raw?.output_text)||
+  const text=provider==='claude'||provider==='gemini'?nativeText(raw,provider):content(message?.content)||content(raw?.output_text)||
     (Array.isArray(raw?.output)?raw.output.filter(item=>!item?.type||item.type==='message')
       .map(item=>content(item?.content)).join(''):'')
   if(!text)fail(lang,'reply')
@@ -471,13 +493,13 @@ function cancellable(promise,signal,lang){
 
 const field=value=>typeof value==='string'?value.trim():''
 
-export async function requestEdit({base,key,model,prompt,files,view,signal,onProgress,lang='zh'}={}){
+export async function requestEdit({base,key,model,prompt,files,view,signal,onProgress,lang='zh',provider='openai'}={}){
   base=field(base);key=field(key);model=field(model);prompt=field(prompt)
   abortIfNeeded(signal,lang)
   if(!base||!key||!model||/[\s\x00-\x1f\x7f]/.test(key)||/[\x00-\x1f\x7f]/.test(model))fail(lang,'fields')
   if(!prompt)fail(lang,'prompt')
   if(base.length>2048||key.length>8192||model.length>300||prompt.length>6000)fail(lang,'length')
-  const {url,responses}=endpoint(base,lang)
+  const {url,responses}=endpoint(base,lang,provider,model)
   checkFiles(files,lang)
   const progress=(phase,ratio)=>{
     abortIfNeeded(signal,lang)
@@ -491,12 +513,12 @@ export async function requestEdit({base,key,model,prompt,files,view,signal,onPro
   const containsKey=value=>typeof value==='string'&&(value===key||key.length>=6&&value.includes(key))
   if([url,model,prompt].some(containsKey)||scene?.nearby.some(item=>containsKey(item.kind))||
       selected.some(item=>containsKey(item.path)||containsKey(item.source)))fail(lang,'private')
-  const body=payload(model,prompt,selected,scene,responses,lang)
+  const body=payload(model,prompt,selected,scene,responses,lang,provider)
   progress('search',.18)
   progress('edit',.2)
   let raw
   try{
-    raw=await cancellable(send(url,key,body,signal,lang),signal,lang)
+    raw=await cancellable(send(url,key,body,signal,lang,provider),signal,lang)
   }catch(error){
     if(signal?.aborted||error?.name==='AbortError')fail(lang,'cancel')
     if(error instanceof EditError)throw error
@@ -504,7 +526,7 @@ export async function requestEdit({base,key,model,prompt,files,view,signal,onPro
   }
   progress('edit',.75)
   progress('check',.78)
-  const {patches,summary}=parseReply(raw,lang)
+  const {patches,summary}=parseReply(raw,lang,provider)
   if(containsKey(summary)||patches.some(item=>[item?.path,item?.before,item?.after].some(containsKey)))fail(lang,'private')
   const valid=validate(files,patches,lang)
   progress('check',.9)

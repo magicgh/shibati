@@ -3,7 +3,7 @@ import { wornStone, gutter } from './erosion.js'
 import { max, min, scales, M, tint, PI, smooth, mix } from "./math.js"
 
 function streets(w){
-  const rand=w.random,f=w.root,L=w.landings
+  const rand=(...args)=>w.random(...args),f=w.root,L=w.landings
   const {treads:steps,widths,axes,landings:flats}=flights
   let z=-flats[0]*.5,y=0
   for(let i=0;i<=18;i++){
@@ -111,10 +111,28 @@ function streets(w){
       flat({...a,...a.crossing})
     }
   }
+  // Houci Street is the lower cross street, past the final stair landing.
+  // A separate stream leaves the individual joints on the stairs unchanged.
+  const foot=L.at(-1),lip=foot.z2
+  w.seeded(428717,()=>{
+    flat({...foot,name:'厚慈街',z1:lip,z2:lip+3.63})
+    flat({...foot,name:'厚慈街',x1:-24,x2:24,z1:lip+3.63,z2:lip+9.21})
+  })
   // Terrace foundations disappear into a stepped hillside beyond the streets.
   for(let i=0;i<L.length;i++){
     const a=L[i],d=(L[i+1]?.z1||a.z2)-a.z1
-    f.box(0,a.y-6.5,a.z1+d/2,83,7,d,M.block,0x65675b,.75,4)
+    const top=a.y-(w.runs[i]?.drop||0)-.49
+    f.box(0,top-5.5,a.z1+d/2,83,11,d+.004,M.block,0x65675b,.75,4)
+    // A continuous stone core right under each step, including the low
+    // corners of eroded treads where the riser alone cannot hide daylight.
+    for(const run of [w.runs[i],...w.loops.map(l=>l.stairs.find(s=>s.i===i))]){
+      if(!run)continue
+      const {x1,x2,z1,z2,y,drop}=run
+      const a=y-.185,b=a-drop
+      f.face([x1,a,z1],[x2,a,z1],[x2,b,z2],[x1,b,z2],M.block,0x4f4b3e,.63)
+      for(const x of [x1,x2])f.face([x,top-.36,z1],[x,top-.36,z2],[x,b,z2],[x,a,z1],M.block,0x59574c,.81)
+      f.panel((x1+x2)/2,(b+top-.36)/2,z2,x2-x1,b-top+.36,M.block,0x6b6956,.68)
+    }
   }
   return w
 }

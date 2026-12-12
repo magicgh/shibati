@@ -7,6 +7,7 @@ import { price, carton, parcel, jar, tin, candyJar, softDrink, shippingBox } fro
 import { stations, shelvesAt } from './provisionService.js'
 import { fittings, scale } from './provisionFittings.js'
 import { localGroceries, item, reserveShelf, milkDivider } from './provisionLayout.js'
+import hotpotBase from './brands/hotpotBase.js'
 import teaTuo, { size as teaSize } from './brands/tea.js'
 import { wallCalendar } from './provisionCalendar.js'
 import { scaleFace } from './routines/suppliesWeigh.js'
@@ -88,8 +89,13 @@ function pantry(f,d){
       [b-.081,.948,9,.117],[c+.173,.955,6,.09],[e-.123,.955,7,.09]])price(q,x,y,-.2583,k,width)
     price(q,-1.043,.541,-.2583,'whiteSugar',.126)
     localGroceries(q)
-    dryGoods(q,a,1.774,['cracker','plum'],4,.233)
-    dryGoods(q,c,1.774,['seeds','cracker'],4,.268)
+    dryGoods(q,a,1.774,['cracker','plum','seeds'],4,.233)
+    // One packet has been put back with the cooking directions facing out.
+    for(const [id,x,z,yaw] of [
+      ['qiuxia',.139,-.167,.084],['qiaotou',.305,-.186,-.046],
+      ['hong99',.481,-.195,-.057],['hong99',.664,-.159,PI+.123],
+      ['qiuxia',.121,-.018,-.143],['hong99',.574,-.026,.179]
+    ])item(q,id,x,1.774,z,yaw,z>-.1)
     reserveShelf(q.child(b,1.774,0))
     // The old label says 100 g. It belongs on a small retail carton.
     carton(q,b+.168,1.774,-.157,.118,.151,.067,'tea',.056)
@@ -98,7 +104,8 @@ function pantry(f,d){
       const x=(i-1)*.228
       tin(q,e+x,1.774,-.018,i?'powder':'tea',.098,.235+.031*sin(43*i),.22*sin(i))
     }
-    price(q,.511,1.754,-.2583,4)
+    price(q,.142,1.754,-.2583,5,.081)
+    price(q,.511,1.754,-.2583,10)
     price(q,1.302,1.754,-.2583,14)
     receipt(q,-.801,1.659,-.274,.123,.178)
   })
@@ -205,6 +212,7 @@ function scalesBench(f,d){
   q.w.detail(2,()=>{
     candyJar(q,-.586,0,-.073,1)
     candyJar(q,-.312,0,.043)
+    hotpotBase(q.child(-.307,0,-.18,-.083),{variant:'qiaotou',seed:947,flat:true})
     scale(q,.078,0,-.027)
     scaleFace(q.child(.078,0,-.027,-.109))
     const stack=q.child(.565,0,.028,.067)

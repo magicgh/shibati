@@ -14,6 +14,7 @@ const names={
   '大隧道':'Old tunnel', '较场口方向':'Jiaochangkou', '长江方向':'Yangtze River'
 }
 const locations={
+  parlor:['麻将馆','Mahjong room'],
   school:['厚慈街小学','Houci School'],arch:['老门楼','Stone gate'],
   home:['老民居','Family home'],noodles:['小面','Noodle shop'],
   supplies:['副食店','Grocery'],hotpot:['老灶火锅','Hotpot'],

@@ -98,6 +98,7 @@ export function trial(bundle,options,signal,events){
         frame.dataset.faces=String(Number(data.faces))
         resolve({frame,dispose,send:action=>port1.postMessage(action)})
       }
+      if(accepted&&data.status==='api')events.api?.()
       if(accepted&&data.status==='pose'&&data.pose){
         const keys=['x','y','z','pitch','yaw']
         if(keys.every(k=>Number.isFinite(data.pose[k])&&Math.abs(data.pose[k])<5000)){

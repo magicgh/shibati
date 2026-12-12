@@ -8,7 +8,11 @@ const pad=6
 
 function pack(cards) {
   const area=cards.reduce((a,c)=>a+(c.widthPx+2*pad)*(c.heightPx+2*pad),0)
-  const width=area<6900000?2048:4096
+  // Keep both dimensions inside the guaranteed WebGPU 2D texture limit.
+  // When a long strip becomes tall, balance rows instead of downsampling
+  // hand lettering. Reserve a little room for irregular end-of-row tiles.
+  const width=area<6900000?2048:area<25900000?4096:
+    Math.min(8192,Math.ceil(Math.sqrt(area*1.08)/256)*256)
   const rows=[]
   let top=0
   cards.sort((a,b)=>b.heightPx-a.heightPx || b.widthPx-a.widthPx)

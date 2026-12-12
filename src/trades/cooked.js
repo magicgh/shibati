@@ -1,7 +1,9 @@
+import { flyCase } from './cookedCase.js'
+import { counterFood } from './cookedFood.js'
 import { line } from './workshopInk.js'
 import { scuff } from '../signWear.js'
 import { cookedDetails } from './cookedDetails.js'
-import { M, PI, TAU, sin, cos, rng, tint, floor, unit, sub, cross, plus, times } from '../math.js'
+import { M, PI, TAU, sin, cos, rng, tint, floor } from '../math.js'
 import { addCard, specialCards } from '../inkAtlas.js'
 
 // A vertical wooden fascia painted with a broad loaded brush.
@@ -44,44 +46,6 @@ function slip(f,j,x,y,z,w,h){
   f.sign(x,y,z,w,h,ticketNames[j],0xd5bc76,0x622217,'ink')
   Object.assign(f.w.labels.at(-1),tags[j])
 }
-
-// A single painted skin pattern shared by all five birds. The wrap
-// seam on each body is tucked under the folded wing.
-const broth='cooked:broth'
-function glaze(c,W,H){
-  const r=rng(50213)
-  const wash=c.createLinearGradient(0,0,0,H)
-  for(const [at,col] of [[0,'#6e280d'],[.24,'#bb561e'],[.59,'#ba5320'],[.85,'#9c3f15'],[1,'#512311']]){
-    wash.addColorStop(at,col)
-  }
-  c.fillStyle=wash
-  c.fillRect(0,0,W,H)
-  for(let j=0;j<190;j++){
-    const x=W*r(),y=H*r(),a=r(4,35)
-    const tone=c.createRadialGradient(x,y,.01,x,y,a)
-    tone.addColorStop(0,r()<.54?'#ffd5804b':'#47160652')
-    tone.addColorStop(1,'#461c0500')
-    c.fillStyle=tone
-    c.fillRect(x-a,y-a,2*a,2*a)
-  }
-  for(let i=0;i<3880;i++){
-    const x=W*r(),y=H*r(),a=r(.4,1.64),b=r(.3,1.2)
-    c.fillStyle='#7127115e'
-    c.beginPath()
-    c.ellipse(x,y,a,b,r(-.8,.8),0,TAU)
-    c.fill()
-    c.fillStyle=r()<.17?'#ffd18e93':'#ffd18e38'
-    c.fillRect(x-a,y-b,a*1.62,.83)
-  }
-  for(let i=0;i<43;i++){
-    const x=W*r(),y=H*r(),a=r(.3,1.8)
-    c.fillStyle='#491806a1'
-    c.beginPath()
-    c.ellipse(x,y,a,a*.7,r(-.71,.71),0,TAU)
-    c.fill()
-  }
-}
-addCard(broth,328,214,glaze)
 
 const wood=0x614236, ink=0x27211b, steel=0x9ea398, rust=0x6d4024, jade=0x3b6059
 const beam=(f,a,b,r,c,m=M.metal)=>f.bar(a,b,r,m,c,4)
@@ -183,143 +147,6 @@ function casement(f,w,r,front){
   })
 }
 
-// Rotationally irregular poultry sections, with a single strip of darker
-// soy lacquer down the sheltered side. All profile radii are in metres.
-function body(f,rows,n,r,card,tone){
-  let last,previous
-  for(const [j,[y,x,z,a,b,shade]] of rows.entries()){
-    const points=[],normals=[]
-    const lo=rows[j?j-1:0],hi=rows[j+1]||rows[j]
-    for(let i=0;i<n;i++){
-      const t=i*TAU/n,u=cos(t),v=sin(t)
-      const slope=(u*(hi[1]-lo[1]+u*(hi[3]-lo[3]))+v*(hi[2]-lo[2]+v*(hi[4]-lo[4])))/(hi[0]-lo[0])
-      points.push(f.at(x+u*a*r(.952,1.05),y,z+v*b*r(.956,1.046)))
-      normals.push(f.dir(unit([u,-slope,v])))
-    }
-    if(j)for(let i=0;i<n;i++){
-      const k=(i+1)%n,prev=lo[5],height=rows[rows.length-1][0]-rows[0][0],v=(lo[0]-rows[0][0])/height
-      // Continuous UVs and normals keep the glaze across the joint lines.
-      f.w.emit(last[i],last[k],points[k],points[i],M.sign,0xffffff,
-        [prev*tone,prev*tone,shade*tone,shade*tone],[card+.002+.996*i/n,.002+v*.996,.996/n,.996*(y-lo[0])/height],
-        [previous[i],previous[k],normals[k],normals[i]])
-    }
-    last=points
-    previous=normals
-  }
-}
-
-// The small tapering sections use the same grain as the trunk, with
-// different UV crops on alternating joints. A free end needs a tip cap.
-function joint(f,from,to,r0,r1,card,tone,n=5,cap=false){
-  const axis=unit(sub(to,from))
-  const u=unit(cross(axis,Math.abs(axis[1])>.93?[0,0,1]:[0,1,0]))
-  const v=cross(axis,u)
-  const origin=f.at(...to)
-  let last
-  for(let i=0;i<=n;i++){
-    const rad=TAU*i/n,normal=plus(times(u,cos(rad)),times(v,sin(rad)))
-    const a=f.at(...plus(from,times(normal,r0))),b=f.at(...plus(to,times(normal,r1)))
-    const d=f.dir(normal)
-    if(last){
-      const x=card+.28+.568*(i-1)/n,y=r0<.027?.141:.283
-      f.w.emit(last.a,a,b,last.b,M.sign,0xffffff,[tone,tone,tone*.92,tone*.92],
-        [x,y,.568/n,.346],[last.d,d,d,last.d])
-      if(cap)f.w.emit(origin,last.b,b,b,M.sign,0xffffff,tone*.82,[x,.35,.023,.046])
-    }
-    last={a,b,d}
-  }
-}
-
-// Suspended by butcher's S-hooks. Folded wing, hock and neck are kept
-// separate so the silhouette also works from either side of the case.
-function bird(f,r,card,tone){
-  f.bar([0,.053,0],[-.018,-.111,0],.005,M.plain,0xbab398,4)
-  beam(f,[0,.041,0],[0,.052,.044],.004,steel)
-  body(f,[
-    [-.375,.002,.014,.0006,.0006,.56],[-.348,.006,.008,.067,.062,.79],
-    [-.26,.002,-.008,.095,.092,.96],[-.17,-.01,.002,.076,.066,1.06],
-    [-.088,-.028,.011,.033,.041,.93],[-.077,-.03,.014,.001,.001,.84]
-  ],10,r,card,tone)
-  for(const s of [-1,1]){
-    const a=[s*.056,-.179,.013],b=[s*.09,-.253,-.048],c=[s*.031,-.307,-.062]
-    joint(f,a,b,.033,.022,card,tone*.93)
-    joint(f,b,c,.023,.009,card,tone*.85,4)
-    joint(f,[s*.048,-.301,.006],[s*.066,-.377,-.003],.042,.015,card,tone*.88)
-    joint(f,[s*.066,-.371,-.003],[s*.079,-.414,.038],.016,.008,card,tone*.81,4,true)
-  }
-  joint(f,[-.024,-.122,.01],[-.081,-.107,.04],.027,.017,card,tone*.96)
-  joint(f,[-.078,-.109,.04],[-.101,-.193,.04],.018,.012,card,tone*.83,5,true)
-}
-
-function tray(f,x,j,r,card){
-  const g=f.child(x,.912,-.197)
-  const enamel=j===1?0xc9c2a7:0xbdb5a1
-  g.box(0,.016,0,.533,.032,.406,M.metal,enamel,.86,4)
-  g.floor(0,.033,0,.501,.376,M.plain,j===1?0x693621:0x5d2915)
-  for(const z of [-.19,.19])g.box(0,.043,z,.523,.031,.013,M.metal,steel,.95,4)
-  for(const s of [-1,1])g.box(.257*s,.043,0,.012,.029,.381,M.metal,steel,.95,4)
-  f.w.detail(2,()=>arrange(g,j,r,card))
-}
-
-function arrange(g,j,r,card){
-  if(!j){
-    for(const s of [-1,1]){
-      const h=g.child(.054*s,.034,.071*s,.14*s)
-      body(h,[
-        [0,0,0,.13,.054,.47],[.034,0,0,.152,.089,.91],
-        [.118,-.004,0,.122,.076,1],[.155,-.026,0,.016,.009,1.15]
-      ],8,r,card,s===1?.88:1.13)
-      joint(h,[.054,.083,-.054],[.173,.077,-.017],.044,.018,card,1.03,6)
-      joint(h,[.162,.077,-.017],[.207,.112,.025],.02,.01,card,.9,5,true)
-      joint(h,[-.087,.046,-.034],[-.047,.117,-.051],.029,.021,card,.81)
-      joint(h,[-.047,.117,-.051],[.062,.104,-.041],.019,.009,card,.95)
-    }
-  }else if(j===1){
-    // Thin oblique pieces, with a rolled mahogany edge, opening out from
-    // the centre of the dish. The vein of tendon crosses the cut at an angle.
-    for(let k=0;k<8;k++){
-      const h=g.child(-.151+.041*k,.033,-.02+r(-.033,.057),-.34+.102*k+r(-.064,.072))
-      const c=tint(0x9e5339,r(.9,1.15)),edge=tint(c,.65)
-      const l=r(.078,.106),u=r(.075,.106)
-      const a=[-.048,0,-l*.57],b=[.004,u*.53,-l],p=[.049,u*.94,-l*.53]
-      const q=[.064,u,.16*l],d=[.033,u*.72,.94*l],e=[-.036,.006,.69*l]
-      h.face(a,b,p,e,M.cloth,c,[.6,.95,1.09,.68])
-      h.face(p,q,d,e,M.cloth,c,[1,1.11,.94,.7])
-      const rim=t=>[t[0]+.019,t[1]*.76,t[2]]
-      h.face(a,rim(a),rim(b),b,M.cloth,tint(edge,.87))
-      h.face(b,rim(b),rim(p),p,M.cloth,edge)
-      h.face(p,rim(p),rim(q),q,M.cloth,edge)
-      h.face(q,rim(q),rim(d),d,M.cloth,tint(edge,.92))
-      h.face(d,rim(d),rim(e),e,M.cloth,tint(edge,.83))
-      h.face([.011,u*.647,-l*.72],[.015,u*.677,-l*.68],[.025,u*.786,-l*.44],
-        [.012,u*.693,-l*.52],M.plain,0xd89965,.94)
-    }
-  }else{
-    // A small mound of dark-soy bean curd. The first layer sits in the
-    // liquid, the others sit on the previous layer, not on a virtual ramp.
-    for(let k=0;k<19;k++){
-      const level=k<12?0:k<17?1:2
-      const x=level===0?(k%4-1.5)*.115:level===1?((k-12)%3-1)*.111:(k-17.7)*.11
-      const z=level===0?(floor(k/4)-1)*.11:level===1?((k<15?-.5:.5)*.104):-.022
-      const h=g.child(x+r(-.006,.007),.033+.043*level,z+r(-.006,.006),r(-.132,.145)*(level+1.1))
-      const c=tint(0xa54b1e,r(.76,1.22)),height=level===2?r(.041,.053):.043
-      h.box(0,height/2,0,.102,height,.098,M.cloth,c,[.59,.66,.93,.9],4)
-      h.floor(0,height+.001,0,.087,.084,M.cloth,tint(c,1.18),[.96,1.15,1,.91])
-      if(k===7||k===13||k===17||k===18){
-        for(let i=0;i<4;i++){
-          const x=r(-.034,.014),z=r(-.03,.018),y=height+.001
-          h.face([x,y,z],[x+.018,y+.002,z+.002],[x+.024,y+.003,z+.009],[x+.003,y,z+.006],
-            M.plain,i===3?0x8c9c43:i===1?0xdeb575:0xa31c10)
-        }
-      }
-    }
-  }
-  for(let k=0;k<6;k++){
-    const x=r(-.193,.176),z=r(-.173,-.129),y=.0335
-    g.face([x,y,z],[x+.018,y+.004,z+.009],[x+.027,y+.004,z+.017],[x+.006,y,z+.01],M.plain,k%3?0x9a2d11:0x65942d)
-  }
-}
-
 function counter(f,r){
   // The barrier includes the rolled front lip and reaches the wall line.
   f.barrier(0,-.235,3.135,.508)
@@ -332,41 +159,14 @@ function counter(f,r){
   f.panel(0,.042,-.457,3.095,.076,M.wood,0x302a21,.8)
   f.panel(0,.873,-.48,3.11,.04,M.plain,0xc9c7b1)
   const g=f.child(-.557,0,0)
-  const caseW=1.912, right=caseW*.5
-  g.box(0,1.674,-.059,caseW+.052,.056,.737,M.concrete,0xb5b9ae)
-  g.panel(0,1.677,-.43,caseW+.024,.018,M.metal,0xe2d6b3)
-  g.box(0,.94,-.427,caseW,.027,.024,M.metal,0xcabda7)
-  for(const s of [-1,1])for(const z of [-.412,.288]){
-    g.box(s*right,1.288,z,.031,.756,.036,M.metal,0xa1a49c)
-    g.panel(s*right-.009,1.288,z-.02,.006,.754,M.metal,0xf2e9ca)
-  }
-  // The render pipeline has no transparent glass. Slender edge catches,
-  // putty and two oblique glints suggest the panes without masking the food.
-  g.box(.007,1.29,-.415,.019,.722,.02,M.metal,0x96a09a)
-  g.panel(.012,1.29,-.427,.005,.702,M.metal,0xccc8ad)
-  for(const x of [-.941,-.043,.911]){
-    g.panel(x,1.294,-.423,.007,.68,M.glass,0x889486,.94)
-  }
-  g.box(0,1.63,-.291,1.75,.032,.05,M.light,0xffcf87,.85,2)
-  g.lamp(.41,1.581,-.344,.46,.422,3.18)
-  beam(g,[-right,1.592,-.036],[right,1.592,-.036],.014,steel)
-  for(const side of [-1,1])beam(g,[side*right,1.592,-.036],[side*right,1.668,-.036],.011,steel)
-  g.w.detail(1,()=>{
-    const card=f.w.labels.length
-    f.w.labels.push({key:broth,label:'卤皮',kind:'vector',paint:glaze,w:1,h:1,widthPx:328,heightPx:214,bg:0x8d3718,fg:0xd57326})
-    for(let j=0;j<3;j++)tray(g,(j-1)*.61,j,r,card)
-    for(let j=0;j<3;j++)bird(g.child(-.631+.406*j,1.565,-.036,[-.6,.25,.52][j]),r,
-      card,[1.26,.95,1.1][j])
-  })
+  flyCase(g)
+  g.w.detail(1,()=>counterFood(g))
   g.w.detail(2,()=>{
     for(let j=0;j<3;j++){
       const x=(j-1)*.61
       slip(g,j,x,.913+(j-1)*.004,-.483,.207,.094)
       g.panel(x-.046,.952,-.485,.04,.014,M.cloth,0xaaa17d)
       g.panel(x+.073,.876,-.485,.041,.014,M.cloth,0xb6a579)
-    }
-    for(const x of [-.89,.79]){
-      g.face([x,1.338,-.428],[x+.019,1.361,-.428],[x+.122,1.577,-.428],[x+.118,1.578,-.428],M.glass,0x98ae9f,.7)
     }
   })
   // End-grain block, steel hoop and old olive-green counter scale.

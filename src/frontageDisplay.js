@@ -109,7 +109,7 @@ function provisions(f,w,trade){
     }
     const bins=Math.max(3,Math.floor(w/.217))
     const packets=trade===7?['milk','milk','biscuits','cake','cake','gift','sesame','powder','fava','jasmine']:
-      ['salt','salt','salt','sugar','sugar','broad','chilli','pickles','spice','spice','sesame']
+      ['qiaotou','hong99','qiuxia','sugar','pickles','broad','chilli','salt','sugar','hong99','sesame']
     for(let j=0;j<bins;j++){
       if(j===3||j===bins-1&&second)continue
       const u=(w-.063)*((j+.5)/bins-.5),h=r(.193,.293)
@@ -118,7 +118,7 @@ function provisions(f,w,trade){
       else{
         const id=packets[(j+(second?5:0))%packets.length]
         if(id==='broad'||id==='chilli')jar(f,u,.84,-.159,id,r(-.6,.53),.074,h*.873)
-        else if(['salt','sugar','pickles','fava','spice'].includes(id))
+        else if(['salt','sugar','pickles','fava','hong99','qiaotou','qiuxia'].includes(id))
           parcel(f,u,.84,r(-.151,-.117),(w-.086)/bins*.876,h*.894,.122,id,r(-.143,.204))
         else carton(f,u,.84,-.136,(w-.085)/bins*.876,h,.147,id,r(-.066,.031))
       }

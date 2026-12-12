@@ -1,3 +1,4 @@
+import { footing, lowerMarket } from './footOfHill.js'
 import { additions } from './additions.js'
 import { distant } from './horizon.js'
 import { lots, building } from './lots.js'
@@ -55,7 +56,11 @@ function district(seed=2012, view){
           }
           const plant=g.child(length*r(-.24,.24),high,1.03)
           if(main||r()<.52)fig(plant,main?(i===0?7.1:r(5,8)):r(4,6),i===0?1.13:.88)
-          else bough(g,[.25,high+.61,.88],2.17,23)
+          else {
+            const fork=[.25,high+.61,.88]
+            g.bar([.02,high-.14,.97],fork,.067,M.bark,0x685744,6,.034)
+            bough(g,fork,2.17,23)
+          }
           for(let k=0;k<4;k++)vine(g,r(-length*.48,length*.48),high,.34,r(.31,.97),8)
           if(r()<.64||i===0)w.detail(1,()=>creeper(g,r(-.88,.88),high+.27,-.123,a.drop*.65))
           if(main&&![0,5,9,13,17].includes(i))
@@ -139,10 +144,10 @@ function district(seed=2012, view){
   const top=L[0],bottom=L[end]
   const entry=f.child(.24,0,top.z1-.08,PI)
   home(entry,10.24,4.58,3,8,{number:208,shop:14})
-  const deck=f.child(.26,bottom.y,bottom.z2,0)
-  deck.box(0,-2.11,0,10.22,4.89,.32,M.block,0x7c806e)
-  railing(deck,0,.339,0,9.66,.916)
-  for(let x of [-3.81,3.88])fig(deck.child(x,-.26,1.41),7.1,.89)
+  for(const sign of [-1,1]){
+    const root=f.child(sign<0?bottom.x1:bottom.x2,bottom.y,bottom.z2)
+    fig(footing(root,sign),7.1,.56)
+  }
   // Every crossarm returns the actual binding points of its six insulators.
   const sites=poleSites(L)
   let prev=null
@@ -162,6 +167,7 @@ function district(seed=2012, view){
   market(w)
   dressWindows(w)
   animalHomes(w)
+  w.seeded(781521,()=>lowerMarket(w))
   distant(w)
   if(view)additions(w,view)
   return w.finish()

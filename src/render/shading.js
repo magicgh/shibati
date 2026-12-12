@@ -226,6 +226,18 @@ export function districtMaterial(u,maps){
       .add(u.sunPower.mul(cosine).mul(lit)).add(softLamps)
     const result=baseColor.mul(baseColor).mul(base).mul(lighting).toVar()
     If(is(M.bottle),()=>bottleGlass(u,a.xy,dir,normal,baseColor,softLamps,ac.y,result,stain,range))
+    // Only the deli atlas swatches have the exact vertex tag 0x0b4827.
+    // The upper tube reflects in the warm stock and across the skin.
+    const glaze=is(M.sign).and(length(color.sub(vec3(11/255,72/255,39/255))).lessThan(.001))
+    If(glaze,()=>{
+      const bulb=normalize(vec3(.382,.904,-.167).sub(dir))
+      const oil=max(0,dot(normal,bulb))
+      const roughness=smoothstep(.368,.839,micro.r)
+      const glint=pow(oil,21).mul(.056).add(pow(oil,111).mul(.187))
+      const cover=roughness.mul(.782).add(.32).mul(smoothstep(2,8,range).oneMinus())
+      const light=softLamps.mul(.338).add(u.ambient.mul(.871))
+      result.addAssign(vec3(1,.824,.564).mul(light).mul(glint).mul(cover))
+    })
     If(is(M.broth),()=>shadeBroth(u,maps,a.xy,dir,result))
     If(wet.or(is(M.glass)).or(is(M.metal)).or(is(M.tile)).or(is(M.shutter)),()=>{
       const gloss=select(wet,clamp(saturation.mul(.41).add(.082).add(damp.mul(.41)).add(puddle.mul(.55)),.05,1.21),

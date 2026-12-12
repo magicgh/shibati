@@ -1,16 +1,16 @@
 import './editor.css'
 const labels={
   zh:{
-    title:'实时编辑场景',close:'关闭',prompt:'描述想做的修改',hint:'在小面馆门口放一张旧竹凳，旁边摆一盆薄荷…',
-    options:'接口设置',provider:'API Base',key:'API Key',model:'Model',modelHint:'模型名称',
-    privacy:'单次编辑原版场景。提示、视角和相关源码会发给你选择的 API。密钥和改动仅保存在本次标签页会话。',apply:'应用修改',clear:'清除密钥',reset:'恢复原场景',cancel:'取消',
+    title:'实时场景编辑',close:'关闭',prompt:'描述想做的修改',hint:'想修改什么？',
+    options:'接口设置',service:'服务商',compatible:'其他 OpenAI 兼容接口',provider:'API Base',key:'API Key',model:'模型 ID',modelHint:'模型 ID',
+    save:'完成',apply:'发送',clear:'清除密钥',reset:'恢复原场景',cancel:'取消',
     project:'读取原版场景',search:'定位街景与代码',edit:'等待模型补丁',check:'校验补丁',compile:'在浏览器编译',trial:'试运行新场景',test:'检查画面与移动',done:'已应用',
     failed:'未能运行修改，已保留当前场景。',timeout:'处理超时，未应用新修改。',expired:'原项目已更新，之前的修改不再适用。',storage:'浏览器没有可用的会话存储空间。',unwired:'改动未连接到场景。'
   },
   en:{
-    title:'Edit scene',close:'Close',prompt:'Describe your edit',hint:'Place an old bamboo stool and a pot of mint outside the noodle shop…',
-    options:'API settings',provider:'API Base',key:'API Key',model:'Model',modelHint:'Model name',
-    privacy:'Each edit starts from the original scene. Your prompt, view and relevant code go to your chosen API. The key and edits stay in this tab’s session.',apply:'Apply edit',clear:'Clear key',reset:'Reset scene',cancel:'Cancel',
+    title:'Real-time scene editing',close:'Close',prompt:'Describe your edit',hint:'What would you like to change?',
+    options:'API settings',service:'Provider',compatible:'Other OpenAI-compatible',provider:'API Base',key:'API Key',model:'Model ID',modelHint:'Model ID',
+    save:'Done',apply:'Send',clear:'Clear key',reset:'Reset scene',cancel:'Cancel',
     project:'Loading the original scene',search:'Finding relevant code',edit:'Waiting for the patch',check:'Checking the patch',compile:'Compiling in your browser',trial:'Starting the edited scene',test:'Testing the frame and movement',done:'Applied',
     failed:'The edit could not run. Your current view is unchanged.',timeout:'Timed out. The new edit was not applied.',expired:'The project has changed. This session edit no longer applies.',storage:'Session storage is unavailable or full.',unwired:'The change is not connected to the scene.'
   }
@@ -27,40 +27,65 @@ export function panel(){
   const el=document.createElement('dialog')
   el.id='editPanel'
   el.setAttribute('aria-labelledby','editTitle')
+  const closeIcon='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg>'
   el.innerHTML=`
-    <header><h1 id="editTitle" data-word="title"></h1><button class="close" id="closeEdit"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
-    <textarea id="editPrompt" maxlength="6000" rows="3" autocomplete="off" autofocus></textarea>
-    <details id="apiOptions">
-      <summary data-word="options"></summary>
-      <fieldset>
-        <label><span data-word="provider"></span><input id="apiBase" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/v1" maxlength="2048"></label>
-        <label><span data-word="key"></span><input id="apiKey" type="password" autocomplete="off" spellcheck="false" maxlength="8192" placeholder="••••••••"></label>
-        <label><span data-word="model"></span><input id="apiModel" autocomplete="off" maxlength="300" spellcheck="false"></label>
-      </fieldset>
-    </details>
-    <p class="edit-privacy" data-word="privacy"></p>
+    <header><h1 id="editTitle" data-word="title"></h1><button class="close" id="closeEdit">${closeIcon}</button></header>
+    <div class="composer">
+      <textarea id="editPrompt" rows="1" maxlength="6000" autocomplete="off" autofocus></textarea>
+      <button id="applyEdit"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+      <button id="cancelEdit" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.4" fill="currentColor"/></svg></button>
+    </div>
     <div id="editSteps" role="status" hidden>
       <div class="edit-state"><span id="editStage"></span><span id="editPercent"></span></div>
       <progress id="editProgress" value="0" max="1" aria-labelledby="editStage"></progress>
     </div>
     <div id="editError" role="alert"></div>
-    <div class="edit-actions">
-      <button id="clearKey" data-word="clear"></button><button id="resetEdit" data-word="reset" hidden></button>
-      <button id="cancelEdit" data-word="cancel" hidden></button>
-      <button id="applyEdit"><span data-word="apply"></span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></button>
-    </div>`
-  document.body.appendChild(el)
-  const fields=Object.fromEntries([...el.querySelectorAll('[id]')].map(v=>[v.id,v]))
+    <button id="resetEdit" data-word="reset" hidden></button>`
+  const openApi=document.getElementById('openApi')
+  openApi.hidden=false
+  const apiOptions=document.createElement('dialog')
+  apiOptions.id='apiOptions'
+  apiOptions.setAttribute('aria-labelledby','apiTitle')
+  apiOptions.innerHTML=`
+    <header><h1 id="apiTitle" data-word="options"></h1><button class="close" id="closeApi">${closeIcon}</button></header>
+    <label><span data-word="service"></span><select id="apiProvider">
+      <option value="openai">OpenAI</option>
+      <option value="claude">Claude</option>
+      <option value="gemini">Gemini</option>
+      <option value="openrouter">OpenRouter</option>
+      <option value="compatible" data-word="compatible"></option>
+    </select></label>
+    <label><span data-word="provider"></span><input id="apiBase" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/v1" maxlength="2048" autofocus></label>
+    <label><span data-word="key"></span><input id="apiKey" type="password" autocomplete="off" spellcheck="false" maxlength="8192" placeholder="••••••••"></label>
+    <label><span data-word="model"></span><input id="apiModel" autocomplete="off" maxlength="300" spellcheck="false"></label>
+    <div id="apiError" role="alert"></div>
+    <div class="api-actions"><button id="clearKey" data-word="clear"></button><button id="saveApi" data-word="save"></button></div>`
+  document.body.append(el,apiOptions)
+  const fields={apiOptions,openApi}
+  for(const dialog of [el,apiOptions]){
+    for(const field of dialog.querySelectorAll('[id]'))fields[field.id]=field
+  }
+  function resize(){
+    const input=fields.editPrompt
+    input.style.height='auto'
+    input.style.height=input.scrollHeight+'px'
+    fields.applyEdit.disabled=!input.value.trim()||input.disabled
+  }
+  fields.editPrompt.addEventListener('input',resize)
+  el.addEventListener('toggle',()=>{if(el.open)resize()})
   function translate(lang){
     const text=labels[lang]
     btn.setAttribute('aria-label',text.title)
     btn.title=text.title
-    el.querySelectorAll('[data-word]').forEach(v=>v.textContent=text[v.dataset.word])
-    fields.closeEdit.setAttribute('aria-label',text.close)
+    for(const dialog of [el,apiOptions])dialog.querySelectorAll('[data-word]').forEach(v=>v.textContent=text[v.dataset.word])
+    for(const [button,key] of [[fields.closeEdit,'close'],[fields.closeApi,'close'],[fields.applyEdit,'apply'],[fields.cancelEdit,'cancel']]){
+      button.setAttribute('aria-label',text[key])
+      button.title=text[key]
+    }
     fields.editPrompt.setAttribute('aria-label',text.prompt)
     fields.editPrompt.placeholder=text.hint
     fields.apiModel.placeholder=text.modelHint
     return text
   }
-  return {el,btn,translate,...fields}
+  return {el,btn,translate,resize,...fields}
 }
