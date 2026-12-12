@@ -1,6 +1,6 @@
 # 十八梯 · Shibati
 
-[走进老十八梯 · Open the walk](https://magicgh.github.io/shibati/)　[英文短片 · Watch the film in English, 78 s, 1080p](https://magicgh.github.io/shibati/film/)　[English](#english)
+[走进老十八梯 · Open the walk](https://magicgh.github.io/shibati/)　[English](#english)
 
 沿着较场口下面的石梯走，先经过面馆门前的灶台，再从晾衣绳底下穿进支巷。等走到厚慈街，回头才看得出上下两座城的落差。
 

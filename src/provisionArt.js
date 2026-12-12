@@ -1,3 +1,4 @@
+import { pantryDetails } from './brands/pantry.js'
 import dougan from './brands/dougan.js'
 import guoba from './brands/guoba.js'
 import plum from './brands/plum.js'
@@ -166,24 +167,24 @@ const goods={
   sesame:['黑芝麻糊',0x493631,0xcfa960,'seeds'],
   jasmine:['茉莉花茶',0x456839,0xecdb8b,'leaf'],
   tea:['重庆沱茶',0xb6a262,0x294a2a,'hill'],
-  vinegar:['陈醋',0xa1351e,0xf7dc90,'hill'],
-  broad:['豆瓣酱',0xdfc283,0xa41e1a,'pepper'],
+  vinegar:['保宁醋',0xa1351e,0xf7dc90,'hill'],
+  broad:['郫县豆瓣',0xdfc283,0xa41e1a,'pepper'],
   chilli:['油辣子',0x9c2714,0xffdc85,'pepper'],
-  orange:['桔子汽水',0xf6d66a,0xbd3715,'orange'],
+  orange:['橙味汽水',0xf6d66a,0xbd3715,'orange'],
   lemonade:['柠檬水',0x40806b,0xf4e7a5,'orange'],
   beer:['山城啤酒',0xd2c477,0x176141,'hill'],
   clear:['白汽水',0x31748d,0xf1f1cc,'hill'],
-  lightSpirit:['小曲白酒',0xdcd6c0,0x23496f,'hill'],
+  lightSpirit:['江津白酒',0xdcd6c0,0x23496f,'hill'],
   riceWine:['甜米酒',0xe8c989,0x78372b,'cane'],
   sesameOil:['小磨香油',0xbd7418,0xf7dfad,'cane'],
   chiliOil:['红油',0x9e311b,0xf3d493,'pepper'],
-  spirit:['高粱酒',0xeee1bc,0x9e281f,'cane'],
-  water:['矿泉水',0x4372a4,0xfff4d7,'hill'],
+  spirit:['太白酒',0xeee1bc,0x9e281f,'cane'],
+  water:['矿物质水',0x4372a4,0xfff4d7,'hill'],
   powder:['麦乳精',0x3a817c,0xffeda8,'hill'],
   malt:['橘子罐头',0xd26326,0xffe089,'orange'],
-  soap:['皂角洗衣皂',0xe4cc6d,0x155961,'cane'],
+  soap:['透明皂',0xe4cc6d,0x155961,'cane'],
   herb:['中草药牙膏',0x37695c,0xebdfaf,'leaf'],
-  tooth:['薄荷牙膏',0xdbc499,0xaa3127,'leaf'],
+  tooth:['冷酸灵',0xdbc499,0xaa3127,'leaf'],
   shampoo:['洗发香波',0x275750,0xfad983,'leaf'],
   suds:['洗衣粉',0x8cc5ce,0xb82f28,'hill'],
   coil:['盘香',0x156051,0xf3d17d,'spiral'],
@@ -237,22 +238,10 @@ for(const [id,[label,bg,fg,graphic]] of Object.entries(goods)){
     }else{
       river(a,146,fg,0xad914f)
     }
-    if(!long){
-      seal(a,26,25,red,14)
-      const maker={vinegar:'保宁风味',pickles:'涪陵特产',
-        suds:'洁白清香',tea:'渝州茶厂',jasmine:'渝州茶厂',
-        biscuits:'食品三厂',powder:'麦芽营养',orange:'重庆出品'}
-      text(maker[id]||'两江出品',69,28,61,11,fg)
-      rect(120,25,52,1.9,fg)
-    }
+    pantryDetails(a,id,bg,fg,loud,long)
     rect(0,0,200,5,fg);rect(0,194,200,6,fg)
     const border=loud?(fg>0xd5d4a0?0x78351b:paper):undefined
     text(name,101,long?97:69,wrap?152:166,long?89:48,fg,loud?.137:.01,!loud,border)
-    if(!long){
-      const foot=['soap','herb','suds','cooling','shampoo','coil'].includes(id)?'重庆日用化工厂':
-        wrap?'重庆  ·  老字号':id==='tea'||id==='jasmine'?'净重  100克':'精选原料  传统风味'
-      text(foot,100,169,104,10,loud?dark:fg)
-    }
     for(let i=0;i<28;i++){
       const h=rand(2,21)
       rect(i*7.2,198-h,.6,h,fg)
