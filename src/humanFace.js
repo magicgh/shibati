@@ -197,10 +197,12 @@ function orbital(h,side){
   function at(u){
     const a=2*u-1,x=centre+side*a*halfEye
     const line=-.49+tilt*a-.31*a*a+side*.47*cos(12.1*variant)
-    const k=max(0,1-a*a)**(.73+.128*canthus)
-    const top=line+opening*k*(4.37-(.83+.596*canthus)*a-.11*a*a-.41*hood)
-      -(1.41+.64*canthus)*g(u-.078,0,.126,1)*k
-    const bottom=line-opening*k*(2.967+(.813-.397*canthus)*a+.167*a*a)-.553*k*(1-u)+.435*h.mature*k*k
+    const k=max(0,1-a*a)**(.792+.137*canthus)
+    const medial=hood*(1-smooth(.18,.81,u))
+    const fold=medial*g(u-.167,0,.206,1)
+    const top=line+opening*k*(4.33-(.726+.623*canthus)*a-.17*a*a-.369*hood-.63*medial)
+      -(1.45+.71*canthus)*g(u-.076,0,.14,1)*k-.472*fold*k
+    const bottom=line-opening*k*(2.97+(.929-.314*canthus)*a+.191*a*a)-.553*k*(1-u)+.435*h.mature*k*k
     const close=line-1.27*k-.44*k*a
     const radial=1-a*a
     function dome(y){
@@ -215,25 +217,20 @@ function eyeSurface(f,p,lod,h,side){
   const {at,irisX,irisY}=orbital(h,side)
   const w=[26,12,8][lod],j=[9,5,3][lod]
   const radius=5.84-.207*h.mature
-  const limbus=0x211b17
   const sclera=colorMix(0xcfc4b9,0xad9a87,.727*h.mature)
   grid(f,w,j,M.plain,sclera,(u,v)=>{
     const {x,line,k,top,bottom,dome}=at(u)
     const y=mix(bottom,top,v)
     const dx=x-irisX,dy=y-irisY
-    const d=sqrt(dx*dx+dy*dy)
-    const striation=.63+.21*cos(41*Math.atan2(dy,dx))+.09*sin(d*2.7)
-    const iris=colorMix(0x251913,0x634027,striation)
-    const outer=colorMix(iris,limbus,smooth(radius-1.28,radius-.31,d))
-    const pupil=colorMix(0x130f10,outer,smooth(2.05,2.87,d))
-    const blood=colorMix(0x995143,sclera,smooth(.03,.58,k)*(.95+.05*k))
-    const color=colorMix(pupil,blood,smooth(radius-.44,radius+.41,d))
+    // Keep the white continuous beneath the iris. Its small saccades
+    // are evaluated at draw time in the same corneal coordinate system.
+    const color=colorMix(0x995143,sclera,smooth(.03,.58,k)*(.95+.05*k))
     const normal=unit([.074*dx+.093*side,.081*(y-line),1])
     const shade=(.469+.429*hump(v)**.61)*(.522+.478*k)*(1-.413*v**2)
     const q=h.point(x,y,.21+dome(y),shade,color,normal)
     // Eye-specific UVs store the offset from the pupil in iris radii.
     q[6]=-64+dx/radius
-    q[7]=dy/radius
+    q[7]=dy/radius+8*(1+floor(h.variant*32))
     return q
   },false,front)
   if(lod===0){
@@ -265,28 +262,45 @@ function blinkLayer(f,p,closed=0,lod=0){
         const end=(upper?q.top:q.bottom)+sign*extent*(.53+.47*q.k)
         const y=mix(q.y,end,v)
         const k=smooth(.015,.643,q.k)
-        const crease=g(v-(upper?.42-.091*h.hood:.45),0,upper?.094:.156,1)
-        const roll=g(v-(upper?.578:.25),0,upper?.163:.207,1)
-        const margin=q.dome(q.y)+(upper?1.16:.867)
-        const relief=upper?(.482+1.257*h.hood)*roll-.43*crease:.547*roll-.281*crease
+        // Some folds run across the full eyelid, others emerge only
+        // near the outer canthus. The outer edge droops with age.
+        const lateral=smooth(.071,.868,u)
+        const hood=smooth(.21,.808,h.hood)
+        const visible=mix(1,.124+.626*lateral,hood)
+        const arc=.369+.063*sin(3.12*u)-.164*hood*(1-lateral)-.061*h.mature*lateral
+        const crease=g(v-(upper?arc:.47+.067*lateral),0,upper?.086:.156,1)
+        const roll=g(v-(upper?arc+.198:.236),0,upper?.235:.213,1)
+        const margin=q.dome(q.y)+(upper?1.087:.792)
+        const relief=upper?(.263+.679*h.hood)*roll-.297*visible*crease:.349*roll-.197*crease
         // The two speed curves meet at the same margin. Keep the inner
         // surface outside the cornea through the entire blink, including
         // the thin triangular areas next to the tear ducts.
         const outside=sign*(y-(upper?q.top:q.bottom))
         const shell=(q.dome(y)+.83+.51*closed)*smooth(2.31,.48,outside)
         const extra=max(shell,k*(margin*(1-smooth(.04,.986,v)**.849)+relief))-.071*v
-        const shade=1+k*(upper?.051-(.11+.186*h.hood)*crease+.078*roll:.041+.099*roll-.129*crease)*(1-v)
-        const tone=upper?0x9e5546:0xa76054
+        const shade=1+k*(upper?.043-.262*visible*crease+.037*roll:.044+.064*roll-.073*crease)*(1-v)
+        const tone=upper?0x9b5e4d:0xaf7063
         return h.patch(q.x,y,extra,shade,tone,(upper?.27:.175)*(1-v)*k)
       },false,front)
-      const lash=upper?colorMix(p.hair,0x291a16,.73):colorMix(p.skin,0x854234,.63)
+      const lash=upper?colorMix(p.hair,0x291a16,.73):colorMix(p.skin,0x934d41,.516)
       grid(f,n,lod===0?2:1,M.plain,lash,(u,v)=>{
         const q=edge(u)
-        const y=q.y+sign*(v-.24)*(upper?1.29:.59)*q.k
+        const y=q.y+sign*(v-.21)*(upper?1.087:.614)*q.k
         const thick=(upper?1.42:1.15)*smooth(0,.33,q.k)
         const col=colorMix(lash,p.skin,.63*v**2+.49*(1-q.k))
         return h.point(q.x,y,q.dome(y)+thick+.17,.76+.14*q.k,col,front)
       })
+      if(lod===0&&!upper){
+        // The wet lower rim follows the blink and recedes towards either
+        // corner. Use a varying width so it reads as moisture, not a line.
+        const pink=colorMix(p.skin,0xe1af95,.447)
+        grid(f,n,1,M.plain,pink,(u,v)=>{
+          const q=edge(.134+.803*u)
+          const y=q.y+(.147+v*.313)*q.k
+          const gleam=hump(u)*(.81+.19*cos(u*22))
+          return h.point(q.x,y,q.dome(y)+1.37,.611+.296*gleam,pink,front)
+        })
+      }
       if(lod===0&&upper){
         const random=rng(side*941+h.variant*17831)
         for(let i=0;i<24;i++){
@@ -308,7 +322,7 @@ function blinkLayer(f,p,closed=0,lod=0){
 }
 function brows(f,p,lod,h,side){
   const {hair,feminine}=p
-  const width=(feminine?4.29:6.01)*h.browWidth*(1-.132*h.mature)
+  const width=(feminine?4.93:6.14)*h.browWidth*(1-.094*h.mature)
   const root=colorMix(hair,0x523827,.55)
   function shape(t){
     const x=side*(h.eye-17.87+42.33*t)
@@ -319,16 +333,17 @@ function brows(f,p,lod,h,side){
   }
   grid(f,lod===0?18:8,lod===0?5:2,M.skin,root,(u,v)=>{
     const {x,y,r}=shape(u),d=2*v-1
-    const density=(.912-.069*h.mature)*(1-abs(d)**1.81)*hump(u)**.21
+    const broken=.913+.104*cos(11.21*u+43*h.variant)+.063*sin(u*39.71)
+    const density=(.875-.145*h.mature)*(1-abs(d)**1.67)*hump(u)**.24*broken
     return h.patch(x,y+d*r,.281+.29*(1-d*d),1-.163*density,root,density)
   },false,front)
   if(lod>0)return
   const r=rng(923391*side+h.variant*214871)
-  for(let i=0;i<61;i++){
-    const t=(i+r(.03,.97))/61
+  for(let i=0;i<72;i++){
+    const t=(i+r(.03,.97))/72
     const {x,y,r:w}=shape(t),base=y+r(-1.01,.65)*w
     const length=r(1.8,4.7),dy=(1.27-2.37*t)*w+r(-.81,.37)
-    const curve=[],width=r(.000079,.000157)
+    const curve=[],width=r(.000066,.000137)
     for(let j=0;j<3;j++){
       const u=j*.5
       const q=h.point(x+side*length*u,base+dy*u+.49*hump(u),.71+.18*hump(u))

@@ -5,6 +5,9 @@ import { anchor, cylinder, turned, aluminium, bambooPrint, drape, ceilingFan, ta
 import { print, tag, caddy, vacuumMark, enamelMark, ledgerBook, railTag } from './interiorTeaLabels.js'
 import teaTuo from './brands/tea.js'
 import fava from './brands/fava.js'
+import { bindPrint } from './brands/print.js'
+import { teaDay, game, contact, infusion } from './routines/teaDay.js'
+import { painted, sunflower } from './routines/teaGlaze.js'
 
 function line(c,pts,stroke,width=1){
   c.beginPath()
@@ -166,41 +169,70 @@ function press(c){
   line(c,[[0,269],[415,271]],'#a1937960',2)
 }
 
-function paper(f,x,y,z,a){
-  const q=f.child(x,y,z,a),w=.261,h=.342
+// Reserve the same handwritten labels once, even when arriving after closing.
+// The moving geometry samples their final atlas rectangles directly.
+function playingCards(f){
+  print(f,'重庆晚报',.261,.342,416,548,press)
+  print(f,'楚河汉界',.334,.039,348,42,ctx=>{
+    ctx.fillStyle='#b98751';ctx.fillRect(0,0,348,42)
+    for(let j=0;j<4;j++)carved(ctx,'楚河汉界'[j],[40,105,241,306][j],21,33,'#663315',6.1)
+  })
+  for(const k of [0,1])for(const letter of k?'车马象士将炮卒':'车马相仕帅炮兵'){
+    print(f,letter,.023,.023,50,50,ctx=>{
+      ctx.fillStyle='#d9a970';ctx.fillRect(0,0,50,50)
+      carved(ctx,letter,25,25,48,k?'#241915':'#a12516',7.28)
+    },0xd9a970,k?'黑':'红')
+  }
+}
+
+function teaInk(signs,key){
+  const id='tea:'+key
+  let rect=signs?.cards?.get(id)
+  if(!rect){
+    const a=signs?.labels?.find(a=>a.key===id)
+    rect=a?[(a.x+.5)/signs.width,(a.y+.5)/signs.height,(a.widthPx-1)/signs.width,(a.heightPx-1)/signs.height]:[0,0,0,0]
+  }
+  return (u=0,v=0,w=1,h=1)=>[rect[0]+rect[2]*u,rect[1]+rect[3]*v,rect[2]*w,rect[3]*h]
+}
+
+function paper(f,x,y,z,a,read,signs){
+  const q=f.child(x,y,z,a),w=.261,h=read?.342:.171
   q.box(0,.003,0,w,.006,h,M.cloth,0xb7aa8e)
   for(let i=0;i<3;i++){
     const g=q.child(.002*i,.006+.0015*i,0,.009*i)
     g.floor(0,0,0,w,h,M.plain,i%2?0xd8cba9:0xc7b998)
   }
-  q.w.detail(3,()=>glasses(q))
-  const uv=print(q,'重庆晚报',w,h,416,548,press)
+  if(read)q.w.detail(3,()=>glasses(q))
+  const uv=teaInk(signs,'重庆晚报')
   const pt=(u,v)=>[(u-.5)*w,.01+.002*sin(9*u)**2+.004*Math.exp(-130*(v-.49)**2)+.017*Math.max(0,1-6*(u+v))**2,(v-.5)*h]
   for(let u=0;u<6;u++)for(let v=0;v<8;v++){
     const l=u/6,r=l+1/6,b=v/8,t=b+.125
-    q.face(pt(l,b),pt(r,b),pt(r,t),pt(l,t),M.sticker,0xffffff,1,uv(l,b,1/6,.125))
+    q.face(pt(l,b),pt(r,b),pt(r,t),pt(l,t),M.sticker,0xffffff,1,uv(l,read?b:.5+.5*b,1/6,read?.125:.0625))
   }
 }
 
-function gaiwan(f,x,y,z,open=false){
-  const q=f.child(x,y,z),white=0xede7d2
-  turned(q,0,0,0,[[0,.031,.7],[.006,.034],[.011,.062],[.019,.082],[.022,.083],[.016,.06],[.012,.031]],white,M.plain,16)
+function gaiwan(f,x,y,z,cup,lid,steam,signs,colour){
+  if(!cup)return
+  x+=cup.drift[0];z+=cup.drift[1]
+  const q=f.child(x,y,z,cup.yaw)
+  const white=[0xe4e1cf,0xd8d6c7,0xe9e0cd,0xe7e5d6,0xdad8c5,0xe3dfcd][cup.glaze]
+  contact(f,x,y,z,.071,.071,colour)
+  const pattern='glaze'+(cup.glaze%2)
+  turned(q,0,0,0,[[0,.031,.7],[.006,.034],[.011,.062],[.019,.082],[.022,.083]],white,M.plain,16)
+  painted(q,signs,pattern,[[.022,.083],[.016,.06,.97],[.012,.031,.74]],16,white,cup.yaw*2.2)
   cylinder(q,0,.0197,0,.0828,.0026,blue,M.plain,16,.083,false)
   cylinder(q,0,.01,0,.032,.007,white,M.plain,16,.029,false)
   turned(q,0,0,0,[[.015,.026,.76],[.027,.039],[.049,.047],[.067,.056],[.08,.067],[.082,.066],[.068,.053],[.047,.044]],white,M.plain,16)
   cylinder(q,0,.077,0,.0647,.003,blue,M.plain,16,.067,false)
   cylinder(q,0,.029,0,.0404,.002,blue,M.plain,16,.041,false)
-  if(open){
-    cylinder(q,0,.061,0,.049,.0026,0x915c21,M.glass,16,.052)
-    q.w.detail(3,()=>{
-      for(let i=0;i<13;i++){
-        const p=q.child(.031*cos(14*i),.0638,.031*sin(i*4),i*1.544)
-        p.face([-.001,0,-.006],[.002,.0005,-.001],[0,.0009,.01],[-.002,.0006,.004],M.plain,i%3?0x574616:0xc9a344)
-      }
-    })
+  if(cup.off){
+    turned(q,0,0,0,[[.047,.044],[.029,.036],[.022,.026]],white,M.plain,16)
+    infusion(q,cup,steam,signs)
+    contact(f,x+lid[0],y,z+lid[1],.073,.073,colour)
   }
-  const v=open?q.child(.127,-.076,.069):q
-  turned(v,0,0,0,[[.076,.063],[.079,.064],[.085,.054],[.092,.035],[.093,.012]],white,M.plain,14)
+  const v=cup.off?f.child(x+lid[0],y-.076,z+lid[1],-cup.yaw):q
+  cylinder(v,0,.076,0,.063,.003,white,M.plain,14,.064,false)
+  painted(v,signs,pattern,[[.079,.064,.91],[.085,.054],[.092,.035],[.093,.012,.83]],14,white,cup.yaw*1.7)
   cylinder(v,0,.078,0,.064,.0026,blue,M.plain,14,.062,false)
   cylinder(v,0,.092,0,.012,.014,enamel,M.plain,10,.021,false)
   cylinder(v,0,.106,0,.021,.002,blue,M.plain,10)
@@ -213,12 +245,11 @@ function gaiwan(f,x,y,z,open=false){
       t.face([-.003,.046,-.047],[.004,.045,-.047],[.014,.055,-.051],[.005,.054,-.051],M.plain,0x2c5786)
       t.face([.001,.055,-.051],[-.006,.057,-.052],[-.013,.069,-.0575],[-.004,.065,-.056],M.plain,blue)
       t.face([.004,.062,-.054],[.01,.063,-.055],[.012,.071,-.059],[.005,.068,-.058],M.plain,0x56708b)
-      t.face([-.003,.019,-.064],[.01,.02,-.068],[.006,.022,-.077],[-.002,.02,-.069],M.plain,blue)
     }
   })
 }
 
-function flask(f,x,y,z,c,a=0){
+function flask(f,x,y,z,c,a=0,signs){
   const q=f.child(x,y,z,a)
   thermos(q,0,0,0,c)
   q.w.detail(2,()=>{
@@ -241,7 +272,8 @@ function flask(f,x,y,z,c,a=0){
         }
       }
     }
-    vacuumMark(q,hand)
+    if(signs)q.panel(0,.212,-.082,.049,.024,M.sticker,0xffffff,1,teaInk(signs,'山城牌')())
+    else vacuumMark(q,hand)
     for(let s of [-1,1])q.bar([0,.255,s*.074],[0,.255,s*.084],.013,M.metal,steel,6,.011,1)
   })
 }
@@ -251,8 +283,9 @@ function earCup(q){
   // either end of the strap are welded to the mug.
   cylinder(q,0,0,0,.042,.092,enamel,M.plain,24,.045,false)
   cylinder(q,0,.091,0,.047,.006,blue,M.plain,24,.047,false)
+  cylinder(q,0,.008,0,.039,.059,tint(enamel,.63),M.plain,24,.041,false)
+  cylinder(q,0,.006,0,.039,.002,tint(enamel,.51),M.plain,24,.039)
   cylinder(q,0,.067,0,.041,.03,tint(enamel,.7),M.plain,24,.044,false)
-  cylinder(q,0,.067,0,.041,.002,0x653c1f,M.glass,24,.0415)
   q.w.detail(2,()=>{
     enamelMark(q,hand)
     const arc=[[.042,.077],[.052,.08],[.062,.08],[.071,.077],[.076,.069],
@@ -280,8 +313,8 @@ function earCup(q){
   })
 }
 
-function kettle(f,x,y,z){
-  const p=f.child(x,y,z,-.246),c=0xc2c1af
+function kettle(f,x,y,z,angle){
+  const p=f.child(x,y,z,angle),c=0xc2c1af
   aluminium(p,[[0,.111,.43],[.028,.143,.63],[.109,.154],[.183,.141],[.212,.103,1.17],[.219,.082,.76]],c,24)
   cylinder(p,0,.219,0,.093,.016,0xd3c8a5,M.glass,16,.069)
   cylinder(p,0,.232,0,.026,.029,ink,M.plain,8,.034)
@@ -306,7 +339,7 @@ function kettle(f,x,y,z){
     cylinder(p,0,.023,0,.14,.005,0xb69e82,M.glass,24,.144,false)
     cylinder(p,0,.028,0,.144,.003,0x867866,M.glass,24,.144,false)
   })
-  anchor(p,'tea','steam',.27,.252,0,{radius:.051})
+  return p
 }
 
 function bambooChair(f,x,z,a){
@@ -357,8 +390,9 @@ function bambooChair(f,x,z,a){
   })
 }
 
-function chess(f,x,y,z){
-  const q=f.child(x,y,z,-.103),r=rng(88491)
+function chess(f,x,y,z,plan,signs){
+  const q=f.child(x,y,z,plan.boardTurn),r=rng(plan.seed+plan.start)
+  contact(f,x,y,z,.226,.25,0x825332,plan.boardTurn)
   q.box(0,.009,0,.424,.018,.473,M.wood,0x99663b)
   // Two hinged halves of a wooden board. Keep cutouts in the ink mesh so that
   // the board has continuous grain. Red faces the street-side player.
@@ -377,28 +411,16 @@ function chess(f,x,y,z){
     q.floor(j*.18,.019,0,.0025,.045,M.plain,c)
     for(let i of [-1,1])q.bar([.045*i,.019,.1125*j],[-.045*i,.019,.2025*j],.001,M.plain,c,3)
   }
-  const name=print(q,'楚河汉界',.334,.039,348,42,ctx=>{
-    ctx.fillStyle='#b98751';ctx.fillRect(0,0,348,42)
-    for(let j=0;j<4;j++)carved(ctx,'楚河汉界'[j],[40,105,241,306][j],21,33,'#663315',6.1)
-  })
-  q.floor(0,.0193,0,.352,.041,M.sticker,0xffffff,.981,name())
-  const pieces=[
-    [[-3,0,'车'],[0,0,'帅'],[-2,0,'相'],[1,0,'仕'],[0,2,'相'],[2,1,'炮'],[-1,2,'马'],[-2,3,'兵'],[2,4,'兵'],[-4,4,'兵'],[4,3,'兵'],[3,6,'车']],
-    [[0,9,'将'],[-1,9,'士'],[2,9,'象'],[0,7,'象'],[-3,8,'车'],[-2,7,'马'],[3,7,'炮'],[-2,6,'卒'],[2,6,'卒'],[-4,5,'卒'],[4,6,'卒']]
-  ]
-  q.w.detail(2,()=>{
-    for(let k=0;k<2;k++)for(const [a,b,letter] of pieces[k]){
-      const u=.045*a+r(-.0019,.0019),v=.045*(b-4.5)+r(-.002,.002)
-      const p=q.child(u,.019,v,k*PI+r(-.19,.19))
-      cylinder(p,0,0,0,.0176,.011,0xb5824b,M.wood,10,.0188,false)
-      cylinder(p,0,.011,0,.0188,.002,0xe9b46a,M.plain,10,.0167)
-      const type=print(p,letter,.023,.023,50,50,ctx=>{
-        ctx.fillStyle='#d9a970';ctx.fillRect(0,0,50,50)
-        carved(ctx,letter,25,25,48,k?'#241915':'#a12516',7.28)
-      },0xd9a970,k?'黑':'红')
-      p.floor(0,.0133,0,.023,.023,M.sticker,0xffffff,1,type())
-    }
-  })
+  q.floor(0,.0193,0,.352,.041,M.sticker,0xffffff,.981,teaInk(signs,'楚河汉界')())
+  for(const piece of game(plan.ply)){
+    const {x:a,z:b,k,text,pile}=piece
+    const p=a===null?
+      f.child(x+(k?.305:-.314)+r(-.014,.014),y,z+(k?-.119:-.027)+pile*.048+r(-.002,.002),r(-PI,PI)):
+      q.child(.045*a*plan.mirror+r(-.0019,.0019),.019,.045*(b-4.5)+r(-.002,.002),k*PI+r(-.19,.19))
+    cylinder(p,0,0,0,.0176,.011,0xb5824b,M.wood,10,.0188,false)
+    cylinder(p,0,.011,0,.0188,.002,0xe9b46a,M.plain,10,.0167)
+    p.floor(0,.0133,0,.023,.023,M.sticker,0xffffff,1,teaInk(signs,text+(k?'黑':'红'))())
+  }
   q.w.detail(3,()=>{
     for(const [a,b] of [[-3,2],[3,2],[-3,7],[3,7],[-2,3],[0,3],[2,3],[-2,6],[0,6],[2,6]]){
       for(const i of [-1,1])for(const j of [-1,1]){
@@ -427,21 +449,36 @@ function tableWear(f,x,y,z,seed){
   }
 }
 
-function seeds(f,x,y,z){
-  // A shallow saucer of sunflower seeds. The hulls lie flat on the wood,
-  // while whole seeds overlap in the dish and rise towards its centre.
-  const r=rng(803),p=f.child(x,y,z)
-  turned(p,0,0,0,[[0,.051],[.008,.061],[.024,.08],[.026,.078],[.009,.058]],enamel,M.plain,14)
-  cylinder(p,0,.006,0,.061,.005,0x674831,M.plain,14)
-  cylinder(p,0,.022,0,.079,.003,blue,M.plain,14,.08,false)
-  for(let i=0;i<98;i++){
-    const outside=i>90
-    const t=i*2.39996,d=outside?r(.096,.126):.06*Math.sqrt(i/91)
-    const s=p.child(cos(t)*d,outside?0:.011+.015*(1-d/.072),sin(t)*d,r(-PI,PI))
-    const a=[0,0,-.011],b=[-.0039,.001,.003],v=[0,.0035,.009],e=[.0038,.001,.003],k=[0,.004,.002]
-    s.face(a,b,v,k,M.plain,outside?0xdfcca1:0x3d3128)
-    s.face(a,k,v,e,M.plain,i%4?0x514330:0x271b13)
-    if(i%3!==1)s.face(a,[-.0007,.0042,.001],v,k,M.plain,0xc1ab82)
+function seeds(f,x,y,z,key,eaten,signs){
+  const r=rng(key),p=f.child(x,y,z),left=x<0
+  contact(f,x,y,z,.077)
+  turned(p,0,0,0,[[0,.044],[.005,.052],[.018,.075],[.024,.079]],enamel,M.plain,16)
+  cylinder(p,0,.021,0,.0776,.0033,blue,M.plain,16,.0791,false)
+  painted(p,signs,'glaze'+(left?1:0),[[.024,.079],[.01,.055,.91],[.009,0,.78]],16,enamel,.77)
+  // Whole seeds sit on the dished surface. As the serving dwindles the
+  // porcelain shows through, and split pale husks accumulate on the wood.
+  const count=Math.max(6,62-eaten*6)
+  for(let i=0;i<count;i++){
+    const t=i*2.39996+r(-.27,.27),d=.043*Math.sqrt((i+r())/count)
+    const s=p.child(cos(t)*d,.009+d*.018,sin(t)*d,r(-PI,PI))
+    const l=r(.0074,.0105),w=r(.0028,.0043),h=r(.0037,.0054)
+    sunflower(s,signs,l,w,h,r(.74,1.18))
+  }
+  const shell=rng(key+151),total=Math.min(14,eaten*2)
+  for(let i=0;i<total;i++){
+    // Distinct cones keep the sweepings on the right side of each plate
+    // and away from the chessboard, cup handles and paper folds.
+    const t=left?shell(.22,2.098):shell(1.41,3.83)
+    const d=left?shell(.094,.114):shell(.092,.131)
+    const q=p.child(cos(t)*d,0,sin(t)*d,shell(-PI,PI))
+    const w=shell(.0024,.0037),l=shell(.005,.0107),h=shell(.0023,.0041)
+    const a=[0,h*.34,-l],b=[-w,h,.001],tip=[w*.28,h*.43,l*.84]
+    const ivory=i%3?0xdccaa2:0xb69c7c
+    q.face(a,b,tip,[0,0,.001],M.plain,ivory,[.84,1.18,.94,.8])
+    q.face(a,[0,0,.001],tip,[w,h*.57,.002],M.plain,ivory,.95)
+    q.face(a,[-w-.0003,h*.96,.001],tip,[-w,0,.001],M.plain,0x574a3b,.83)
+    if(i%3===2)q.face([w,.00013,l*.62],[w*1.7,.00029,l*.7],
+      [w*2,.0008,l],[w*1.62,.00031,l*1.15],M.plain,0xbf9e64)
   }
 }
 
@@ -831,7 +868,7 @@ function kettleStand(q){
   for(let i=0;i<10;i++){
     const p=q.child(0,0,0,-1.37+i*.284)
     p.panel(0,.035,-.193,.025,.022,M.plain,0x211917)
-    p.panel(0,.046,-.194,.02,.002,M.plain,0xa87646)
+    p.panel(0,.046,-.194,.02,.002,M.plain,0x504537)
   }
   q.bar([0,.041,-.181],[0,.041,-.205],.021,M.metal,0xa28553,10,.019,1)
   q.bar([0,.041,-.204],[0,.041,-.231],.015,M.plain,0x291c17,8,.02,1)
@@ -932,43 +969,32 @@ function feet(f,x,z,w,d){
   }
 }
 
+const counterItems=[[-.412,0,.172],[.316,.051,.169,.076],[.662,-.099,.133],[-.749,-.101,.087,.116],
+  [.016,-.123,.043],[-.126,-.109,.046,.044]]
+
 function tea(f,a,d){
+  anchor(f,'tea','teaRoutine',0,0,0,{width:2*a,depth:d})
+  playingCards(f)
   const x=a-.883,y=.766
   blind(f,-a+.858,1.455)
   teaWalls(f,a,d,a-.98)
   for(let j of [-1,1]){
     const tz=j<0?1.133:1.446,tx=j*x
-    const contacts=j<0?[[0,0,.208,.234],[.256,-.321,.062],[-.316,.244,.061],[.31,.177,.062]]:
-      [[.291,.197,.074],[-.138,-.29,.061],[-.204,.246,.069],[.129,-.078,.127,.168],[-.317,-.027,.081]]
-    table(f,tx,tz,.928,.886,y,0x825332,M.wood,contacts)
+    table(f,tx,tz,.928,.886,y,0x825332,M.wood)
     f.w.detail(2,()=>feet(f,tx,tz,.928,.886))
     f.w.detail(3,()=>tableWear(f,tx,y,tz,j+6021))
     bambooChair(f,tx-.064,tz-.669,j*.196)
     bambooChair(f,tx+.023,tz+.707,PI-j*.155)
-    if(j<0){
-      chess(f,tx,y,tz)
-      f.w.detail(3,()=>seeds(f,tx+.315,y,tz+.177))
-      gaiwan(f,tx+.256,y,tz-.321,true)
-      gaiwan(f,tx-.316,y,tz+.244)
-    }else{
-      flask(f,tx+.291,y,tz+.197,0x1a7869,-.409)
-      gaiwan(f,tx-.138,y,tz-.29)
-      gaiwan(f,tx-.204,y,tz+.246,true)
-      paper(f,tx+.129,y,tz-.078,-.195)
-      f.w.detail(3,()=>seeds(f,tx-.317,y,tz-.027))
-    }
     if(j<0)seat(f.child(0,-.004,0),tx-.694,tz+.068,.2,false,.31)
   }
   const tx=a-.98,tz=d-.402
-  const covered=[[-.412,0,.172],[.316,.051,.169,.076],[.662,-.099,.133],[-.749,-.101,.087,.116],[.016,-.123,.043],
-    [-.126,-.109,.046,.044],[-.078,-.257,.064,.059],[.302,-.195,.055,.086]]
+  const covered=counterItems
   cupboard(f,tx,tz,1.84,.728,.855,0x795138,M.wood,3,covered)
   drape(f,tx-.612,.863,tz-.414,.286,.438,0x9e937b)
   f.box(tx-.612,.859,tz-.358,.286,.008,.135,M.cloth,0x9e937b)
   const hob=f.child(tx-.412,.858,tz)
   cylinder(hob,0,-.003,0,.185,.071,0x332f28,M.metal,14,.196)
   cylinder(hob,0,.068,0,.164,.052,0x66503b,M.metal,14,.157)
-  kettle(hob,0,.12,0)
   f.w.detail(2,()=>kettleStand(hob))
   flask(f,tx+.209,.855,tz+.056,0xa63222,-.44)
   flask(f,tx+.428,.855,tz+.047,0x226e70,.18)
@@ -977,26 +1003,19 @@ function tea(f,a,d){
   earCup(cup)
   f.w.detail(2,()=>{
     ledgerBook(f.child(tx-.749,.855,tz-.101,-.065),hand)
-    // One unwrapped nest and its old carton next to the mug. The torn
-    // snack packet lies flat so the counter still has room for serving.
     teaTuo(f.child(tx-.126,.855,tz-.109,.196),{seed:193})
-    teaTuo(f.child(tx-.078,.855,tz-.257,-.126),{seed:253,variant:'open'})
-    fava(f.child(tx+.302,.855,tz-.195,-.229),
-      {variant:'open',flat:true,w:.136,h:.196,d:.037,seed:1091})
     const light=counterShade(tx,tz,covered)
     counterContact(f,tx+.016,tz-.123,.042,.042,.042,light,.021)
     counterContact(f,tx-.749,tz-.101,.091,.121,.012,light,.029,-.065)
     counterContact(f,tx+.209,tz+.056,.069,.069,.069,light)
     counterContact(f,tx+.428,tz+.047,.069,.069,.069,light)
     counterContact(f,tx-.126,tz-.109,.047,.044,.017,light,.014,.196)
-    counterContact(f,tx-.078,tz-.257,.064,.059,.012,light,.012,-.126)
-    counterContact(f,tx+.302,tz-.195,.055,.079,.03,light,.02,-.229)
   })
   f.box(tx,1.772,d-.143,1.733,.051,.263,M.wood,0x805332)
   shelfStock(f,tx,d)
   f.box(tx,.022,tz,1.763,.026,.658,M.wood,0x392719,1,6)
   const bench=f.child(-a+1.137,0,d-.487)
-  table(bench,0,0,1.926,.681,.701,0x714528,M.wood,[[-.648,.045,.136],[-.116,-.053,.055],[.524,-.057,.05],[.693,.115,.074]])
+  table(bench,0,0,1.926,.681,.701,0x714528,M.wood,[[-.648,.045,.136]])
   f.w.detail(2,()=>{
     feet(bench,0,0,1.926,.681)
     willowBasket(bench)
@@ -1007,9 +1026,6 @@ function tea(f,a,d){
   stool(bench.child(-.278,.009,-.467,-.123),0,0,0,.311,false)
   f.w.detail(2,()=>{
     housePlant(bench,-.648,.701,.045)
-    gaiwan(bench,-.116,.701,-.053,true)
-    gaiwan(bench,.524,.701,-.057)
-    flask(bench,.693,.701,.115,0x92653e,.29)
   })
   // A cloth-mounted tea scroll and slim wooden rollers.
   const scroll=f.child(-.467,1.677,d-.087)
@@ -1037,4 +1053,64 @@ function tea(f,a,d){
   f.lamp(-.546,2.326,2.682,.643,1.98,3.7)
 }
 
-export { tea }
+// The kettle and cups share the half-hour service pass. Keep the actual
+// spout frame so a turned pot always emits from its own mouth.
+function teaRoutine(f,a,c,open,steam,signs){
+  const half=a.width*.5,d=a.depth,tx=half-.98,tz=d-.402
+  const hob=f.child(tx-.412,.858,tz)
+  const plan=teaDay(c,open),x=half-.883,y=.766
+  const {slot,seed,left,right,bench}=plan
+  f.w.detail(2,()=>{
+    const spout=kettle(hob,0,.12,0,plan.kettle)
+    if(!plan.cold){
+      steam.push({kind:'steam',interior:'tea',pos:spout.at(.272,.252,0),
+        radius:.041,weight:.79,heat:'kettle',offset:.32})
+      for(let i=0;i<10;i++)hob.child(0,0,0,-1.37+i*.284)
+        .panel(0,.043,-.1944,.017,.004,M.plain,0xc2632d)
+    }
+    if(!open)return
+    bindPrint(f,signs||{})
+    const mug=f.child(tx+.016,.855,tz-.123,.305)
+    const level=.016+.054*(1-slot%4*.29)
+    const radius=.039+(level-.008)*.034
+    painted(mug,signs,'brew1',[[level,radius,.76],[level,0,.84]],24,0x6a3e1f)
+    const light=counterShade(tx,tz,counterItems)
+    if(plan.exposed){
+      teaTuo(f.child(tx-.078,.855,tz-.257,-.126),{seed:253,variant:'open'})
+      counterContact(f,tx-.078,tz-.257,.064,.059,.012,light,.012,-.126)
+    }
+    if(plan.snack){
+      fava(f.child(tx+.302,.855,tz-.195,-.229),
+        {variant:'open',flat:true,w:.136,h:.196,d:.037,seed:1091})
+      counterContact(f,tx+.302,tz-.195,.055,.079,.03,light,.02,-.229)
+    }
+    const l=1.133,r=1.446
+    if(plan.playing){
+      chess(f,-x,y,l,plan,signs)
+      if(slot>plan.start)f.w.detail(3,()=>seeds(f,-x+.334,y,l+.177,seed+plan.start,slot-plan.start,signs))
+    }
+    gaiwan(f,-x+.245,y,l-.314,left[0],[.135,.077],steam,signs)
+    gaiwan(f,-x-.334,y,l+.204,left[1],[-.03,.154],steam,signs)
+    if(right[0]||right[1]){
+      contact(f,x+.291,y,r+.216,.09)
+      flask(f,x+.291,y,r+.216,0x1a7869,-.409,signs||{})
+    }
+    gaiwan(f,x-.138,y,r-.29,right[0],[-.153,-.012],steam,signs)
+    gaiwan(f,x-.204,y,r+.246,right[1],[.151,.041],steam,signs)
+    if(plan.paper){
+      const z=plan.read?-.078:-.052
+      contact(f,x+.129,y,r+z,.14,plan.read?.18:.095,0x825332,plan.read?-.195:.119)
+      paper(f,x+.129,y,r+z,plan.read?-.195:.119,plan.read,signs)
+    }
+    if(right[1])f.w.detail(3,()=>seeds(f,x-.317,y,r-.027,seed+134,right[1].age,signs))
+    const b=f.child(-half+1.137,0,d-.487)
+    gaiwan(b,-.116,.701,-.053,bench[0],[.132,.086],steam,signs,0x714528)
+    gaiwan(b,.524,.701,-.057,bench[1],[-.158,-.011],steam,signs,0x714528)
+    if(bench[0]||bench[1]){
+      contact(b,.693,.701,.115,.092,.092,0x714528)
+      flask(b,.693,.701,.115,0x92653e,.29,signs||{})
+    }
+  })
+}
+
+export { tea, teaRoutine }

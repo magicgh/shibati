@@ -3,6 +3,7 @@ import { chilled, hangingPack, item, deliveredBread, pastryBundle, summerDeliver
 import { sodaCrate } from './brands/soda.js'
 import { registerArt } from './provisionArt.js'
 import { parcel, softDrink, carton, price, wrappedCandy, shippingBox } from './provisionStock.js'
+import { shift, workday } from './routines/supplies.js'
 
 // All moving stock shares the same local frame and spacing as its furniture.
 // The aisle stays clear when stock changes or the shop closes.
@@ -93,7 +94,7 @@ function clip(run,x,y,z,twist,dull){
   jaw.panel(-.001,-.00068,-.00268,.011,.0014,M.metal,0xb6b5a6)
 }
 
-function strings(q,c){
+function strings(q,c,day){
   const menu=[
     ['fava','seeds','cracker','plum','dougan','chips'],
     ['plum','pickles','seeds','fava','cracker','dougan'],
@@ -104,6 +105,22 @@ function strings(q,c){
   for(let i=0;i<6;i++){
     const rand=rng(723811+c.index*632+i*2479)
     const x=(i-2.5)*.187,id=menu[i],z=.008*cos(i*3.1)
+    // At closing the long strips are taken off first. The small wire
+    // clips, string loops and their faded hand-written prices stay up.
+    const stowed=day.open?day.h>=20.5&&(i===0||i===4):
+      (!day.prep||day.h<6.5||i===2||i===5)
+    if(stowed){
+      q.w.detail(2,()=>{
+        const a=q.child(x,-.022,z,rand(-.16,.16))
+        const end=[rand(-.016,.015),rand(-.098,-.038),.035]
+        a.bar([0,.027,0],[0,.018,.045],.002,M.metal,0x917455,4)
+        a.bar([0,.018,.045],end,.0018,M.cloth,0xb0895b,4)
+        a.bar(end,[.007,.017,.045],.0014,M.cloth,0x987552,4)
+        if(id==='fava'||id==='pickles'||!(i%2))
+          price(q,x,.001,-.01161,id==='fava'||id==='pickles'?id:i===2?2:1,.104)
+      })
+      continue
+    }
     const n=3+(i%3===1?1:0)-floor(rand(.47,2.06)*sales)
     const step=rand(.173,.195),w=rand(.14,.156),h=step-.01
     const run=q.child(x,-.022,z,rand(-.16,.16))
@@ -190,42 +207,33 @@ function sundries(q,c){
   }
 }
 
-function night(f,c){
-  // The scale stays out, the day's loose display gets cleared. The following
-  // morning's delivery arrives in cartons during the hour before opening.
-  if(c.hour>=6&&c.hour<7){
-    shippingBox(f,.043,.857,.015,.665,.336,.461,c.season===2?0:1)
-  }else{
-    const path=(i,k)=>{
-      const x=(i-5)*.097
-      const y=[.863,.863,.847,.714][k]+.004*sin(i*2.749+k*.174)
-      const z=[.322,-.342,-.37,-.376][k]-.003*cos(2.749*i)
-      return [x,y,z]
-    }
-    for(let j=0;j<10;j++)for(let k=0;k<3;k++){
-      f.face(path(j,k+1),path(j+1,k+1),path(j+1,k),path(j,k),M.cloth,
-        k===2?0x586b63:0x71867e,[.83,.93,.96,.86])
-    }
+function change(q,c,day){
+  const rand=rng(772+c.index*791)
+  const n=day.audit?(day.h===21?7:2):day.prep?3:2+floor(rand(0,5)+day.h*2)%6
+  const p=q.child(-.285,0,.204,-.14+rand(-.034,.06))
+  // A shallow, worn Bakelite change tray. The felt goes below the lip.
+  p.box(0,.004,0,.211,.008,.165,M.plain,0x783d29,1,4)
+  p.floor(0,.00835,0,.195,.149,M.cloth,0x573827)
+  for(const side of [-1,1]){
+    p.box(.1015*side,.015,0,.008,.014,.165,M.plain,0x8d4e36,1,4)
+    p.box(0,.015,.0785*side,.195,.014,.008,M.plain,0x8d4e36,1,4)
+    p.floor(.0984*side,.02238,0,.0017,.161,M.plain,0xb47c51)
   }
-}
-
-function change(q,c){
-  const rand=rng(772+c.index)
-  const n=1+floor(c.hour-7)%6
-  const p=q.child(-.285,.014,.204,-.17)
-  p.box(0,0,0,.211,.027,.165,M.plain,0x8d4e36)
-  p.floor(0,.014,0,.191,.144,M.cloth,0x593f30)
+  const spots=[[-.066,-.044],[.059,.042],[.021,-.046],[-.021,-.02],[.073,-.011],[-.052,-.004],[.022,.009]]
   for(let i=0;i<n;i++){
-    const x=(i%3-1)*.054+rand(-.005,.005),z=.043*floor(i/3)-.046
-    p.bar([x,.014,z],[x,.017,z],.013,M.plain,rand()>.7?0xa78e4e:0xc7bfac,10,.013,1)
+    const x=spots[i][0]+rand(-.004,.004),z=spots[i][1]+rand(-.005,.005)
+    const silver=rand()>.46,r=silver?.0125:.0103
+    p.bar([x,.00835,z],[x,.01038,z],r,M.metal,silver?0xc8bdaa:0xb48b49,10,r,1)
+    p.floor(x,.01057,z,.0025,r*.86,M.metal,silver?0x8a8176:0x806232)
+    p.floor(x-.002,.01058,z+r*.275,.004,.0015,M.metal,0x76684d)
   }
-  if(c.period!=='morning')wrappedCandy(p,-.039,.028,.041,.014,0xc44a21,.228)
+  if(day.open&&day.h>=10)wrappedCandy(p,-.042,.01848,.041,.014,0xc44a21,.228)
 }
 
 export function provisionService(f,a,c,open,signs){
   registerArt(f,signs||{labels:[]})
-  const s=stations(f,a.half)
-  f.w.detail(1,()=>strings(s.rail,c))
+  const s=stations(f,a.half),day=shift(c,open)
+  f.w.detail(1,()=>strings(s.rail,c,day))
   f.w.detail(2,()=>{
     drinks(s.cooler,c,open)
     deliveredBread(f.child(0,0,(a.depth??3.8)-.289),c)
@@ -238,7 +246,8 @@ export function provisionService(f,a,c,open,signs){
       }
       if(c.season===0||c.month===8)winterGifts(s.freezer,c)
       else sundries(s.freezer,c)
-      change(s.counter,c)
-    }else night(s.freezer,c)
+    }else if(day.prep)shippingBox(s.freezer,.043,.857,.015,.665,.336,.461,c.season===2?0:1)
+    if(!day.asleep)change(s.counter,c,day)
+    workday(f,s,a,c,day)
   })
 }

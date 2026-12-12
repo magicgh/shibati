@@ -21,6 +21,36 @@ function disc(f,ink,name,r,color,n=20){
   }
 }
 
+// Tiny lenses of oil on the surface move the reflection as the viewer
+// passes the stall. The prepared dressing stays still in an unheated basin.
+function oilBeads(f,r,seed,cup=false){
+  const rand=rng(seed^9171)
+  for(let i=0;i<(cup?7:13);i++){
+    const a=rand(-PI,PI),d=r*(cup?rand(.689,.923):.886*sqrt(rand()))
+    const x=d*cos(a),z=d*sin(a),k=(cup?.72:1)*rand(.0012,.0053)
+    const pigment=i%3?0x9c370c:0xc2560e
+    grid(f,8,1,M.glass,pigment,(u,v)=>{
+      const X=(1-v)*cos(TAU*u),Z=(1-v)*sin(TAU*u)
+      return [x+k*X,.00003+v*k*.173,z+k*.782*Z,.78,pigment,unit([.38*X,1,.41*Z])]
+    },true)
+  }
+}
+
+function stainedRim(f,seed,n){
+  const rand=rng(seed^772),angle=TAU/n
+  for(let i=0;i<17;i++){
+    const t=rand(0,TAU),w=rand(.005,.032),y=rand(.0001,.0073),h=rand(.00053,.0024)
+    const edge=(a,b)=>{
+      const d=.05+.021*(b+.043)/.053
+      const k=a-Math.floor(a/angle)*angle-.5*angle
+      const r=d*cos(angle*.5)/cos(k)-.00021
+      return [r*cos(a),b,r*sin(a)]
+    }
+    f.face(edge(t-w,y),edge(t+w,y),edge(t+w*.61,y+h*.83),edge(t-w*.602,y+h),
+      M.plain,i%3?0xc3631e:0x9b3611)
+  }
+}
+
 function fleck(f,x,y,z,size,t,c){
   const p=(u,v)=>[x+size*(cos(t)*u-sin(t)*v),y,z+size*(sin(t)*u+cos(t)*v)]
   f.face(p(-1,-.25),p(.56,-.51),p(1,.17),p(-.31,.49),M.plain,c,[.62,1,.92,.68])
@@ -199,7 +229,8 @@ export function fillDressing(f,r,kind,ink,seed){
   const rand=rng(seed)
   const base={oil:0x701f09,beans:0xb97724,pickle:0x71512b,garlic:0xc9aa5e,onion:0x507624}
   disc(f,ink,kind,r,base[kind],kind==='oil'?24:20)
-  f.w.detail(2,()=>{
+  f.w.detail(3,()=>{
+    if(kind==='oil')oilBeads(f,r,seed)
     const count={oil:74,beans:61,pickle:102,garlic:78,onion:124}[kind]
     for(let i=0;i<count;i++){
       const d=.91*r*sqrt(rand()),t=rand(0,TAU),a=rand(0,TAU)
@@ -254,8 +285,8 @@ function chicken(f,r,sample,rand,handful){
     const length=rand(.0087,.019),width=rand(.00076,.00191)
     const col=tint(i%3?0xe6c89b:0xb99259,rand(.93,1.082))
     let last
-    for(let j=0;j<=5;j++){
-      const u=j/5,k=(2*u-1)*length,dy=.0026*sin(u*4+i*5)
+    for(let j=0;j<=4;j++){
+      const u=j/4,k=(2*u-1)*length,dy=.0026*sin(u*4+i*5)
       const X=x+k*cos(t)-dy*sin(t),Z=z+k*sin(t)+dy*cos(t)
       const y=sample(X,Z)+.00038+.0018*sin(PI*u)
       const offset=width*(.21+.8*sin(PI*u))
@@ -277,7 +308,7 @@ export function chickenBowl(f,seed,ink){
     const x=r*cos(TAU*u)*(1-v),z=r*sin(TAU*u)*(1-v)
     return [x,sample(x,z),z,.768+v*.225,null,null,a+du*(.5+.49*x/r),b+dv*(.5+.49*z/r)]
   },false,[0,1,0])
-  f.w.detail(2,()=>chicken(f,r,sample,rand,true))
+  f.w.detail(3,()=>chicken(f,r,sample,rand,true))
 }
 
 export function serving(f,r,ink,seed,seasoned,greens,meat){
@@ -296,7 +327,9 @@ export function serving(f,r,ink,seed,seasoned,greens,meat){
   if(!seasoned)return
   // Roast soybean, minced preserved mustard, a sticky clump of chilli
   // and chopped scallion. Each has a different scale and distribution.
-  f.w.detail(2,()=>{
+  f.w.detail(3,()=>{
+    oilBeads(f,r,seed,true)
+    stainedRim(f,seed,28)
     if(meat)chicken(f,.033,top.sample,rand,false)
     const placed=[]
     for(let i=0;i<70&&placed.length<19;i++){

@@ -54,7 +54,7 @@ function handTowel(f){
 }
 
 function servingSpoon(f){
-  const g=f.child(0,0,0,.96)
+  const g=f.child(0,-.004,0,.96)
   const curve=[[.021,.055,.002],[.028,.05,.014],[.046,.048,.017],
     [.059,.061,.012],[.068,.069,.006],[.076,.073,.005],[.128,.106,.0058],
     [.141,.115,.008],[.147,.118,.005],[.149,.119,.001]]
@@ -70,6 +70,13 @@ function servingSpoon(f){
 
 function spill(f,remaining,seed){
   const rand=rng(seed+77)
+  const ring=(t,r)=>[.185+r*cos(t),.00033,.192+r*sin(t)]
+  for(let j=0;j<27;j++){
+    if(j%6===1)continue
+    const t=j*.226,d=.041+.0013*sin(2*t)
+    f.face(ring(t,d),ring(t+.227,d),ring(t+.227,d-.0032),ring(t,d-.002),
+      j%4?M.metal:M.glass,j%4?0x716451:0x7e6b54)
+  }
   for(let i=0;i<17+32*(1-remaining);i++){
     const t=rand(-3,3),d=rand(.083,.156)
     const x=.067+d*cos(t),z=.011+d*sin(t),r=rand(.00065,.0034)
@@ -91,7 +98,7 @@ function openCounter(f,c,ink,remaining,seed,steam){
   tray(f,seed)
   const served=(x,seasoned,offset)=>{
     const g=f.child(x+rand(-.011,.011),.008,-.289+rand(-.006,.006),rand(-.38,.38))
-    paperCup(g,ink)
+    paperCup(g,ink,seasoned?28:24)
     serving(g.child(0,.057,0),.067,ink,seed+offset*17,seasoned,greens,meat)
     if(seasoned)servingSpoon(g)
     steam.push({pos:g.at(0,.069,0),radius:.057,weight:.27,heat:'bowl',offset})
@@ -154,7 +161,7 @@ export function doufunaoStock(f,c,open,signs,steam=[]){
     const ink=open?cartInk(f,signs):null
     serveVat(vat(f),open,remaining,seed,steam,ink)
     const surface=f.child(0,top,0)
-    if(open)openCounter(surface,c,ink,remaining,seed,steam)
+    if(open)f.w.detail(2,()=>openCounter(surface,c,ink,remaining,seed,steam))
     else packed(surface)
   })
 }

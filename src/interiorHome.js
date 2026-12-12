@@ -1,11 +1,14 @@
 import { M, PI, TAU, sin, cos, abs, tint, ink, unit, rng } from './math.js'
 import { oval } from './model.js'
 import { lamp } from './props.js'
-import { pipe, cylinder, turned, trim, table, seat, cupboard, ceilingFan, thermos, mug, enamel, drape } from './interiorProps.js'
+import { anchor, pipe, cylinder, turned, trim, table, seat, cupboard, ceilingFan, thermos, mug, enamel, drape } from './interiorProps.js'
 import { condiment, doorMarks, meterPlate, televisionMarks } from './homeMarks.js'
 import { soyOnShelf, snackDistance, snackOnTable, milkFootprint, rinsedCarton } from './brands/homeGoods.js'
 import { receipt, cupRing } from './interiorWear.js'
 import { television, taskLight } from './interiorAppliances.js'
+import { peg } from './routines/homeClothes.js'
+import { radioBody } from './routines/homeRadio.js'
+import { homeRoutine } from './routines/home.js'
 import { addCard } from './inkAtlas.js'
 
 // A spider plant propagated from a cutting. Each blade has a pale rib, two
@@ -238,32 +241,6 @@ addCard(quiltKey,576,576,`<svg xmlns="http://www.w3.org/2000/svg" width="576" he
   <rect width="576" height="576" fill="url(#weft)"/>
 </svg>`)
 
-function quilt(f){
-  const nx=28,nz=29
-  const id=f.w.labels.push({label:'花被',bg:0x8d3730,fg:0xab513e,kind:'vector',key:quiltKey,
-    w:1.85,h:1.83,widthPx:576,heightPx:576})-1
-  const point=(i,j)=>{
-    const u=i-nx*.5,side=Math.max(0,abs(u)-11),foot=Math.max(0,3-j)
-    const x=side?Math.sign(u)*(.672+[0,.054,.076,.086][side]+.008*sin(j*1.73)):u*.0611
-    const z=foot?-1-[0,.051,.083,.094][foot]+.012*cos(i*1.97):-1+(j-3)*.0579
-    const fold=j>24?.05*cos((j-27)*.78)+.009*sin(i*1.24):0
-    const ripple=.014*sin(14*x+3*z)+.008*cos(23*z+9*x)+.013*sin(7*x-7*z)
-    const drop=[0,.023,.112,.231][Math.max(foot,side)]+.008*foot*side
-    return [x+.004*side*cos(j*3.37),.603+ripple+fold+.018*cos(3*x)-drop,z+.011*cos(i*.49+j*.51)]
-  }
-  const rows=Array.from({length:nz+1},(_,j)=>Array.from({length:nx+1},(_,i)=>point(i,j)))
-  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
-    const corners=[rows[j][i],rows[j][i+1],rows[j+1][i+1],rows[j+1][i]]
-    const shadow=corners.map(([x,y,z])=>Math.min(.99,.58+.62*y+.021*cos(32*x+18*z)))
-    if(j>=nz-2)f.face(...corners,M.cloth,j===nz-1?0xc2a386:0xd6bf9d,shadow)
-    else f.face(...corners,M.sign,0xffffff,shadow,[id+.001+i*.998/nx,.001+j*.998/(nz-2),.998/nx,.998/(nz-2)])
-    if(j===nz-1){
-      const hem=([x,y,z])=>[x,Math.min(.563,y-.026),z+.011]
-      f.face(corners[3],corners[2],hem(corners[2]),hem(corners[3]),M.cloth,0xc4ad8e,.87)
-    }
-  }
-}
-
 function pillow(f,x,z,a,c){
   const p=f.child(x,.622,z,a)
   const curve=t=>Math.sign(t)*abs(t)**.37
@@ -330,7 +307,6 @@ function bed(f,x,z){
     for(let j of [-1,1])q.box(i*.682,.218,j*.948,.083,.416,.096,M.wood,0x562e1b)
     pillow(q,i*.321,.716,i*.079,i<0?0xdfc3ad:0xc3b58f)
   }
-  quilt(q)
   mosquitoNet(q)
   for(let j=0;j<2;j++){
     const u=q.child(.713,.036,j*.162-.162,.098-j*.193)
@@ -482,27 +458,6 @@ function washstand(q){
   cylinder(q,0,.264,.043,.158,.006,0x475453,M.glass,12)
   q.wire([-.166,.281,.043],[.166,.281,.043],-.149,.006,0x816543,9)
   q.bar([.052,.269,.103],[.215,.438,.156],.015,M.wood,0xb37d44,6)
-}
-
-function bowl(f,x,z){
-  const p=f.child(x,.76,z,.227)
-  turned(p,0,0,0,[[0,.041,.69],[.014,.043],[.036,.076],[.06,.092],[.087,.102]],enamel,M.plain,14)
-  cylinder(p,0,.079,0,.103,.009,0x304d76,M.plain,14,.104,false)
-  cylinder(p,0,.024,0,.052,.063,0xd1c2a2,M.plain,14,.098,false)
-  cylinder(p,0,.044,0,.071,.003,0x8d502b,M.glass,14)
-  for(let t of [-1,1])p.bar([-.141,.092,t*.008],[.117,.091,t*.01],.004,M.wood,0x92512d,5,.003,1)
-  f.w.detail(3,()=>{
-    const r=rng(214)
-    for(let i=0;i<32;i++){
-      const a=i*2.4,d=r(.019,.061),u=d*cos(a),v=d*sin(a),k=r(.002,.006)
-      p.face([u-k,.0476,v],[u-k*.2,.0477,v-k],[u+k,.0476,v],[u+.004,.0478,v+k],M.plain,i%3?0xc38128:0x636729)
-    }
-    // Remnants of a meal along one side of the bowl.
-    for(let j=0;j<4;j++){
-      const pt=(i,t)=>[.04*cos(i*.33+j*.64),.048+j*.0007,.047*sin(i*.42+j*.4)+.002*t]
-      for(let i=0;i<6;i++)p.face(pt(i,-1),pt(i+1,-1),pt(i+1,1),pt(i,1),M.plain,0xc49d61)
-    }
-  })
 }
 
 function oilcloth(p){
@@ -685,7 +640,8 @@ function home(f,a,d){
   bed(f,-a+.926,d-1.328)
   f.w.detail(2,()=>newsprint(f,-a+.008,1.39,d-1.196))
   const night=f.child(-a+2.008,0,d-.414)
-  cupboard(night,0,0,.509,.523,.544,0x70442a,M.wood,2,[[-.116,.089,.094],[.103,-.086,.041]])
+  cupboard(night,0,0,.509,.523,.544,0x70442a,M.wood,2,[[-.116,.089,.094],[.103,-.086,.041],[-.094,-.149,.112,.048]])
+  f.w.detail(2,()=>radioBody(night))
   cylinder(night,-.116,.544,.089,.107,.002,0x53281e,M.plain,12)
   taskLight(night,-.116,.545,.089,0x863624)
   mug(night,.103,.544,-.086)
@@ -704,11 +660,9 @@ function home(f,a,d){
   screen.box(.622,1.409,.391,.032,.027,.026,M.plain,0x342e28)
   for(const t of [-1,1])screen.panel(.623+t*.009,1.441,.402,.003,.011,M.plain,0x514335)
   spiderPlant(screen,.507,.644,.182,.115)
-  const remote=screen.child(-.606,.645,-.088,-.251)
-  remote.box(0,.011,0,.055,.024,.189,M.plain,ink)
-  for(let i=0;i<6;i++)for(let t of [-1,1])remote.box(t*.012,.025,.022*(i-2.5),.014,.005,.011,M.plain,i===0&&t<0?0x942918:0x93948b)
   plumPrint(f,.331,1.897,d-.068)
   wardrobe(f,a-.629,d-.467)
+  f.w.detail(2,()=>peg(f.child(a,1.97,d-1.164,PI/2)))
   f.w.detail(2,()=>backBasket(f,a-.339,2.524))
   const x=a-.887,z=1.488
   table(f,x,z,1.139,.776,.75,0x835333)
@@ -721,7 +675,7 @@ function home(f,a,d){
   f.w.detail(3,()=>flaskFlowers(f.child(x+.359,.76,z-.204)))
   mug(f,x-.152,.76,z+.136,enamel,0x993624)
   f.w.detail(2,()=>accountBook(f.child(x+.117,.76,z+.067,-.194)))
-  bowl(f,x-.352,z+.049)
+  anchor(f,'home','homeRoutine',0,0,0,{width:2*a,depth:d})
   cupRing(f,x-.272,.761,z-.111,.037,0xb39673)
   washstand(f.child(-a+.473,0,.687))
   const rail=f.child(a-.115,0,1.753,PI/2)
@@ -737,4 +691,4 @@ function home(f,a,d){
   f.lamp(-.456,2.335,1.373,.602,1.646,3.721)
 }
 
-export { home }
+export { home, homeRoutine }

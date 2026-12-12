@@ -154,6 +154,58 @@ function canvasShoe(f,lod,n,row,layers,upper,rubber){
   }
 }
 
+// The front of a trouser leg is stretched over the kneecap. Shorter,
+// deeper folds gather at the back of the bend and above the shoe. The
+// piping and the pocket follow that same profile when the knee flexes.
+function trouserLeg(f,p,rows,n,side){
+  const hem=rows[1][1]
+  const seed=p.variant*TAU+side*1.213
+  const profile=rows.slice()
+  for(const y of [hem+.034,hem+.056,hem+.092,-.557,-.504,-.47,-.459,-.442,
+    -.431,-.405,-.381,-.365,-.289,-.213,-.141]){
+    if(profile.some(r=>abs(y-r[1])<.006))continue
+    const j=profile.findIndex(r=>r[1]>y)
+    profile.splice(j,0,section(rows,y))
+  }
+  function point(row,a,extra=0){
+    const [x,y,z,w,d,ao=1]=row
+    const c=cos(a),s=sin(a),front=max(0,s)
+    const key=y+.437
+    const knee=max(0,1-(key/.112)**2)**2
+    const cuff=max(0,1-((y-hem-.048)/.072)**2)**2
+    const taut=front*front
+    const lean=sin(a*3+seed+7*y)+.76*cos(a*6-11*y)
+    const transverse=sin(139*key+3.89*c+seed)+.437*cos(181*key+5*s)
+    const ankle=sin(122*y+2*a+1.28*sin(7*a))+.57*cos(175*y+4.84*c)
+    const gather=(.00489*transverse*knee*(1-.76*taut)+.00361*cuff*ankle)
+    const roll=gather+.00217*lean
+    const tuck=clamp((y-hem)*73)*clamp((.041-y)*13)
+    const r=extra+roll*tuck
+    const px=x+c*(w+r)
+    const py=y+tuck*(.00353*lean+.0027*gather*140)
+    const pz=z+s*(d+r)+.0123*knee*taut
+    const scuff=(p.porter?.187:.093)*knee*front
+    const wear=.071*max(0,c*side)**6+.06*cuff+.051*cos(a*4+3.11*y+seed)
+    const tone=tint(p.pants,1+scuff+wear)
+    const dirt=tuck*cuff*(.084+.053*cos(7*a+2*seed))
+    return [px,py,pz,ao*(.982+17.3*roll),colorMix(tone,0x7d694b,dirt),null,
+      a/TAU,(y-hem)*1.72]
+  }
+  grid(f,n,profile.length-1,M.cloth,p.pants,(u,v,i,j)=>point(profile[j],u*TAU),true)
+  const angle=side===1?0:PI
+  const edge=profile.slice(1,-3).map(row=>point(row,angle,.00067))
+  line(f,edge,.00151,M.cloth,tint(p.pants,.811),3)
+  if(p.style===0||p.style===3){
+    const welt=[]
+    for(let i=0;i<=7;i++){
+      const t=i/7
+      const row=section(rows,-.196+.166*t)
+      welt.push(point(row,angle+side*(.089+.61*t),.00167))
+    }
+    line(f,welt,.00287,M.cloth,tint(p.pants,.648),4)
+  }
+}
+
 function legs(part,p,lod){
   const {feminine,build,pants,style,warm}=p
   const width=(feminine?1.015:1)*(.64+.36*build)
@@ -193,16 +245,10 @@ function legs(part,p,lod){
       })
       const reduced=lod===0?rows:(lod===1?[0,1,4,6,8,10,11,13,15,17,18]:
         lod===2?[1,6,9,11,14,16,18]:[1,6,10,15,17]).map(k=>rows[k])
-      fabric(f,reduced,pants,n,lod,'leg',p.variant+sign*.21)
       if(lod===0){
+        trouserLeg(f,p,rows,n,sign)
         seam(f,rows,hem+.015,hem+.019,tint(pants,.74),n)
-        const edge=rows.slice(1,-2).map(([x,y,z,r])=>[x+sign*(r+.001),y,z])
-        line(f,edge,.0018,M.cloth,tint(pants,.81),3)
-        if(style===0||style===3){
-          const pocket=rows.slice(-6,-2).map(([x,y,z,r,d],j)=>[x+sign*r*(.99-.043*j),y,z+d*(.14+.134*j)])
-          line(f,pocket,.0035,M.cloth,tint(pants,.53),4)
-        }
-      }
+      }else fabric(f,reduced,pants,n,lod,'leg',p.variant+sign*.21)
       if(hem>-.8||lod<=1)rings(f,[[0,-.88,0,.034,.04,.64],[0,-.809,0,.042,.046,.87],
         [0,-.73,0,.046,.05,1]],hem>-.8?M.skin:M.cloth,hem>-.8?p.skin:0x48443f,8)
     },'shin'+i,-.379,-.489)

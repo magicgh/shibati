@@ -1,6 +1,7 @@
 import { M, PI, TAU, cos, sin, tint } from './math.js'
 import { aluminium, cylinder, turned } from './interiorProps.js'
 import { bowl, contact, steelCan } from './noodlePottery.js'
+import { grid } from './humanMesh.js'
 import { fillDressing } from './doufunaoFood.js'
 
 const cream=0xe1dbbc,glaze=0xeadfc6,blue=0x2e3d50
@@ -63,7 +64,33 @@ function shaker(f,ink,name){
   cylinder(f,0,h+.014,0,.025,.002,cap,M.plain,16,.023)
   for(let i=0;i<6;i++){
     const a=i*TAU/6
-    cylinder(f,.011*cos(a),h+.016,.011*sin(a),.002,.0006,0x40352a,M.plain,5)
+    const p=j=>[.011*cos(a)+.002*cos(j*TAU/6),h+.01619,.011*sin(a)+.002*sin(j*TAU/6)]
+    f.face(p(0),p(1),p(2),p(3),M.plain,0x40352a)
+    f.face(p(3),p(4),p(5),p(0),M.plain,0x40352a)
+  }
+}
+
+// A few drops caught on the chipped rolled edge of the chilli basin.
+// Interpolate the radius of its polygonal rim to keep each run on the glaze.
+function oilStains(f,r,h){
+  const angle=PI/12
+  for(const [a,span,drop] of [[-.463,.039,.024],[-.526,.018,.009],
+    [.871,.018,.012],[2.97,.024,.016],[3.19,.016,.012]]){
+    const band=[
+      [h-drop,r*(1.005-.204*Math.max(0,drop-.09*h)/(.91*h-.024)),.43],
+      [h-.007,r*1.005,.71],[h-.004,r*1.004,.66],
+      [h,r*.997,1.07],[h+.001,r*.947,.94],[h-.006,r*(.95-.0018/(h-.017)),.72]
+    ]
+    const p=(j,s)=>{
+      const [y,d,w]=band[j],t=a+span*(w*s+.21*cos(j+a))
+      const k=t-Math.floor(t/angle)*angle-.5*angle
+      const radius=d*cos(angle*.5)/cos(k)+(j<4?.00036:-.00033)
+      return [radius*sin(t),y+(j===4?.00029:0),-radius*cos(t)]
+    }
+    for(let j=0;j<band.length-1;j++){
+      f.face(p(j,-1),p(j,1),p(j+1,1),p(j+1,-1),M.plain,
+        j===3?0xa95416:0x9a4316,[.81,1.16,.91,.803])
+    }
   }
 }
 
@@ -79,6 +106,7 @@ function basin(f,ink,r,kind){
       const g=f.child(0,0,0,PI*j/2)
       wrap(g,ink,'bowl',.024,height*.91-.024,.801*r,1.005*r,PI/2,6)
     }
+    f.w.detail(3,()=>oilStains(f,r,height))
     turned(f,0,0,0,[[height-.004,1.004*r,.92],[height,.997*r,1.02],[height+.001,.947*r,1]],blue,M.plain,24)
   }
   return height
@@ -88,11 +116,16 @@ function basin(f,ink,r,kind){
 // spoon rests on the rim of its own bowl, even on the last serving.
 function dipper(f,rise,r,red){
   const z=red?r*.36+.024:r*.42,start=red?.009:0
-  const at=(u,v)=>[u*(.005+.0045*v**5),
-    v<.58?start+(rise+.003-start)*v/.58:rise+.003+(v-.58)*.168,
-    z+(r-z)*v/.58]
-  for(let j=0;j<5;j++){
-    const a=j/5,b=(j+1)/5
+  const over=(rise+.00094-start)/.58
+  const at=(u,v)=>{
+    const bend=Math.max(0,v-.58)
+    const y=start+over*v+(.178-over)*bend*bend/(.037+bend)
+    const width=(.005+.0045*v**5)*(1-11*Math.max(0,v-.946))
+    return [u*width,y,z+(r-z)*v/.58]
+  }
+  const stops=[0,.22,.41,.51,.58,.643,.805,.946,1]
+  for(let j=1;j<stops.length;j++){
+    const a=stops[j-1],b=stops[j]
     f.face(at(-1,a),at(1,a),at(1,b),at(-1,b),M.glass,steel,[.72,1.05,1.11,.911])
     f.bar(at(-1,a),at(-1,b),.0014,M.glass,0xe1e1d3,4)
   }
@@ -135,13 +168,13 @@ export function dressing(f,ink,remaining,seed){
   }
 }
 
-export function paperCup(f,ink){
+export function paperCup(f,ink,n=20){
   contact(f,0,.00078,0,.0524,0xaca084)
-  cylinder(f,0,0,0,.05,.006,cream,M.plain,20,.052,false)
-  cylinder(f,0,.006,0,.052,.058,glaze,M.plain,20,.074,false)
-  for(let i=0;i<4;i++)wrap(f.child(0,0,0,i*PI/2),ink,'bowl',.012,.045,.0549,.07196,PI/2,5)
+  cylinder(f,0,0,0,.05,.006,cream,M.plain,n,.052,false)
+  cylinder(f,0,.006,0,.052,.058,glaze,M.plain,n,.074,false)
+  for(let i=0;i<4;i++)wrap(f.child(0,0,0,i*PI/2),ink,'bowl',.012,.045,.0549,.07196,PI/2,n/4)
   turned(f,0,0,0,[[.064,.074,.82],[.066,.076,1],[.068,.074,1.08],
-    [.067,.071,1],[.014,.05,.71]],glaze,M.plain,20)
+    [.067,.071,1],[.014,.05,.71]],glaze,M.plain,n)
   cylinder(f,0,.013,0,.05,.002,cream,M.plain,16)
 }
 
@@ -162,19 +195,24 @@ export function spoonCup(f){
   const g=f.child(.535,0,-.313)
   contact(g,0,.00078,0,.051,0x93856d)
   steelCan(g,0,0,0,.053,.089,0x8f9391,16)
-  const spoon=[[0,.006,0],[.089,.005,0],[.098,.009,.002],
-    [.112,.016,.008],[.128,.018,.011],[.142,.014,.007],[.149,.007,.002],[.15,.001,0]]
+  const spoon=[[0,.005,0],[.086,.005,0],[.097,.009,.002],
+    [.109,.014,.007],[.122,.0175,.01],[.134,.017,.009],[.143,.013,.006],[.148,.008,.003],[.15,.0004,.001]]
+  // Held loosely in a cup. The stems touch its raised bottom, and individual
+  // spoons lean at different angles without leaving the ring at the top.
   for(let i=0;i<8;i++){
-    const p=g.child(0,0,0,TAU*i/8+.147*sin(i*2.8))
-    const offset=.023+.009*cos(i*2),slope=.181+.124*cos(i*4.26)
-    function at(k,j){
-      const [dy,width,belly]=spoon[j],u=k*.5-1
-      return [u*width,.04+dy*(1+.031*sin(i*1.56)),offset+dy*slope+belly*(1-u*u)]
+    const p=g.child(0,0,0,TAU*i/8+.19*sin(i*2.8)-.09*cos(i*3.14))
+    const offset=.021+.008*cos(i*2),slope=.18+.132*cos(i*4.26)
+    const twist=.419*sin(1.3+i*7.83),C=cos(twist),S=sin(twist)
+    function at(u,j){
+      const [dy,width,belly]=spoon[j],t=1-2*u
+      const x=width*t,z=belly*(1-t*t)
+      return [x*C-z*S,.04108+dy*(1+.041*sin(i*1.56)),offset+dy*slope+x*S+z*C]
     }
-    for(let j=0;j<spoon.length-1;j++){
-      for(let k=0;k<4;k++)p.face(at(k,j),at(k+1,j),at(k+1,j+1),at(k,j+1),
-        M.plain,k%2?0xe0dfca:0xeae1cd,[.84,.96,.99,.927])
-      if(j>1)for(const k of [0,4])p.bar(at(k,j),at(k,j+1),.001,M.plain,0xf2eddb,3)
+    grid(p,6,spoon.length-1,M.plain,i%3?0xe2deca:0xeae1ce,(u,v,k,j)=>[
+      ...at(u,j),.836+.106*v+.065*Math.abs(u*2-1)
+    ])
+    for(let j=3;j<spoon.length;j++)for(const u of [0,1]){
+      p.bar(at(u,j-1),at(u,j),.00091,M.plain,0xeee8d7,3)
     }
   }
 }

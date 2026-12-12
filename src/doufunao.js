@@ -1,7 +1,8 @@
-import { M, PI, TAU, sin, cos, rng, tint } from './math.js'
+import { M, PI, TAU, sin, cos, rng } from './math.js'
 import { aluminium, cylinder, pipe, turned } from './interiorProps.js'
+import { grid } from './humanMesh.js'
 import { cartInk } from './doufunaoPrint.js'
-import { top, vat, vatShell } from './doufunaoVat.js'
+import { top, vat, vatShell, bentPipe } from './doufunaoVat.js'
 
 export { doufunaoStock } from './doufunaoStock.js'
 
@@ -108,8 +109,10 @@ function chassis(f){
     f.bar([x,.223,-.324],[x,.704,.324],.016,M.metal,paint,4)
     f.bar([x,.223,.324],[x,.704,-.324],.016,M.metal,0x6d5943,4)
   }
-  cleaningPail(f.child(-.28,low,-.047))
-  crate(f.child(.236,low+.0002,.028,.056))
+  f.w.detail(2,()=>{
+    cleaningPail(f.child(-.28,low,-.047))
+    crate(f.child(.236,low+.0002,.028,.056))
+  })
   // Rolled, folded edges around a patched sheet of stainless steel.
   for(const x of [left,right])f.box(x,top-.015,0,.012,.032,.81,M.glass,0xabada6)
   for(let i=0;i<20;i++){
@@ -128,28 +131,37 @@ function chassis(f){
   })
 }
 
+function rubberGrip(f,side){
+  const rings=[[.128,.014,.62],[.129,.018,.8],[.131,.0193,1],[.134,.0189,1.03]]
+  for(let i=0;i<8;i++){
+    const z=.136+i*.0124
+    rings.push([z,.01796,.71],[z+.002,.0195,1.08],[z+.009,.0194,.98])
+  }
+  rings.push([.234,.018,.78],[.235,.0192,1.16],[.239,.0184,.96],[.241,.014,.67])
+  grid(f,10,rings.length-1,M.plain,0x342a22,(u,v,i,j)=>{
+    const [z,r,shade]=rings[j],x=cos(TAU*u),y=sin(TAU*u)
+    const worn=sin(i*2.32+j*.45+side)>.73&&y>.08
+    const c=j>=rings.length-3?0x89745c:worn?0x493b2e:0x372a23
+    return [-.754+r*x,.824+r*y,side*z,shade*(.91+.094*y),c,[x,y,0]]
+  },true)
+}
+
 function pushRail(f){
-  const handle=[[-.519,.744,-.274],[-.698,.756,-.274],[-.742,.811,-.263],
-    [-.754,.824,-.249],[-.754,.824,.249],[-.742,.811,.263],[-.698,.756,.274],[-.519,.744,.274]]
-  pipe(f,handle,.014,0x908b7d,M.metal,9)
+  const handle=[[-.519,.744,-.274],[-.698,.756,-.274],[-.754,.824,-.274],
+    [-.754,.824,.274],[-.698,.756,.274],[-.519,.744,.274]]
+  bentPipe(f,handle,.014,0x968f7b,M.glass,12)
   for(const s of [-1,1]){
-    f.bar([-.754,.824,.13*s],[-.754,.824,.237*s],.018,M.plain,0x302822,9,.019,true)
+    f.w.detail(2,()=>rubberGrip(f,s))
     f.bar([-.523,.731,.329*s],[-.691,.752,.267*s],.009,M.metal,iron,5)
-    f.w.detail(2,()=>{
-      for(let j=0;j<12;j++){
-        const z=s*(.136+j*.008)
-        f.bar([-.754,.824,z],[-.754,.824,z+.003*s],.019,M.plain,0x483a30,7)
-      }
-    })
   }
   // A rough cotton wipe folded over the curved handle.
   const rim=[[-.023,-.277],[-.022,-.243],[-.019,-.236],[-.017,-.071],[-.016,0],
-    [-.012,.011],[0,.016],[.011,.012],[.016,.001],[.022,-.089],[.02,-.184],[.021,-.19],[.022,-.205]]
+    [-.012,.011],[0,.0146],[.011,.012],[.016,.001],[.022,-.089],[.02,-.184],[.021,-.19],[.022,-.205]]
   function point(i,j){
     const u=i/12,t=sin(21*u+.035*j)
     const [x,y]=rim[j]
     const loose=Math.max(0,-y)*3.81
-    return [-.754+x+.012*t*loose,.826+y+loose*(.007*sin(8*u)+.018*(u-.5)),-.082+u*.193+.009*loose*cos(u*8)]
+    return [-.754+x+.012*t*loose,.824+y+loose*(.007*sin(8*u)+.018*(u-.5)),-.082+u*.193+.009*loose*cos(u*8)]
   }
   for(let i=0;i<12;i++)for(let j=0;j<rim.length-1;j++){
     const edge=j===1||j===10
@@ -172,6 +184,17 @@ function banner(f){
     g.face(point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1),M.sticker,0xffffff,
       [.967,.949,.974,.985],ink('banner',i/cols,j/rows,1/cols,1/rows))
   }
+  // The reverse is unpainted sackcloth. It also casts the flag's shadow
+  // because lettering is omitted from the shadow mesh.
+  g.w.detail(1,()=>{
+    const back=(i,j)=>{
+      const [x,y,z]=point(i,j)
+      return [x,y,z+.0015]
+    }
+    for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+      g.face(back(i,j),back(i+1,j),back(i+1,j+1),back(i,j+1),M.cloth,0xc0b494,.76)
+    }
+  })
   for(const i of [1,17]){
     const [x,y,z]=point(i,rows)
     g.bar([x,y-.009,z+.001],[x,y-.009,z-.003],.009,M.metal,0x877036,10,.008,true)
@@ -191,7 +214,7 @@ function banner(f){
 export function doufunao(f){
   f.barrier(0,0,1.58,.96)
   chassis(f)
-  pushRail(f)
+  f.w.detail(1,()=>pushRail(f))
   banner(f)
   vatShell(vat(f))
 }

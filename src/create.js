@@ -1,3 +1,5 @@
+import {locations} from './verge/place.js'
+import {potSites} from './verge/potsBalcony.js'
 import {district} from './district.js'
 import {letters} from './letters.js'
 import {loadInk} from './inkAtlas.js'
@@ -15,6 +17,10 @@ export async function create(date,progress){
   progress(0.26)
   await new Promise(resolve=>requestAnimationFrame(resolve))
   const signs=letters(world,await ink)
+  // The worker takes ownership of every static vertex buffer. Project
+  // seasonal dressing onto the original pavement and window ledges first.
+  locations(world)
+  potSites(world)
   progress(.44)
   const {patches,interiors,shelters,solids,lamps}=world
   const config={world:{groups:world.groups,lamps,patches,interiors,shelters,solids},sky,

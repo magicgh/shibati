@@ -1,4 +1,6 @@
 import { doufunaoStock } from './doufunao.js'
+import { domestic, entrances, seasonalGroups, fanAngle, markHeat, tendHeat } from './routines/daily.js'
+import { calendar, weather } from './climate.js'
 import { coldNoodleStock, coldNoodleFan } from './coldNoodles.js'
 import { coolVendor } from './coolVendor.js'
 import { coolService } from './coolCart.js'
@@ -120,6 +122,11 @@ export function inventory(state){
   const key=[cartOpen,noodleOpen,c.temp>22,c.index,floor(c.hour*2),choice.snack,choice.meal,c.temp>19].join('-')
   if(state.stock?.key===key)return state.stock
   const shelf=new World(9581+c.index),inside=new World(744+c.index)
+  // Snap indoor arrangements to the same calendar half hour on a cold visit
+  // and when advancing the clock. Continuous heat still uses the live clock.
+  const slot=floor(c.hour*2)*30
+  const service=c.hour===slot/60?c:weather(calendar(c.month,c.day,slot))
+  const portions=service===c?choice:assortment(service)
   const steam=[],items=[]
   const fans=[],screens=[],clocks=[]
   if(world.doufunao){
@@ -139,14 +146,17 @@ export function inventory(state){
     if(cartOpen)items.push('cool')
   }
   for(const a of world.timeProps){
+    const begin=steam.length
     if(a.kind==='clock')clocks.push(a)
     else if(a.kind==='fan')fans.push(a)
     else if(a.kind==='tv')screens.push(a)
     else if(a.kind==='calendar')calendarPage(inside.root.child(...a.pos,a.angle),a,c,state.signs)
-    else if(a.kind==='hotpotTable')hotpotService(inside.root.child(...a.pos,a.angle),a.table,c,isOpen('hotpot',c.hour),steam,state.signs)
-    else if(a.kind==='provisionService')provisionService(inside.root.child(...a.pos,a.angle),a,c,isOpen('supplies',c.hour),state.signs)
-    else if(a.kind==='noodleService')refreshNoodleShop(inside.root.child(...a.pos,a.angle),a,c,isOpen('noodles',c.hour),steam,state.signs)
-    else if(a.kind==='steam'){
+    else if(a.kind==='homeRoutine'||a.kind==='teaRoutine')domestic(inside,a,service,isOpen(a.interior,c.hour),steam,state.signs)
+    else if(a.kind==='hotpotTable')hotpotService(inside.root.child(...a.pos,a.angle),a.table,service,isOpen('hotpot',c.hour),steam,state.signs)
+    else if(a.kind==='provisionService')provisionService(inside.root.child(...a.pos,a.angle),a,service,isOpen('supplies',c.hour),state.signs)
+    else if(a.kind==='noodleService')refreshNoodleShop(inside.root.child(...a.pos,a.angle),a,service,isOpen('noodles',c.hour),steam,state.signs)
+    // The noodle service now controls both stockpots and the served bowls.
+    else if(a.kind==='steam'&&a.interior!=='noodles'){
       if(isOpen(a.interior,c.hour)&&(a.radius!==.105||c.hour<11)){
         steam.push({...a,weight:c.period==='morning'||c.period==='lunch'?1:.65})
       }
@@ -154,17 +164,20 @@ export function inventory(state){
       shelf.seeded(4286+c.index*721+a.landing,()=>stall(shelf.root.child(...a.pos,a.angle),a,choice,c,steam))
       if(isOpen(a.trade,c.hour))items.push(a.trade)
     }else if(a.kind==='meal'&&isOpen(a.interior,c.hour)){
-      meal(inside.root.child(...a.pos,a.angle),choice)
-      if(choice.meal==='noodles')steam.push({...a,radius:.066,weight:.4,heat:'bowl'})
+      meal(inside.root.child(...a.pos,a.angle),portions)
+      if(portions.meal==='noodles')steam.push({...a,radius:.066,weight:.4,heat:'bowl'})
     }else if(a.kind==='goods'&&isOpen(a.interior,c.hour)){
-      groceries(inside.root.child(...a.pos,a.angle),a,choice,c)
+      groceries(inside.root.child(...a.pos,a.angle),a,portions,service)
     }
+    if(a.interior&&begin<steam.length)markHeat(steam,begin,a.interior)
   }
+  entrances(inside,world,service,state.signs)
+  const edges=seasonalGroups(state,lightGroups)
   fallenLeaves(world,shelf,c)
   shelf.finish();inside.finish()
   lightGroups(shelf.groups,world.lamps,.61)
   lightGroups(inside.groups,world.lamps,.11)
-  return state.stock={key,cartOpen,noodleOpen,choice,items,steam,screens,fans,clocks,groups:[...shelf.groups,...inside.groups]}
+  return state.stock={key,cartOpen,noodleOpen,choice,items,steam,screens,fans,clocks,groups:[...shelf.groups,...inside.groups],edges}
 }
 
 function fan(f,radius) {
@@ -180,6 +193,7 @@ export function household(state,t,eye) {
   const {world,stock,sky}=state,c=sky.climate
   const near=a=>(eye.x-a.pos[0])**2+(eye.z-a.pos[2])**2<14**2
   if(stock.cartOpen&&state.people?.length)coolVendor(state,world.coolCart,t,eye)
+  tendHeat(stock.steam,c,state.clockSecond,t)
   const moving=new World(4)
   if(world.coldNoodles&&near(world.coldNoodles)){
     const {pos,angle}=world.coldNoodles
@@ -191,8 +205,8 @@ export function household(state,t,eye) {
     ticking(moving.root.child(...clock.pos,clock.angle),clock,angles)
   }
   for(const a of stock.fans)if(near(a)){
-    const speed=isOpen(a.interior,c.hour)?smooth(18,31,c.temp)*6.43:0
-    fan(moving.root.child(...a.pos,a.angle+t*speed),a.radius)
+    const angle=fanAngle(a,t,c,isOpen(a.interior,c.hour))
+    fan(moving.root.child(...a.pos,a.angle+angle),a.radius)
   }
   const tvOn=(c.hour>6.5&&c.hour<8.5)||(c.hour>11.8&&c.hour<13.5)||(c.hour>=17.5&&c.hour<23)
   for(const screen of stock.screens)if(near(screen)){

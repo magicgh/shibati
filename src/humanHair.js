@@ -26,7 +26,7 @@ function scalp(f,p,lod,head){
     const front=smooth(.207,.881,s)
     const nape=-.064+.019*smooth(-1,-.42,s)+.067*smooth(-.72,-.036,s)
       +.00323*sin(11*a+variant*9)*max(0,-s)
-    const sideburn=(feminine?.024:.03)*exp(-68*(s-.239)**2)*temple
+    const sideburn=(feminine?.018:.026)*exp(-51*(s-.241)**2)*temple
     const edge=nape-sideburn+.006*smooth(-.03,.29,s)
     const recession=(.005+.006*mature+.002*thin)*smooth(.16,.717,temple)
     const peak=-(.002+.003*variant)*exp(-38*(c-.086)**2)
@@ -45,7 +45,7 @@ function scalp(f,p,lod,head){
     const curve=sin(t*PI*.5)
     const v=mix(hairline(a),.110997,curve)
     const fan=1-1.49*smooth(.34,.49,c*side)*front
-    const ripple=waved?.066*sin(5*a+11*t):short?.023*sin(17*a+11*t):.017*sin(7*a+6*t)
+    const ripple=waved?.049*sin(5*a+8*t):short?.023*sin(17*a+11*t):.017*sin(7*a+6*t)
     const a1=a+direction*t*(1.32-.69*t)*(.31+.69*front)*fan+ripple
     const cx=cos(a1),cz=sin(a1)
     const row=head.sectionMM(v*1000)
@@ -58,7 +58,7 @@ function scalp(f,p,lod,head){
     const root=smooth(.002,.042,t)
     const part=exp(-206*(c-.397*side)**2)*front*(short?.17:pulled?.34:1)
     const twist=.67*sin(a*15+variant*11)+.46*cos(a*29+t*1.133)+.31*sin(a*43-t*2.6)
-    const wave=waved?.0052*cos(13*a+2.16*sin(6.8*t))*sin(12*t+a):0
+    const wave=waved?.0042*cos(13*a+1.61*sin(6.8*t))*sin(11*t+a):0
     const relief=(buzz?.00028:short?.00142:.00087)*twist-.00231*part+wave
     const sparse=thin*smooth(.39,.94,s+.61*loft)
     const thickness=((volume+relief+.0037*max(0,-cz))*k+.0021*root*(1-t))
@@ -78,19 +78,18 @@ function scalp(f,p,lod,head){
   const n=[92,36,17,11][lod],rings=[19,11,7,5][lod]
   grid(f,n,rings,M.hair,hair,(u,v)=>point(TAU*u,v**1.38),true)
   if(feminine&&!pulled&&!cap&&!waved)drape(f,p,lod,style===2,point)
-  if(waved&&!cap&&lod<=2)layers(f,p,lod,point)
   const bangs=swept||(!pulled&&(feminine?!waved:!short&&age<.637&&style!==3))
-  if(!cap&&bangs&&lod<=2)fringe(f,p,lod,head,side,point,swept)
+  if(!cap&&bangs&&(!waved||variant<.579)&&lod<=2)fringe(f,p,lod,head,side,point,swept)
   if(lod>1)return
 
   const random=rng(100371*variant+931*style)
-  const nLocks=buzz?0:cap?18:lod===0?short?93:67:19
+  const nLocks=buzz?0:cap?18:lod===0?short?93:waved?105:67:19
   for(let i=0;i<nLocks;i++){
     const a=TAU*(i+random(.04,.92))/nLocks
     const start=random(.003,short?.68:.061)
     const length=random(.51,.88)*(short?.206:pulled?.83:1)
     const width=random(.017,.059)*(lod===0?1:1.36)
-    const bulge=random(.00057,short?.00356:.0016)
+    const bulge=random(.00057,short?.00356:waved?.0033:.0016)
     const wisps=random(.00053,.0049)*(short?.41:1)
     const tone=tint(hue,random(.886,1.37))
     const n=lod===0?short?4:7:4
@@ -180,50 +179,6 @@ function receding(f,p,lod,head){
 
 // A fringe grows out of the front hairline and sweeps across the forehead.
 // Follow the scalp for the roots, then let the tips turn across the temple.
-// The soft perimeter of a short cut breaks into groups of curls. Follow
-// the local surface down towards the temple and behind each ear. Lighter
-// individual hairs are picked out among the darker silver underlayer.
-function layers(f,p,lod,scalp){
-  const rand=rng(41567*p.variant+932)
-  const n=lod===0?29:lod===1?17:9
-  for(let i=0;i<n;i++){
-    const a=TAU*(i+rand(.02,.985))/n
-    const c=cos(a),s=sin(a),front=smooth(.13,.848,s)
-    const side=Math.sign(c)
-    const width=rand(.226,.376)*(lod?1.44:1)
-    const start=rand(.28,.64)
-    const lift=rand(.0041,.0131)
-    const twist=rand(-.13,.081)
-    const drop=rand(.005,.0147)*(1-.88*front)
-    const col=tint(p.hair,rand(.84,1.126))
-    const flow=(u,v)=>{
-      const k=sin(v*PI),fall=smooth(.364,1,v)
-      const q=a+width*(u-.5)*(.387+.595*k**.58)+twist*v+.096*side*sin(4.21*v+i)
-      const t=.011+start*(1-v)
-      const pos=scalp(q,t)
-      const arc=sin(PI*u)
-      const h=lift*(.417+.583*arc)*k+.00291*sin(8.74*v+q)-.0038*fall
-      const x=pos[0]+cos(q)*h
-      const y=pos[1]-drop*fall+.0031*cos(PI*u)*k
-      const z=pos[2]+sin(q)*h+.00261*sin(14*u+5*v)
-      const n=unit([cos(q),.036+.329*k+.224*cos(PI*u),sin(q)])
-      return [x,y,z,.77+.169*arc+.067*k,col,n,q*.39,2+v]
-    }
-    grid(f,lod?2:4,lod?5:8,M.hair,col,flow)
-    if(lod)continue
-    for(let j=0;j<3;j++){
-      const offset=rand(.12,.883),length=rand(.61,.979)
-      const path=[]
-      for(let k=0;k<=5;k++){
-        const t=k/5
-        const [x,y,z]=flow(offset+.053*sin(5*t),.091+t*(length-.091))
-        path.push([x+.0017*c,y-.00431*t*t,z+.0017*s,.00026*(1-.89*t),.968])
-      }
-      filament(f,path,[c,.19,s],M.hair,tint(col,rand(1.09,1.39)))
-    }
-  }
-}
-
 // Two asymmetric groups of locks leave a fine part in the hair. The
 // older, shorter cut lifts above the forehead. Longer hair sweeps across
 // it and down towards the temple rather than ending on a horizontal edge.

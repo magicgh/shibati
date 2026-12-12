@@ -9,6 +9,7 @@ import { fittings, scale } from './provisionFittings.js'
 import { localGroceries, item, reserveShelf, milkDivider } from './provisionLayout.js'
 import teaTuo, { size as teaSize } from './brands/tea.js'
 import { wallCalendar } from './provisionCalendar.js'
+import { scaleFace } from './routines/suppliesWeigh.js'
 
 function crock(f,x,y,z,id,angle){
   const q=f.child(x,y,z,angle)
@@ -205,6 +206,7 @@ function scalesBench(f,d){
     candyJar(q,-.586,0,-.073,1)
     candyJar(q,-.312,0,.043)
     scale(q,.078,0,-.027)
+    scaleFace(q.child(.078,0,-.027,-.109))
     const stack=q.child(.565,0,.028,.067)
     for(let j=0;j<4;j++){
       const t=stack.child(0,.014*j,0,.055*sin(43*j))

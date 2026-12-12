@@ -45,7 +45,7 @@ export async function view(state,gpu=false) {
   const trace=pathLight(renderer,state,u)
   const post=darkroom(u,trace)
   const air=particles(scene,u,maps)
-  let lastShadow=state.shadow,stock,display
+  let lastShadow=state.shadow,stock,display,edges,verge
   const backend=renderer.backend.isWebGPUBackend?'webgpu':'webgl'
   canvas.dataset.backend=backend
   return {
@@ -88,10 +88,16 @@ export async function view(state,gpu=false) {
         stock=state.stock
         display?.dispose()
         display=streetscape(scene,stock,material)
+        if(edges!==stock.edges){
+          edges=stock.edges
+          verge?.dispose()
+          verge=streetscape(scene,{groups:edges},material)
+        }
       }
       world.cull(eye)
       trees.cull(eye)
       display?.cull(eye)
+      verge?.cull(eye)
       if(update){
         const groups=state.world.groups.slice(state.staticCount)
         if(skin){
@@ -112,6 +118,7 @@ export async function view(state,gpu=false) {
       air.dispose()
       world.dispose()
       display?.dispose()
+      verge?.dispose()
       material.dispose()
       dome.geometry.dispose()
       dome.material.dispose()

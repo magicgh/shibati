@@ -29,15 +29,23 @@ export function shadePortrait(u,maps,a,dir,normal,result,ac,lit,range){
     result.addAssign(vec3(.92,.95,1).mul(gloss))
     result.mulAssign(max(.33,float(1).add(flow.mul(select(clipped,1.23,.52)))))
   })
-  If(a.z.lessThan(.3).and(abs(a.x.add(64)).lessThan(3.92)),()=>{
-    const offset=vec2(a.x.add(64),a.y)
+  If(a.z.lessThan(.3).and(abs(a.x.add(64)).lessThan(3.92)).and(a.y.greaterThan(4)),()=>{
+    // Each pair of eyes shares a phase, independent of the viewer. A
+    // short shift and hold is followed by a slow return to the path.
+    const group=floor(a.y.add(4).mul(.125))
+    const clock=u.time.mul(.391).add(group.mul(.2864))
+    const phase=fract(clock),direction=floor(clock).mul(14.316).add(group.mul(2.65))
+    const move=smoothstep(.142,.174,phase).mul(smoothstep(.371,.449,phase).oneMinus())
+    const shift=vec2(sin(direction).mul(.176),cos(direction.mul(2.97)).mul(.084))
+    const offset=vec2(a.x.add(64),a.y.sub(group.mul(8))).sub(shift.mul(move))
     const radius=length(offset)
     const streaks=sin(offset.x.mul(67).add(offset.y.mul(31)).div(radius.add(.01)))
     const iris=smoothstep(.89,1.045,radius).oneMinus()
-    const pupil=smoothstep(.322,.436,radius).oneMinus()
+    const dilation=u.dayMix.oneMinus().mul(.17)
+    const pupil=smoothstep(.314,.425,radius.sub(dilation)).oneMinus()
     const limbus=smoothstep(.74,.97,radius).mul(iris)
-    const silk=streaks.mul(.273).sub(offset.y.mul(.83)).add(1.18)
-    const pigment=mix(vec3(.054,.026,.009).mul(silk),vec3(.0037,.0026,.0025),pupil)
+    const silk=streaks.mul(.306).sub(offset.y.mul(.71)).add(1.32)
+    const pigment=mix(vec3(.067,.032,.013).mul(silk),vec3(.0049,.0031,.0029),pupil)
     const ambient=u.ambient.mul(.386).add(u.sunPower.mul(lit).mul(max(0,dot(normal,u.sun))))
       .add(vec3(.91,.59,.32).mul(u.lampGain).mul(ac.z.add(ac.w).add(.051)))
     const shade=ac.x.mul(ac.x)
@@ -48,7 +56,7 @@ export function shadePortrait(u,maps,a,dir,normal,result,ac,lit,range){
     // the curved eye as the head and camera move relative to one another.
     const ray=dir.sub(normal.mul(dot(dir,normal).mul(2)))
     const right=normalize(cross(vec3(0,1,0),dir))
-    const sky=vec2(dot(ray,right).add(.164),ray.y.sub(.124))
+    const sky=vec2(dot(ray,right).add(.164),ray.y.sub(.124)).sub(shift.mul(move).mul(.366))
     const hot=smoothstep(.021,.103,length(sky.mul(vec2(.95,1.61)))).oneMinus()
     const soft=smoothstep(.02,.32,length(sky.mul(vec2(.82,1.32)))).oneMinus()
     const skyLight=u.dayMix.mul(ac.y).add(u.lampGain.mul(.227))
@@ -89,7 +97,7 @@ function ageLines(x,y,age,grain,seed) {
   const wave=sin(x.mul(.217).add(seed.mul(.73)).add(age.mul(4))).mul(.64)
     .add(sin(x.mul(.072).add(seed)).mul(1.19)).add(grain.mul(1.11))
   const forehead=y.sub(wave).add(d.mul(.034)).add(sin(seed.mul(3.36)).mul(2.71))
-  const interrupted=sin(x.mul(.18).sub(1.42)).mul(.28).add(.72)
+  const interrupted=sin(x.mul(.191).sub(1.42).add(seed.mul(.237))).mul(.326).add(.674)
   const middle=crease(forehead.sub(33.97),.82).mul(interrupted)
   const upper=crease(forehead.sub(42.3).add(sin(x.mul(.13))),.64)
     .mul(smoothstep(21,46,d).oneMinus()).mul(.63)
@@ -108,7 +116,7 @@ function ageLines(x,y,age,grain,seed) {
     .add(crease(corner.sub(outer.mul(.17)).sub(.39),.68).mul(.72))
     .add(crease(corner.add(outer.mul(.84)).add(.73),.58).mul(.48))
     .mul(smoothstep(-2,4,outer)).mul(smoothstep(6,16,outer).oneMinus())
-  const upperFace=front.mul(.393).add(furrow.mul(.326)).add(eyelid.mul(.337)).add(fan.mul(.439))
+  const upperFace=front.mul(.355).add(furrow.mul(.326)).add(eyelid.mul(.337)).add(fan.mul(.439))
 
   // The creases around the cheeks and mouth deepen on older faces.
   const cheek=d.sub(41).add(y.add(32).mul(.72)).add(wave)

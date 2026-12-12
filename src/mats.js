@@ -162,7 +162,9 @@ function materials(N=256){
   }
   twig(.48*N,.008*N,.054,.86*N,2)
   coatTexture(pixels,N,M.fur)
-  pixels.copyWithin(M.broth*4*D,M.glass*4*D,(M.glass+1)*4*D)
+  // The software renderer samples these layers directly. The accelerated
+  // paths apply their own water and broth lighting on top of this base.
+  for(const mat of [M.broth,M.river])pixels.copyWithin(mat*4*D,M.glass*4*D,(M.glass+1)*4*D)
   return {N,D,count,pixels}
 }
 

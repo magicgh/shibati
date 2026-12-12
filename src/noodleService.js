@@ -1,14 +1,19 @@
-import { cardUV } from './inkAtlas.js'
+import { noodles, greens, yellowPeas, oilEdge } from './routines/noodleBowl.js'
+import { ticketRail } from './routines/noodleTickets.js'
+import { servicePlan, potHeat, bowlHeat } from './routines/noodleRhythm.js'
+import { friedEgg } from './routines/noodleEgg.js'
+import { dryingBowls, spentBowl, splash, spiceJar, tableTraces } from './routines/noodlePass.js'
+import { freshBundle, rinsedGreens, choppedShallots } from './routines/noodlePrep.js'
 import { art, pen } from './noodleInk.js'
-import { M, TAU, PI, sin, cos, max, rng, tint, ink, floor } from './math.js'
+import { M, TAU, PI, sin, cos, max, rng, ink, floor } from './math.js'
 import { cylinder, pipe, turned } from './interiorProps.js'
-import { bowl, bowlStack, chiliOil, contact, garnish, seasoning, spoon } from './noodlePottery.js'
+import { bowl, bowlStack, chiliOil, contact, garnish, spoon } from './noodlePottery.js'
 
 const steel=0xacaba0
 function wireBasket(p){
-  const g=p.child(-.137,.973,.013,-.17)
+  const g=p.child(-.145,.973,.008,-1.18)
   // Brass mesh basket, bowl sag and rolled lip, with a long bamboo handle.
-  const point=(a,r)=>[.149*r*cos(a),-.093*(1-r**1.68)+.004*r*sin(a),.149*r*sin(a)]
+  const point=(a,r)=>[.133*r*cos(a),-.093*(1-r**1.68)+.004*r*sin(a),.133*r*sin(a)]
   g.w.detail(2,()=>{
     for(let i=0;i<24;i++){
       const t=TAU*i/24
@@ -18,12 +23,22 @@ function wireBasket(p){
       }
       for(let k=1;k<=7;k++){
         const r=k/7
-        g.bar(point(t,r),point(t+TAU/24,r),k===7?.0038:.0011,M.glass,k===7?0xb2ab91:0x91836a,3)
+        const u=t+TAU/24
+        if(k===7)g.bar(point(t,r),point(u,r),.0038,M.glass,0xb2ab91,4)
+        else g.face(point(t,r-.007),point(u,r-.007),point(u,r+.007),point(t,r+.007),
+          M.glass,0x9d916d,[.64,.84,1.23,1.12])
       }
     }
   })
+  // The scoop hangs from two short loops over the divider and a heel
+  // resting on the rolled wall. The handle points back over the trolley.
+  for(const s of [-1,1]){
+    const z=.008+s*.046
+    pipe(p,[[-.021,.9699+s*.00059,z],[-.009,.9664,z],[.009,.9664,z],[.011,.955,z]],.003,steel,M.glass,5)
+  }
+  pipe(p,[[-.276,.9767,.008],[-.294,.9668,.008],[-.313,.9668,.008],[-.315,.953,.008]],.0032,steel,M.glass,5)
   for(let t of [-1,1]){
-    pipe(g,[[t*.047,.005,.141],[t*.009,.036,.198],[t*.007,.062,.254]],.004,steel,M.glass,5)
+    pipe(g,[[t*.045,.005,.125],[t*.009,.036,.198],[t*.007,.062,.254]],.004,steel,M.glass,5)
   }
   g.bar([0,.049,.212],[0,.163,.494],.0127,M.wood,0x885232,9,.017,true)
   g.bar([0,.048,.209],[0,.064,.248],.015,M.glass,steel,9,.016)
@@ -32,11 +47,11 @@ function wireBasket(p){
   g.bar([0,.155,.496],[.003,.168,.495],.003,M.plain,ink,6,.0029,1)
 }
 
-function broth(p,c){
+function broth(p,c,plan){
   // A round pot with a welded baffle separates blanching water from stock.
   const r=rng(1011+c.index)
   for(let side of [-1,1]){
-    const y=side<0?.925:.903
+    const y=side<0?.901+.026*plan.level:.861+.046*plan.stock
     for(let i=0;i<24;i++){
       const a=i*PI/24-PI/2,b=a+PI/24
       const x=.288*max(.0001,cos(a)),u=.288*max(.0001,cos(b))
@@ -46,17 +61,25 @@ function broth(p,c){
       p.face([l,y,z],[l+x,y,z],[h+u,y,v],[h,y,v],M.glass,
         side<0?0xc2b99a:0x93643c,shade,[(l+h)*.5,z,(x+u)*.5,v-z])
     }
-    for(let k=0;k<46;k++){
+    for(let k=0;k<17+28*plan.cook;k++){
       const a=r(-1.33,1.33),d=r(.092,.276)
       const x=side*d*cos(a),z=d*sin(a),s=r(.001,.008)
-      cylinder(p,x,y+.0006,z,s,.0008,r()>.41?0xd1c084:0xe8d5a3,M.glass,5,s*.89,k%3===1?1:false)
+      // Two wet facets catch the work lamp without a cylinder for each fleck.
+      const h=y+.00048
+      const point=(u,v)=>[x+s*(cos(a)*u-.73*sin(a)*v),h,z+s*(sin(a)*u+.73*cos(a)*v)]
+      p.face(point(-1,0),point(-.64,-.74),point(.47,-.9),point(1,0),
+        M.glass,side<0?0xc2b493:0xc8984b,[.748,.929,1.08,1])
+      p.face(point(-1,0),point(1,0),point(.43,.93),point(-.41,.74),
+        M.glass,side<0?0xd4cba2:0xd7973a,[.844,1.1,.91,.867])
     }
   }
   wireBasket(p)
-  // Long picking chopsticks lean on the rim with their tips submerged.
-  for(let i of [-1,1]){
-    p.bar([.054+i*.009,.403,-.029],[.21+i*.011,1.173,.356],.0047,M.wood,0x5c3824,6,.0073,true)
-    p.bar([.193+i*.01,1.091,.315],[.197+i*.01,1.108,.324],.0074,M.plain,0xb58244,6,.0075)
+  // Pick-up chopsticks touch the cooker floor and lean on the centre
+  // bridge. The long gripping ends stay within the cooker footprint.
+  for(const side of [-1,1]){
+    const at=t=>[.147-.258*t,.8244+.2738*t,-.131-.026*t+side*(.008+.002*t)]
+    p.bar(at(0),at(1),.0047,M.wood,0x5c3824,6,.0073,true)
+    p.bar(at(.842),at(.891),.0074,M.plain,0xb58244,6,.0075)
   }
 }
 
@@ -66,7 +89,7 @@ function lid(p,y,r){
   pipe(p,[[-.039,y+.038,0],[-.036,y+.064,0],[.034,y+.064,0],[.038,y+.038,0]],.007,ink,M.plain,6)
 }
 
-function toppings(f,c){
+function toppings(f,c,plan){
   const choose=c.index%3
   const items=[
     [-.104,-.269,.086,'soy',1.49,true],
@@ -80,60 +103,9 @@ function toppings(f,c){
     [.132,.208,.103,choose===2?'scallions':'garlic',4.11,true],
     [.322,.216,.08,'oil',4.732,false],
   ]
-  for(const [x,z,r,k,phase,metal] of items)seasoning(f,x,.812,z,r,k,phase,metal)
-}
-
-function noodleStrands(p,y,phase){
-  const random=rng(phase)
-  const palette=[0xf6bc57,0xebae4f,0xf4c877,0xf7d089,0xebaf58]
-  // Several tight folds of the same handful emerge together. Narrow ribbons
-  // use a shadowed edge and a light ridge; their ends dip into the broth.
-  for(let j=0;j<7;j++){
-    const a=j*2.53
-    const g=p.child(.014*cos(a),y,.013*sin(a),a+random(-.36,.36))
-    const offset=random(-.93,.93)
-    const width=random(.04,.064),depth=random(.019,.039)
-    for(let k=0;k<3;k++){
-      const dr=(k-1)*.004
-      const point=(u,edge)=>{
-        const t=u*TAU*.922+offset-.19*k
-        const r=dr+edge*.0019
-        const x=(width+r)*cos(t)+.008*sin(t*3.11+j*.79)+.004*cos(k*4.6+u*6)
-        const z=(depth+r)*sin(t)+.01*sin(2*t+a)+.006*cos(7*u+k*.81)
-        const h=-.004+.012*sin(PI*u)+.0035*sin(t*3.48+k*.89+a)+.0017*j-.0018*Math.abs(edge)
-        return [x,h,z]
-      }
-      let row=[-1,0,1].map(e=>point(0,e))
-      for(let i=1;i<=23;i++){
-        const next=[-1,0,1].map(e=>point(i/23,e))
-        const c=palette[(k+j)%5]
-        g.face(row[0],next[0],next[1],row[1],M.plain,c,[.63,.69,1.19,1.13])
-        g.face(row[1],next[1],next[2],row[2],M.plain,c,[1.13,1.19,.83,.781])
-        row=next
-      }
-    }
-  }
-}
-
-function vegetable(p,x,y,z){
-  for(let j=0;j<4;j++){
-    const g=p.child(x,y+.0021*j,z,-.63-j*.411)
-    const w=.014+.004*sin(j*27),len=.054+.011*cos(j*2.11)
-    const c=[0x668933,0x58792a,0x457024,0x6f943b][j]
-    const at=(u,v)=>{
-      const broad=sin(PI*(v*.961+.021))**.65
-      const edge=.87+.129*sin(9.8*v+j*4.9)
-      const height=.019*sin(PI*v)+.006*(1-v)+.006*u*u*sin(11*v+j)
-      return [u*w*broad*edge+.009*sin(v*5+j),height,v*len-.024]
-    }
-    for(let i=0;i<6;i++){
-      const a=i/6,b=(i+1)/6
-      for(let side of [-1,1]){
-        g.face(at(0,a),at(side,a),at(side,b),at(0,b),M.plain,tint(c,side===1?.846:1),
-          [.932,.682,.876,1.125])
-      }
-      g.bar(at(0,a),at(0,b),.0023-i*.0003,M.plain,0xabb34a,3,.002-i*.0003)
-    }
+  for(const [x,z,r,k,phase,metal] of items){
+    spiceJar(f,x,z,r,k,phase,metal,plan)
+    if(k==='oil'||k==='soy'||k==='paste')splash(f,x,.80955,z,r*.86,phase+plan.day,0x683819)
   }
 }
 
@@ -154,23 +126,33 @@ function beef(f,seed){
   }
 }
 
-function serve(f,kind,phase){
+function serve(f,kind,phase,signs){
+  if(kind==='used')return spentBowl(f,phase)
   const r=.115
   contact(f,0,.0002,0,.081,0xc9af84)
   bowl(f,0,0,0,r,phase%5?'blue':'enamel',.21,phase*.083,34)
-  chiliOil(f,.071,.103)
-  garnish(f,0,.071,0,.101,'oil',57+phase,112)
-  noodleStrands(f,.071,phase*7+129)
+  const dry=kind==='peas'&&phase%3!==0
+  const soup=dry?.054:.071
+  chiliOil(f,soup,dry?.092:.102,dry?0x7e2108:0xa12d0a)
+  garnish(f,0,soup,0,dry?.088:.098,'oil',57+phase,91)
+  oilEdge(f,phase,dry)
+  noodles(f,phase,dry)
   if(kind==='peas'){
-    garnish(f,.012,.089,.023,.051,'peas',392,63)
-    garnish(f,.032,.092,.019,.037,'paste',391,53)
+    yellowPeas(f,phase,dry,false)
+    garnish(f,.032,.089,.008,.027,'paste',391,43)
   }else if(kind==='beef')beef(f,phase)
-  vegetable(f,-.047,.077,-.026)
-  garnish(f,.027,.092,-.022,.039,'scallions',phase+24,76)
-  garnish(f,.052,.087,-.04,.022,'peanuts',phase+17,24)
+  greens(f,phase,dry)
+  if(kind==='egg'){
+    friedEgg(f,phase,signs)
+    yellowPeas(f,phase,dry,true)
+    garnish(f,.021,.081,-.06,.026,'scallions',phase+24,42)
+  }else{
+    garnish(f,.023,.09,-.02,.036,'scallions',phase+24,65)
+    garnish(f,.05,.082,-.036,.022,'peanuts',phase+17,22)
+  }
   for(let side of [-1,1]){
-    const dz=side*.006
-    f.bar([-.135,.09,.055+dz],[.14,.09,.076+dz],.0032,M.wood,0x5b301b,6,.00435,true)
+    const dz=side*.0052
+    f.bar([-.13,.089,.086+dz],[.119,.089,.091+dz],.0032,M.wood,0x5b301b,6,.00435,true)
   }
 }
 
@@ -178,67 +160,50 @@ function prepared(g,x,y,z,i){
   const r=.093
   contact(g,x,y-.0002,z,.063,0x756a5e)
   bowl(g,x,y,z,r,'enamel',.206,i*.52)
-  chiliOil(g.child(x,y,z),.027,.057,0x79260e)
-  garnish(g,x,y+.028,z,.054,'oil',i+120,21)
-  garnish(g,x+.021,y+.029,z+.006,.021,'scallions',i+17,16)
+  const low=i%3===1,liquid=low?.022:.0265,reach=low?.051:.056
+  const p=g.child(x,y,z,i*.748)
+  chiliOil(p,liquid,reach,i%4?0x79260e:0x583110)
+  garnish(p,0,liquid,0,reach*.93,'oil',i+120,low?17:27)
+  if(i%5!==2)garnish(p,.018,liquid+.0005,.006,.021,'scallions',i+17,17)
+  if(i%3===0)garnish(p,-.017,liquid,.004,.016,'garlic',i+77,13)
 }
 
 const wrapper=art('fresh',106,136,'小面',0xd0ba81,
   '<rect width="106" height="136" fill="#ccb684"/><path d="M5 6h96v124H5Z" stroke="#823e28" fill="none" stroke-width="4"/>'+
   pen('小',53,35,52,0,'#953723',438,8)+pen('面',53,98,57,0,'#953723',354,8))
 
-function noodleBundle(f,x,y,z,i,signs){
-  const g=f.child(x,y,z,.16*sin(i))
-  for(let j=0;j<13;j++){
-    const theta=TAU*(j/13+i*.042)
-    const px=.024*cos(theta),py=.019*sin(theta)
-    const path=[]
-    for(let k=0;k<=6;k++){
-      const t=k/6
-      path.push([-.131+.262*t,.018+py+.019*sin(PI*t),px+.013*sin(t*8+theta)])
-    }
-    pipe(g,path,.0043,j%2?0xe7ca85:0xf3dcaa,M.plain,3)
-  }
-  g.box(0,.037,0,.045,.048,.051,M.cloth,i%2?0xab9671:0x987551)
-  const uv=cardUV(signs,wrapper.key)
-  if(uv)g.panel(0,.037,-.0266,.036,.045,M.sign,0xffffff,1,uv)
-}
-
-function freshGreens(f,x,y,z,count){
-  const q=f.child(x,y,z)
-  for(let j=0;j<count;j++){
-    const g=q.child(.02*cos(j*7),.009,.02*sin(j*9),j*2.533)
-    const w=.034+.009*cos(j*7),run=.114+.016*sin(j*5),h=.091+.038*sin(j*4)
-    const c=[0x396531,0x537632,0x6f8839,0x4c7927][j%4]
-    const at=(i,v)=>{
-      const width=w*sin(PI*(v*.98+.012))**.64
-      const spread=width*i*(1+.167*cos(17*v+j))
-      const elevation=h*(.96*v+.16*sin(PI*v))-.015*i*i+.011*sin(12*v+j)*i
-      return [spread+.014*sin(4*v+j),elevation,.025+run*v]
-    }
-    g.bar([0,0,0],at(0,.4),.013,M.plain,0x98ac5b,4,.006)
-    for(let k=0;k<6;k++){
-      const a=k/6,b=(k+1)/6
-      for(let side of [-1,1])g.face(at(0,a),at(side,a),at(side,b),at(0,b),M.plain,c,[.873,.7,.817,1])
-      g.bar(at(0,a),at(0,b),.006-.0008*k,M.plain,0x8caa4e,3,.0052-.0008*k)
+// The wet garnish in a bowl sits on a rounded heap. Cut ends on the
+// chopping block instead rest on the flat wood, with one curled edge.
+function cutEnds(p,day,level){
+  const r=rng(day*4951+97),n=26+floor(76*level)
+  const colors=[0x498029,0xabc356,0xe0dd9c,0x6a9328,0x376527,0xb7c570]
+  for(let i=0;i<n;i++){
+    const t=i*2.4,d=Math.sqrt((i+.5)/n)*r(.71,1)
+    const q=p.child(-.109+.043*d*cos(t),-.00067,.019+.066*d*sin(t),r(0,TAU))
+    const col=colors[floor(r(0,colors.length))]
+    const w=r(.0023,.0054),b=r(.0014,.0036),h=r(.0008,.0021)
+    if(i%7){
+      q.face([-w,0,-b],[.85*w,0,-b],[w,h,.76*b],[-.71*w,h*.65,b],M.plain,col,[.67,.78,1.13,.92])
+    }else{
+      const rim=(j,k,y)=>[w*k*cos(j*TAU/6),y,b*k*sin(j*TAU/6)]
+      for(let j=0;j<6;j++)
+        q.face(rim(j,1,0),rim(j+1,1,0),rim(j+1,.55,h),rim(j,.55,h),M.plain,col,[.74,.85,1.1,.98])
     }
   }
 }
 
-function prepFood(f,a,c){
+function prepFood(f,a,c,plan){
   const q=f.child(-a.half+.817,.859,a.depth-.373)
-  freshGreens(q,1.662,.024,-.054,c.hour<14?13:8)
-  const p=q.child(1.128,.069,-.078,-.604)
-  const r=rng(2763+c.index)
-  for(let i=0;i<9;i++){
-    const v=.0091*i-.06,h=.005+(i%3===1?.009:0),tip=r(.118,.158)
-    p.bar([-.043,h,v],[.046,h+.002,v+.007],.005,M.plain,0xe0d39c,5,.0063,true)
-    p.bar([.046,h+.002,v+.007],[tip,h+.002,v+r(-.024,.036)],.0063,M.plain,i%2?0x709438:0x9aad46,5,.0042,1)
-  }
-  garnish(p,-.086,.0002,.019,.066,'scallions',97+c.day,92)
+  rinsedGreens(q.child(1.662,.001,-.054),plan.greens,c.index,c.season)
+  const p=q.child(1.128,.06878,-.078,-.604)
+  choppedShallots(p,2+floor(7*plan.level),c.index)
+  cutEnds(p,c.index,plan.level)
   const dish=q.child(.588,.002,-.139)
-  chiliOil(dish,.052,.076,0x80270f)
-  spoon(dish,0,.05,-.003,.39,.184)
+  const level=.026+.03*plan.level
+  chiliOil(dish,level,.045+.036*plan.level,0x80270f)
+  spoon(dish,0,level-.004,-.003,.39,.184)
+  splash(q,.588,.00052,-.139,.077,16+c.index,0x754229)
+  splash(q,.968,.00051,-.246,.056,61+c.index,0x614632)
 }
 
 // Called on the same half-hour inventory changes as other street stalls.
@@ -249,26 +214,41 @@ export function refreshNoodleShop(f,a,c,open,steam,signs){
   const pot=f.child(-half+1.311,0,.846)
   const cart=f.child(-half+.489,0,.858)
   const shelf=f.child(-half+.282,0,2.129,-PI/2)
+  const plan=servicePlan(c,open)
+  const {seed,trays,bundles}=plan
+  f.w.detail(2,()=>ticketRail(f,shelf,a,plan,signs))
   if(!open){
-    lid(pot,.967,.311)
-    bowlStack(cart,-.239,.811,.19,5,.108,'blue',.7)
-    bowlStack(cart,.042,.811,.16,7,.109,'enamel',.4)
+    lid(pot,.964,.301)
+    f.w.detail(2,()=>{
+      dryingBowls(shelf,plan)
+      bowlStack(cart,-.239,.8094,.19,5,.108,'blue',.7)
+      bowlStack(cart,.042,.8094,.16,7,.109,'enamel',.4)
+    })
     return
   }
-  prepFood(f,a,c)
-  broth(pot,c)
-  toppings(cart,c)
-  const rush=c.period==='morning'||c.period==='lunch'
-  const trays=rush?6:c.hour>18?2:4
-  for(let i=0;i<trays;i++)prepared(shelf,-.566+i*.215,.86,-.067,i)
-  const count=rush?4:2
-  for(let i=0;i<count;i++)noodleBundle(shelf,-.401,1.24+floor(i*.5)*.047,-.029+i%2*.094,i,signs)
-  const left=f.child(tableX-.078,tableY+.001,front+.027,.15)
-  const right=f.child(tableX-.132,tableY+.001,back-.031,-.29)
-  const seed=(c.index*19+floor(c.hour*2))%214
-  const choice=c.cold?'beef':(seed+c.day)%3?'peas':'plain'
-  serve(left,choice,seed)
-  if(rush||seed%2)serve(right,choice==='plain'?'peas':'plain',seed+1)
-  steam.push({pos:left.at(0,.114,0),radius:.07,weight:.36,heat:'bowl',offset:0})
-  if(rush)steam.push({pos:right.at(0,.117,0),radius:.065,weight:.33,heat:'bowl',offset:8})
+  broth(pot,c,plan)
+  potHeat(pot,plan,steam)
+  f.w.detail(2,()=>{
+    prepFood(f,a,c,plan)
+    toppings(cart,c,plan)
+    const r=rng(seed*3329+1763)
+    for(let i=0;i<trays;i++){
+      const x=-.563+i*.218+r(-.006,.008),z=-.083+r(-.027,.073)
+      prepared(shelf,x,.8594,z,i+seed)
+    }
+    if(plan.finish)dryingBowls(shelf,plan)
+    if(plan.clean)bowlStack(shelf,.531,.8594,-.047,plan.clean,.105,'blue',seed*.25)
+    for(let i=0;i<bundles;i++){
+      freshBundle(shelf,-.401,1.23915+floor(i*.5)*.05004,-.064+i%2*.117,i,wrapper.key,signs)
+    }
+    const table=(x,z,angle,heading,second)=>{
+      if(!heading)return
+      const p=f.child(x,tableY+.00046,z,angle)
+      serve(p,heading,seed+(second?1:0),signs)
+      if(heading!=='used')bowlHeat(p,plan,steam,second)
+      tableTraces(p,heading,seed,second)
+    }
+    table(tableX-.078,front+.027,.15,plan.front,false)
+    table(tableX-.132,back-.031,-.29,plan.back,true)
+  })
 }

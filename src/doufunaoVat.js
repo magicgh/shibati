@@ -1,5 +1,6 @@
-import { M, PI, TAU, sin, cos, rng, tint, hypot } from './math.js'
-import { aluminium, cylinder, pipe, turned } from './interiorProps.js'
+import { M, PI, TAU, sin, cos, rng, tint, hypot, plus, sub, times, dot, unit, cross, blend } from './math.js'
+import { aluminium, cylinder } from './interiorProps.js'
+import { grid } from './humanMesh.js'
 import { cartInk } from './doufunaoPrint.js'
 import { curdPot, scoopful } from './doufunaoFood.js'
 
@@ -7,6 +8,41 @@ export const top=.84
 export const vat=f=>f.child(-.317,top,.046)
 const steel=0xaea998,bakelite=0x292522
 const loop=0x7b776a,rim=.337,wall=.232
+
+// A single bent tube has one surface through the elbows. Carry the same
+// cross-section along a fillet at each corner so the ends never gape.
+export function bentPipe(f,path,r,col,m=M.metal,n=8){
+  const rows=[]
+  let axis=Math.abs(path[1][1]-path[0][1])>Math.abs(path[1][0]-path[0][0])?[1,0,0]:[0,1,0]
+  function add(p,t){
+    const side=unit(cross(axis,t))
+    axis=cross(t,side)
+    const last=rows.at(-1)
+    rows.push({p,side,axis,d:last?last.d+hypot(...sub(p,last.p)):0})
+  }
+  add(path[0],unit(sub(path[1],path[0])))
+  for(let i=1;i<path.length-1;i++){
+    const p=path[i],a=sub(p,path[i-1]),b=sub(path[i+1],p)
+    const up=unit(a),out=unit(b)
+    if(dot(up,out)>.997){
+      add(p,unit(plus(up,out)))
+      continue
+    }
+    const cut=Math.min(r*2.2,hypot(...a)*.45,hypot(...b)*.45)
+    const first=plus(p,times(up,-cut)),last=plus(p,times(out,cut))
+    const count=n>8?5:3
+    for(let j=0;j<=count;j++){
+      const t=j/count
+      add(blend(blend(first,p,t),blend(p,last,t),t),unit(blend(up,out,t)))
+    }
+  }
+  add(path.at(-1),unit(sub(path.at(-1),path.at(-2))))
+  grid(f,n,rows.length-1,m,col,(u,v,i,j)=>{
+    const {p,axis,side,d}=rows[j]
+    const normal=plus(times(axis,cos(TAU*u)),times(side,sin(TAU*u)))
+    return [...plus(p,times(normal,r)),.89+.17*normal[1],col,normal,u,d]
+  },true)
+}
 
 function lugs(f){
   for(const s of [-1,1]){
@@ -17,9 +53,9 @@ function lugs(f){
       g.bar([x,y,-.004],[x,y,-.011],.0049,M.metal,0x686358,7,.004,1)
     }
     g.bar([-.027,.002,-.013],[.027,.002,-.013],.011,M.metal,steel,8,.011,true)
-    pipe(g,[[-.053,-.067,-.022],[-.062,-.053,-.025],[-.054,-.014,-.019],
+    bentPipe(g,[[0,-.067,-.022],[-.053,-.067,-.022],[-.062,-.053,-.025],[-.054,-.014,-.019],
       [-.027,.002,-.013],[.027,.002,-.013],[.055,-.013,-.019],[.062,-.054,-.026],
-      [.052,-.067,-.022],[-.053,-.067,-.022]],.0044,loop,M.glass,6)
+      [.052,-.067,-.022],[0,-.067,-.022]],.0044,loop,M.glass,6)
     g.bar([-.043,-.067,-.022],[.043,-.067,-.022],.009,M.plain,0x413124,7,.009,true)
   }
 }
@@ -43,10 +79,10 @@ export function vatShell(f){
     [.32,.231,.95],[.325,.238,1.13],[.331,.239,.81],[rim,.234,1.15],
     [rim,.219,1.04],[.333,.215,.71],[.317,.215,.89],[.04,.206,.48]],steel,40)
   cylinder(f,0,.037,0,.207,.003,0x787366,M.metal,28)
-  lugs(f)
+  f.w.detail(1,()=>lugs(f))
   // The top crosspiece and the rolled edge of the deck retain the lid
   // behind the urn while bowls are being filled.
-  pipe(f,[[-.127,0,.327],[-.127,.03,.325],[-.127,.328,.312],[.127,.328,.312],
+  bentPipe(f,[[-.127,0,.327],[-.127,.03,.325],[-.127,.328,.312],[.127,.328,.312],
     [.127,.03,.325],[.127,0,.327]],.0062,loop,M.metal,6)
   f.box(0,.014,.348,.348,.028,.009,M.metal,0x777269)
   f.w.detail(2,()=>{
@@ -144,7 +180,9 @@ export function serveVat(f,open,remaining,seed,steam,ink){
   if(!open)return
   const y=.098+.188*remaining
   const r=.206+.009*(y-.04)/.277
-  curdPot(f,y,r,seed,ink,remaining)
-  skimmer(f,y+.004,ink)
+  f.w.detail(2,()=>{
+    curdPot(f,y,r,seed,ink,remaining)
+    skimmer(f,y+.004,ink)
+  })
   steam.push({pos:f.at(-.04,y+.022,.035),radius:.122,weight:.41,heat:'stove',offset:0})
 }

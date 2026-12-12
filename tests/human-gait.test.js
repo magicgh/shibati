@@ -2,13 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { calendar, weather } from '../src/climate.js'
 import { district } from '../src/district.js'
-import { legs } from '../src/humanClothes.js'
+import { arms, legs, torso } from '../src/humanClothes.js'
 import { luggage } from '../src/humanGear.js'
 import { grip } from '../src/humanHands.js'
 import { hookDistance, polePoint } from '../src/humanPorter.js'
-import { at, frameFor, Rig, shin, thigh } from '../src/humanRig.js'
-import { stride } from '../src/math.js'
+import { at, forearm, frameFor, humerus, Rig, shin, thigh } from '../src/humanRig.js'
+import { M, stride } from '../src/math.js'
+import { Walker } from '../src/nav.js'
 import { footpath, gait, MAX_PEOPLE, spawnPeople } from '../src/people.js'
+import { crowdClear, pedestrianPoses } from '../src/separation.js'
 import { region, surfaceHeight } from '../src/terrain.js'
 
 const street=district(),day=weather(calendar(4,16,650))
@@ -165,5 +167,83 @@ test('a loaded pole keeps shoulder and hand contact and reserves both swinging l
         assert.ok(Math.hypot(x-cx,z-cz)<.267*p.scale,'Load escaped its passing clearance')
       }
     }
+  }
+})
+
+test('an open wrist shares a continuous skin seam with the swinging arm',()=>{
+  const p={...visitor,warm:true,gear:0,jacket:false,coat:false,style:1,feminine:true}
+  const rig=new Rig(p,0,arms)
+  function boundary(name,y){
+    const {from,to}=rig.parts.find(part=>part.name===name)
+    const indices=[]
+    for(let i=from;i<to;i+=stride){
+      if(rig.rest[i+8]===M.skin&&Math.abs(rig.rest[i+1]-y)<1e-6)indices.push(i)
+    }
+    assert.ok(indices.length>8)
+    return indices
+  }
+  for(const i of [0,1]){
+    const arm=boundary('upper'+i,-humerus-forearm),hand=boundary('hand'+i,0)
+    for(const t of [0,.19,.42,.87,1.52]){
+      const data=rig.animate(p,gait(p,t),[]).buffer
+      for(const k of arm){
+        const point=data.subarray(k,k+3)
+        assert.ok(hand.some(j=>distance(point,data.subarray(j,j+3))<.00001))
+      }
+    }
+  }
+})
+
+test('porter clothing and cargo keep valid surface normals at each distance',()=>{
+  for(const wet of [false,true]){
+    const p=spawnPeople(street,{...day,hour:11,rain:wet?.38:0,temp:29},68).find(p=>p.porter)
+    p.variant=.731
+    for(const lod of [0,1,2,3]){
+      const rig=new Rig(p,lod,(part,person,level)=>{
+        const waist=torso(part,person,level)
+        luggage(part,person,level)
+        return waist
+      })
+      const vertices=rig.rest
+      for(let k=0;k<vertices.length;k+=stride){
+        const n=vertices[k+3]**2+vertices[k+4]**2+vertices[k+5]**2
+        if(!Number.isFinite(n)||n<.001)assert.fail('Missing fabric normal at LOD '+lod)
+      }
+    }
+  }
+})
+
+test('a porter clears the viewer with both swinging loads in either direction',()=>{
+  const flight=street.runs.find(r=>r.count>=10)
+  const mid=(flight.z1+flight.z2)/2
+  for(const direction of [-1,1]){
+    const p=spawnPeople(street,{...day,hour:11,rain:0},187).find(p=>p.porter)
+    p.path=footpath(street,null,-.57*direction)
+    if(direction<0)p.path.reverse()
+    p.circuit=false
+    const index=p.path.findIndex(q=>Math.abs(q[2]-mid)<.21)
+    const [x,,z]=p.path[index]
+    p.at=index-6
+    const walker=new Walker(street,{x,z,yaw:direction<0?0:Math.PI,pitch:0})
+    const scene={world:street,walker,people:[p]}
+    const rig=new Rig(p,0,luggage)
+    const loads=[0,1].map(i=>corners(rig,'basket'+i))
+    let nearest=Infinity,passed=false
+    for(let frame=0;frame<256;frame++){
+      const [pose]=pedestrianPoses(scene,frame/24,walker.pose(),gait)
+      assert.ok(crowdClear(walker.crowd,x,z))
+      if(direction*(pose.center[2]-z)>1.55){
+        passed=true
+        break
+      }
+      if(Math.abs(pose.center[2]-z)>1.55)continue
+      const bones=frameFor(p,pose)
+      for(const i of [0,1])for(const point of loads[i]){
+        const [cx,,cz]=at(bones['basket'+i],point)
+        nearest=Math.min(nearest,(cx-x)**2+(cz-z)**2)
+      }
+    }
+    assert.ok(passed,'The porter stopped instead of passing')
+    assert.ok(nearest>.18**2&&nearest<1,'Unexpected cargo clearance')
   }
 })
