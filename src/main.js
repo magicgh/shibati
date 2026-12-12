@@ -27,6 +27,7 @@ async function boot() {
     refresh ||= index!==now.index||Math.floor(hour)!==Math.floor(now.hour)||(rain>.045)!==(now.rain>.045)
   }
   function pose(){
+    state.tracing=settings.tracing
     state.seconds=time
     state.clockSecond=ui.second
     const eye=walker.pose()

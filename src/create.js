@@ -33,6 +33,8 @@ export async function create(date,progress){
     worker.postMessage({A:latest.A,B:latest.B,id})
   }
   worker.onmessage=({data})=>{
+    if(data.tree){state.tree=data.tree;return}
+    if(data.diffuse){state.diffuse=data.diffuse;return}
     pending=false
     if(data.id===id)state.shadow=data.shadow
     else send()

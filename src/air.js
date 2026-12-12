@@ -1,3 +1,6 @@
+import { wetPoint } from './runoff.js'
+import { vapour } from './warmth.js'
+import { region, surfaceHeight, near, inside } from './terrain.js'
 import {gust,exposure} from './breeze.js'
 import {rng, clamp, floor, cos, sin, TAU, abs, max, min, mix, smooth} from './math.js'
 import {isOpen} from './activity.js'
@@ -6,13 +9,8 @@ const frac=v=>v-floor(v)
 export const streak=0, steam=1, splash=2, mote=3
 
 export function groundAt(world,x,z) {
-  for(const p of world.patches){
-    if(x<=p.x1||x>=p.x2||z<=p.z1||z>=p.z2)continue
-    if(p.steps===0)return p.y
-    const step=floor(p.steps*(z-p.z1)/(p.z2-p.z1))
-    return p.y-p.dy*step/p.steps
-  }
-  return null
+  const p=region(world,x,z)
+  return p?surfaceHeight(p,x,z,true):null
 }
 
 export function roofAt(world,x,z,clock){
@@ -20,8 +18,8 @@ export function roofAt(world,x,z,clock){
     if(x>=room.x1-.02&&x<=room.x2+.02&&z>=room.z1-.02&&z<=room.z2+.02)return Infinity
   }
   let y=-Infinity
-  for(const a of world.shelters){
-    if(x>=a.x1-.025&&x<=a.x2+.025&&z>=a.z1-.025&&z<=a.z2+.025)y=max(y,a.y)
+  for(const a of near(world.shelters,x,z,.025)){
+    if(inside(a,x,z,.025))y=max(y,a.y)
   }
   for(const a of world.stalls){
     if(!a.canopy||!isOpen(a.trade,clock))continue
@@ -43,16 +41,17 @@ function showers(state,eye) {
   const clouds=[],drips=[]
   for(let u=ex-3;u<=ex+3;u++)for(let v=ez-3;v<=ez+3;v++){
     const r=rng(218331+u*967137+v*764481)
-    for(let i=0;i<162;i++){
+    for(let i=0;i<244;i++){
       const x=(u+r())*6,z=(v+r())*6
-      const offset=r(),speed=r(6.5,9.7),brightness=r(.52,1),phase=r(),width=r(.003,.009)
+      const offset=r(),speed=r(5.5,9.4),brightness=r(.43,1),phase=r(),width=r(.0018,.0059)
       const floorY=groundAt(world,x,z)
       if(floorY===null)continue
       const shelter=roofAt(world,x,z,sky.climate.hour)
       if(shelter===Infinity)continue
-      const ground=floorY+.011
+      const {y:impact,bowl}=wetPoint(state.contact,x,z,floorY)
+      const ground=impact+.0024
       const lee=exposure(world,x,z,sky.climate)
-      clouds.push({x,z,ground,y:max(ground,shelter),speed,offset,brightness,phase,width,lee})
+      clouds.push({x,z,ground,bowl,y:max(ground,shelter),speed,offset,brightness,phase,width,lee})
     }
   }
   const r=rng(33492)
@@ -62,7 +61,8 @@ function showers(state,eye) {
       const t=r(),x=mix(a[0],b[0],t),z=mix(a[2],b[2],t)
       const floorY=groundAt(world,x,z)
       if(floorY===null||a[1]-floorY>3.8||a[1]-floorY<1)continue
-      drips.push({x,z,y:a[1],fall:a[1]-floorY-.027,freq:r(.53,1.68),offset:r()})
+      const {y:impact,bowl}=wetPoint(state.contact,x,z,floorY)
+      drips.push({x,z,bowl,y:a[1],fall:a[1]-impact-.009,freq:r(.53,1.68),offset:r()})
     }
   }
   return state.shower={key,clouds,drips}
@@ -76,19 +76,23 @@ export function airborne(state,t,eye,emit) {
   for(let i=0;i<stock.steam.length;i++){
     const {pos:[x,y,z],radius:R,weight}=stock.steam[i]
     if(dist(x,z)>215)continue
-    const phase=i*5.812
+    const {rate,rise,density,bowl}=vapour(stock.steam[i],c,state.clockSecond)
+    const phase=x*1.87+z*3.17
     const roof=roofAt(state.world,x,z,c.hour)
-    const wind=gust(c,t,x,z)*exposure(state.world,x,z,c,roof>y)*(roof===Infinity?.26:1)
-    for(let j=0;j<18;j++){
+    const wind=gust(c,t,x,z)*exposure(state.world,x,z,c,roof>y)*(roof===Infinity?.24:.78)
+    // Curled threads share a slowly moving core. The outer edge of each
+    // thread disperses above the rim and drifts away from the hot surface.
+    const count=bowl?14:20
+    for(let j=0;j<count;j++){
       const seed=j*2.417+phase
-      const u=frac(j/18+t*(.509+.055*cos(seed)))
-      const bend=u*u*wind
-      const cx=x+sin(seed+u*2.59)*R*.65+.31*bend*dx+.061*u*sin(t*1.69+phase+u*4)
-      const cz=z+cos(seed+u*1.71)*R*.6+.31*bend*dz+.034*u*sin(u*6+t*1.3)
-      const cy=y+u*(.55+R*2.4)
-      const size=(.086+R*.89)*(.83+1.85*u)
-      const fade=(1-u)**1.9*smooth(0,.11,u)
-      emit(steam,cx,cy,cz,size,size*1.26,.32*weight*fade,seed)
+      const u=frac(j/count+t*rate*(1+.074*cos(seed)))
+      const bend=u*u*wind*(bowl?.102:.21),eddy=t*.624+phase+u*4.34
+      const cx=x+sin(seed+u*2.59)*R*.60+bend*dx+.038*u*sin(eddy)
+      const cz=z+cos(seed+u*1.71)*R*.56+bend*dz+.026*u*cos(eddy*.83)
+      const cy=y+u*rise*(1.15-.15*u)
+      const size=(bowl?.049+R*.61:.063+R*.77)*(.59+1.49*u)
+      const fade=(1-u)**1.68*smooth(0,.14,u)
+      emit(steam,cx,cy,cz,size,size*1.31,.292*density*fade,seed)
     }
   }
   if(rain>.008||wetness>.74){
@@ -102,22 +106,32 @@ export function airborne(state,t,eye,emit) {
       const fall=(1-v)*9.2
       const bend=gust(c,t,p.x,p.z)*.074*mix(p.lee,1,smooth(.2,7,fall))
       const x=p.x-fall*bend*dx,y=p.y+fall,z=p.z-fall*bend*dz
-      const width=max(p.width,.0019*Math.sqrt(d))
-      const alpha=p.brightness*fade*(.36+rain*.35)
-      if(fall>.084)emit(streak,x,y,z,width,min(fall,.023*p.speed),alpha,bend*dx,bend*dz)
-      if(p.y===p.ground&&d<92&&v<.23){
-        const age=v/.23
-        const s=.029+.166*age
-        emit(splash,p.x,p.ground,p.z,s,s,alpha*(1-age)*.68,age)
+      const width=max(p.width,.00121*Math.sqrt(d))
+      const alpha=p.brightness*fade*(.185+rain*.219)*min(1,p.width*1.9/width)
+      if(fall>.084)emit(streak,x,y,z,width,min(fall,(.0081+p.phase*.0094)*p.speed),alpha,bend*dx,bend*dz)
+      // Sparse ballistic flecks on exposed stone. The puddles themselves
+      // refract in the surface shader, so there are no floating white hoops.
+      if(p.y===p.ground&&d<54&&v<.126&&p.brightness>.58){
+        const dt=v*9.2/p.speed
+        const a=p.offset*TAU
+        for(let j=0;j<(p.brightness>.84?3:1);j++){
+          const impulse=.365+.16*j+.22*p.brightness
+          const height=dt*(impulse-4.9*dt)
+          if(height<=0)continue
+          const angle=a+j*2.219,off=dt*(.174+p.phase*.18)
+          const size=.0035+.002*p.brightness
+          emit(splash,p.x+cos(angle)*off,p.ground+height,p.z+sin(angle)*off,size,size*1.57,
+            alpha*(1-dt*4.87),a)
+        }
       }
     }
     for(const p of drips){
-      if(dist(p.x,p.z)>96)continue
+      if(dist(p.x,p.z)>96||rain<.008&&p.offset>c.pools*.43)continue
       const v=frac(p.offset+t*p.freq*(.6+rain))
       if(v>.81)continue
       const fall=p.fall*(v/.81)**2
       const drift=fall*fall*.012*gust(c,t,p.x,p.z)
-      emit(streak,p.x+dx*drift,p.y-fall,p.z+dz*drift,.008,.027+.044*fall,.62,drift*dx,drift*dz)
+      emit(streak,p.x+dx*drift,p.y-fall,p.z+dz*drift,.0062,.013+.028*fall,.41,drift*dx,drift*dz)
     }
   }
   if(sky.dayMix>.25&&rain<.05){

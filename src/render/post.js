@@ -38,7 +38,7 @@ function bloom(target,u,stride,filter){
   })
 }
 
-function finish(target,glare,u){
+function finish(target,glare,u,trace){
   return screenPass(()=>{
     const uv=screenUV
     const pixel=vec2(1).div(u.resolution)
@@ -80,7 +80,9 @@ function finish(target,glare,u){
       }
     })
     color.mulAssign(max(.56,ao))
-    If(center.a.lessThan(0).and(d.lessThan(24)),()=>{
+    trace?.apply(color,uv,d)
+    const fallback=trace?trace.active.lessThan(.5):center.a.lessThan(0)
+    If(center.a.lessThan(0).and(d.lessThan(24)).and(fallback),()=>{
       const sp=u.angles.x,cp=u.angles.y
       const fy=ray.y.mul(cp).add(sp),fz=cp.sub(ray.y.mul(sp))
       const refl=vec3(ray.x,fy.mul(cp).add(sp.mul(fz)).negate(),fz.mul(cp).sub(fy.mul(sp)))
@@ -118,21 +120,23 @@ function finish(target,glare,u){
   })
 }
 
-export function darkroom(u){
+export function darkroom(u,trace){
   const hdr=surface(true),quarter=surface(),a=surface(),b=surface()
   const first=bloom(hdr,u,1,true)
   const spread=bloom(quarter,u,3,false)
   const blur=bloom(a,u,9,false)
-  const film=finish(hdr,b,u)
+  const film=finish(hdr,b,u,trace)
   return {
     resize(w,h) {
+      trace?.resize(w,h)
       hdr.setSize(w,h)
       quarter.setSize(Math.ceil(w/4),Math.ceil(h/4))
       for(const dim of [a,b])dim.setSize(Math.ceil(w/8),Math.ceil(h/8))
     },
-    render(renderer,scene,camera) {
+    render(renderer,scene,camera,eye) {
       renderer.setRenderTarget(hdr)
       renderer.render(scene,camera)
+      trace?.draw(hdr,eye)
       renderer.setRenderTarget(quarter)
       first.render(renderer)
       renderer.setRenderTarget(a)
@@ -143,6 +147,7 @@ export function darkroom(u){
       film.render(renderer)
     },
     dispose() {
+      trace?.dispose()
       for(const rt of [hdr,quarter,a,b])rt.dispose()
       for(const effect of [first,spread,blur,film])effect.material.dispose()
     }

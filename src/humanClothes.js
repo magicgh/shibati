@@ -66,8 +66,21 @@ function shoe(f,p,lod,side){
   if(lod<=1)surface(f,4,n,(i,a)=>row(layers[i],a),M.plain,rubber)
   const rows=lod===0?layers.slice(3):lod===1?[3,5,7,9,11].map(i=>layers[i]):[0,5,8,11].map(i=>layers[i])
   surface(f,rows.length,n,(i,a)=>row(rows[i],a),M.plain,upper)
+  // The underside comes into view on toe-off. Close it against the sole
+  // perimeter, including the small upsweep at the front of each shoe.
+  const sole=tint(rubber,.51)
+  surface(f,2,n,(j,a)=>{
+    const [x,y,z]=row(layers[0],a),k=j?1:.001
+    return [x*k,.0008+(y-.0008)*k,z*k,.69+.21*j]
+  },M.plain,sole)
   if(lod===0){
-    oval(f,0,.0021,0,.045*size,.0019,.118*size,M.plain,tint(rubber,.42),10)
+    for(let i=-5;i<=5;i++){
+      const z=i*.018,span=.037*size*Math.sqrt(1-(z/.119)**2)
+      const y=.0006+.006*max(0,z/.119)**4
+      for(const sign of [-1,1]){
+        f.bar([span*sign,y,z*size],[.003*sign,y,z*size-.009],.001,M.plain,tint(sole,.67),4)
+      }
+    }
     const lace=casual?tint(rubber,1.07):tint(upper,1.72)
     for(let i=0;i<4;i++){
       const y=.069+.0098*i,z=(.083-.015*i)*size
@@ -160,6 +173,15 @@ function torso(part,p,lod){
     [0,.46,-.002,chest*.567,depth*.612,.86],
     [0,.467,.003,.071,.063,.72],[0,.472,.003,.047,.046,.56]
   ]
+  if(p.porter&&p.gear===4){
+    // A habitual curve below the shoulder blades, in addition to the
+    // changing lean at the hips. Every button and seam follows these rows.
+    for(const row of rows){
+      const bend=sin(PI*clamp((row[1]-.065)/.386))
+      row[2]-=.024*bend
+      row[4]+=.009*bend
+    }
+  }
   if(tucked){
     rows[0]=[0,.059,-.002,.13*mass,.087*mass,.62]
     rows[1]=[0,.067,-.002,.143*mass,.094*mass,.85]
@@ -356,19 +378,24 @@ function torso(part,p,lod){
   part('body',f=>{
     const neck=feminine?.047:.055
     const count=lod===0?28:lod===1?16:10
-    // A garment ends in an actual curved opening. Continue the exposed
-    // throat and collarbones from this edge to the lower jaw.
-    grid(f,gridWidth,lod===0?8:4,M.skin,skin,(u,v)=>{
+    // Keep the throat and neck on one continuous surface from collar to
+    // jaw. The two neck tendons angle from the clavicles towards the ears.
+    const lower=lod===0?9:4,upper=lod===0?7:4
+    grid(f,gridWidth,lower+upper,M.skin,skin,(u,v,i,j)=>{
       const a=u*TAU,edge=throatEdge(a),c=cos(a),s=sin(a)
-      const k=1-(1-v)**2
-      const clavicle=.0029*sin(PI*v*1.63)*max(0,s)
-      const tendon=.0018*cos(6*a)*sin(PI*v)
-      return [mix(edge[0],neck*c,k)+c*tendon,
-        mix(edge[1],.505,v),mix(edge[2],.009+.053*s,k)+s*tendon+clavicle,.724+.196*sin(PI*v)]
+      const t=min(1,j/lower),q=max(0,(j-lower)/upper)
+      const k=1-(1-t)**2
+      const y=mix(edge[1],.504,t)+.084*q
+      const rise=smooth(.44,.568,y)
+      const tendon=.0026*max(0,1-6.9*(s-.84+.81*rise)**2)*sin(PI*v)
+      const clavicle=.0031*sin(PI*t*1.79)*max(0,s)*(1-t)
+      const larynx=(feminine?.0013:.0035)*max(0,s)**11*max(0,1-1050*(y-.504)**2)
+      const w=mix(neck,.057,smooth(.01,.89,q))
+      const depth=.053+.0056*smooth(.23,.81,q)
+      const shade=.738+.171*sin(PI*t*.698)-.336*smooth(.492,.58,y)
+      return [mix(edge[0],w*c,k)+c*tendon,y,
+        mix(edge[2],.009+.01*q*q+depth*s,k)+s*tendon+clavicle+larynx,shade]
     },true)
-    rings(f,[[0,.5,.009,neck,.053,.88],[0,.517,.01,neck,.052,.848],
-      [0,.534,.012,neck+.002,.053,.813],[0,.557,.016,neck+.006,.059,.65],
-      [0,.588,.018,.057,.057,.53]],M.skin,skin,count)
     if(scarf){
       const wool=p.trim
       grid(f,count,lod===0?13:6,M.cloth,wool,(u,v)=>{
@@ -396,10 +423,22 @@ function torso(part,p,lod){
         f.bar([x,y,z],[x+.002*sin(j),y-.014+.005*cos(j),z+.003],.00157,M.cloth,wool,3)
       }
     }else{
-      if(lod<=1){
+      if(lod<=1&&!tailored&&!open){
         const edging=tint(shirt,jacket?.81:.923)
         band(f,.454,.018,edging,.00176)
         band(f,.457,.0029,tint(shirt,.748),.00243)
+        if(!jacket){
+          // Ribbed binding follows the actual neckline, including a V.
+          grid(f,gridWidth,4,M.cloth,edging,(u,v)=>{
+            const a=TAU*u
+            const [x,y,z]=neckline(a)
+            const dest=sample(section(rows,.451),a,.0021)
+            const turn=.0027*sin(PI*v)
+            const shade=.82+.153*sin(PI*v)
+            return [mix(x*.992,dest[0],v)+cos(a)*turn,
+              mix(y+.00091,dest[1],v)+turn,mix(z*.994,dest[2],v)+sin(a)*turn,shade]
+          },true)
+        }
       }
       if(tailored||open){
         if(open){
@@ -410,27 +449,61 @@ function torso(part,p,lod){
               .813+.157*v,v>.91?tint(under,.839):under]
           },true)
         }
-        grid(f,gridWidth,4,M.cloth,tint(shirt,1.091),(u,v)=>{
-          const a=2.039+(TAU-.936)*u,[x,y,z]=neckline(a)
-          return [x*(1.024-.062*v),y-.004+.031*v,z*(1.037-.057*v),.758+.229*v]
-        })
-        for(const side of [-1,1]){
-          function collar(u,v){
-            const angle=side>0?1.103*u:PI-1.103*u
-            const [x,y,z]=neckline(angle)
-            const start=[x*.971,y+.025-.008*u,z+.002]
-            const end=[side*mix(.103,.059,u),.432-.057*u,.064+.067*u+fill*.561]
-            return [mix(start[0],end[0],v),mix(start[1],end[1],v)+.0052*sin(PI*v),
-              mix(start[2],end[2],v)+.013*sin(PI*v)+.006*sin(PI*u),.854+.138*sin(PI*v)]
+        // A single stand turns continuously around the nape. The two
+        // leaves share its rolled edge, then follow the shoulder profile
+        // down to the points on either side of the placket.
+        const notch=.238+.039*sin(phi)
+        const width=lod===0?44:lod===1?24:14
+        function stand(u,v){
+          const a=PI*.5+notch+u*(TAU-2*notch)
+          const [x,y,z]=neckline(a),s=sin(a)
+          const top=.024-.009*max(0,s)**3+.0021*cos(a+phi)
+          const k=1.014-.052*v+.0051*sin(v*PI)
+          return [x*k,y-.002+top*v,z*k,.766+.214*v]
+        }
+        const under=tint(shirt,.847)
+        grid(f,width,3,M.cloth,under,(u,v)=>stand(u,v))
+        function collar(u,v){
+          const a=PI*.5+notch+u*(TAU-2*notch)
+          const c=cos(a),s=sin(a),front=max(0,s)
+          const tip=front**6
+          const edge=stand(u,1)
+          const drop=(open?.034:.027)*front+(.027+.005*sin(phi)*c)*tip
+          const outside=a-Math.sign(c)*(.069+.039*sin(phi))*tip
+          const line=sample(section(rows,.453-drop),outside,.0037)
+          const bend=sin(v*PI)
+          const bloom=.0032+.0041*front+.0011*sin(a*4+phi)
+          const x=mix(edge[0],line[0],v)+c*bloom*bend
+          const y=mix(edge[1],line[1]+.0025,v)+.0026*bend
+          const z=mix(edge[2],line[2]+.0091*tip,v)+s*bloom*bend
+          const shade=.839+.16*bend+.041*front-.046*tip*(1-v)
+          const color=pattern?tint(shirt,.95+.147*abs(cos(12*a+3.41*v))):shirt
+          return [x,y,z,shade,color,null,u*2.73,v*.246]
+        }
+        grid(f,width,lod===0?8:4,M.cloth,shirt,(u,v)=>collar(u,v))
+        if(lod<=1){
+          grid(f,width,1,M.cloth,under,(u,v)=>{
+            const q=collar(u,1)
+            return [q[0]*(1-.019*v),q[1]-.00137*v,q[2]*(1-.018*v),.71]
+          })
+          for(const edge of [0,1]){
+            grid(f,1,8,M.cloth,under,(u,v)=>{
+              const q=collar(edge,v)
+              return [q[0],q[1]-.0011*u,q[2]-.0016*u,.773]
+            })
           }
-          grid(f,lod===0?8:4,lod===0?6:3,M.cloth,tint(shirt,1.12),collar)
-          if(lod===0){
-            const trim=[]
-            for(let j=0;j<=10;j++){
-              const [x,y,z]=collar(j*.093+.031,.934)
-              trim.push([x,y,z+.00061])
-            }
-            line(f,trim,.00092,M.cloth,tint(shirt,.854),3)
+        }
+        if(lod===0){
+          const stitch=tint(shirt,.829)
+          grid(f,width,1,M.cloth,stitch,(u,v)=>{
+            const [x,y,z]=collar(u,.917+v*.017)
+            return [x*1.006,y+.00039,z*1.006,.91]
+          })
+          for(const edge of [0,1]){
+            grid(f,1,10,M.cloth,stitch,(u,v)=>{
+              const [x,y,z]=collar(edge===0?.006+.0021*u:.994-.0021*u,v*.937)
+              return [x*1.004,y+.00039,z*1.006,.93]
+            })
           }
         }
       }else if(jacket){

@@ -1,3 +1,4 @@
+import { blessing } from '../fortune.js'
 import { household } from './householdTraces.js'
 import {M, PI, TAU, cos, sin, rng, tint, min, max, floor, mix, cross, unit, sub} from '../math.js'
 
@@ -105,38 +106,6 @@ function sash(g,r,x,y,w,h,front,ground,paint,hue,balcony) {
   }
 }
 
-// A small, hand-inked 福 on the closed timber door. Each stroke tapers;
-// keeping it in the geometry also works when the sign atlas is already full.
-function blessing(g) {
-  g.face([-.188,.001,0],[.009,-.189,.002],[.195,.008,.002],[.003,.199,0],
-    M.cloth,0xb72f20,[.73,.88,1,.96],[0,0,.34,.34])
-  const stroke=(a,b,x,y,size)=>{
-    const dx=x-a,dy=b-y
-    const d=.001*(size/Math.hypot(dx,dy))
-    const l=-dy*d,h=dx*d
-    const u=(a-50)*.00194,v=(50-b)*.00194
-    const i=(x-50)*.00194,j=(50-y)*.00194
-    g.face([u+l,v+h,-.003],[u-l*.85,v-h*.85,-.003],[i-l*1.25,j-h*1.25,-.003],
-      [i+l*1.06,j+h*1.06,-.003],M.plain,0x261712)
-  }
-  stroke(9,3,21,12,9)
-  stroke(2,27,32,22,7)
-  stroke(32,21,2,63,7)
-  stroke(18,45,16,96,9)
-  stroke(22,44,33,58,6)
-  stroke(36,12,95,7,7)
-  stroke(45,22,48,44,6)
-  stroke(45,23,87,19,6)
-  stroke(88,17,85,43,8)
-  stroke(47,42,84,40,6)
-  stroke(39,51,40,94,7)
-  stroke(39,54,94,50,7)
-  stroke(94,49,92,95,8)
-  stroke(40,73,91,70,5)
-  stroke(67,52,66,90,7)
-  stroke(39,91,93,90,6)
-}
-
 function doorway(g,r,x,w,h,paint,traces) {
   reveal(g,x,.075,w,h-.075,.225,paint)
   const t=g.child(x,.075,.208)
@@ -163,7 +132,7 @@ function doorway(g,r,x,w,h,paint,traces) {
     })
   }
   t.w.detail(2,()=>{
-    if(r()<.71&&traces.spring)blessing(t.child(-w*.233,1.431,-.037))
+    if(r()<.71&&traces.spring)blessing(t,-w*.233,1.431,-.037,.386,1)
     t.box(0,.878,-.068,.285,.037,.023,M.metal,0x534231)
     t.bar([.019,.824,-.096],[.021,.907,-.083],.007,M.metal,0x796342,4)
     t.box(.024,.821,-.104,.07,.059,.029,M.metal,0x95724c)

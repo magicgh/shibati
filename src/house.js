@@ -4,7 +4,8 @@ import { wallWeather, wornPlaster } from './wallWeather.js'
 import { billWall } from './handbills.js'
 import { storefront } from "./frontage.js"
 import { walls, windowBay, gate, balcony, roof, air } from "./facade.js"
-import { tint, M, scales, PI, floor, min, ink, steel, rng, abs } from "./math.js"
+import { tint, M, scales, PI, floor, min, steel, rng, abs } from "./math.js"
+import { wallCable } from './poleNetwork.js'
 import { pot, creeper } from "./plants.js"
 import { awning, lamp, utility } from "./props.js"
 import { canteen, advertisement } from "./room.js"
@@ -129,7 +130,7 @@ function home(f,width,depth,levels,kind,opt={}){
     if(r()<.84){
       const n=floor(r(1,4)),y=r(2.83,3.42)+(commercial?.87:0)
       w.detail(1,()=>{
-        for(let i=0;i<n;i++)f.wire([-width/2,y+r(0,.18),-.31],[width/2,y+r(-.31,.22),-.34],r(.04,.35),r(.008,.019),ink,7)
+        for(let i=0;i<n;i++)wallCable(f,width,y+r(0,.18),y+r(-.31,.22),r(.04,.35),r(.008,.019))
       })
     }
     if(r()<.61&&width>3){

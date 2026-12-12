@@ -1,3 +1,4 @@
+import { region, surfaceHeight, inside } from './terrain.js'
 import { gust } from './breeze.js'
 import { clamp, smooth, rng, sin, cos, TAU, floor, min, max, tint, M } from './math.js'
 
@@ -43,11 +44,12 @@ export function fallenLeaves(world,shelf,c) {
       let z=a.z1+length*leaves(.02,.98)
       const a0=leaves(0,TAU),size=leaves(.083,.183),b=leaves(.57,1.05)
       if(accept>litter)continue
-      let y=a.y
-      if(a.steps){
+      if(!inside(a,x,z))continue
+      let y=surfaceHeight(a,x,z,true)
+      if(a.steps&&!a.grade){
         const h=length/a.steps,step=floor((z-a.z1)/h)
         z=clamp(z,a.z1+step*h+.055,a.z1+(step+1)*h-.115)
-        y-=a.dy*step/a.steps
+        y=a.y-a.dy*step/a.steps
       }
       if(world.interiors.some(r=>x>=r.x1-.11&&x<=r.x2+.11&&z>=r.z1-.11&&z<=r.z2+.11))continue
       const color=tint(k%4===0?0xab7134:k%3===0?0x8a8338:0xe3ab43,b)
@@ -85,9 +87,9 @@ export function driftingLeaves(world,moving,c,t,eye){
       const y=tree.y+tree.height*(.85-f*.97)+.156*cos(phase+13*f)
       if(world.interiors.some(p=>x>p.x1-.3&&x<p.x2+.3&&z>p.z1-.3&&z<p.z2+.3))continue
       if(world.shelters.some(p=>y<p.y+.02&&x>p.x1-.12&&x<p.x2+.12&&z>p.z1-.12&&z<p.z2+.12))continue
-      const a=world.patches.find(a=>x>a.x1&&x<a.x2&&z>a.z1&&z<a.z2)
+      const a=region(world,x,z)
       if(!a)continue
-      const ground=a.steps?a.y-floor((z-a.z1)*a.steps/(a.z2-a.z1))*a.dy/a.steps:a.y
+      const ground=surfaceHeight(a,x,z,true)
       if(y-ground<.045)continue
       const h=sz*.56,w0=sz*.32,lean=.93*sin(phase+t*3.6)
       const p=moving.root.child(x,y,z,phase+t*speed*.67)

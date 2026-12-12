@@ -2,6 +2,8 @@
 // shoulders/hips at y=0 and the cuff or trouser hem at decreasing y.
 import { abs, clamp, cos, cross, dot, max, min, mix, plus, sin, smooth, sqrt, stride, sub, times, unit } from './math.js'
 import { World } from './world.js'
+import { hookDistance, polePoint } from './humanPorter.js'
+import { footRoll, hipPath } from './humanStride.js'
 import { grip, chestGrip } from './humanHands.js'
 
 export const thigh = .437, shin = .43, humerus = .289, forearm = .252
@@ -42,37 +44,54 @@ function solve(a,b,upper,lower,dir) {
   const normal=unit(sub(dir,times(axis,dot(dir,axis))))
   return plus(plus(a,times(axis,p)),times(normal,sqrt(max(.00009,upper*upper-p*p))))
 }
+function posture(person,pose) {
+  const {age,gear}=person,{phase,slope=0}=pose
+  const angle=phase*Math.PI,wave=sin(angle),swing=cos(angle)
+  const porter=gear===4,haul=porter&&person.porter
+  const old=smooth(.52,.953,age)
+  const up=max(0,slope),down=max(0,-slope),stairs=abs(slope)
+  const sway=-(.019+.009*stairs+.007*old+(porter?.006:0))*wave
+  const shift=cos(2*angle)
+  const spinePitch=.034+.073*old+.15*up+.041*down+(porter?.112:0)
+    +(.009+.016*stairs)*cos(2*angle-.41)+(haul?.049:0)
+  const twist=porter?.021:(.064-.019*stairs)*(1-.157*old)
+  const pelvisZ=-.042-.01*shift-.019*up+down*(.027+.027*shift)-(porter?.016:0)
+  const hip=basis([sway,0,pelvisZ],(.069-.024*stairs)*swing,0,.036*wave)
+  const body=basis(hip.p,-twist*swing,spinePitch,-.028*wave+(haul?-.023:0))
+  return {hip,body,angle,wave,swing,porter,haul,old,up,down,stairs,slope,spinePitch,twist}
+}
+function suspendedLoads({body,angle,wave,swing,slope,haul}){
+  // Rest the pole just outboard of the collar. Pitch it into the slope
+  // independently of the torso, so both ends clear the rising treads.
+  const pole=basis(at(body,[.131,haul?.474:.468,-.006]),-.023*swing,
+    (haul?.023:.041)*sin(2*angle-.28)-.215*slope)
+  const lag=haul?.62:.42
+  function suspended(sign){
+    const hook=at(pole,polePoint(hookDistance*sign))
+    return basis(hook,.054*wave,-.057*cos(2*angle+lag*sign),-.055*sin(angle-lag))
+  }
+  return {pole,basket0:suspended(-1),basket1:suspended(1)}
+}
+// Reserve space for the actual swing of the cartons on the outside of a
+// turn. These coordinates are local to the walker, prior to side-stepping.
+function loadOffsets(person,pose){
+  const {basket0,basket1}=suspendedLoads(posture(person,pose))
+  return [at(basket0,[0,person.porter?-.51:-.549,0]),at(basket1,[0,person.porter?-.494:-.549,0])]
+}
 function frameFor(person,pose) {
   const {age,scale,build,gear,variant=.5}=person
-  const {phase,heading,center,foot,footYaw,slope=0}=pose
-  const angle=phase*Math.PI,t=phase%1,wave=sin(angle),swing=cos(angle)
+  const {phase,heading,center,foot,footYaw}=pose
+  const trunk=posture(person,pose)
+  const {hip,body,angle,wave,swing,porter,haul,old,up,down,stairs,spinePitch,twist}=trunk
   const paceTime=pose.seconds??phase
-  const porter=gear===4
   const shoulder=(person.feminine?.16:.18)*(.58+build*.42)
   const stepWidth=(person.feminine?.064:.076)*(.84+.16*build)
   const hips=.089*(.73+.27*build)
-  const sway=-(porter?.02:.014)*wave
-  const neckForward=.035*age+.015
-  const motion=sin(t*Math.PI)
-  const spinePitch=.025+.055*age+.103*max(0,slope)+(porter?.071:0)
-  const twist=porter?.019:.077
-  const bones={}
+  const neckForward=.035*age+.015+(haul?.011:0)
+  const bones={hip,body}
   const turn=basis(center,heading)
   const ankles=[]
-  // The ankle joint is behind the shoe centre. Place the pelvis over the
-  // ankles at mid-stance and trail a little as the leading heel lands.
-  const pelvisZ=-.042-.011*cos(2*angle)+.013*slope
-  // Anticipate full extension when both shoes touch the ground. Interpolating
-  // these heights prevents a sudden hip drop when the next tread is lower.
-  function supportHeight(step){
-    if(!step)return .89
-    const [length,rise]=step
-    const reach=length*.5/scale+(rise>0?-.009:.014)
-    return min(.916-.012*age,.075-abs(rise)*.5/scale+sqrt(max(.01,(thigh+shin-.004)**2-reach*reach)))
-  }
-  const baseHeight=mix(supportHeight(pose.strideA),supportHeight(pose.strideB),t)
-  const lift=(.934-.004*age-baseHeight)*(1-.82*smooth(0,.58,abs(slope)))
-  let hipY=baseHeight+lift*motion*motion
+  let hipY=hipPath(person,pose)
   // Foot trajectory is in scene units. Resolve the stride in the individual's
   // local units first, so differently sized walkers all touch the same tread.
   for(const side of [0,1]){
@@ -81,24 +100,26 @@ function frameFor(person,pose) {
     const base=[dot(turn.x,local),local[1],dot(turn.z,local)]
     const yaw=(footYaw?.[side]??heading)-heading
     const offset=rotate(basis([0,0,0],yaw),[sign*stepWidth,0,0])
-    const roll=pose.swing===side?.443*motion*cos(t*Math.PI):0
-    const anchor=plus(base,offset)
-    // Let the heel peel up and toes land first without pivoting below ground.
-    anchor[1]+=.123*abs(sin(roll))+.002
-    const shoe=bones['shoe'+side]=basis(anchor,yaw+sign*.035,roll)
+    const pitch=pose.footPitch?.[side]??0
+    const angle=yaw+sign*(.044+.022*old)
+    const pivot=rotate(basis([0,0,0],angle),footRoll(person,pitch))
+    const shoe=bones['shoe'+side]=basis(plus(plus(base,offset),pivot),angle,pitch)
     const ankle=ankles[side]=at(shoe,[0,.075,-.036])
-    const delta=(ankle[0]-sign*hips-sway)**2+(ankle[2]+.007-pelvisZ)**2
-    hipY=min(hipY,ankle[1]+sqrt(max(.01,(thigh+shin-.003)**2-delta)))
+    const joint=at(hip,[sign*hips,0,-.007])
+    const delta=(ankle[0]-joint[0])**2+(ankle[2]-joint[2])**2
+    const reach=ankle[1]-joint[1]+sqrt(max(.01,(thigh+shin-.0025)**2-delta))
+    // Ease into the support leg limit. Hard clamping the pelvis would
+    // make the knee snap back sharply just before the leading foot lands.
+    hipY=min(hipY,reach)-.005*max(0,1-abs(hipY-reach)/.02)**2
   }
   // Contralateral shoulder swing and a restrained lateral weight transfer.
-  const hip=bones.hip=basis([sway,hipY,pelvisZ],.071*swing,0,.031*wave)
-  const body=bones.body=basis(hip.p,-twist*swing,spinePitch,-.028*wave)
+  hip.p[1]=hipY
   const glance=.116*sin(variant*67+paceTime*(.69+.34*variant))+.038*sin(1.73*paceTime)
-  const chin=.047-.107*slope-.49*spinePitch+.014*sin(1.24*paceTime+variant*31)
+  const chin=.051+.123*up+.292*down-.45*spinePitch+.021*sin(1.24*paceTime+variant*31)
   bones.head=compose(body,basis([.003,.609,neckForward],twist*swing*.64+glance,chin,.023*wave))
   const cycle=(paceTime+variant*12.96)%(3.31+1.843*variant)
   const blink=smooth(0,.074,cycle)*(1-smooth(.093,.192,cycle))
-  const pole=bones.pole=basis(at(body,[.131,.468,-.006]),-.023*swing,.041*sin(2*angle)-.215*slope)
+  if(porter)Object.assign(bones,suspendedLoads(trunk))
   for(const side of [0,1]){
     const sign=side*2-1
     const top=at(hip,[sign*hips,0,-.007]),ankle=ankles[side]
@@ -107,9 +128,11 @@ function frameFor(person,pose) {
     bones['shin'+side]=bone(knee,ankle,shin,thigh)
 
     const shoulderJoint=at(body,[shoulder*sign,.382,-.003])
-    const lift=(porter?.113:.183)*swing*sign
-    const wrist=at(body,[sign*(shoulder+.047),-.142+.031*swing*swing+.014*swing*sign,.047+lift])
-    let bend=[sign*.118,-.35,-1]
+    const lift=(porter?.113:.172-.052*stairs)*(.959-.091*old)*cos(angle-.17)*sign
+    const wrist=at(body,[sign*(shoulder+.054+.023*stairs+.009*old),
+      -.137+.034*swing*swing+.017*swing*sign+.011*stairs,
+      .051+lift+.072*up+.025*down])
+    let bend=[sign*(.17+.196*stairs),-.35,-1]
     let hand
     const grasp=grip(person,side)
     if(gear===1&&!side){
@@ -155,7 +178,7 @@ function frameFor(person,pose) {
       bend=[.438*sign,-1,.026]
     }
     if(porter&&side){
-      hand=compose(pole,basis([0,-.0069,.332],0,Math.PI,.139))
+      hand=compose(bones.pole,basis(polePoint(haul?.416:.332),0,Math.PI,.139))
       hand.p=sub(hand.p,rotate(hand,grasp.center))
       wrist.splice(0,3,...hand.p)
       bend=[.289,-1,0]
@@ -165,11 +188,7 @@ function frameFor(person,pose) {
     bones['lower'+side]=bone(elbow,wrist,forearm,humerus)
     const pitch=-.745*Math.atan2(wrist[2]-elbow[2],elbow[1]-wrist[1])
     bones['hand'+side]=hand||basis(wrist,.093*sign,pitch,.035*wave)
-    if(porter){
-      // A flexible carrying pole transmits some of each step to both loads.
-      const hook=at(pole,[0,-.043,.829*sign])
-      bones['basket'+side]=basis(hook,.056*wave,-.068*cos(2*angle+.42*sign),-.072*wave)
-    }
+
   }
   for(const k in bones)bones[k]=compose(turn,{
     p:times(bones[k].p,scale),
@@ -304,4 +323,4 @@ class Rig {
     return group
   }
 }
-export { Rig, frameFor, basis, compose, at, solve, bone }
+export { Rig, frameFor, loadOffsets, basis, compose, at, solve, bone }

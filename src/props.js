@@ -88,11 +88,11 @@ function awning(f,width,drop=1.14,choice=0,h=2.94){
   canopy(f,width,drop,h,choice,cuts)
 }
 import { oldPole } from './poles.js'
-function pole(f,height=7.1){
-  // Preserve the original footprint and consume exactly three street draws.
+function pole(f,height=7.1,index,side){
+  // Keep street layout deterministic as the individual pole notices change.
   f.barrier(0,0,.28,.28)
-  const labels=Array.from({length:3},()=>f.w.pick(['疏通','搬家','开锁']))
-  oldPole(f,height,labels)
+  for(let i=0;i<3;i++)f.w.random()
+  return oldPole(f,height,index,side)
 }
 function lamp(f,x,y,z,drop=.32,warm=1){
   const c=warm?0xffbf71:0xcff4e4

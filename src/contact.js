@@ -1,3 +1,4 @@
+import { basins } from './runoff.js'
 import {abs, clamp, floor, min, max, smooth, stride, M} from './math.js'
 
 // A top-down record of contact occlusion, shelter and the height of each tread.
@@ -78,5 +79,7 @@ export function contactField(world,width=1024) {
       })
     }
   }
-  return {width,height,pixels}
+  const rect={x0:-24,z0:-8,w:48,h:184}
+  const water=basins(world,width,height,rect)
+  return {width,height,pixels,rect,water}
 }

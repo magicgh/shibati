@@ -1,32 +1,43 @@
 import { M, PI, TAU, sin, cos, tint, rng, ink } from './math.js'
+import huanghuayuan from './brands/huanghuayuan.js'
 import { trim, cylinder, turned } from './interiorProps.js'
 import { fridgeLetters,jarName,delivery } from './noodleLabels.js'
 import { noodlePrices } from './noodleMenu.js'
 import { cupRing } from './interiorWear.js'
-import { bowl, chiliOil, chopsticks, oilDrops, spoon } from './noodlePottery.js'
+import { bowl, chiliOil, chopsticks, oilDrops, spoon, contact } from './noodlePottery.js'
 
-function condiments(f,x,y,z){
+function condiments(f,x,y,z,second){
   const q=f.child(x,y,z,.064)
   q.box(0,.006,0,.278,.012,.145,M.plain,0x80281b)
   for(const t of [-1,1]){
     q.box(0,.014,t*.069,.274,.014,.006,M.plain,0xa53627)
     q.box(t*.136,.014,0,.006,.014,.136,M.plain,0xa53627)
   }
-  // A reused soy sauce flask, with leftover fragments of a yellow paper label.
-  const p=q.child(-.083,.013,.002)
-  turned(p,0,0,0,[[0,.032,.49],[.013,.037],[.117,.037],[.129,.034],[.145,.017],[.187,.016]],0x342718,M.glass,16)
-  cylinder(p,0,.182,0,.018,.028,0x8d281b,M.plain,12,.0185)
-  cylinder(p,0,.209,0,.011,.009,0x612115,M.plain,10,.009)
-  for(let i=0;i<12;i++){
-    const t=i*TAU/14-.6
-    if(i===9)continue
-    const pt=(a,h)=>[.0379*sin(a),h,-.0379*cos(a)]
-    const strip=(y,h,c)=>p.face(pt(t,y),pt(t+.44,y),pt(t+.44,y+h),pt(t,y+h),M.cloth,c)
-    strip(.032+.003*cos(i),.057,0xc4a15e)
-    strip(.037,.006,0x7f271e)
-    strip(.079,.008,0x7f271e)
+  if(!second){
+    // The front table uses the same light soy as the shop display. Set it
+    // directly on the tray and turn its face toward the middle aisle.
+    q.w.detail(2,()=>{
+      contact(q,-.083,.01216,.002,.039,0x80281b)
+      cupRing(q,-.068,.01222,-.012,.03,0x702116)
+      huanghuayuan(q.child(-.083,.012,.002,.921),{seed:29,fill:.699})
+    })
+  }else{
+    // A reused soy sauce flask, with leftover fragments of a yellow paper label.
+    const p=q.child(-.083,.013,.002)
+    turned(p,0,0,0,[[0,.032,.49],[.013,.037],[.117,.037],[.129,.034],[.145,.017],[.187,.016]],0x342718,M.glass,16)
+    cylinder(p,0,.182,0,.018,.028,0x8d281b,M.plain,12,.0185)
+    cylinder(p,0,.209,0,.011,.009,0x612115,M.plain,10,.009)
+    for(let i=0;i<12;i++){
+      const t=i*TAU/14-.6
+      if(i===9)continue
+      const pt=(a,h)=>[.0379*sin(a),h,-.0379*cos(a)]
+      const strip=(y,h,c)=>p.face(pt(t,y),pt(t+.44,y),pt(t+.44,y+h),pt(t,y+h),M.cloth,c)
+      strip(.032+.003*cos(i),.057,0xc4a15e)
+      strip(.037,.006,0x7f271e)
+      strip(.079,.008,0x7f271e)
+    }
+    jarName(p,'醋',0,.06,0,.039,.045,-.677)
   }
-  jarName(p,'醋',0,.06,0,.039,.045,-.677)
   bowl(q,.047,.013,0,.064,'blue')
   chiliOil(q.child(.047,.013,0),.037,.054)
   oilDrops(q,.047,.051,0,.044,11)
@@ -136,7 +147,7 @@ function diningTable(f,x,z,y,second){
   })
   tissues(q,.112,.001,.181)
   chopsticks(q,.343,.001,.14,second?'red':'steel',second?.45:-.31)
-  condiments(q,.284,.001,-.091)
+  condiments(q,.284,.001,-.091,second)
   cupRing(q,-.244,.001,.127,.038,0xb09769)
   oilDrops(q,-.142,.001,-.054,.157,second?26:11)
   if(second){

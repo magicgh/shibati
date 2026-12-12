@@ -1,3 +1,4 @@
+import { blessing } from '../fortune.js'
 import { household } from './householdTraces.js'
 // Street-facing chuan-dou timber house. The floor beams and cantilevered upper
 // wall share the column grid. Below the plinth the front posts stand out from
@@ -137,30 +138,6 @@ function shutter(f, span, head, r, c, main) {
 
 // Geometry for the fading New Year diamond and individual brush strokes. No
 // dependency on the sign atlas when a surrounding block is streamed in.
-function blessing(f, x, y, size, r, visible) {
-  const z = -.015
-  if(visible)f.face([x-size,y,z],[x,y-size*.96,z],[x+size,y+.012,z],[x-.011,y+size,z],
-    M.cloth,0xb63722,[.93,.76,.85,.69])
-  const marks = [
-    [1.4,.3,2.8,1.8,1.32], [.1,3.3,3.9,2.6,.94], [3.9,2.6,2.4,5.24,1.06],
-    [2.4,5.24,-.4,7.6,.89], [2.12,5.04,2.15,11.87,1.14], [2.57,5.47,4.21,7.18,.86],
-    [4.51,1.1,11.86,.31,1.01], [5.65,2.41,5.81,5.11,.92],
-    [5.61,2.63,10.87,2.11,.75], [10.69,1.91,10.39,4.94,.98], [5.52,4.93,10.35,4.47,.79],
-    [4.65,6.32,4.96,11.99,.97], [4.55,6.52,11.82,5.93,.81], [11.75,5.88,11.26,11.86,.97],
-    [5.18,8.81,11.22,8.28,.67], [7.85,6.11,7.94,11.39,.87], [4.96,11.41,11.51,10.97,.8]
-  ]
-  const k = size*.086
-  for (let i=0; i<marks.length; i++) {
-    // Even a household without the paper keeps the original wood RNG stream.
-    if(!visible){r();continue}
-    const [a,b,c,d,h] = marks[i]
-    const u = (d-b)/hypot(c-a,d-b), v = (a-c)/hypot(c-a,d-b)
-    const p = (a,b,s) => [x+((a-6)+u*s)*k, y-((b-6)+v*s)*k, z-.002-.0003*i]
-    f.face(p(a,b,-.45*h),p(c,d,-.6*h),p(c,d,.43*h),p(a,b,.33*h),
-      M.wood,tint(0x351f16,r(.82,1.09)))
-  }
-}
-
 // Window wings are hinged about the outer stile. A dark rebate remains visible
 // behind the open leaf. The closed lower windows never intrude into the lane.
 function sash(f, span, h, y, z, r, frame, open=0, lit=false) {
@@ -555,7 +532,11 @@ export default function timber(f, width, depth, seed) {
     if(i===entry || i===secondary) {
       shutter(bay,span,head,r,pick(r,wood),i===entry)
       if(i===entry){
-        f.w.detail(2,()=>blessing(bay,span*.203,1.469,r(.207,.267),r,traces.spring))
+        f.w.detail(2,()=>{
+          const size=r(.387,.464)
+          if(traces.spring)blessing(bay,span*.203,1.469,-.015,size,2)
+          for(let i=0;i<17;i++)r()
+        })
         traces.door(bay,span)
       }
     } else infill(bay,span,head,.087,r,frame,true,false,false,i===wired)

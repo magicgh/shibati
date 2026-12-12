@@ -30,13 +30,13 @@ function particleMaterial(u,maps){
       alpha.mulAssign(smoothstep(0,1,abs(uv.x)).oneMinus().mul(max(0,uv.y.oneMinus().mul(.5))))
       c.mulAssign(day)
     }).ElseIf(kind.lessThan(1.5),()=>{
-      const w=uv.mul(.26).add(vec2(seed.mul(.379),seed.mul(.28).add(u.time.mul(.19))))
+      const w=uv.mul(.26).add(vec2(seed.mul(.379),seed.mul(.28).add(u.time.mul(.038).add(sin(u.time.mul(.77).add(seed)).mul(.02)))))
       const turb=texture(maps.surfaces,w).depth(int(0)).level(1).r
       const shape=r2.add(turb.sub(.56).mul(1.45))
       alpha.mulAssign(smoothstep(-.14,1,shape).oneMinus())
       c.assign(vec3(1.12,.984,.81).mul(turb.mul(.66).add(.61)))
     }).ElseIf(kind.lessThan(2.5),()=>{
-      alpha.mulAssign(smoothstep(.005,.31,abs(r2.sub(.57))).oneMinus())
+      alpha.mulAssign(smoothstep(.015,.985,r2).oneMinus())
       c.mulAssign(day)
     }).Else(()=>{
       alpha.mulAssign(max(0,r2.oneMinus()))
@@ -48,7 +48,7 @@ function particleMaterial(u,maps){
 }
 
 export function particles(scene,u,maps) {
-  const capacity=6656
+  const capacity=9344
   const geo=new BufferGeometry()
   const data=new Float32Array(capacity*4*8)
   const buffer=new InterleavedBuffer(data,8)
@@ -77,8 +77,7 @@ export function particles(scene,u,maps) {
         const forward=((x-eye.x)*s+(z-eye.z)*c)*cp+(y-eye.y)*sp
         if(forward<.12)return
         let ax=c*w*.5,az=-s*w*.5,by=h*.5,bx=0,bz=0
-        if(kind===splash){by=0;bz=c*h*.5;bx=s*h*.5}
-        else if(kind===streak){bx=-by*seed;bz=-by*fallZ}
+        if(kind===streak){bx=-by*seed;bz=-by*fallZ}
         else{by*=cp;bx=-s*sp*h*.5;bz=-c*sp*h*.5}
         for(let j=0;j<4;j++){
           const p=j===1||j===2?1:-1,q=j<2?-1:1

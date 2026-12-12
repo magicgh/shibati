@@ -1,3 +1,4 @@
+import { polygon } from './terrain.js'
 import { rng, floor, max, min, sub, unit, cross, scales, abs, sqrt, dot, stride, cos, sin, uphill, plus, times, TAU, ink, blend, M } from "./math.js"
 
 // +z descends the hill. Mirror z only when binding to Three's right handed camera.
@@ -40,6 +41,11 @@ class World {
   patch(x1,x2,z1,z2,y,steps=0,dy=0,meta=''){
     this.patches.push({x1:min(x1,x2),x2:max(x1,x2),z1,z2,y,steps,dy,meta})
   }
+  paving(points,y,dy,grade,meta,steps=0){
+    const surface={...polygon(points),y,dy,grade,meta,steps}
+    this.patches.push(surface)
+    return surface
+  }
   block(x1,z1,x2,z2){
     this.solids.push({x1:min(x1,x2),z1:min(z1,z2),x2:max(x1,x2),z2:max(z1,z2)})
   }
@@ -62,8 +68,13 @@ class World {
       let p=i===0?a:i===1?b:i===2?c:d,n=normal||normals[i]
       buf[k++]=p[0];buf[k++]=p[1];buf[k++]=p[2]
       buf[k++]=n[0];buf[k++]=n[1];buf[k++]=n[2]
-      buf[k++]=uv[0]+((i===1||i===2)?uv[2]:0)
-      buf[k++]=uv[1]+((i>1)?uv[3]:0)
+      if(uv.length===8){
+        buf[k++]=uv[2*i]
+        buf[k++]=uv[2*i+1]
+      }else{
+        buf[k++]=uv[0]+((i===1||i===2)?uv[2]:0)
+        buf[k++]=uv[1]+((i>1)?uv[3]:0)
+      }
       buf[k++]=mat
       buf[k++]=(color>>16)/255
       buf[k++]=((color>>8)&255)/255
@@ -82,7 +93,17 @@ class Frame {
   at(x,y,z){return [this.x+x*this.c+z*this.s,this.y+y,this.z-x*this.s+z*this.c]}
   dir([x,y,z]){return [x*this.c+z*this.s,y,-x*this.s+z*this.c]}
   child(x,y,z,a=0){return new Frame(this.w,...this.at(x,y,z),this.a+a)}
+  footprint(x,z,w,d){
+    return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>{
+      const [a,,b]=this.at(x+u*w*.5,0,z+v*d*.5)
+      return [a,b]
+    })
+  }
   barrier(x,z,w,d){
+    if(this.w.oriented&&abs(this.s*this.c)>.00001){
+      this.w.solids.push(polygon(this.footprint(x,z,w,d)))
+      return
+    }
     // Project both local axes. Using only a diagonal loses rotated corners.
     const [cx,,cz]=this.at(x,0,z)
     const dx=(abs(this.c*w)+abs(this.s*d))*.5

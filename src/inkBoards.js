@@ -1,4 +1,4 @@
-import { lettering } from './handwriting.js'
+import { lettering, handFor } from './handwriting.js'
 import { inkPaths } from './glyphs.js'
 import { rng, max, min, floor, clamp, sqrt, mix, PI } from './math.js'
 
@@ -155,16 +155,17 @@ function cell(ctx,ch,mark,w,h,images) {
   return true
 }
 
-function signCharacter(ctx,ch,card,images,native,w,h) {
+function signCharacter(ctx,ch,card,images,native,w,h,writer,variant) {
   const {kind,label}=card
-  // A painter used a broad, upright brush for permanent fascias, a faster
-  // hand on vertical signs, and a much thinner stroke for chalk and paper.
-  if(!['press','number','street'].includes(kind)){
-    const quick=kind==='paper'||kind==='ink'||kind==='chalk'
-    const upright=kind==='shop'&&['小面','老灶火锅','大众理发','副食店','红星照相馆'].includes(label)
-    const cursive=kind==='vertical'||kind==='seal'||!upright&&kind==='shop'&&label.charCodeAt(0)%3!==1
-    const hand=quick?'pen':cursive?'brush':'paint'
-    if(lettering(ctx,ch,hand,w,h,quick?.016:cursive?.007:.004))return
+  // Choose the tool for the entire board. A vertical and a horizontal
+  // panel on a shop share their contours, including isolated characters.
+  const painted=kind==='shop'||kind==='vertical'||kind==='seal'
+  const note=kind==='paper'||kind==='ink'||kind==='chalk'
+  if(painted||note||kind==='number'&&/[\u4e00-\u9fa5]/.test(label)){
+    const nib=painted?'paint':kind==='chalk'?'brush':'pen'
+    const hand=kind==='number'?'pen':handFor(nib,writer)
+    const load=(painted?.006:note?.005:.012)*rng(variant^0x8ab123)(.54,1.53)
+    if(lettering(ctx,ch,nib,w,h,load,hand,variant))return
   }
   if(card.kind==='chalk'){
     ch=punctuation[ch]||ch
@@ -289,6 +290,8 @@ export function paintBoard(ctx, card, images, native) {
   let seed=card.bg+card.fg+W*512+H
   for(const ch of label) seed=Math.imul(seed,31)+ch.codePointAt(0)
   const r=rng(seed)
+  let writer=17
+  for(const ch of label)writer=Math.imul(writer,31)+ch.codePointAt(0)
   const slate=kind==='chalk'
   const n=label.length,spare=(W-step*(slate?chalkLength(label):n))*.5
   baseLayer(ctx,card,r,spare)
@@ -306,7 +309,7 @@ export function paintBoard(ctx, card, images, native) {
     glyphs.translate(x,y)
     glyphs.rotate((styles[label]?.[j]||0)+r(-slant,slant)*.62)
     glyphs.transform(1,r(-drift,drift),r(-drift,drift),1,0,0)
-    signCharacter(glyphs,label[j],card,images,native,w*r(1-drift,1+drift),h*r(1-drift,1+drift))
+    signCharacter(glyphs,label[j],card,images,native,w*r(1-drift,1+drift),h*r(1-drift,1+drift),writer,seed+j*13717)
     glyphs.restore()
   }
   glyphs.globalCompositeOperation='source-in'

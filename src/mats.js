@@ -26,7 +26,7 @@ function materials(N=256){
   const cracks=fractures(N,48104,6),chips=fractures(N,79023,8)
   const q=new Float32Array(D)
   for(let i=0;i<D;i++)q[i]=low[i]*.55+mid[i]*.35+cloud[i]*.24+dust[i]*.16+sand[i]*.11+fine[i]*.08
-  const count1=[M.stone,M.render,M.peel,M.brick,M.block,M.wood,M.plank,M.bark,M.concrete,M.tile,M.metal,M.roof,M.cloth,M.shutter,M.glass,M.mesh,M.skyline,M.leaf,M.grate,M.ivy,M.light,M.night,M.plain,M.laundry,M.detail,M.skin,M.hair,M.creeper,M.flower,M.ficus]
+  const count1=[M.stone,M.render,M.peel,M.brick,M.block,M.wood,M.plank,M.bark,M.concrete,M.tile,M.metal,M.roof,M.cloth,M.shutter,M.glass,M.mesh,M.skyline,M.leaf,M.grate,M.ivy,M.light,M.night,M.plain,M.laundry,M.detail,M.skin,M.hair,M.creeper,M.flower,M.ficus,M.bottle]
   for(let mat of count1){
     const base=mat*D*4
     for(let y=0,i=0;y<N;y++)for(let x=0;x<N;x++,i++){
@@ -114,6 +114,12 @@ function materials(N=256){
         const arc=cos(TAU*u*10),edge=frac(v*8+.024*B)
         a=(.84+.24*A+.16*arc+.078*G+.07*C)*(.55+.45*smooth(0,.18,edge))
         h=.36*arc-.42*edge+.04*C;b=.5+.32*A
+      }else if(mat===M.bottle){
+        const track=run[i]*.47+streak[i]*.33+fiber[i]*.063
+        const scuff=smooth(.96,.987,cos(6.28*(v-.067)))*smooth(.09,.53,F+.18*A)
+        a=.964+.029*track+.018*C+.012*random+.021*scuff
+        b=.52+.17*track+.09*A+.13*F
+        h=.038*track+.009*B+.004*F+.012*scuff
       }else if(mat===M.glass||mat===M.night){
         a=.82+.11*A+.13*run[i]+.036*streak[i]+.03*G
         b=.44+.46*low[i]+.15*B;h=.048*low[i]+.014*A+.005*C

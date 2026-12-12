@@ -1,12 +1,32 @@
-import { PI, rng, floor } from './math.js'
+import { PI, M, rng, floor, sin, cos } from './math.js'
+import { bindPrint } from './brands/print.js'
+import weiyi, { size as weiyiSize } from './brands/weiyi.js'
 import { stockpot, lid } from './hotpotStock.js'
 import { platter, garlic, chopsticks } from './hotpotFood.js'
 import { beer, beerGlass, tissues, toothpicks } from './hotpotDrinks.js'
+
+function straw(f){
+  // The narrow red stripe is one sector of the tube itself. The top has a
+  // folded rim and a hollow bore. Its foot extends below the drink line.
+  const angles=[-.39,-.26,.69,1.53,2.31,3.05,3.87,4.64,5.39,2*PI-.39]
+  const p=(i,y,r)=>{
+    const t=(y+.05)/.091
+    return [-.001+.007*t+r*sin(angles[i]),weiyiSize.h+y,.001-.0117*t-r*cos(angles[i])]
+  }
+  for(let i=0;i<angles.length-1;i++){
+    const a=p(i,.041,.0024),b=p(i+1,.041,.0024)
+    const l=p(i,.041,.00184),j=p(i+1,.041,.00184)
+    f.face(p(i,-.05,.0024),p(i+1,-.05,.0024),b,a,M.plain,i?0xffe9c4:0xc76546,[.8,1,1.13,.94])
+    f.face(a,b,j,l,M.plain,0xfff6dc)
+    f.face(l,j,p(i+1,.031,.00184),p(i,.031,.00184),M.plain,0x816747,[.94,.91,.33,.33])
+  }
+}
 
 // Seasonal table service is rebuilt on the same half-hour clock as the market.
 // The first stove works through the day. The second is served at peak hours.
 // This entire batch is disposable, leaving the furniture and its footprint fixed.
 export function hotpotService(f, table, climate, open, steam, signs) {
+  bindPrint(f,signs||{labels:[]})
   const {hour,index,month}=climate
   const seed=78951+index*271+table*73341
   const active=open&&(!table||(hour>=11.5&&hour<14)||(hour>=17.5&&hour<21.5))
@@ -35,10 +55,18 @@ export function hotpotService(f, table, climate, open, steam, signs) {
     if(!late)chopsticks(q(.451,.154,PI/2))
     tissues(q(-.183,.481))
     toothpicks(q(-.063,.462))
-    beer(q(.469,.416),true,r(-.71,.83),signs)
+    const atCorner=q(.469,.416),turn=r(-.71,.83)
+    if(table)beer(atCorner,true,turn,signs,index%3===0?'snow':'cq')
+    else f.w.detail(2,()=>{
+      // The glass foot touches the planked tabletop. Turn the original
+      // corner position towards the aisle, leaving the next glass clear.
+      const bottle=atCorner.child(0,-.0018,0,-1.085+.32*turn)
+      weiyi(bottle,{open:true,seed})
+      straw(bottle)
+    })
     beerGlass(q(.387,.457),r(.029,.091))
     beerGlass(q(.271,-.476),r(.029,.09))
-    if(warm||hour>16.5)beer(q(.505,.31),!late,-.69,signs)
+    if(warm||hour>16.5)beer(q(.505,.31),!late,-.69,signs,table?'tsingtao':((index+phase)%3?'snow':'cq'))
     const fill=.81+r(-.18,.1)
     for(const sign of [-1,1]){
       steam.push({kind:'steam',interior:'hotpot',pos:f.at(.072*sign,.105,.046*sign),

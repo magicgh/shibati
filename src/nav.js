@@ -1,4 +1,5 @@
-import { floor, min, smooth, clamp, TAU, max, hypot, sin, cos, exp, mix, abs } from "./math.js"
+import { region, surfaceHeight, blocked } from './terrain.js'
+import { min, clamp, TAU, max, hypot, sin, cos, exp, mix, abs } from "./math.js"
 import { crowdClear } from "./separation.js"
 
 class Walker {
@@ -14,15 +15,10 @@ class Walker {
     this.speedX=0;this.speedZ=0;this.step=0;this.bob=0
   }
   region(x,z){
-    for(const a of this.w.patches)if(x>=a.x1-.0001&&x<=a.x2+.0001&&z>=a.z1-.0001&&z<=a.z2+.0001)return a
+    return region(this.w,x,z)
   }
   height(x,z,raw=false){
-    let a=this.region(x,z)
-    if(!a)return NaN
-    if(!a.steps)return a.y
-    let u=(z-a.z1)*a.steps/(a.z2-a.z1)
-    let j=floor(u)
-    return a.y-a.dy*min(a.steps,j+(raw?0:smooth(.28,1,u-j)))/a.steps
+    return surfaceHeight(this.region(x,z),x,z,raw)
   }
   valid(x,z,r=.215){
     const diag=r*.707
@@ -30,13 +26,7 @@ class Walker {
        !this.region(x,z+r)||!this.region(x,z-r)||
        !this.region(x-diag,z-diag)||!this.region(x+diag,z-diag)||
        !this.region(x-diag,z+diag)||!this.region(x+diag,z+diag))return false
-    for(let a of this.w.solids){
-      if(x>a.x1-r&&x<a.x2+r&&z>a.z1-r&&z<a.z2+r){
-        let dx=x-clamp(x,a.x1,a.x2),dz=z-clamp(z,a.z1,a.z2)
-        if(dx*dx+dz*dz<r*r)return false
-      }
-    }
-    return true
+    return !blocked(this.w,x,z,r)
   }
   canStep(x,z){
     return (!this.crowd||crowdClear(this.crowd,x,z))&&this.valid(x,z)

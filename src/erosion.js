@@ -1,8 +1,9 @@
+import { carve, scars } from './stoneCarving.js'
 import { M, scales, smooth, clamp, min, max, abs, floor, sin, cos, exp, mix, rng, tint } from './math.js'
 
 // Limestone blocks are worn independently. Foot traffic dishes the tread near
 // its lip and rounds off the top edge, while the outer gutter stays rough.
-export function wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,right) {
+export function wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,right,edgeZ=v) {
   const seed=floor((l+35)*91711) ^ floor((u+68)*8745671)
   const rand=rng(seed)
   const span=r-l,depth=v-u,scale=scales[M.stone]
@@ -17,45 +18,51 @@ export function wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,righ
     return clamp(.82*hollow+.22*exp(-lane*lane*1.4))
   }
   const X=i=>l+span*i/n
-  const ring=[]
-  for(let i=0;i<=n;i++){
-    let x=X(i)
-    if(i>0&&i<n)x+=span*rand(-.245,.245)/n
+  const ring=[],cut=scars(l,r,depth,rand,step)
+  const stations=[l,...cut.stations,r]
+  for(let i=1;i<n;i++)stations.push(X(i)+span*rand(-.256,.251)/n)
+  stations.sort((a,b)=>a-b)
+  const samples=stations.filter((v,i)=>i===0||v===r||v-l>.012&&r-v>.012&&v-stations[i-1]>.012)
+  const last=samples.length-1
+  for(let i=0;i<=last;i++){
+    const x=samples[i],recess=cut.depth(x),scar=clamp(recess*9.87)
     const t=(x-l)/span
     const traffic=walk(x)
-    const broken=breakage?max(0,1-abs(i-chip)*1.31):0
-    const corner=i===0||i===n?rand(.004,.029):0
+    const broken=breakage?max(0,1-abs(t*n-chip)*1.31):0
+    const corner=i===0||i===last?rand(.004,.029):0
     const dip=traffic*damage
     const strike=step?dip*.019:dip*.006
     const top=mix(y1,y2,t)+rand(-.004,.005)
     const scallop=sin(x*4.26+phase)*.006
     const back=top-(step?.003:0)+rand(-.005,.004)
-    const high=top-strike+scallop*.67
-    const radius=step?clamp(edge+.038*dip+.032*broken+corner+scallop,.017,.105)
+    const high=max(y-.039,top-strike+scallop*.67-scar*rand(.004,.019))
+    const rolled=step?clamp(edge+.038*dip+.032*broken+corner+scallop,.017,.105)
       :clamp(edge+.012*broken+.41*corner,.005,.045)
     const loss=step?(.011+.012*damage+.022*broken+.012*traffic):(.004+.008*broken)
-    const lip=v-(step?.011*dip+broken*.022+rand(-.002,.005):rand(-.002,.004))
-    const front=clamp(high-loss,y-.064,y+.003)
+    const radius=min(depth*.329,rolled+recess*.59)
+    const lip=max(u+radius+.047,v-(step?.012*dip+broken*.022+rand(.006,.012):rand(.001,.005))-recess*.57)
+    const front=clamp(high-loss-recess*.36,y-(step?.064:.057),y+.003)
     const inlet=rand(0,.006)+corner*.31
-    const side=i===0?1:i===n?-1:0
+    const side=i===0?1:i===last?-1:0
     const px=x+side*inlet
-    const color=mix(a,b,t)
+    const color=mix(a,b,t)*rand(.961,1.034)
     ring.push({
-      t, shade:color,
-      polished:1+.074*traffic-.054*broken,
+      t, shade:color,scar,
+      polished:1+.074*traffic-.054*broken-scar*.17,
       joint:side!==0?.83:1,
       rear:[px,back,u+inlet],
       level:[x,high,lip-radius],
-      roll:[x+side*inlet*.55,mix(high,front,.187),lip-radius*.398],
-      corner:[px,mix(high,front,.562),lip-radius*.12],
+      roll:[x+side*inlet*.55,mix(high,front,.187+scar*rand(-.08,.19)),lip-radius*(.398+scar*rand(-.072,.197))],
+      corner:[px,mix(high,front,.562+scar*rand(-.103,.12)),lip-radius*(.12+scar*rand(-.083,.14))],
       lip:[px+side*inlet*.6,front,lip],
-      base:[px,y-h,v-.012+rand(-.005,.005)]
+      shoulder:[px,y-.0668+rand(0,.015)-scar*.0018,edgeZ+rand(0,.002)],
+      base:[px,y-h,v-.005+rand(-.005,.004)-recess*rand(.038,.32)]
     })
   }
-  for(let i=0;i<n;i++){
+  for(let i=0;i<last;i++){
     const l=ring[i],r=ring[i+1]
     const a=l.shade*l.joint,b=r.shade*r.joint
-    const legacy=rand(.978,1.023)
+    const cut=max(l.scar,r.scar),legacy=rand(.971,1.027)-cut*rand(-.089,.195)
     const u0=uv[0]+uv[2]*l.t,w=uv[2]*(r.t-l.t)
     const t=(l.level[2]+r.level[2])*.5
     const sa=a*l.polished,sb=b*r.polished
@@ -64,7 +71,11 @@ export function wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,righ
       f.face(l[start],r[start],r[end],l[end],M.stone,tint(c,tone*legacy),corners,
         [u0,uv[1]+(z0-u)/scale,w,max(.002,(z1-z0)/scale)])
     }
-    draw('rear','level',1,[a*(step?.71:.86),b*(step?.72:.87),sb,sa])
+    const topShade=[a*(step?.733:.86),b*(step?.741:.87),sb,sa]
+    if(w*scale>.078&&t-u>.117&&rand()<(step?.214:.189)){
+      carve(f,[l.rear,r.rear,r.level,l.level],tint(c,legacy),topShade,
+        [u0,uv[1],w,(t-u)/scale],rand,rand()<.353,false,rand()<.142)
+    }else draw('rear','level',1,topShade)
     if(step){
       draw('level','roll',1.087,[sa,sb,sb,sa])
       draw('roll','corner',1.12,[sa,sb,b,a])
@@ -72,9 +83,15 @@ export function wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,righ
     }else{
       draw('level','lip',1.02,[sa,sb,.79*b,.78*a])
     }
-    const streak=rand(.86,1.04)
-    f.face(l.base,r.base,r.lip,l.lip,M.stone,tint(c,.83*legacy),
-      [a*.415,b*.46,b*streak,a*streak],[u0,uv[1]+(t-u)/scale,w,h/scale])
+    if(step)draw('lip','shoulder',.884-cut*.138,[a*.83,b*.86,b*.76,a*.84])
+    const start=step?'shoulder':'lip'
+    const streak=rand(.818,1.01)
+    const faceShade=[a*.397,b*.426,b*streak,a*streak]
+    const tex=[u0,uv[1]+(t-u)/scale,w,h/scale]
+    const col=tint(c,.855*legacy)
+    if(step&&w*scale>.081&&rand()<.223){
+      carve(f,[l.base,r.base,r[start],l[start]],col,faceShade,tex,rand,rand()<.294,true,rand()<.088)
+    }else f.face(l.base,r.base,r[start],l[start],M.stone,col,faceShade,tex)
   }
 }
 

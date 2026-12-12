@@ -1,3 +1,4 @@
+import { blessing } from '../fortune.js'
 import { M, PI, TAU, clamp, cos, floor, min, mix, rng, scales, sin, tint } from '../math.js'
 import { doorLife, letting, meterLife, sillLife } from './doorstep.js'
 
@@ -285,7 +286,7 @@ function entrance(f, width, height, r) {
   }
   f.box(0, .939, .057, .357, .043, .041, M.metal, 0x514a40, .82, 9)
   f.box(.062, .863, .023, .063, .084, .05, M.metal, 0x8a6c45, .94, 1)
-  if (r() < .125) f.sign(-half * .5, top * .687, .083, .247, .253, '福', 0x9b2715, 0xe0c592, 'seal')
+  if (r() < .125) blessing(f,-half*.5,top*.687,.083,.326,1)
   f.box(0, .047, .028, width + .139, .102, .23, M.stone, 0x7b7769, .95, 5)
 }
 

@@ -4,12 +4,13 @@ export function controls(walker,settings={}){
   const scene=document.getElementById('scene')
   const stick=document.getElementById('stick'),knob=document.getElementById('knob')
   const keys=new Set(),reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  let drive=null,turn=null,x=0,y=0,side=0,forward=0
+  let drive=null,turn=null,x=0,y=0,side=0,forward=0,pulled=false
   const active=()=>!document.hidden&&!document.querySelector('dialog[open]')
   const valid=/^(Key[WASDQE]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/
   const axis=key=>Number(keys.has(key))
   const strafe=()=>axis('KeyD')-axis('KeyA')
   const walk=()=>axis('KeyW')-axis('KeyS')
+  const running=()=>pulled||keys.has('ShiftLeft')||keys.has('ShiftRight')
 
   // Integrate the previous input up to each transition. A key or stick can
   // go down and up entirely between draws when the renderer is busy.
@@ -23,7 +24,7 @@ export function controls(walker,settings={}){
     if(!active())return
     const spin=axis('ArrowRight')-axis('ArrowLeft')+axis('KeyE')-axis('KeyQ')
     const tilt=axis('ArrowUp')-axis('ArrowDown')
-    const fast=keys.has('ShiftLeft')||keys.has('ShiftRight')
+    const fast=running()
     const a=side+strafe(),b=forward+walk()
     const steps=Math.ceil(elapsed/.05),dt=elapsed/steps
     for(let i=0;i<steps;i++){
@@ -31,9 +32,12 @@ export function controls(walker,settings={}){
       walker.update(dt,a,b,fast,settings.bob===undefined?reduced.matches:!settings.bob)
     }
   }
-  const point=(a,b)=>{
-    const amount=clamp(hypot(a,b),1,Infinity)
-    knob.style.transform='translate('+(a/amount*79)+'%,'+(-b/amount*79)+'%)'
+  const point=()=>{
+    const a=side+strafe(),b=forward+walk(),fast=running()
+    const travel=(fast?77:55)/clamp(hypot(a,b),1,Infinity)
+    stick.classList.toggle('fast',fast)
+    knob.style.transform='translate('+(a*travel)+'%,'+(-b*travel)+'%)'
+    knob.style.setProperty('--direction',(a||b?Math.atan2(a,b):0)+'rad')
   }
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.metaKey||e.altKey||!valid.test(e.code)||!active())return
@@ -41,13 +45,13 @@ export function controls(walker,settings={}){
     if(e.repeat||keys.has(e.code))return
     advance(e)
     keys.add(e.code)
-    if(drive===null)point(strafe(),walk())
+    point()
   })
   window.addEventListener('keyup',e=>{
     if(!keys.has(e.code))return
     advance(e)
     keys.delete(e.code)
-    if(drive===null)point(strafe(),walk())
+    point()
   })
   const driveMove=e=>{
     advance(e)
@@ -56,13 +60,17 @@ export function controls(walker,settings={}){
     const dy=(rect.top+rect.height*.5-e.clientY)/(rect.height*.31)
     const dist=hypot(dx,dy),strength=clamp((dist-.085)/.915)/(dist||1)
     side=dx*strength;forward=dy*strength
-    point(side,forward)
+    // The outer band corresponds to Shift. Hysteresis avoids changing gait
+    // on every pointer sample when holding the stick close to its rim.
+    pulled=dist>(pulled?1.15:1.29)
+    point()
   }
   const release=()=>{
     drive=null
+    pulled=false
     side=forward=0
     stick.classList.remove('active')
-    point(strafe(),walk())
+    point()
   }
   const clear=()=>{
     turn=null

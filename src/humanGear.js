@@ -2,6 +2,7 @@ import { PI, TAU, cos, sin, tint, ink, M, steel, max, min, abs, plus, times, uni
 import { carryBag, line, oval, rings } from './model.js'
 import { lamp } from './props.js'
 import { grid, colorMix, filament } from './humanMesh.js'
+import { porterGear, polePoint } from './humanPorter.js'
 import { chestGrip } from './humanHands.js'
 
 // Double-curved fabric panels, scalloped edges, ribs and runner.
@@ -326,7 +327,7 @@ function basket(f,p,lod,i){
 function carryingPole(part,p,lod){
   part('pole',f=>{
     const color=0xae844c
-    const pt=z=>[0,-.043*(z/.829)**2,z]
+    const pt=polePoint
     // Bend the bamboo slightly under the two loads.
     const r=.021
     for(let i=-6;i<6;i++){
@@ -361,7 +362,10 @@ function luggage(part,p,lod){
       })
       part('canopy',f=>umbrella(f,0,0,0,(p.alley?.462:.508)+(p.alley?.043:.084)*p.variant,p.bag,false,lod))
       break
-    case 4:carryingPole(part,p,lod);break
+    case 4:
+      if(p.porter)porterGear(part,p,lod)
+      else carryingPole(part,p,lod)
+      break
     case 5:part('body',f=>shoulderBag(f,p,lod));break
   }
 }

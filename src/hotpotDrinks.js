@@ -1,21 +1,11 @@
-import { sleeve } from './hotpotLabels.js'
+import { beerBottle } from './beerBottle.js'
 import { M, PI, TAU, cos, sin, tint } from './math.js'
 import { turned, cylinder } from './interiorProps.js'
 
-export function beer(f,open=true,angle=0,signs){
-  const q=f.child(0,0,0,angle),green=0x234225
-  turned(q,0,0,0,[[0,.031,.31],[.005,.038,.82],[.016,.04],[.193,.04],[.213,.037],[.233,.024],[.249,.017],
-    [.304,.014],[.309,.016],[.312,.015],[.316,.014]],green,M.glass,12)
-  sleeve(q,0,.04,.316,12,signs,true)
-  cylinder(q,0,.298,0,.016,.007,0x386034,M.glass,10,.017,false)
-  cylinder(q,0,.314,0,.016,.004,open?green:0xb8ae85,M.glass,9,.016,!open)
-  if(open)cylinder(q,0,.313,0,.012,.001,0x15261b,M.plain,9)
-  for(let i=0;i<2;i++){
-    const p=q.child(0,0,0,i*PI+.42)
-    p.panel(0,.168,-.039,.004,.041,M.glass,0x739268)
-    p.bar([0,.203,-.037],[0,.233,-.024],.0017,M.glass,0x839374,4)
-    p.bar([0,.244,-.019],[0,.295,-.015],.0014,M.glass,0x667f52,4)
-  }
+export function beer(f,open=true,angle=0,signs,brand='cq'){
+  // The stock layer leaves a small clearance for the plates. A bottle
+  // stands on its own glass heel directly against the table.
+  beerBottle(f.child(0,-.0018,0,angle),brand,open,.04,.316,signs,true)
 }
 
 export function beerGlass(f,level=.068) {

@@ -1,118 +1,65 @@
-import { M, PI, TAU, abs, cos, cross, floor, max, plus, rng, sin, sub, times, tint, unit } from './math.js'
-import { coursePlacard } from './poleNotice.js'
+import { M, PI, TAU, blend, cos, floor, min, plus, rng, sin, sub, times, tint, unit } from './math.js'
+import { shaft } from './poleConcrete.js'
+import { cable } from './poleNetwork.js'
+import { poleBills } from './poleBills.js'
+import { coursePlacard, meterFace, poleStencil, utilityWarning } from './poleNotice.js'
 
 const oxide = 0x783e24
 const iron = 0x554f45
 const rubber = 0x292727
 const dust = 0x807568
-const nSides = 18
 
-// In district.js the wire ends are in world axes, even though the footprint
-// has a small yaw. Keep those axes, and lean each shaft behind the fixed ends.
-function form(f, height) {
-  const w = f.w
-  const slab = w.landings.find(a => abs(f.z - a.z2 + .34) < .02 && abs(f.y - a.y) < .02)
-  const side = f.x < (slab ? (slab.x1 + slab.x2) / 2 : 0) ? -1 : 1
-  const g = f.child(0, 0, 0, -f.a)
-  const seed = floor(f.z * 20597) ^ floor(f.x * 194931) ^ floor(height * 1682)
-  const r = rng(seed)
-  const variation = floor(r(0, 3))
-  const params = {
-    g, w, r, side, height, variation, landing:slab?.i,
-    // Axis location in z and outer radius in metres at elevation y.
-    centre: y => .12 * y / height,
-    radius: y => .119 - .045 * y / height,
-  }
-  params.point = (a, y, lift = 0) => {
-    const d = params.radius(y) + lift
-    return [sin(a) * d, y, params.centre(y) - cos(a) * d]
-  }
-  params.front = y => g.child(0, y, params.centre(y), side * PI / 2)
-  return params
-}
+// Independent street fittings. A bare transit pole has just the overhead
+// hardware. Cabinet height and slack storage are chosen for each site.
+const fixtures = [
+  { box:3.39, riser:-1, hub:4.59, coil:.429, turns:3, straps:[.452,1.985,2.756], mark:2.264, warning:true },
+  { hub:4.261, coil:.571, turns:6, second:.375, straps:[2.343,2.825], course:true },
+  { hub:4.46, coil:.353, turns:3, straps:[.64,2.354], mark:2.043 },
+  { box:3.475, meter:0x938a6a, riser:1, hub:4.723, coil:.458, turns:4, second:.271, straps:[.39,1.06,2.159,2.897] },
+  { straps:[.74], mark:2.18 },
+  { box:3.20, hub:4.17, coil:.392, turns:4, straps:[1.918], warning:true },
+  { hub:4.03, coil:.486, turns:3, second:.246, straps:[.607,2.248] },
+  { box:3.58, meter:0x9b9c8e, riser:-1, hub:4.677, straps:[.373,.917,2.062,2.922], mark:2.404 },
+  { straps:[.346,1.879] },
+  { box:3.12, hub:4.214, coil:.371, turns:3, straps:[1.037,2.282], mark:1.914 },
+]
 
-function concrete(p) {
-  const {g, r, w, side, point, height} = p
-  const grey = [0xaaa799, 0xb1aca0, 0xaba99e][p.variation]
-  const seam = r(-.8, .8)
-  const levels = [
-    // y, collar projection, exposure, pigment
-    [-.15, .027, .31, 0x666352],
-    [.048, .027, .56, 0x767869],
-    [.312, .017, .78, 0x888275],
-    [.356, .004, .86, 0x878471],
-    [.371, 0, .72, grey],
-    [1.005, 0, .97, grey],
-    [2.04, 0, 1, grey],
-    [3.42, 0, .86, grey],
-    [4.79, 0, .95, grey],
-    [height - .38, 0, .88, grey],
-    [height, 0, 1, grey],
-  ]
-  const ring = (k, j) => {
-    const [y, d, light] = levels[j]
-    const a = k * TAU / nSides + seam
-    const chip = j === 2 || j === 3 ? .016 * sin(7 * a) + .012 * cos(a * 3) : 0
-    const pos = point(a, y + chip, d)
-    const n = unit([sin(a), j === 3 ? .33 : .01, -cos(a)])
-    return {
-      pos:g.at(...pos), n, light:light * (.986 + .048 * sin(a * 7 + y * .96) + .042 * cos(a * 5)),
-    }
+function form(g, height, index, side) {
+  const w = g.w
+  const slab = w.landings[index]
+  side ??= g.x < (slab ? (slab.x1 + slab.x2) / 2 : 0) ? -1 : 1
+  const seed = floor(g.z * 20597) ^ floor(g.x * 194931) ^ floor(height * 1682)
+  const r = rng(seed), variation = floor(r(0, 3))
+  const lean = r(-.064, .141)
+  const base = r(.119, .128)
+  const p = {
+    g, w, r, seed, side, height, variation, landing:index,
+    centre: y => lean * y / height,
+    radius: y => base - .042 * y / height,
   }
-  for (let j = 1; j < levels.length; j++) {
-    const low = levels[j - 1][0]
-    const high = levels[j][0]
-    for (let k = 0; k < nSides; k++) {
-      const a = ring(k, j - 1), b = ring(k + 1, j - 1)
-      const c = ring(k + 1, j), d = ring(k, j)
-      w.emit(a.pos, b.pos, c.pos, d.pos, M.concrete, levels[j][3],
-        [a.light, b.light, c.light, d.light],
-        [k / nSides + seam, low * 1.28, 1 / nSides, (high - low) * 1.28],
-        [a.n, b.n, c.n, d.n])
-    }
+  p.point = (a, y, lift = 0) => {
+    const d = p.radius(y) + lift
+    return [sin(a) * d, y, p.centre(y) - cos(a) * d]
   }
-  // Top of the tapered spun concrete column.
-  g.bar([0, height - .024, p.centre(height)], [0, height + .01, p.centre(height)],
-    .075, M.concrete, 0x858174, 10, .07, 1)
-  w.detail(2, () => {
-    // Narrow dark cast joint with a light mineral rim, broken at the lower end.
-    for (const angle of [seam, seam + PI]) {
-      for (let j = 4; j < levels.length; j++) {
-        const y = levels[j - 1][0] + .024, top = levels[j][0]
-        for (const [s, c] of [[1, 0x72695e], [-1, 0xb7b29f]]) {
-          const a = angle + s * .025
-          g.face(point(a, y, .0008), point(angle, y, .0015),
-            point(angle, top, .0015), point(a, top, .0008), M.concrete, c)
-        }
-      }
-    }
-    // Rust and rainwater follow gravity down from holes and bands.
-    const run = (theta, y, len, width, c) => {
-      let a = theta, h = y, d = width
-      for (let k = 0; k < 3; k++) {
-        const b = a + r(-.019, .019), v = y - len * (k + 1) / 3
-        const e = d * r(.37, .77)
-        g.face(point(a - d, h, .0016), point(a + d, h, .0016),
-          point(b + e, v, .0016), point(b - e, v, .0016), M.concrete, c, [.72, .85, 1, .97])
-        a = b; h = v; d = e
-      }
-    }
-    for (const y of [1.068, 1.969, 2.835, 4.083, height - 1.12]) {
-      for (let i = 0; i < 4; i++) {
-        const a = -side * PI / 2 + r(-1.8, 1.8)
-        run(a, y, r(.08, .5), r(.017, .071), i === 0 ? 0x995734 : 0x897865)
-      }
-    }
-  })
+  p.front = y => g.child(0, y, p.centre(y), side * PI / 2)
+  // Two channels strapped to the uphill face of the taper. Local coordinates
+  // are shared by the pin, its binding, the drop to the box and both spans.
+  p.pins = []
+  const pitch = r(.341, .397)
+  for (const y of [height - .185, height - r(.83, 1.01)]) {
+    const z = p.centre(y - .204) - p.radius(y - .204) - .052
+    for (const x of [-pitch, 0, pitch]) p.pins.push([x, y, z])
+  }
+  return p
 }
 
 function band(p, y, h, col, clamp = true) {
   const {g, w, centre, radius, side} = p
   const rad = radius(y) + .006
-  g.bar([0, y, centre(y)], [0, y + h, centre(y + h)], rad, M.metal, col, 14, rad - .0005)
+  g.bar([0, y, centre(y)], [0, y + h, centre(y + h)], rad, M.metal, col, 18, rad - .0005, true)
   w.detail(2, () => {
     g.bar([0, y + h - .004, centre(y + h)], [0, y + h, centre(y + h)], rad + .001,
-      M.metal, tint(col, 1.39), 14)
+      M.metal, tint(col, 1.39), 18)
     if (!clamp) return
     const buckle = g.child(0, y + h * .5, centre(y), side * PI / 2 + .44)
     buckle.box(0, 0, -rad, .045, h + .005, .013, M.metal, tint(col, .67), 1, 1)
@@ -120,141 +67,54 @@ function band(p, y, h, col, clamp = true) {
   })
 }
 
-// Chips of old paper and whiter patches where a bill was torn from the shaft.
-function flakes(p) {
-  const {g, r, side, point} = p
-  for (let i = 0; i < 20; i++) {
-    // The high armoured zone was scraped clean several times. Older yellow
-    // paste surrounds the irregular islands of paper that are still attached.
-    const angle = -side * PI / 2 + (i > 10 ? r(-2.64, 2.64) : r(-1.03, 1.03))
-    const h = i === 0 ? 1.87 : r(.53, 2.17)
-    const col = tint(i % 4 ? 0xe2dccb : 0xc9cbbb, r(.69, 1.11))
-    const n = floor(r(3, 8)), d = r(.043, .124)
-    const len = r(.032, .133)
-    const lift = r(.0013, .0025)
-    let last
-    for (let j = 0; j <= n; j++) {
-      const a = angle + (j - n * .5) * d
-      const lo = h + r(-.29, .19) * len
-      const hi = h + r(.31, .94) * len
-      const q = [
-        point(a, lo - r(.003, .022), lift),
-        point(a + r(-.049, .041), lo, lift + .0004),
-        point(a + r(-.039, .027), hi, lift),
-      ]
-      if (j) {
-        g.face(last[0], q[0], q[1], last[1], M.concrete, 0x9e8b6d)
-        g.face(last[1], q[1], q[2], last[2], M.concrete, col, [.83, .94, 1.06, .98])
-      }
-      last = q
-    }
-    for (let j = 0; j < 4; j++) {
-      const a = angle + r(-.42, .43), b = a + r(.014, .073)
-      const y = h + r(-.061, .075)
-      const v = y + r(.005, .024)
-      g.face(point(a, y, lift), point(b, y + .003, lift), point(b - .016, v, lift),
-        point(a - .006, v - .001, lift), M.plain, tint(col, r(.81, 1.1)))
-    }
-  }
-}
-
-function bill(p, label, index, torn) {
-  const {w, g, r, point, side} = p
-  const angle = -side * PI / 2 + [-1.18, .84, -.07][index] + r(-.4, .4)
-  const height = [.76, 1.27, 1.649][index] + r(-.118, .093)
-  const tilt = r(-.016, .016)
-  const w0 = r(.095, .121), h0 = w0 * r(1.51, 1.82)
-  const bg = [0xd2c8a9, 0xe3ddc8, 0xd0c2a6][index]
-  const fg = [0x303d5b, 0x623428, 0x273239][index]
-  const id = w.labels.length
-  w.labels.push({label, bg, fg, kind:'paper', w:w0, h:h0})
-  const arc = w0 / p.radius(height)
-  const angleTilt = -tilt * h0 / (w0 * p.radius(height))
-  const vertex = (u, v, lift) => point(
-    angle + arc * (u - .5) + angleTilt * (v - .5),
-    height + tilt * (u - .5) + h0 * (v - .5), lift)
-  const n = 7
-  const grid = []
-  const base = .0045 + index * .0005
-  for (let i = 0; i <= n; i++) {
-    const u = i / n
-    const curl = max(0, (u - .74) / .26)
-    const top = torn ? .653 + .066 * u + r(-.036, .036) : 1 + r(-.017, .017)
-    grid.push([
-      vertex(u, r(-.012, .019) + .09 * curl, base + .013 * curl),
-      vertex(u, .34, base + .001 * curl),
-      vertex(u, top, base),
-    ])
-  }
-  for (let i = 0; i < n; i++) {
-    const lo = grid[i], hi = grid[i + 1]
-    for (let j = 0; j < 2; j++) {
-      // Crop the torn top character in the original atlas cell.
-      const upper = torn ? .35 : .659
-      const uv = [id + .001 + .998 * i / n, j ? .34 : .001, .998 / n, j ? upper : .339]
-      g.face(lo[j], hi[j], hi[j + 1], lo[j + 1], M.sticker, 0xffffff, torn ? .82 : 1, uv)
-    }
-    const [x, y, z] = lo[0], [a, v, b] = hi[0]
-    g.face([x, y - .004, z], [a, v - .003, b], hi[0], lo[0], M.concrete, 0xc7b99e, .87)
-  }
-  if (index === 0) return
-  // Only the beginning of a local prefix is left on the torn-off phone strip.
-  const num = w.labels.length
-  w.labels.push({label:'0236', bg:0xcfbf9f, fg:0x3f3f39, kind:'number', w:w0, h:.031})
-  const count = torn ? 2 : 4
-  for (let i = 0; i < count; i++) {
-    const a = i / 5, b = (i + 1) / 5
-    const lower = (u, curl) => vertex(u, -.18 + r(-.028, .016) + curl * .09, base + curl * .009)
-    g.face(lower(a, 0), lower(b, i === count - 1 ? 1 : 0), vertex(b, .003, base),
-      vertex(a, .003, base), M.sticker, 0xffffff, .94, [num + .001 + a * .998, .001, .1996, .998])
-  }
-}
-
-// Rolled steel channel and two generations of ceramic bells. The six tops
-// coincide with the span endpoints produced by district() to the millimetre.
 function arms(p) {
-  const {w, g, r, height, centre} = p
-  for (const drop of [.17, .91]) {
-    const y = height - drop
+  const {w, g, r, centre, pins} = p
+  for (const base of [0, 3]) {
+    const [, y, z] = pins[base]
     const h = y - .204
-    const tintIron = tint(iron, r(.79, 1.19))
-    g.box(0, h, .023, 1.12, .071, .045, M.metal, tintIron)
-    g.box(0, h + .037, 0, 1.139, .011, .099, M.metal, tint(tintIron, 1.24))
-    g.box(0, h - .034, -.002, 1.129, .009, .072, M.metal, tint(tintIron, .82))
+    const steel = tint(iron, r(.78, 1.23))
+    const length = pins[2][0] * 2 + (base ? .263 : .322)
+    g.box(0, h, z + .023, length, .071, .045, M.metal, steel)
+    g.box(0, h + .037, z, length + .009, .011, .104, M.metal, tint(steel, 1.29))
+    g.box(0, h - .034, z, length + .008, .009, .072, M.metal, tint(steel, .82))
     band(p, h - .028, .064, iron)
-    for (const side of [-1, 1]) {
-      g.bar([side * .046, h - .244, centre(h)], [side * .444, h - .007, .023],
-        .018, M.metal, tintIron, 4)
+    // The saddle physically joins the rolled channel to the pole strap. The
+    // braces are structural too and stay visible with the pole at every LOD.
+    g.box(0, h, z + .062, .146, .084, .091, M.metal, 0x534434)
+    for (const s of [-1, 1]) {
+      g.bar([s * .034, h - .263, centre(h - .263) - .05],
+        [s * (length * .5 - .08), h - .004, z + .014],
+        .019, M.metal, steel, 4)
       w.detail(2, () => {
-        for (const dx of [.119, .434]) {
-          g.bar([side * dx, h, .049], [side * dx, h, -.015], .019,
+        for (const dx of [.061, length * .5 - .08]) {
+          g.bar([s * dx, h, z + .052], [s * dx, h, z - .016], .019,
             M.metal, 0x886749, 6, .016, 1)
         }
       })
     }
-    for (const x of [-.38, 0, .38]) {
-      g.bar([x, h - .07, 0], [x, y - .043, 0], .021, M.metal, tintIron, 6, .016)
+    for (const [x] of pins.slice(base, base + 3)) {
+      g.bar([x, h - .07, z], [x, y - .043, z], .021, M.metal, steel, 6, .016)
       const ceramic = r() < .17 ? 0x7d4a32 : r() < .55 ? 0xb0bfad : 0xcbcab4
-      // A slightly darker ceramic core shows in the groove below each skirt.
-      g.bar([x, y - .117, 0], [x, y + .004, 0], .034, M.glass,
-        tint(ceramic, .75), 7, .024, 1)
+      g.bar([x, y - .117, z], [x, y, z], .034, M.glass,
+        tint(ceramic, .75), 8, .024, 1)
+      // The wire axis goes through the dark groove of the pin cap.
+      g.bar([x, y - .017, z], [x, y + .021, z], .026, M.metal, 0x514a40, 7, .032, 1)
       w.detail(1, () => {
         const tier = (a, b, radius, upper, shade) => g.bar(
-          [x, y + a, 0], [x, y + b, 0], radius,
-          M.glass, tint(ceramic, shade), 7, upper)
+          [x, y + a, z], [x, y + b, z], radius,
+          M.glass, tint(ceramic, shade), 8, upper)
         tier(-.114, -.107, .032, .059, .57)
         tier(-.107, -.097, .059, .059, 1.08)
         tier(-.097, -.068, .059, .029, .94)
-        tier(-.063, -.058, .029, .047, .58)
+        tier(-.068, -.058, .029, .047, .58)
         tier(-.058, -.049, .047, .048, 1.12)
-        tier(-.049, -.021, .048, .025, .96)
-        g.bar([x, y - .014, 0], [x, y + .012, 0], .027, M.metal, 0x514a40, 6, .03, 1)
+        tier(-.049, -.018, .048, .025, .96)
       })
     }
   }
 }
 
-function cabinet(p, y) {
+function cabinet(p, y, warning) {
   const {w, r, variation} = p
   const f = p.front(y)
   const metal = [0x74827f, 0x7f8270, 0x657271][variation]
@@ -286,6 +146,7 @@ function cabinet(p, y) {
     const id = String(12 + floor(r(0, 83)))
     f.panel(-.028, .169, -.301, .121, .072, M.metal, 0x624832)
     f.sign(-.028, .169, -.303, .109, .064, id, 0x254666, 0xe0d8bd, 'number')
+    if (warning) utilityWarning(f)
     // Indented sides let the light catch the edge of the return.
     for (const side of [-1, 1]) {
       f.box(side * .172, -.011, -.257, .008, .477, .009, M.metal, 0x8f674b)
@@ -310,140 +171,201 @@ function cabinet(p, y) {
     f.panel(0, -.237, -.301, .316, .005, M.concrete, 0x674333)
     // Short stem of the old hasp and a brass padlock.
     for (const x of [.126, .145]) {
-      f.bar([x, -.051, -.33], [x, -.015, -.33], .004, M.metal, 0x939283, 4)
+      f.bar([x, -.051, -.324], [x, -.015, -.324], .004, M.metal, 0x939283, 4)
     }
     f.box(.136, -.059, -.331, .038, .038, .018, M.metal, 0xb38c4e)
   })
 }
 
-// Swept cross-sections share their rings. Parallel transport prevents twisting
-// at the belly of a loop or where a cable changes from vertical to horizontal.
-function cable(f, path, radius, col, sides = 3) {
-  let last, normals, B
-  for (let j = 0; j < path.length; j++) {
-    const a = path[j - 1] || path[j]
-    const b = path[j + 1] || path[j]
-    const axis = unit(sub(b, a))
-    const V = B || (abs(axis[2]) < .89 ? [0, 0, 1] : [1, 0, 0])
-    const A = unit(cross(V, axis))
-    B = cross(axis, A)
-    const points = [], dirs = []
-    for (let k = 0; k < sides; k++) {
-      const t = k * TAU / sides
-      const n = plus(times(A, sin(t)), times(B, cos(t)))
-      points.push(f.at(...plus(path[j], times(n, radius))))
-      dirs.push(f.dir(n))
-    }
-    if (last) for (let i = 0; i < sides; i++) {
-      const k = (i + 1) % sides
-      f.w.emit(last[i], last[k], points[k], points[i], M.plain, col, 1,
-        [0, 0, 1, 1], [normals[i], normals[k], dirs[k], dirs[i]])
-    }
-    last = points
-    normals = dirs
-  }
-}
-
-function reserveLoops(p, f, x, y, z, diameter, turns, wire) {
-  const r = p.r
-  const A = diameter * .5, B = A * r(1, 1.25)
-  const lean = r(-.31, .24)
-  const n = 16 * turns
-  const path = []
-  for (let i = 0; i <= n; i++) {
-    const t = i * TAU / 16
-    const q = i / n - .5
-    const u = sin(t) * (A + .041 * q + .009 * sin(1.75 * t))
-    const v = cos(t) * (B + .051 * q + .005 * cos(2.31 * t))
-    path.push([
-      x + u + q * .037 + lean * (v - B),
-      y + v - .032 * q + .016 * sin(t * .27),
-      z + .073 * q + .026 * sin(t * .63) + u * lean,
-    ])
-  }
-  const from = [x, y + B + .045, z + .027]
-  // Insulated return cable looped around the bracket, with a faded tie.
-  cable(f, [from, ...path, [x + .058, y + B + .04, z + .041]], wire, rubber, 4)
-  f.bar([x - .082, y + B + .013, z], [x + .106, y + B + .013, z],
-    .017, M.metal, iron, 5)
-  f.bar([x, y + B + .047, z + .063], [x, y + B - .021, z - .059],
-    .014, M.cloth, 0x675b44, 4)
-  f.bar([0, y + B - .022, -.082], [x, y + B + .023, z], .021,
-    M.metal, 0x70503b, 4)
-}
-
-function service(p, y) {
-  const {w, side, r, height} = p
+function meterCabinet(p, y, col) {
   const f = p.front(y)
-  const crossX = side * p.centre(y)
-  const high = height - .91 - y
-  const spool = r(.79, 1.085)
-  // Two short trunking runs behind the dial box and the bundle rising to the
-  // arm. Their attachment heights follow each pole's real span.
-  band(p, y + spool + .218, .057, iron)
-  cable(f, [
-    [-.107, .231, -.187], [-.113, .436, -.184], [-.163, .614, -.158],
-    [-.171, spool, -.136], [-.118, spool + .245, -.128],
-    [-.111, high - .726, -.133], [-.086, high - .308, -.206],
-    [crossX, high - .133, -.294], [crossX, high, -.38],
-  ], .021, 0x323334, 5)
-  w.detail(1, () => {
-    reserveLoops(p, f, -.061, spool, -.346, r(.443, .534), 3 + p.variation, .013)
-    for (let i = 0; i < 4; i++) {
-      const dir = i % 2 ? -1 : 1
-      const x = (i - 1.5) * .062
-      const b = dir * r(.176, .275)
-      const span = high + (i > 1 ? .74 : 0)
-      const radius = r(.007, .013)
-      const col = [0x3a3230, 0x242624, 0x5b4d43, 0x3d3d3d][i]
-      const depth = -.163 - i * .023
-      const tail = i % 3 ? -.38 : 0
-      const path = [
-        [x, -.249, depth], [x, -.347, depth], [x * 1.15, -.441, depth - .012],
-        [b * .69, -.509, depth - .016], [b, -.489, depth],
-        [b * 1.11, -.357, -.16], [b * 1.04, -.123, -.091],
-        [b * .86, .351, -.078], [b * .72, spool, -.149],
-        [dir * .088, spool + .234, -.114],
-        [dir * .159, span - .873, -.152], [dir * .179, span - .466, -.244],
-        [dir * .133, span - .183, tail - .068], [crossX, span, tail],
-      ]
-      cable(f, path, radius, col)
-      f.bar([x, -.255, depth], [x, -.311, depth], .021, M.metal, 0x535049, 5, .016)
+  for (const h of [-.174, .174]) {
+    band(p, y + h - .023, .047, iron)
+    f.box(0, h, -.111, .374, .042, .052, M.metal, iron)
+  }
+  const rust = 0x6e422d
+  f.box(0, 0, -.2, .324, .506, .155, M.metal, col)
+  f.box(0, .262, -.206, .371, .019, .238, M.metal, tint(col, .78))
+  f.box(0, .252, -.322, .369, .023, .009, M.metal, rust)
+  f.box(0, .063, -.285, .275, .285, .035, M.metal, 0x423d34)
+  f.box(0, -.155, -.284, .276, .125, .036, M.metal, tint(col, .86))
+  p.w.detail(1, () => {
+    meterFace(f, p.landing)
+    for (const x of [-.133, .133]) {
+      f.box(x, .063, -.307, .013, .286, .012, M.metal, tint(col, .7))
+      for (const h of [-.129, .18]) f.bar([x, h, -.297], [x, h, -.316], .007,
+        M.metal, rust, 6, .006, 1)
     }
-  })
-  w.detail(2, () => {
-    if (p.variation !== 1) {
-      reserveLoops(p, f, .19, spool + .13, -.216, .286, 2, .009)
+    for (const x of [-.087, -.03, .03, .087]) {
+      f.bar([x, -.179, -.303], [x, -.179, -.32], .012, M.metal, 0x68533b, 6, .009, 1)
+      f.panel(x, -.179, -.321, .012, .003, M.plain, 0x42372c)
     }
-    for (const dx of [-1, 1]) {
-      f.bar([dx * .089, spool + .191, -.117], [dx * .087, spool + .256, -.112],
-        .027, M.cloth, 0x332f2b, 6)
-    }
-    // A service line droops behind the coil before disappearing into the box.
-    cable(f, [
-      [.109, .231, -.209], [.117, .393, -.23], [.256, .682, -.347],
-      [.293, .831, -.296], [.243, .993, -.226], [.084, spool + .237, -.107],
-    ], .008, 0x514945)
+    f.box(.032, -.078, -.314, .045, .046, .021, M.metal, 0x907045)
+    f.bar([.031, -.073, -.323], [.031, -.108, -.34], .005, M.metal, iron, 5)
+    f.box(.031, -.117, -.341, .026, .023, .011, M.metal, 0xb48656)
   })
 }
 
-export function oldPole(f, height, labels) {
-  const p = form(f, height)
-  const {w} = p
-  concrete(p)
-  band(p, 1.068, .032, dust, false)
-  band(p, 1.969, .037, 0x625545)
-  arms(p)
-  const boxY = p.r(3.127, 3.307)
-  cabinet(p, boxY)
-  service(p, boxY)
-  if (p.landing === 2) {
-    band(p, 2.343, .021, iron, false)
-    band(p, 2.825, .021, iron, false)
-    w.detail(1, () => coursePlacard(p))
-  }
-  w.detail(2, () => {
-    w.detail(3, () => flakes(p))
-    labels.forEach((label, i) => bill(p, label, i, i < 2 && labels.slice(i + 1).includes(label)))
+// Short rubber leads sag in smooth bends between points of support. Limit
+// the tangent to the shorter adjacent segment at a gland or a tight elbow.
+function lead(f, knots, radius, colour, sides, material) {
+  const lengths = knots.slice(1).map((b, i) => Math.hypot(...sub(b, knots[i])))
+  const tangents = knots.map((q, i) => {
+    const dir = unit(sub(knots[i + 1] ?? q, knots[i - 1] ?? q))
+    return times(dir, min(lengths[i - 1] ?? Infinity, lengths[i] ?? Infinity) / 3)
   })
+  const path = [knots[0]]
+  for (let i = 1; i < knots.length; i++) {
+    const a = knots[i - 1], d = knots[i]
+    const b = plus(a, tangents[i - 1]), c = sub(d, tangents[i])
+    for (const t of [1 / 3, 2 / 3]) {
+      const m = blend(b, c, t)
+      path.push(blend(blend(blend(a, b, t), m, t), blend(m, blend(c, d, t), t), t))
+    }
+    path.push(d)
+  }
+  cable(f, path, radius, colour, sides, material)
+}
+
+// The first and last sections of a reserve loop both enter the iron keeper.
+// Its top rail goes through the return coils and is bolted to the junction box.
+function reserveLoops(p, f, x, z, diameter, turns, wire) {
+  const r = p.r
+  const A = diameter * .5, B = A * r(1.01, 1.19)
+  const lean = r(-.24, .29)
+  const steps = diameter > .4 ? 32 : 24
+  const n = steps * turns
+  const path = [[x - .039, 0, z]]
+  let lowest
+  for (let i = 0; i <= n; i++) {
+    const t = i * TAU / steps, q = i / n - .5
+    const u = sin(t) * (A + .056 * q + .009 * sin(1.75 * t))
+    const v = cos(t) * (B + .056 * q + .005 * cos(2.31 * t)) - B
+    const b = [
+      x + u + q * .037 + lean * v,
+      v - .031 * q + .016 * sin(t * .27),
+      z + .095 * q + .021 * sin(t * .63) + u * lean,
+    ]
+    path.push(b)
+    if (i === steps * (.5 + floor(turns / 2))) lowest = b
+  }
+  path.push([x + .048, 0, z])
+  cable(f, path, wire, rubber)
+  f.bar([x - .081, 0, z], [x + .084, 0, z], .018, M.metal, iron, 6, .018, true)
+  f.bar([0, 0, -.176], [x, 0, z], .021, M.metal, 0x70503b, 4)
+  f.bar([x, .006, z + .062], [x, -.005, z - .063], .016, M.cloth, 0x675b44, 5, .013, true)
+  if (turns > 3) {
+    const [a, b] = lowest
+    f.bar([a, b, z - .05], [a, b, z + .061], .014, M.cloth, 0x504538, 5, .012, true)
+  }
+}
+
+// PVC rising out of the pavement and curling into a cable gland under the
+// cabinet. In the rotated service frame the tilt of the pole is along x.
+function conduit(p, box, sign, straps) {
+  const f = p.front(box)
+  const axis = h => p.side * (p.centre(box) - p.centre(h))
+  const at = h => [axis(h) + sign * (p.radius(h) + .016), h - box, -.047]
+  const path = [at(-.117), at(.22), at(box - .602)]
+  path.push([sign * .132, -.515, -.068], [sign * .129, -.464, -.119],
+    [sign * .122, -.43, -.199], [sign * .113, -.384, -.222], [sign * .112, -.231, -.229])
+  lead(f, path, .023, 0xa09a89, 8, M.metal)
+  f.bar([sign * .112, -.317, -.229], [sign * .112, -.234, -.229], .034,
+    M.metal, 0x665541, 7, .032, true)
+  for (const h of straps) {
+    const [x, y, z] = at(h)
+    f.bar([x, y - .006, z], [x, y + .038, z], .029, M.metal, iron, 8, .03, true)
+    f.box(x - sign * .032, y + .014, z, .094, .03, .028, M.metal, iron)
+    f.bar([x - sign * .03, y + .014, z], [x - sign * .03, y + .014, z - .046],
+      .009, M.metal, 0x815232, 6, .008, 1)
+  }
+  const h = .551
+  const [x, y, z] = at(h)
+  f.bar([x, y, z], [x, y + .091, z], .027, M.metal, 0x7f7869, 8, .027, true)
+}
+
+function junction(p, gear) {
+  const { w, side, r } = p
+  const { box, hub, turns, coil, second } = gear
+  const f = p.front(hub)
+  const end = index => {
+    const [x, y, z] = p.pins[index]
+    return [side * (p.centre(hub) - z), y - hub, side * x]
+  }
+  band(p, hub - .037, .069, iron)
+  // Every line begins or ends inside a metal case or at the wire groove on
+  // a pin. The case and its bracket belong to the same LOD as the main lead.
+  f.box(0, 0, -.119, .202, .104, .117, M.metal, iron)
+  f.box(0, 0, -.19, .194, .185, .101, M.metal, 0x514f46)
+  const leads = [side > 0 ? 3 : 5, 4, side > 0 ? 0 : 2, 1]
+  const rise = i => {
+    const pin = end(leads[i]), [x, h, z] = pin
+    const u = (i - 1.5) * .047
+    const a = (i % 2 ? 1 : -1) * r(.142, .216)
+    const path = [
+      [u, .053, -.181], [u, .163, -.186 - i * .012],
+      [a * .72, h * .32, -.155], [a, h * .59, -.162 - .019 * i],
+      [a * .93 + x * .37, h * .778, z - .102],
+      [x + a * .437, h - .119, z - .119], [x + a * .159, h - .041, z - .079], pin,
+    ]
+    lead(f, path, i === 0 ? .0195 : r(.007, .012), [0x313232, 0x493d34, 0x272527, 0x635646][i])
+  }
+  rise(0)
+  w.detail(1, () => {
+    const mainX = second ? -.107 : r(-.074, .087)
+    if (coil) reserveLoops(p, f, mainX, -.319, coil, turns, .012)
+    if (second) reserveLoops(p, f, .241, -.238, second, 2, .009)
+    for (let i = 1; i < (box ? 4 : 2); i++) rise(i)
+    for (const x of [-.074, .074]) {
+      f.bar([x, 0, -.237], [x, 0, -.251], .012, M.metal, 0x735b40, 6, .009, 1)
+    }
+  })
+  if (!box) return
+  const h = box - hub, dx = side * (p.centre(hub) - p.centre(box))
+  lead(f, [
+    [dx - .093, h + .195, -.203], [dx - .102, h + .383, -.197],
+    [dx - .157, h + .625, -.171], [-.154, -.214, -.168], [-.071, -.068, -.18],
+  ], .018, 0x373535)
+  w.detail(1, () => {
+    // A drip loop below each gland keeps water out of the service box.
+    for (let i = 0; i < (gear.meter ? 1 : gear.riser ? 2 : 3); i++) {
+      const dir = i % 2 ? 1 : -1
+      const x = dx + (i - 1) * .056, z = -.167 - i * .029
+      const b = dir * r(.203, .277)
+      const path = [
+        [x, h - .231, z], [x, h - .343, z], [x * 1.1, h - .443, z],
+        [b * .53, h - .493, z - .013], [b * .87, h - .486, z], [b, h - .397, z],
+        [b * 1.09, h - .151, -.131], [b * 1.012, h + .166, -.119],
+        [b * .84, h + .399, -.127], [dir * .137, -.194, -.158], [dir * .057, -.061, -.201],
+      ]
+      lead(f, path, r(.008, .0125), i % 2 ? rubber : 0x433931)
+      f.bar([x, h - .233, z], [x, h - .297, z], .021, M.metal, 0x535049, 5, .016, 1)
+    }
+  })
+}
+
+export function oldPole(f, height = 7.1, index, side) {
+  const p = form(f, height, index, side)
+  const {w} = p
+  const gear = fixtures[index / 2] || { straps:[] }
+  const {box, hub, straps, riser} = gear
+  p.straps = [...straps, p.pins[4][1] - .232, p.pins[1][1] - .232]
+  if (hub) p.straps.push(hub - .037)
+  if (box) p.straps.push(box - .202)
+  shaft(p)
+  for (const [i, y] of straps.entries()) band(p, y, gear.course ? .021 : .032, i ? iron : dust, !gear.course)
+  arms(p)
+  if (gear.meter) meterCabinet(p, box, gear.meter)
+  else if (box) cabinet(p, box, gear.warning)
+  if (riser) conduit(p, box, riser, straps)
+  if (hub) junction(p, gear)
+  if (gear.mark) w.detail(2, () => poleStencil(p, gear.mark, .23 * p.side))
+  if (gear.course) w.detail(1, () => coursePlacard(p))
+  poleBills(p)
+  const site = {
+    x:f.x, y:f.y, z:f.z, angle:f.a, i:index, side:p.side, height,
+    pins:p.pins.map(pin => f.at(...pin)),
+  }
+  ;(w.utilityPoles ??= []).push(site)
+  return site
 }

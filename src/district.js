@@ -1,3 +1,4 @@
+import {streetEnamel} from './streetEnamel.js'
 import { doorstep } from './stoop.js'
 import { animalHomes } from './animals.js'
 import { dressWindows } from "./laundry.js"
@@ -5,7 +6,8 @@ import { market } from "./market.js"
 import { trades, walls } from "./facade.js"
 import { streets } from "./ground.js"
 import { home } from "./house.js"
-import { PI, floor, M, max, mix, sin, ink, tint } from "./math.js"
+import { PI, floor, M, max, mix, sin, tint } from "./math.js"
+import { connectPoles, crossingService, poleSites, stairService } from './poleNetwork.js'
 import { fig, bough, vine, creeper, pot } from "./plants.js"
 import { table, stool, tub, railing, utility, pole } from "./props.js"
 import { World } from "./world.js"
@@ -82,7 +84,7 @@ function district(seed=2012){
           doorstep(g,a,side,high,depth)
           home(house,length-.03,4.245-depth,lv,kind,{gable:true,shop:main&&side===-1&&i===0?1:-1,drop:.09,canopy:4})
           if(main&&i===0){
-            g.sign(.77,-.25,-.098,.96,.387,'十八梯',0x245572,0xe8e4cd,'street')
+            streetEnamel(g.child(.77,-.25,-.009),'十八梯','low')
             utility(g,1.637,-.49,-.073,.32)
           }else if(r()<.39)utility(g,side*.27,-.26,-.084,.39)
         }
@@ -124,8 +126,8 @@ function district(seed=2012){
           home(cap,capWidth,3.18,w.pick([2,3]),w.pick([2,3,5,9,4]),{drop:3,shop:dir===1?[-1,5,-1,17,-1,8,-1][w.loops.indexOf(lane)]:-1})
         }
       }
-      const g=f.child(xmin+.33,a.y,a.z1+.19,PI)
-      g.sign(0,2.08,-.089,1.09,.35,lane.name,0x245774,0xf0e7cb,'street')
+      const g=f.child(piers[0],a.y,a.z1-.152,PI)
+      streetEnamel(g,lane.name,'wall')
       for(const [j,x] of piers.entries()){
         let pos=f.child(x,a.y,a.z1-.12,PI)
         pos.box(0,1.37,.28,1.97,2.85,.48,M.brick,0x816b57,.85,5)
@@ -136,7 +138,7 @@ function district(seed=2012){
           pot(f,x,a.y+.005,z,.225,true)
         })
       }
-      for(let j=0;j<3;j++)f.wire([xmin,a.y+4.47+j*.16,a.z-.52],[xmax,a.y+4.1+j*.21,a.z+.42],.72+j*.09,.012)
+      crossingService(f,a,piers)
     }
   }
   guardCrossings(w,crossings)
@@ -147,28 +149,21 @@ function district(seed=2012){
   deck.box(0,-2.11,0,10.22,4.89,.32,M.block,0x7c806e)
   railing(deck,0,.339,0,9.66,.916)
   for(let x of [-3.81,3.88])fig(deck.child(x,-.26,1.41),7.1,.89)
-  // Overhead services follow the grade, with separate spans crossing to each home.
+  // Every crossarm returns the actual binding points of its six insulators.
+  const sites=poleSites(L)
   let prev=null
   for(let i=0;i<=end;i++){
-    const a=L[i],side=[1,1,-1,1,-1,1,-1,-1,1,-1][i%10]
-    let sign=a.links[side]?-side:side
-    if(i===end)sign=1
-    const p=[border(a,sign)-sign*.29,a.y,a.z2-.34]
-    if(i%2===0){
-      let k=r(6.32,7.76)
-      pole(f.child(...p,.117),k)
-      if(prev){
-        for(let n=0;n<6;n++){
-          const offset=(n%3-1)*.38
-          f.wire([prev.x+offset,prev.h-(n>2?.91:.17),prev.z],[p[0]+offset,p[1]+k-(n>2?.91:.17),p[2]],1.1+.47*sin(n*3.81),n===3?.024:.012,0x262324,14)
-        }
-      }
-      prev={x:p[0],z:p[2],h:p[1]+k}
+    if(sites[i]){
+      const {x,y,z,angle,side,rise}=sites[i]
+      const next=pole(f.child(x,y,z,angle),r(6.32,7.76)+rise,i,side)
+      if(prev)connectPoles(f,prev,next)
+      prev=next
     }
     const m=w.runs[i]
     if(!m)break
-    for(let n=0;n<Math.ceil(r(1,4));n++)
-      f.wire([m.x1-.15,m.y+4.4+n*.23,m.z1+.42],[m.x2+.12,m.y+4.1+n*.21,m.z2-.51],r(.36,.88),r(.009,.021),ink,9)
+    const wires=[]
+    for(let n=0;n<Math.ceil(r(1,4));n++)wires.push({drop:r(.36,.88),radius:r(.009,.021)})
+    stairService(w,m,wires)
   }
   market(w)
   dressWindows(w)

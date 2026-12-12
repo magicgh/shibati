@@ -269,6 +269,6 @@ export function refreshNoodleShop(f,a,c,open,steam,signs){
   const choice=c.cold?'beef':(seed+c.day)%3?'peas':'plain'
   serve(left,choice,seed)
   if(rush||seed%2)serve(right,choice==='plain'?'peas':'plain',seed+1)
-  steam.push({pos:left.at(0,.114,0),radius:.07,weight:c.cold?.43:.24})
-  if(rush)steam.push({pos:right.at(0,.117,0),radius:.065,weight:.25})
+  steam.push({pos:left.at(0,.114,0),radius:.07,weight:.36,heat:'bowl',offset:0})
+  if(rush)steam.push({pos:right.at(0,.117,0),radius:.065,weight:.33,heat:'bowl',offset:8})
 }

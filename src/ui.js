@@ -4,7 +4,7 @@ import {monthLength,calendar} from './climate.js'
 const zh={
   map:'十八梯街巷图',north:'北',
   calendar:'日期与时间',previous:'上个月',next:'下个月',play:'播放时间',pause:'暂停时间',timeSpeed:'时间流速',
-  fps:'帧率上限',sound:'环境音效',volume:'音量',sensitivity:'转向灵敏度',bob:'步行起伏',
+  tracing:'光线追踪',fps:'帧率上限',sound:'环境音效',volume:'音量',sensitivity:'转向灵敏度',bob:'步行起伏',
   credit:'使用 GPT-6.3 Astra 制作',repository:'GitHub 仓库',
   title:'重庆 · 十八梯',info:'简介',settings:'设置',language:'语言',close:'关闭',move:'移动',
   description:'从较场口顺着青石梯坎往下走，穿过改建前的老十八梯，去往下半城。',
@@ -14,7 +14,7 @@ const zh={
 const en={
   map:'Shibati map',north:'N',
   calendar:'Date & time',previous:'Previous month',next:'Next month',play:'Play time',pause:'Pause time',timeSpeed:'Time speed',
-  fps:'Frame limit',sound:'Ambient sound',volume:'Volume',sensitivity:'Look sensitivity',bob:'Walking motion',
+  tracing:'Ray tracing',fps:'Frame limit',sound:'Ambient sound',volume:'Volume',sensitivity:'Look sensitivity',bob:'Walking motion',
   credit:'Built using GPT-6.3 Astra',repository:'GitHub repository',
   title:'Shibati, Chongqing',info:'About',settings:'Settings',language:'Language',close:'Close',move:'Move',
   description:'Follow the stone steps from Jiaochangkou to the lower city through Shibati as it was before redevelopment.',
@@ -37,6 +37,7 @@ export function preferences(){
     lang:lang==='en'||lang==='zh'?lang:navigator.language.startsWith('zh')?'zh':'en',
     quality:['hd','4k'].includes(quality)?quality:'auto',
     gpu:read('gpu')!=='false'&&!!navigator.gpu,
+    tracing:read('tracing')!=='false',
     autoQuality:!['hd','4k','auto'].includes(quality),
     fps:read('fps')==='60'?60:30,
     playing:false,
@@ -128,6 +129,9 @@ export function menu(settings,callback){
     write('gpu',settings.gpu)
     supported(!enabled||settings.gpu)
   }
+  const tracing=get('tracing')
+  tracing.checked=settings.tracing
+  tracing.onchange=()=>write('tracing',settings.tracing=tracing.checked)
   people.checked=settings.people
   people.onchange=()=>{
     write('people',settings.people=people.checked)

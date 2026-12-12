@@ -1,5 +1,8 @@
-import { M, TAU, cos, sin, tint, min, max } from './math.js'
+import kraft from './brands/kraft.js'
+import { M, TAU, cos, sin, tint, min, max, sub, unit, cross, smooth } from './math.js'
 import { panel, colorOf, ink } from './provisionArt.js'
+import { item } from './provisionLayout.js'
+export { price } from './brands/prices.js'
 
 // A closed mesh is built for each package. Curved labels use continuous
 // atlas coordinates across the fold, rather than floating in front of a can.
@@ -8,16 +11,19 @@ function skin(f,corners,id,brightness=1,u=0,v=0,w=1,h=1){
   f.face(...corners,m,col,brightness,uv)
 }
 
-export function price(f,x,y,z,index,width=.114){
-  const q=f.child(x,y,z)
-  const w=width/2,h=width*.25
-  const lean=sin(17*x+11*y+3*z)*.041
-  const p=(a,b)=>[a*w,b*h+lean*a*w,min(0,b)*.007]
-  skin(q,[p(-1,-1),p(1,-1),p(1,1),p(-1,1)],'price'+index,[.97,1,.86,.86])
-  q.panel(.16*w,.96*h,-.001,.433*w,.409*h,M.cloth,0xb7a777)
-}
-
 export function carton(f,x,y,z,w,h,d,id,angle=0){
+  if(id==='milk'||id==='cake'||id==='gift'){
+    const group=f.child(x,y,z,angle)
+    const pitch=id==='milk'?.076:.056
+    const count=id==='gift'?1:min(id==='cake'?3:2,max(1,Math.floor(w/pitch)))
+    const key={milk:'tianyou',cake:'single',gift:'rice'}[id]
+    for(let j=0;j<count;j++){
+      const side=j-(count-1)*.5
+      item(group,key,pitch*side,0,Math.abs(side)*.005,.021*side,true,{
+        maxWidth:w/count,maxHeight:h,maxDepth:d,seed:Math.round(x*431)+2*j})
+    }
+    return
+  }
   const c=colorOf(id)
   const q=f.child(x,y,z,angle)
   const a=w*.5,b=d*.5
@@ -32,7 +38,81 @@ export function carton(f,x,y,z,w,h,d,id,angle=0){
   panel(q,id,0,h/2,-b,w,h,[.78,.87,1,.99])
 }
 
+// The same press closes three kinds of film, but the contents pull it into
+// different shapes. The lean at the centre of the weld must agree with the
+// little tin clamp on the rail in provisionService.
+function foilPacket(q,id,w,h,d,lean,back){
+  const c=colorOf(id),tofu=id==='dougan',puffed=id==='chips',hanging=d<.067
+  const phase=lean*21.34+h*13.8
+  const us=[0,.041,.098,.218,.366,.5,.678,.82,.916,.96,1]
+  const vs=[0,.021,.049,.104,.207,.389,.603,.773,.881,.94,.967,.986,1]
+  const n=us.length-1,m=vs.length-1
+  const grid=vs.map((v,j)=>{
+    const sealed=j<2||j>m-3
+    const bulge=hanging?smooth(.037,tofu?.096:.251,v):.51+.49*smooth(.025,.178,v)
+    const fall=1-smooth(tofu?.744:puffed?.626:.514,tofu?.829:.944,v)
+    const filled=bulge*fall
+    const edge=sin(Math.PI*v)
+    return us.map(u=>{
+      const t=u*2-1,a=Math.abs(t),pinch=smooth(.724,.974,a)
+      const crease=sin(v*17+phase+3*t)*.059+sin(32*v-21*u)*.034
+      const weight=tofu?.249:puffed?.489:.381
+      const peel=tofu?1-.08*a:Math.sqrt(1-.766*t*t)
+      const plum=!tofu&&!puffed?.089*sin(u*19+phase)*cos(v*20):0
+      const roll=filled*(1-.986*pinch)*peel
+      const wide=.5*t*(1-.087*filled)+v*lean*.041+.012*edge*sin(phase+3*v)
+      const y=j===0?0:v+.011*lean*t*v+.005*edge*sin(phase+9*u+v*19)
+      const middle=.11*v*lean+edge*(.064*t*sin(v*5+phase)+.069*sin(14*u+phase)*pinch)
+      const full=.013+roll*(weight+crease+plum)
+      const tone=(.94-.172*pinch+.061*sin(phase+v*7+u*16))*(sealed?.862:1)
+      const p=[-1,1].map(t=>q.at(w*wide,h*y,d*(middle+t*full)))
+      return {p,tone:tone*(j===1||j===m-1?1.19:1)}
+    })
+  })
+  // Smooth across the printed areas. The closed side seams and the cut
+  // upper and lower edges retain the sharp normals of the laminated lip.
+  for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+    const a=grid[j][max(0,i-1)],b=grid[j][min(n,i+1)]
+    const l=grid[max(0,j-1)][i],r=grid[min(m,j+1)][i]
+    grid[j][i].normal=[0,1].map(k=>unit(cross(sub(r.p[k],l.p[k]),
+      k?sub(a.p[k],b.p[k]):sub(b.p[k],a.p[k]))))
+  }
+  for(let j=1;j<=m;j++){
+    const prev=grid[j-1],row=grid[j]
+    for(let i=1;i<=n;i++)for(const s of [0,1]){
+      const left=s?i:i-1,right=s?i-1:i
+      const pts=[prev[left],prev[right],row[right],row[left]]
+      const tile=s?back?id:'reverse':back?'back':id
+      const [mat,color,uv]=ink(q,tile,s?1-us[i]:us[i-1],vs[j-1],us[i]-us[i-1],vs[j]-vs[j-1])
+      q.w.emit(...pts.map(t=>t.p[s]),mat,color,pts.map(t=>t.tone),uv,pts.map(t=>t.normal[s]))
+    }
+    for(const i of [0,n]){
+      const a=prev[i].p,b=row[i].p,k=i?0:1
+      q.w.emit(a[k],a[1-k],b[1-k],b[k],M.plain,c,.69)
+    }
+  }
+  for(const j of [0,m])for(let i=1;i<=n;i++){
+    const a=grid[j][i-1].p,b=grid[j][i].p,k=j?0:1
+    q.w.emit(a[k],b[k],b[1-k],a[1-k],M.plain,c,j?1.13:.57)
+  }
+}
+
 export function parcel(f,x,y,z,w,h,d,id,angle=0,back=false){
+  if(id==='chips'||id==='dougan'||id==='plum'){
+    const bag=f.child(x,y,z,angle),lean=sin(9*x+63*y+17*z)
+    f.w.detail(2,()=>foilPacket(bag,id,w,h,d,lean,back))
+    return
+  }
+  if(id==='seeds'||id==='cracker'){
+    const bag=f.child(x,y,z,angle)
+    const lean=sin(9*x+63*y+17*z)
+    f.w.detail(2,()=>kraft(bag,id,w,h,d,lean,back))
+    return
+  }
+  if(id==='fava'||id==='pickles'||id==='salt'){
+    item(f,id,x,y,z,angle+(back?Math.PI:0),true,{maxWidth:w,maxHeight:h,maxDepth:d})
+    return
+  }
   const c=colorOf(id)
   const q=f.child(x,y,z,angle)
   const f0=Math.sin(9*x+63*y+17*z)
@@ -108,15 +188,15 @@ function profile(q,r,h,levels,m,c,n,band){
 }
 
 const bottles={
-  cola:[0x421806,0xaa1f17],lemonade:[0x517931,0xebcf82],orange:[0xc8640e,0xb72b13],clear:[0x568684,0xb7c5a9],beer:[0x133d26,0xc59e56],milk:[0xede0bb,0x517f9a],
+  lemonade:[0x517931,0xebcf82],orange:[0xc8640e,0xb72b13],clear:[0x568684,0xb7c5a9],beer:[0x133d26,0xc59e56],
   lightSpirit:[0x678688,0xd5ccae],riceWine:[0xae8450,0xafa05d],
-  sesameOil:[0x9e511b,0xaa2412],chiliOil:[0x7d2d15,0xcd9c3e],soy:[0x391710,0xa52614],vinegar:[0x301e12,0xbb9229],spirit:[0x728e8a,0xb42c1e],water:[0x59949e,0x22669a],
+  sesameOil:[0x9e511b,0xaa2412],chiliOil:[0x7d2d15,0xcd9c3e],vinegar:[0x301e12,0xbb9229],spirit:[0x728e8a,0xb42c1e],water:[0x59949e,0x22669a],
   cooling:[0x106031,0xdec58f],shampoo:[0x3e7562,0xe5e7bb]
 }
 const foil={
   beer:'beerMark',spirit:'spiritMark',lightSpirit:'lightMark',riceWine:'riceMark',
-  clear:'drinkMark',orange:'orangeMark',cola:'colaMark',lemonade:'lemonMark',
-  soy:'sauceMark',vinegar:'sauceMark',sesameOil:'sauceMark',chiliOil:'sauceMark'
+  clear:'drinkMark',orange:'orangeMark',lemonade:'lemonMark',
+  vinegar:'sauceMark',sesameOil:'sauceMark',chiliOil:'sauceMark'
 }
 // Crimped bottle crowns catch the light in individual folds. Only the front
 // row receives these small facets and the stamped enamel inset.
@@ -149,10 +229,14 @@ function crown(q,h,r,c,id){
 }
 
 export function softDrink(f,x,y,z,id,angle=0,h=.285,r=.037,shade=1,close=false){
+  if(id==='soy'||id==='cola'||id==='milk'){
+    item(f,id==='soy'?'huanghuayuan':id==='milk'?'tianyou':'soda',x,y,z,angle,f.w.lod<2||shade<.9,{maxHeight:h,maxWidth:r*2})
+    return
+  }
   const q=f.child(x,y,z,angle)
   const [glass,cap]=bottles[id]
-  const n=close?16:12,high=id==='milk'||id==='water'||id==='shampoo'
-  const neck=high?.621:id==='vinegar'||id==='soy'?.514:.412
+  const n=close?16:12,high=id==='water'||id==='shampoo'
+  const neck=high?.621:id==='vinegar'?.514:.412
   const drink=id==='spirit'||id==='lightSpirit'||id==='beer'||id==='riceWine'
   const back=drink?'wineInfo':foil[id]==='sauceMark'?'oilInfo':high||id==='cooling'?'back':'drinkInfo'
   const shoulder=high?.807:({beer:.654,riceWine:.681,lightSpirit:.73,spirit:.73}[id]||.706)
@@ -165,7 +249,7 @@ export function softDrink(f,x,y,z,id,angle=0,h=.285,r=.037,shade=1,close=false){
   if(foil[id])levels.push([.818,neck],[.921,neck])
   levels.push([.954,neck,1.07])
   profile(q,r,h,levels,M.glass,tone,n,{id,start:2,end:3,back,neck:foil[id],brightness:shade})
-  const crimped=shade>.91&&r>=.037&&['orange','lemonade','cola','clear','beer'].includes(id)
+  const crimped=shade>.91&&r>=.037&&['orange','lemonade','clear','beer'].includes(id)
   q.bar([0,.936*h,0],[0,.967*h,0],r*(neck+.061),M.glass,tint(glass,1.31),n)
   if(crimped)crown(q,h,r*(neck+.089),cap,id)
   else q.bar([0,.954*h,0],[0,h,0],r*(neck+.097),M.plain,tint(cap,shade),n,r*(neck+.071),1)
@@ -201,9 +285,9 @@ export function tin(f,x,y,z,id,r,h,angle=.027){
   const q=f.child(x,y,z,angle)
   const c=colorOf(id)
   profile(q,r,h,[[0,.986,.49],[.051,1,.82],[.931,1],[.973,.998]],M.plain,c,16,{id,start:1,end:2})
-  q.bar([0,0,0],[0,.043*h,0],1.028*r,M.glass,0x90816b,14,r)
-  q.bar([0,.931*h,0],[0,h,0],1.026*r,M.glass,0xc8b587,14,1.03*r,1)
-  q.bar([0,.981*h,0],[0,h+.001,0],.886*r,M.glass,0xa19277,14,.886*r,1)
+  q.bar([0,0,0],[0,.043*h,0],1.028*r,M.glass,0x90816b,16,1.013*r)
+  q.bar([0,.931*h,0],[0,h,0],1.026*r,M.glass,0xc8b587,16,1.03*r,1)
+  q.bar([0,.981*h,0],[0,h+.001,0],.886*r,M.glass,0xa19277,16,.886*r,1)
 }
 
 export function jar(f,x,y,z,id,angle=0,r=.067,h=.168){
@@ -221,7 +305,8 @@ export function wrappedCandy(f,x,y,z,r,c,angle){
   a.bar(u,v,r*.7,M.plain,c,5,r*.75,true)
   for(const s of [-1,1]){
     const p=[r*s,0,0]
-    a.face(p,[r*s*1.76,.51*r,-.22*r],[r*s*1.63,-.5*r,.39*r],p,M.cloth,tint(c,1.38))
+    const tip=[r*s*1.63,-.5*r,.39*r]
+    a.face(p,[r*s*1.76,.51*r,-.22*r],tip,tip,M.cloth,tint(c,1.38))
   }
 }
 
@@ -247,7 +332,8 @@ export function candyJar(f,x,y,z,type=0){
     const u=k*TAU/14,v=u+.025+.084*sin(k*73)**2
     const at=(u,y)=>[.0946*sin(u),y,-.0946*cos(u)]
     const p=at(u,.248+.005*cos(k))
-    q.face(p,at(v,.252+.002*cos(k)),at(v-.039,.255+.003*sin(k)),p,M.metal,0xb9ab8a,.81)
+    const tip=at(v-.039,.255+.003*sin(k))
+    q.face(p,at(v,.252+.002*cos(k)),tip,tip,M.metal,0xb9ab8a,.81)
   }
 }
 

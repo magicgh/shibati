@@ -3,6 +3,8 @@ import { cupRing } from './interiorWear.js'
 import { lamp, stool } from './props.js'
 import { anchor, cylinder, turned, aluminium, bambooPrint, drape, ceilingFan, table, seat, cupboard, enamel, blue, thermos, basin } from './interiorProps.js'
 import { print, tag, caddy, vacuumMark, enamelMark, ledgerBook, railTag } from './interiorTeaLabels.js'
+import teaTuo from './brands/tea.js'
+import fava from './brands/fava.js'
 
 function line(c,pts,stroke,width=1){
   c.beginPath()
@@ -958,7 +960,8 @@ function tea(f,a,d){
     if(j<0)seat(f.child(0,-.004,0),tx-.694,tz+.068,.2,false,.31)
   }
   const tx=a-.98,tz=d-.402
-  const covered=[[-.412,0,.172],[.316,.051,.169,.076],[.662,-.099,.133],[-.749,-.101,.087,.116],[.016,-.123,.043]]
+  const covered=[[-.412,0,.172],[.316,.051,.169,.076],[.662,-.099,.133],[-.749,-.101,.087,.116],[.016,-.123,.043],
+    [-.126,-.109,.046,.044],[-.078,-.257,.064,.059],[.302,-.195,.055,.086]]
   cupboard(f,tx,tz,1.84,.728,.855,0x795138,M.wood,3,covered)
   drape(f,tx-.612,.863,tz-.414,.286,.438,0x9e937b)
   f.box(tx-.612,.859,tz-.358,.286,.008,.135,M.cloth,0x9e937b)
@@ -974,11 +977,20 @@ function tea(f,a,d){
   earCup(cup)
   f.w.detail(2,()=>{
     ledgerBook(f.child(tx-.749,.855,tz-.101,-.065),hand)
+    // One unwrapped nest and its old carton next to the mug. The torn
+    // snack packet lies flat so the counter still has room for serving.
+    teaTuo(f.child(tx-.126,.855,tz-.109,.196),{seed:193})
+    teaTuo(f.child(tx-.078,.855,tz-.257,-.126),{seed:253,variant:'open'})
+    fava(f.child(tx+.302,.855,tz-.195,-.229),
+      {variant:'open',flat:true,w:.136,h:.196,d:.037,seed:1091})
     const light=counterShade(tx,tz,covered)
     counterContact(f,tx+.016,tz-.123,.042,.042,.042,light,.021)
     counterContact(f,tx-.749,tz-.101,.091,.121,.012,light,.029,-.065)
     counterContact(f,tx+.209,tz+.056,.069,.069,.069,light)
     counterContact(f,tx+.428,tz+.047,.069,.069,.069,light)
+    counterContact(f,tx-.126,tz-.109,.047,.044,.017,light,.014,.196)
+    counterContact(f,tx-.078,tz-.257,.064,.059,.012,light,.012,-.126)
+    counterContact(f,tx+.302,tz-.195,.055,.079,.03,light,.02,-.229)
   })
   f.box(tx,1.772,d-.143,1.733,.051,.263,M.wood,0x805332)
   shelfStock(f,tx,d)

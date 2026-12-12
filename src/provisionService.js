@@ -1,4 +1,6 @@
 import { M, PI, sin, cos, min, max, rng, floor, tint } from './math.js'
+import { chilled, hangingPack, item, deliveredBread, pastryBundle, summerDelivery } from './provisionLayout.js'
+import { sodaCrate } from './brands/soda.js'
 import { registerArt } from './provisionArt.js'
 import { parcel, softDrink, carton, price, wrappedCandy, shippingBox } from './provisionStock.js'
 
@@ -25,47 +27,43 @@ export function counterDrinks(f,c){
     front.box(0,.06,0,.54,.089,.013,M.plain,col)
     front.box(0,.105,0,.548,.019,.023,M.plain,tint(col,1.17))
     front.box(0,.027,0,.547,.014,.021,M.plain,tint(col,1.09))
-    for(let j=-2;j<=2;j++)front.box(.123*j,.062,-.008,.011,.066,.009,M.plain,tint(col,.78))
+    if(s>0)for(let j=-2;j<=2;j++)front.box(.123*j,.062,-.008,.011,.066,.009,M.plain,tint(col,.78))
     const side=q.child(s*.265,0,0,-s*PI/2)
     side.box(0,.048,0,.372,.066,.013,M.plain,col)
     side.box(0,.106,0,.388,.016,.018,M.plain,col)
     for(const k of [-1,1])side.box(k*.122,.091,0,.122,.033,.013,M.plain,col)
   }
-  for(let i=0;i<5;i++)for(let j=0;j<3;j++){
-    const x=.101*(i-2)+rand(-.004,.004),z=.117*(j-1)+rand(-.004,.004)
-    const id=['lemonade','cola','clear','orange',c.index%2?'water':'orange'][i]
-    const rot=rand(-.397,.397)+(j===2&&i===2?2.432:0)
-    if(i!==0&&i!==4&&rand()<.046*(c.hour-10))continue
-    softDrink(q,x,.024,z,id,rot,id==='cola'?.282:.263,.039,1,true)
-  }
-  price(q,.117,.071,-.206,2,.088)
-  price(q,-.135,.071,-.206,3,.085)
+  // A white-letter return bottle has been left in the first space. Only
+  // full bottles sell down. The rear row is inexpensive at street distance.
+  q.w.detail(2,()=>{
+    sodaCrate(q,col)
+    for(let i=0;i<5;i++)for(let j=0;j<3;j++){
+      const x=.099*(i-2)+rand(-.005,.005),z=.113*(j-1)+rand(-.009,.009)
+      const yaw=rand(-.29,.39)+(j===2&&i===2?2.7:0)
+      const empty=(i===0&&j===0)||(i===3&&j===2)
+      const sold=rand()<.073*max(0,c.hour-11)
+      if(!empty&&i!==2&&sold)continue
+      if(i===1&&j>0)softDrink(q,x,.024,z,'orange',yaw,.248,.036,.88)
+      else item(q,'soda',x,.024,z,yaw,j>0||i===4,{empty,maxWidth:.08,seed:i*5+j})
+    }
+    price(q,.158,.065,-.1983,'soda',.096)
+  })
 }
 
 function drinks(q,c,open){
   const rand=rng(52101+c.index*377)
-  // Cool-drink turnover follows the afternoon heat. School milk and water
-  // move earlier. Restocking is in cases, so gaps stay put as hours pass.
-  const summer=c.season===2||c.temp>23
+  chilled(q,shelvesAt,c)
+  const summer=summerDelivery(c)
   const elapsed=c.hour<6||c.hour>=21?1:max(0,(c.hour-7)/14)
-  const hot=summer?1:.51
-  const goods=['cola',summer?'clear':'water','orange',summer?'water':'milk']
-  for(const [j,y] of shelvesAt.entries()){
-    const id=goods[j]
-    const height=[.291,.265,.271,.234][j]
-    const rate=[.57*elapsed**2,.62*hot*elapsed,.67*hot*elapsed,.46*min(1,elapsed*2.9)][j]
-    for(let k=0;k<7;k++){
-      const x=(k-3)*.079+rand(-.001,.001),r=.0356
-      const empty=rand(),dz=rand(-.013,.013),ang=rand(-.34,.33)
-      const product=j===3&&k<2?'milk':j===1&&k>3?'lemonade':id
-      if(k>0&&k<6&&empty<rate*.77)continue
-      const z=empty<rate?-.057:-.164
-      softDrink(q,x,y,z+dz,product,ang,height,r,open?1:.72)
-      if(k%2&&z<-.1){
-        softDrink(q,x-.017,y,.021,product,ang+(k===3?2.88:-.674),height,r,open?.79:.66)
-      }
-    }
-    price(q,j%2?.09:-.138,y-.011,-.256,[3,3,2,4][j],.092)
+  // Plain water and citrus soda share the bottom shelf, below eye level.
+  const rate=elapsed*(summer?.63:.34)
+  for(let i=0;i<6;i++){
+    const x=(i-2.5)*.083+rand(-.002,.002),y=shelvesAt[0]+.0007
+    const left=rand(),z=-.161+rand(-.012,.012),yaw=rand(-.24,.29)
+    if(i!==0&&i!==5&&left<rate)continue
+    const drink=i<3?'orange':summer?'clear':'water'
+    softDrink(q,x,y,z,drink,yaw,.255,.035,open?.9:.72)
+    if(i%2&&left>rate+.09)softDrink(q,x-.009,y,-.024,drink,yaw-.67,.255,.035,.74)
   }
   if(open){
     q.box(.259,.993,-.216,.011,1.331,.014,M.light,0xbcf5ff,.5)
@@ -81,9 +79,23 @@ function drinks(q,c,open){
   }
 }
 
+// The packet strip hangs from the steel bar above the cash counter. A cotton
+// leader runs behind the bags and each folded tin clip holds only the weld.
+// The returned hook, stem and tiny folded ears still read at an oblique angle.
+function clip(run,x,y,z,twist,dull){
+  const color=dull?0x837156:0x959895
+  const jaw=run.child(x,y,z,twist)
+  run.bar([0,y+.0018,.045],[x,y+.0018,z],.0014,M.metal,color,4)
+  jaw.box(0,.00115,0,.016,.0028,.0038,M.metal,color,.9,4)
+  for(const t of [-1,1]){
+    jaw.box(0,-.0029,t*.00141,.016,.006,.0023,M.metal,color,t===1?.77:.94,6)
+  }
+  jaw.panel(-.001,-.00068,-.00268,.011,.0014,M.metal,0xb6b5a6)
+}
+
 function strings(q,c){
   const menu=[
-    ['fava','seeds','cracker','plum','dougan','gift'],
+    ['fava','seeds','cracker','plum','dougan','chips'],
     ['plum','pickles','seeds','fava','cracker','dougan'],
     ['chips','dougan','fava','plum','pickles','seeds'],
     ['pickles','fava','dougan','seeds','plum','chips']
@@ -91,26 +103,49 @@ function strings(q,c){
   const sales=c.hour<6||c.hour>=21?1:max(0,(c.hour-7)/14)
   for(let i=0;i<6;i++){
     const rand=rng(723811+c.index*632+i*2479)
-    const x=(i-2.5)*.187,id=menu[i],z=.018*cos(i*3.1)
+    const x=(i-2.5)*.187,id=menu[i],z=.008*cos(i*3.1)
     const n=3+(i%3===1?1:0)-floor(rand(.47,2.06)*sales)
-    const h=rand(.164,.187),w=rand(.14,.159)
-    const run=q.child(x,-.017,z,rand(-.22,.23))
-    run.bar([0,.024,.001],[0,-n*h-.007,.018],.0025,M.cloth,0xb0895b,3)
-    run.box(0,-.012,-.003,.038,.024,.023,M.wood,0xab8150)
+    const step=rand(.173,.195),w=rand(.14,.156),h=step-.01
+    const run=q.child(x,-.022,z,rand(-.16,.16))
+    run.bar([0,.027,0],[0,.018,.045],.002,M.metal,0x917455,4)
+    run.bar([0,.018,.045],[0,-(n-1)*step-.016,.045],.0018,M.cloth,0xb0895b,4)
     for(let k=0;k<n;k++){
-      const z=-.008-.006*cos(k*1.94)
-      const x=rand(-.004,.004)
-      parcel(run,x,-h*(k+1),z,w,h-.003,.052,id,rand(-.133,.12))
-      run.panel(x,-k*h-.004,z-.005,.012,.014,M.metal,0x92825b)
+      const dz=-.006-.004*cos(k*1.94)
+      const dx=rand(-.004,.004)
+      const yaw=rand(-.108,.105)
+      const y=-step*(k+1)
+      const local=id==='fava'||id==='pickles'
+      if(local){
+        run.w.detail(2,()=>hangingPack(run,id,dx,y,dz,w,h,yaw,c.index*13+i*5+k,k!==n-1))
+      }else parcel(run,dx,y,dz,w,h,.052,id,yaw)
+      const lean=local?0:sin(9*dx+63*y+17*dz)
+      const endX=dx+lean*(w*.041*cos(yaw)+.00572*sin(yaw))
+      const endZ=dz+lean*(.00572*cos(yaw)-w*.041*sin(yaw))
+      run.w.detail(2,()=>clip(run,endX,y+h,endZ,yaw,(k+i)%3===0))
     }
-    if(!(i%2))price(run,0,.034,-.024,i===2?2:1,.099)
+    if(id==='fava'||id==='pickles'||!(i%2)){
+      price(q,x,.001,-.01161,id==='fava'||id==='pickles'?id:i===2?2:1,.104)
+    }
   }
 }
 
 function winterGifts(q,c){
   // Red paper boxes are tied up at the counter for the holiday trade.
-  const midAutumn=c.month===8
-  const goods=midAutumn?'moon':c.month===11?'cake':'gift'
+  if(c.month!==8){
+    // The vendor keeps the lid seam and both sliding door handles clear.
+    pastryBundle(q.child(-.34,.857,-.128,.081),21)
+    pastryBundle(q.child(-.129,.857,-.097,-.043),52)
+    item(q,'rice',.139,.857,-.117,.115,false)
+    if(c.hour<16)item(q,'rice',.35,.857,-.076,-.163,true)
+    if(c.hour<12){
+      pastryBundle(q.child(-.212,.857,.068,.041),24)
+      item(q,'rice',.234,.857,.082,-.075,true)
+    }
+    price(q,-.325,.804,-.3623,'pastry',.121)
+    price(q,.227,.804,-.3623,'rice',.118)
+    return
+  }
+  const goods='moon'
   for(let j=0;j<3;j++){
     const x=(j-1)*.265
     const n=j===1?2:c.hour<12?2:1
@@ -125,7 +160,7 @@ function winterGifts(q,c){
       p.bar([-.064,.199,.017],[-.091,.217,.013],.005,M.cloth,0xd9ba77,4,.009)
     }
   }
-  price(q,-.34,.782,-.367,midAutumn?16:12,.13)
+  price(q,-.34,.804,-.3623,16,.13)
 }
 
 function sundries(q,c){
@@ -141,7 +176,7 @@ function sundries(q,c){
       softDrink(q,x+(i-1)*.125,.938,.172,'cooling',.062*sin(i),.19,.032)
     }else parcel(q,x+(i-1)*.127,.938,z,.115,.166,.071,goods,.075*sin(i*95))
   }
-  price(q,x-.113,.902,-.123,summer?7:4,.091)
+  price(q,x-.113,.902,-.1208,summer?7:4,.091)
   if(c.wetDay){
     // A stack of inexpensive folded ponchos comes out on rainy days.
     for(let i=0;i<(c.hour>14?2:4);i++){
@@ -193,7 +228,14 @@ export function provisionService(f,a,c,open,signs){
   f.w.detail(1,()=>strings(s.rail,c))
   f.w.detail(2,()=>{
     drinks(s.cooler,c,open)
+    deliveredBread(f.child(0,0,(a.depth??3.8)-.289),c)
     if(open){
+      // The baker and the dairy cross-sold breakfast in Chongqing. The pair
+      // stands on the 104 mm strip in front of the morning fruit crate.
+      if(c.hour<10.5){
+        item(s.counter,'tianyou',-.06,0,-.304,-.183,false,{seed:37+c.index})
+        item(s.counter,'huashengyuan',.075,0,-.316,.029,false,{seed:291+c.index})
+      }
       if(c.season===0||c.month===8)winterGifts(s.freezer,c)
       else sundries(s.freezer,c)
       change(s.counter,c)

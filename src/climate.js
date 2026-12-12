@@ -1,3 +1,4 @@
+import { retention } from './runoff.js'
 import { atmosphere } from './breeze.js'
 import { clamp, floor, min, mix, abs, rng, smooth, sin, PI, max, exp, cos } from "./math.js"
 
@@ -44,7 +45,8 @@ function weather(date){
   const season=month===11||month<2?0:month<5?1:month<8?2:3
   const period=hour<5||hour>=22?'late':hour<10?'morning':hour<14?'lunch':hour<17?'afternoon':'evening'
   const air=atmosphere({index,hour,season,rain,humidity,cloud,dryHours,volume})
-  return {month,day,index,hour,period,temp,humidity,cloud,rain,wetDay,volume,wetness,dryHours,warm,cold,season,...air}
+  const pools=retention(interval.showers,temp,humidity,cloud,air.speed,hour)
+  return {month,day,index,hour,period,pools,temp,humidity,cloud,rain,wetDay,volume,wetness,dryHours,warm,cold,season,...air}
 }
 
 // Draw a single continuous rain calendar. A shower that begins late in the
@@ -64,17 +66,19 @@ const events=monthLength.flatMap((n,month)=>{
 })
 export function precipitation(index,hour){
   let rain=0,dryHours=132
+  const showers=[]
   for(let i=0;i<7;i++){
     const {wetDay,volume,start,duration}=events[(index-i+365)%365]
     if(!wetDay)continue
     const since=hour+i*24-start
     if(since<0)continue
+    showers.push({volume,duration,since})
     if(since<duration){
       rain=max(rain,(.16+.77*smooth(.6,14,volume))*(.39+.61*sin(PI*since/duration))
         *smooth(0,.29,since)*smooth(0,.44,duration-since))
     }
     dryHours=min(dryHours,max(0,since-duration))
   }
-  return {rain,dryHours}
+  return {rain,dryHours,showers}
 }
 export { monthLength, climate, yearDay, calendar, weather }

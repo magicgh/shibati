@@ -46,6 +46,22 @@ try {
     check(delta>.02, `Lost an 80 ms ${key} tap`)
   }
   const stick = await page.locator('#stick').boundingBox()
+  const gait=()=>page.locator('#stick').evaluate(el=>({
+    fast:el.classList.contains('fast'),
+    shown:getComputedStyle(el.querySelector('#knob svg')).opacity==='1',
+    offset:el.querySelector('#knob').style.transform
+  }))
+  await keyboard.down('w')
+  const regular=await gait()
+  await keyboard.down('ShiftLeft')
+  const running=await gait()
+  check(!regular.fast&&!regular.shown&&running.fast&&running.shown&&regular.offset!==running.offset,'Shift did not change stick appearance and throw')
+  await keyboard.down('ShiftRight')
+  await keyboard.up('ShiftLeft')
+  check((await gait()).fast,'Releasing just one Shift cleared sprint')
+  await keyboard.up('ShiftRight')
+  check(!(await gait()).fast&&(await gait()).offset===regular.offset,'Shift release did not restore walk throw')
+  await keyboard.up('w')
   const start = await reset()
   await mouse.move(stick.x+stick.width*.7,stick.y+stick.height*.3)
   await mouse.down()
@@ -59,6 +75,14 @@ try {
   const touch = (type,touchPoints=[]) => session.send('Input.dispatchTouchEvent',{type,touchPoints})
   const thumb = {id:1,x:stick.x+stick.width*.5,y:stick.y+stick.height*.5}
   const push = {...thumb,y:thumb.y-stick.height*.3}
+  await touch('touchStart',[thumb])
+  await touch('touchMove',[{...thumb,y:thumb.y-stick.height*.45}])
+  await page.waitForFunction(()=>document.getElementById('stick').classList.contains('fast'))
+  check((await gait()).fast,'The outer touch band failed to engage sprint')
+  await touch('touchMove',[push])
+  await page.waitForFunction(()=>!document.getElementById('stick').classList.contains('fast'))
+  check(!(await gait()).fast,'Pulling back on the touch stick did not return to a walk')
+  await touch('touchEnd')
   const mapScale = () => page.evaluate(() => document.getElementById('streets').getCTM().a)
   const scale = await mapScale()
   const mobileStart = await reset()
@@ -105,6 +129,7 @@ try {
       else (kind==='blur'?window:document).dispatchEvent(new Event(kind))
       return window.walk.walker.pose()
     },kind)
+    check(!(await gait()).fast,'Sprint indicator stuck after '+kind)
     await keyboard.up('w')
     await keyboard.up('Shift')
     if (kind==='dialog') {

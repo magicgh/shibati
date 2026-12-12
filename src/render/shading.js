@@ -1,10 +1,13 @@
+import { bottleGlass } from './bottle.js'
+import { rainSlopes, waterMask, reflectWater } from './water.js'
+import { shadePortrait } from "../portraitShader.js"
 import { extinction } from './atmosphere.js'
 import { shadeBroth } from "../hotpotShader.js"
 import { figSeason, balconySeason } from "../phenology.js"
 import {displacement,nearShadow} from './sun.js'
 import {
   DataArrayTexture, DataTexture, RepeatWrapping, LinearFilter, NearestFilter,
-  LinearMipmapLinearFilter, FloatType, RedFormat, Vector2, Vector3, Vector4,
+  LinearMipmapLinearFilter, FloatType, RGFormat, RedFormat, Vector2, Vector3, Vector4,
   NodeMaterial, DoubleSide, BackSide
 } from 'three/webgpu'
 import {
@@ -22,7 +25,7 @@ export function uniforms(){
     sun:v(), ambient:v(),sunPower:v(),zenith:v(),horizon:v(),haze:v(),
     crown:uniform(new Vector4()),balcony:uniform(new Vector4()),doy:uniform(0),canopy:uniform(0),
     dayMix:uniform(1),lampGain:uniform(1),amber:uniform(1),flux:uniform(1),
-    wetness:uniform(.4),wind:uniform(1),drift:v(),air:v(),rain:uniform(0),mist:uniform(1),
+    trace:uniform(0),pools:uniform(0),wetness:uniform(.4),wind:uniform(1),drift:v(),air:v(),rain:uniform(0),mist:uniform(1),
     eye:v(),shadowAB:uniform(new Vector2()),shadowDim:uniform(new Vector2()),
     time:uniform(0), resolution:uniform(new Vector2()), angles:v(), people,
     foot:uniformArray(people,'vec4'),soles,shoe:uniformArray(soles,'vec4'),count:uniform(0,'int'),exposure:uniform(1)
@@ -31,7 +34,7 @@ export function uniforms(){
 export function setSky(u,sky,shadow){
   for (const k of ['sun','ambient','sunPower','zenith','horizon','haze'])u[k].value.fromArray(sky[k])
   for (const k of ['dayMix','lampGain','amber','flux'])u[k].value=sky[k]
-  for (const k of ['wetness','wind','rain','mist'])u[k].value=sky.climate[k]
+  for (const k of ['wetness','wind','rain','mist','pools'])u[k].value=sky.climate[k]
   const {direction,windPhase,aerosol,inversionFog,smog}=sky.climate
   u.drift.value.set(direction[0],direction[1],windPhase)
   u.air.value.set(aerosol,inversionFog,smog)
@@ -62,7 +65,13 @@ export function makeTextures(state) {
   const floor=new DataTexture(contact.pixels,contact.width,contact.height)
   floor.minFilter=floor.magFilter=LinearFilter
   floor.needsUpdate=true
-  return {surfaces,shopSigns,light,floor}
+  const water=new DataTexture(contact.water,contact.width,contact.height,RGFormat)
+  water.minFilter=water.magFilter=LinearFilter
+  water.needsUpdate=true
+  const diffuse=new DataTexture(new Uint8Array(104*368*4),104,368)
+  diffuse.minFilter=diffuse.magFilter=LinearFilter
+  diffuse.needsUpdate=true
+  return {surfaces,shopSigns,light,floor,water,diffuse}
 }
 
 function solarShadow(u,light,world,incidence){
@@ -160,7 +169,7 @@ export function districtMaterial(u,maps){
     If(wet,()=>{
       baseColor.mulAssign(float(1).sub(damp.mul(.293)))
     })
-    const bump=select(sign.or(is(M.plain)),0,select(is(M.stone),float(1.46).sub(damp.mul(.94)),1.35))
+    const bump=select(sign.or(is(M.plain)),0,select(is(M.stone),float(1.85).sub(damp.mul(.67)),1.59))
     // A second physical scale breaks up repeating tile edges under close inspection.
     // World alignment keeps a single weathering pattern across adjacent wall panels.
     const grainUV=select(flat,pos.xz,vec2(pos.x.add(pos.z),pos.y))
@@ -175,7 +184,19 @@ export function districtMaterial(u,maps){
       .div(range.mul(.084).add(1))
     const uvNormal=select(flat,vec3(normalTex.x,0,normalTex.y),
       select(abs(facing.x).greaterThan(abs(facing.z)),vec3(0,normalTex.yx),vec3(normalTex,0)))
-    const normal=normalize(facing.add(uvNormal).add(vec3(0,.00001,0)))
+    const normal=normalize(facing.add(uvNormal).add(vec3(0,.00001,0))).toVar()
+    const puddle=float(0).toVar(),slopes=vec2(0).toVar()
+    If(wet.and(u.pools.greaterThan(.005)).and(range.lessThan(49)),()=>{
+      const pools=texture(maps.water,fieldUV).level(0).r
+      const mask=waterMask(u,patch.g,pools,macro,micro.r)
+      puddle.assign(mask.mul(smoothstep(.81,.974,facing.y)))
+      If(puddle.greaterThan(.003).and(range.lessThan(15)),()=>{
+        slopes.assign(rainSlopes(u,pos,range))
+      })
+      const topNormal=normalize(vec3(slopes.x.mul(.095),1,slopes.y.mul(.095)))
+      normal.assign(normalize(mix(normal,topNormal,puddle.mul(.957))))
+      baseColor.mulAssign(float(1).sub(puddle.mul(.185)))
+    })
     const nd=clamp(dot(normal,dir.negate()),0,1)
     const nl=dot(normal,u.sun)
     const lit=nearShadow(u,maps,pos,facing,nl,solarShadow(u,maps.light,pos,nl))
@@ -185,11 +206,18 @@ export function districtMaterial(u,maps){
       .mul(normal.x.mul(.106).add(normal.z.mul(.062)).add(1))
     const lamps=vec3(1.85,.74,.29).mul(ac.z).add(vec3(.54,1.05,.94).mul(ac.w))
     const softLamps=lamps.div(lamps.mul(.21).add(1)).mul(u.lampGain)
-    const lighting=u.ambient.mul(ambient).add(u.sunPower.mul(cosine).mul(lit)).add(softLamps)
+    const bounce=texture(maps.diffuse,fieldUV).level(0)
+    const traced=u.trace.mul(smoothstep(.3,3.95,altitude).oneMinus())
+      .mul(smoothstep(.48,.5,max(abs(fieldUV.x.sub(.5)),abs(fieldUV.y.sub(.5)))).oneMinus())
+    const occlusion=float(1).sub(bounce.a.mul(traced).mul(.377))
+    const indirect=bounce.rgb.mul(traced).mul(vec3(.055,.054,.046))
+    const lighting=u.ambient.mul(ambient.mul(occlusion).add(indirect))
+      .add(u.sunPower.mul(cosine).mul(lit)).add(softLamps)
     const result=baseColor.mul(baseColor).mul(base).mul(lighting).toVar()
+    If(is(M.bottle),()=>bottleGlass(u,a.xy,dir,normal,baseColor,softLamps,ac.y,result,stain,range))
     If(is(M.broth),()=>shadeBroth(u,maps,a.xy,dir,result))
     If(wet.or(is(M.glass)).or(is(M.metal)).or(is(M.tile)).or(is(M.shutter)),()=>{
-      const gloss=select(wet,clamp(saturation.mul(.55).add(.12).add(damp.mul(1.21)),.08,1.72),
+      const gloss=select(wet,clamp(saturation.mul(.41).add(.082).add(damp.mul(.41)).add(puddle.mul(.55)),.05,1.21),
         select(is(M.glass),1,.18))
       const highlight=pow(max(0,nd.mul(2).mul(nl).add(dot(dir,u.sun))),select(wet,62,22)).mul(lit).mul(u.flux)
       const fresnel=pow(nd.oneMinus(),4).mul(.8).add(.034)
@@ -197,6 +225,7 @@ export function districtMaterial(u,maps){
         .add(select(is(M.glass),ac.y.add(.32).mul(.07).mul(stain.add(.44)),0))
         .mul(u.dayMix.mul(.83).add(.17))
       result.addAssign(vec3(.78,.94,1.07).mul(reflection).add(vec3(1.2,.92,.63).mul(highlight).mul(gloss)))
+      If(wet,()=>{reflectWater(u,result,nd,normal,gloss,puddle,ac.y,range,slopes)})
     })
     If(leaves,()=>{
       const glow=pow(max(0,dot(dir,u.sun)),2).mul(lit).mul(u.flux)
@@ -216,6 +245,7 @@ export function districtMaterial(u,maps){
       const glint=fiber.mul(stain).mul(skyRim.mul(.095).add(.024)).mul(u.dayMix)
       result.addAssign(select(skin,softRim,warm.mul(glint.add(sheen.mul(.54)))))
     })
+    shadePortrait(u,maps,a,dir,normal,result,ac,lit,range)
     const floorContact=mix(1,patch.r,ground.mul(select(flat,1,.64)))
     result.mulAssign(floorContact)
     // The soft shadow of the body spans a riser. Each sole has a shorter
@@ -248,7 +278,7 @@ export function districtMaterial(u,maps){
     const fog=extinction(u,pos,range)
     const scatter=pow(max(0,dot(dir,u.sun)),4).mul(min(range,86).mul(.006).add(.41)).add(lit.mul(.052)).mul(u.flux)
     const air=u.haze.add(vec3(1,float(.72).sub(u.amber.mul(.23)),float(.47).sub(u.amber.mul(.34))).mul(scatter))
-    return vec4(mix(result,air,fog),select(wet,range.negate(),range))
+    return vec4(mix(result,air,fog),select(wet.and(puddle.greaterThan(.172)),range.negate(),range))
   })()
   return mesh
 }

@@ -31,14 +31,14 @@ export function almanac(settings,readDate,display,local,translate,months) {
   const month=get('calMonth'),hour=get('calHour'),minute=get('calMinute')
   const days=get('dates'),scrub=get('scrub'),play=get('play'),speed=get('timeSpeed')
   let dateKey='',monthKey='',seconds=0
-  let rate=300
+  let rate=1
   const rates=speed.querySelectorAll('button')
   function setRate(button){
     rate=Number(button.dataset.speed)
     for(const b of rates)b.setAttribute('aria-pressed',b===button)
   }
   for(const button of rates)button.onclick=()=>setRate(button)
-  setRate(rates[2])
+  setRate(rates[0])
   const check=get('calLocal')
   function switches() {
     check.checked=local.checked=settings.local

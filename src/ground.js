@@ -55,7 +55,7 @@ function streets(w){
     const bevel=rand(.004,.014)
     const scale=scales[M.stone]
     const uv=[rand(0,1),rand(0,1),(r-l)/scale,(v-edge-u)/scale]
-    wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,right)
+    wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,right,z2)
     if(rand()<.052){
       const x=rand(l+.07,r-.07),z=rand(u+.06,v-.06)
       f.child(x,y+.009,z,rand(0,PI)).floor(0,0,0,rand(.045,.1),.13,M.leaf,w.pick([0x805628,0xa7803c,0x6c7235]),.86,[0,0,1,1])
@@ -64,7 +64,7 @@ function streets(w){
   function row(x1,x2,y,z1,z2,h,isStep){
     const wd=x2-x1,depth=z2-z1
     let n=max(1,Math.round(wd/rand(isStep?1.25:.74,isStep?2.36:1.46)))
-    f.floor((x1+x2)*.5,y-(isStep?.055:.033),(z1+z2)*.5,wd+.01,depth+.003,M.stone,0x5f5948,.66)
+    f.floor((x1+x2)*.5,y-.0695,(z1+z2)*.5,wd+.01,depth+.0002,M.stone,0x45443f,.59)
     const edge=x=>.54+.46*smooth(0,.93,min(x-x1,x2-x))
     for(let i=0,l=x1;i<n;i++){
       let r=i===n-1?x2:x1+(i+1+rand(-.21,.21))*wd/n
@@ -95,7 +95,7 @@ function streets(w){
         f.floor(x,sy-.051,(lo+hi)/2,.16,d+.003,M.stone,0x4b493e,.66)
         f.box(x,sy-.594,(lo+hi)/2,.16,1.105,d,M.block,0x5d5d51,.7,6)
       }
-      f.panel((x1+x2)/2,sy-h*.5-.023,hi-.048,x2-x1-.26,h+.002,M.plain,0x363831,.7)
+      f.panel((x1+x2)/2,sy-h*.5-.037,hi-.128,x2-x1-.26,h+.003,M.plain,0x363831,.7)
     }
     for(const b of [-1,1]){
       const x=b===-1?x1+.016:x2-.016

@@ -2,77 +2,6 @@ import { jot } from './handwriting.js'
 import { rng, M, clamp, min, max, cos, sin, mix, floor, tint, abs, stride } from './math.js'
 import { addCard, cardUV } from './inkAtlas.js'
 
-// Original SVG pen paths in 100-unit character squares. The broad brush used
-// for the room-to-let sheet has filled silhouettes, including the dry tips.
-const brush = {
-  房: [
-    'M39 4Q52 4 58 11Q60 16 54 18Q44 14 39 4',
-    'M16 22Q50 18 78 16L86 20L78 38L68 38L73 23Q47 25 21 29Z',
-    'M16 21Q26 21 27 28Q25 76 3 96Q13 75 16 56Q19 38 16 21',
-    'M21 37Q55 33 77 32L79 37L24 43Z',
-    'M52 42Q65 39 64 49Q58 56 52 42',
-    'M25 53L89 46Q96 48 93 53Q60 54 30 60Z',
-    'M48 54L57 56Q51 86 17 97Q42 79 48 54',
-    'M50 66Q67 65 78 60L85 65Q82 86 72 95L65 98L54 86L69 88Q75 83 75 69L50 72Z',
-  ],
-  屋: [
-    'M17 10Q49 10 77 5L86 10L78 29L68 30L73 13Q41 15 20 18Z',
-    'M17 9L26 12Q26 47 20 68Q13 90 2 96Q18 65 17 9',
-    'M23 27L79 23L77 30L23 33Z',
-    'M30 41Q49 41 86 35L91 41L37 48Z',
-    'M49 44L58 44L40 59L76 55L76 60Q58 61 33 67L29 61Q38 57 49 44',
-    'M65 48Q82 48 87 61Q85 70 78 62Z',
-    'M51 61Q58 61 60 65L58 89L50 89Z',
-    'M29 73L79 69L84 75L35 80Z',
-    'M16 91Q46 87 83 85Q94 85 95 92Q63 90 22 98Z',
-  ],
-  出: [
-    'M15 21L25 23L24 39L73 36L71 43Q47 44 20 48L14 43Z',
-    'M73 15Q80 16 83 21L79 44L71 46Z',
-    'M43 4Q50 3 54 8L51 86L43 89Z',
-    'M7 61L15 63L16 84L84 80L83 87Q48 87 12 94L6 88Z',
-    'M84 54L93 57Q92 79 88 92L81 92Z',
-  ],
-  租: [
-    'M34 5L42 13Q23 20 5 20Z',
-    'M2 34L41 30L43 36L6 41Z',
-    'M20 18L28 16L26 92L22 97L18 89Z',
-    'M21 36L26 40Q19 62 1 73Q13 56 21 36',
-    'M27 43Q39 47 41 58Q35 65 27 43',
-    'M46 15L54 19L52 88L45 88Z',
-    'M47 14L79 9L87 15L84 87L76 88L76 18L49 22Z',
-    'M53 38L78 34L78 40L53 44ZM51 60L81 56L80 62L52 66Z',
-    'M32 88Q65 83 93 82L98 88L38 95Z',
-  ],
-}
-
-// Thinner ballpoint writing and a set of hand-cut characters used by the
-// neighbourhood copy shop. Each M starts a new stroke with its own pressure.
-const pen = {
-  家: 'M43 6Q50 9 53 15M12 18L10 32M14 21L89 19L85 31M26 35L75 33M47 36Q34 48 10 52M43 43Q65 56 55 89L50 94L35 87M46 52Q31 64 13 66M53 63Q33 81 8 85M81 43L61 57M62 55Q76 77 94 82',
-  电: 'M13 21L14 76M14 23L81 20L79 68M17 45L80 43M15 67L79 65M47 5L48 84Q49 91 61 91L85 90Q93 89 93 73',
-  维: 'M25 7L8 34L26 32M33 21L7 60L34 56M6 84L35 75M56 6L36 36M48 23L47 93M69 8L75 18M51 26L92 24M68 24L68 87M50 46L91 44M49 67L89 63M49 88L94 85',
-  修: 'M25 5Q18 25 5 39M17 26L16 92M33 26L32 75M60 5L43 28M54 15L85 14Q74 36 40 43M51 23Q68 38 95 40M72 45Q59 54 46 57M81 56Q63 71 44 74M90 69Q72 87 40 94',
-  一: 'M10 57Q35 52 90 48',
-  室: 'M42 6L53 15M14 18L11 32M16 22L89 18L85 30M25 36L74 34M42 36L26 54L72 50M64 42L79 56M50 54L49 86M23 70L76 68M9 91L91 87',
-  厅: 'M14 14L93 10M16 15Q18 67 4 92M31 43L93 39M64 43L62 87Q61 97 45 84',
-  有: 'M10 27L92 22M49 5Q30 48 5 59M31 45L28 93M34 43L80 38L78 90L65 85M33 58L77 56M32 74L76 70',
-  水: 'M47 8L49 87Q48 98 32 85M8 40L34 37Q29 65 6 78M84 23L61 45M51 27Q62 60 93 76',
-  面: 'M6 14L93 10M51 13L42 31M13 32L13 91M14 33L86 29L86 91M14 88L85 85M35 33L34 85M64 32L64 85M36 50L62 48M36 69L64 66',
-  议: 'M16 9L28 19M6 40L25 36L24 81L42 66M58 6L67 21M86 22Q77 68 34 93M44 27Q59 75 94 88',
-  看: 'M76 6L20 14M17 25L83 23M8 39L91 36M49 12Q41 52 7 67M33 51L31 94M34 50L79 47L78 91M33 65L78 61M31 79L76 75M33 91L76 89',
-  上: 'M46 10L45 83M47 42L80 39M8 86L92 81',
-  楼: 'M5 31L39 27M23 9L21 90M21 31L6 68M22 41L38 55M46 14L56 24M66 7L65 50M88 10L75 24M40 32L92 29M63 32L39 49M67 30Q80 44 95 45M39 61L94 57M61 49L48 73Q75 80 90 91M83 60Q73 87 35 94',
-  搬: 'M6 26L28 25M19 5L19 88L10 83M6 59L29 48M46 5L42 16M36 18Q37 73 26 91M37 18L57 16L55 90L47 86M43 29L48 38M30 51L60 45M43 60L48 69M62 37Q68 31 68 11L83 10L82 31Q83 37 95 34M64 48L89 46Q84 77 59 93M66 54Q72 77 94 89',
-  伞: 'M49 6Q30 31 6 43M49 8Q67 30 94 38M28 42L39 55M73 40L61 55M14 65L86 61M50 34L49 94',
-  收: 'M11 22L10 68L34 58M36 7L35 93M60 6L42 43M54 25L92 23M82 25Q74 71 43 94M52 35Q63 74 95 90',
-  旧: 'M13 8L12 90M36 16L35 91M37 18L85 15L83 90M38 53L84 50M35 87L82 84',
-  山: 'M15 36L13 82L82 79M49 10L48 81M85 33L84 86',
-  城: 'M8 34L35 32M23 13L22 74M5 82L35 72M42 26Q42 76 30 92M44 26L93 22M44 47L60 46L56 73L47 69M67 6Q67 67 89 91L94 75M77 7L85 15M88 42Q77 74 52 92',
-  小: 'M48 6L48 86Q49 94 32 84M25 32Q21 59 6 73M71 29Q82 42 93 67',
-  报: 'M6 29L36 26M23 7L22 89L11 84M6 60L37 46M46 12L45 92M47 15L85 12L80 33L67 31M48 45L87 42Q83 71 53 91M54 48Q65 77 94 89',
-}
-
 const path = (c,d,color,width=0)=>{
   const shape=new Path2D(d)
   if(width){
@@ -85,33 +14,9 @@ const path = (c,d,color,width=0)=>{
   }
 }
 
-function hand(c,r,text,x,y,width,height,color,weight=7,wobble=1){
-  if(typeof Path2D!=='undefined'&&height<50){
-    jot(c,text,x,y,width,height,color,'pen',Math.floor(r(3119,978031)),.009)
-    return
-  }
-  const advance=width/text.length
-  c.save()
-  c.lineJoin='round'
-  c.lineCap=weight>8?'square':'round'
-  for(let i=0;i<text.length;i++){
-    const glyph=text[i]
-    c.save()
-    c.translate(x+(i+.5)*advance, y+height*(.5+r(-.046,.045)*wobble))
-    c.rotate(r(-.078,.078)*wobble)
-    c.transform(1, -.023*wobble, r(-.082,.02)*wobble, 1, 0, 0)
-    c.scale(advance*.0095,height*.0096)
-    c.translate(-50,-50)
-    if(brush[glyph]){
-      for(const shape of brush[glyph])path(c,shape,color)
-    }else if(pen[glyph]){
-      for(const stroke of pen[glyph].slice(1).split('M')){
-        path(c,'M'+stroke,color,weight*r(.83,1.16))
-      }
-    }
-    c.restore()
-  }
-  c.restore()
+function hand(c,r,text,x,y,width,height,color,weight=7){
+  const nib=height>50?'paint':'pen'
+  jot(c,text,x,y,width,height,color,nib,Math.floor(r(3119,978031)),weight*.00105)
 }
 
 const font = '"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif'

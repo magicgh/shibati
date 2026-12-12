@@ -1,9 +1,13 @@
 import { M, PI, cos, sin, ink, tint } from './math.js'
 import { anchor, cylinder, turned, drape, fluorescent, shelves, thermos, basin, mug, ceilingFan, cupboard } from './interiorProps.js'
-import { wornEdge, receipt, cupRing } from './interiorWear.js'
+import { wornEdge, cupRing } from './interiorWear.js'
+import { receipt } from './brands/receipts.js'
 import { panel, registerArt } from './provisionArt.js'
 import { price, carton, parcel, jar, tin, candyJar, softDrink, shippingBox } from './provisionStock.js'
+import { stations, shelvesAt } from './provisionService.js'
 import { fittings, scale } from './provisionFittings.js'
+import { localGroceries, item, reserveShelf, milkDivider } from './provisionLayout.js'
+import teaTuo, { size as teaSize } from './brands/tea.js'
 import { wallCalendar } from './provisionCalendar.js'
 
 function crock(f,x,y,z,id,angle){
@@ -22,7 +26,7 @@ function crock(f,x,y,z,id,angle){
 function rackWear(q,width,front,levels){
   q.w.detail(3,()=>{
     for(const y of levels){
-      wornEdge(q,0,y,front-.001,width,0x83572f)
+      wornEdge(q,0,y,front-.00033,width,0x83572f)
       for(const t of [-1,1]){
         const x=t*(width*.5-.02)
         q.bar([x,y-.02,front-.018],[x,y-.02,front-.023],.005,M.metal,0x8f795d,6,.006,1)
@@ -45,11 +49,11 @@ function dryGoods(q,x,y,ids,count,h=.238,z=-.103){
 
 function sauce(q,x,y,ids){
   for(let i=0;i<7;i++){
-    const u=x+(i-3)*.099,z=-.14+.02*sin(i*1.873+y)
+    const u=x+(i-3)*.099+.0038*cos(i*4.95+x),z=-.14+.026*sin(i*1.873+y+2.42*x)
     const id=ids[Math.floor(i*ids.length/7)]
     const h={spirit:.309,lightSpirit:.267,riceWine:.251,vinegar:.263,sesameOil:.242,chiliOil:.218}[id]||.287
     softDrink(q,u,y,z,id,.314*cos(i*1.275+x),h,.043)
-    if(i%2)softDrink(q,u-.044,y,z+.144,id,.247*sin(i+x),h,.043,.737)
+    if(i%2)softDrink(q,u-.044,y,z+.144,id,i===1&&id==='soy'?2.5:.247*sin(i+x),h,.043,.737)
   }
 }
 
@@ -73,32 +77,28 @@ function pantry(f,d){
     const a=-1.212,b=-.404,c=.404,e=1.212
     sauce(q,a,.973,['soy','vinegar'])
     sauce(q,b,.973,['spirit','riceWine','lightSpirit','beer'])
-    sauce(q,c,.973,['sesameOil','chiliOil','soy'])
+    sauce(q,c,.973,['sesameOil','chiliOil'])
     for(let i=0;i<5;i++){
       const x=e+(i-2)*.14,z=-.114+.017*cos(i)
       jar(q,x,.973,z,i<3?'chilli':'broad',.117*sin(i*17),.063,.164)
       if(i<3)jar(q,x,1.138,z,'chilli',.208*cos(i*91),.063,.164)
     }
-    for(const [x,y,k] of [[a-.091,.953,6],[a+.217,.952,5],[b-.081,.948,9],[c+.173,.95,6],[e-.123,.951,7]])price(q,x,y,-.266,k,.117)
-    dryGoods(q,b,1.373,['pickles','spice','dougan'],5,.223)
-    dryGoods(q,e,1.373,['sesame','sugar','salt'],4,.245)
-    for(let j=0;j<4;j++){
-      const x=a+(j-1.5)*.179,z=-.118+.011*sin(71*j)
-      const id=j<2?'broad':'chilli'
-      for(let k=0;k<(j===3?1:2);k++)jar(q,x,1.373+.159*k,z,id,.079*cos(j+k),.073,.158)
-      tin(q,c+(j-1.5)*.173,1.373,z,j===3?'powder':'malt',.074,j===3?.263:.202,.128*sin(j))
-    }
-    for(const [x,k] of [[a-.123,7],[b-.122,1],[b+.21,2],[c+.162,8],[e-.152,4]])price(q,x,1.35,-.268,k)
-    dryGoods(q,a,1.774,['cracker','fava'],4,.233)
+    for(const [x,y,k,width] of [[a-.091,.953,'huanghuayuan',.145],[a+.217,.953,'vinegar',.117],
+      [b-.081,.948,9,.117],[c+.173,.955,6,.09],[e-.123,.955,7,.09]])price(q,x,y,-.2583,k,width)
+    price(q,-1.043,.541,-.2583,'whiteSugar',.126)
+    localGroceries(q)
+    dryGoods(q,a,1.774,['cracker','plum'],4,.233)
     dryGoods(q,c,1.774,['seeds','cracker'],4,.268)
+    reserveShelf(q.child(b,1.774,0))
+    // The old label says 100 g. It belongs on a small retail carton.
+    carton(q,b+.168,1.774,-.157,.118,.151,.067,'tea',.056)
+    carton(q,b+.298,1.774,-.089,.118,.151,.067,'tea',1.36)
     for(let i=0;i<3;i++){
       const x=(i-1)*.228
-      carton(q,b+x,1.774,-.055,.21,.274,.328,i===2?'tea':'cake',.028*cos(31*i))
       tin(q,e+x,1.774,-.018,i?'powder':'tea',.098,.235+.031*sin(43*i),.22*sin(i))
     }
-    price(q,-.504,1.75,-.269,9)
-    price(q,.511,1.749,-.266,4)
-    price(q,1.302,1.745,-.263,14)
+    price(q,.511,1.754,-.2583,4)
+    price(q,1.302,1.754,-.2583,14)
     receipt(q,-.801,1.659,-.274,.123,.178)
   })
 }
@@ -118,7 +118,7 @@ function household(f,a){
   const q=f.child(-a+.262,0,2.219,-PI/2)
   const w=1.952,levels=[.132,.605,.991,1.348,1.743,2.205]
   shelves(q,0,0,w,.443,levels,0x72503b)
-  rackWear(q,w,-.222,levels)
+  rackWear(q,w,-.2215,levels)
   q.box(.117,1.086,-.067,.027,2.151,.306,M.wood,0x553927)
   for(let j=0;j<3;j++)shippingBox(q,(j-1)*.594,.132,.001,.544,.342+.057*sin(j*1.9),.358,2,.061*sin(j*4))
   const colors=[0x8f342e,0x366760,0xc4944c,0xb2ab87,0x724531]
@@ -144,7 +144,7 @@ function household(f,a){
       carton(q,-.756+i*.297,1.348+.059*j,-.096,.27,.059,.128,i===1||i===2&&j===3?'herb':'tooth',.066*sin(i+3.4*j))
     }
     for(let i=0;i<7;i++)softDrink(q,.218+.104*i,1.348,-.104+.013*sin(i*43),i<3?'cooling':'shampoo',.176*cos(i),i<3?.223:.282,.046)
-    for(const [x,y,k] of [[-.307,.587,9],[.49,.581,10],[-.413,.972,6],[.423,.968,3],[-.544,1.327,5],[.339,1.326,10],[.652,1.326,13]])price(q,x,y,-.233,k)
+    for(const [x,y,k] of [[-.307,.587,9],[.49,.581,10],[-.413,.972,6],[.423,.968,3],[-.544,1.327,5],[.339,1.326,10],[.652,1.326,13]])price(q,x,y,-.2223,k)
     for(let i=0;i<4;i++){
       const x=-.774+i*.234
       thermos(q,x,1.743,.027,colors[(i+1)%5])
@@ -168,7 +168,7 @@ function teaRack(f,a){
   const q=f.child(a-.258,0,2.756,PI/2)
   const levels=[.123,.586,1.04,1.422,1.814,2.148],width=.901
   shelves(q,0,0,width,.431,levels,0x795438)
-  rackWear(q,width,-.216,levels)
+  rackWear(q,width,-.2155,levels)
   shippingBox(q,.014,.123,0,.653,.321,.353,1,-.042)
   shippingBox(q,-.043,2.148,.014,.609,.309,.329,0,.05)
   q.w.detail(2,()=>{
@@ -180,12 +180,18 @@ function teaRack(f,a){
     }
     for(let i=-2;i<=2;i++){
       const x=i*.151
-      tin(q,x,1.422,-.099+.012*sin(i),i<0?'jasmine':'powder',.066,i<0?.213:.259,.167*cos(i*7.41))
-      if(i!==1)carton(q,x,1.814,-.066,.137,.206,.177,i<0?'gift':'jasmine',.057*sin(i))
+      if(i===0){
+        // A few old boxed tuocha tucked in between the taller tins.
+        teaTuo(q.child(.001,1.422,-.129,.071),{seed:231,lite:true})
+        teaTuo(q.child(.001,1.422+teaSize.h,-.129,-.094),{seed:388})
+        teaTuo(q.child(-.01,1.422,.022,.16),{seed:155,lite:true})
+      }else tin(q,x,1.422,-.099+.012*sin(i),i<0?'jasmine':'powder',.066,i<0?.213:.259,.167*cos(i*7.41))
+      if(i<0)carton(q,x,1.814,-.066,.137,.206,.177,'gift',.057*sin(i))
+      else if(i!==1)carton(q,x,1.814,i?-.101:-.123,.119,.157,.072,'jasmine',i?-.137:.11)
     }
-    price(q,-.174,1.401,-.222,11)
-    price(q,.201,1.392,-.223,13)
-    price(q,-.071,1.785,-.222,9)
+    price(q,-.174,1.401,-.2163,11)
+    price(q,.201,1.392,-.2163,13)
+    price(q,-.071,1.785,-.2163,9)
   })
 }
 
@@ -207,7 +213,7 @@ function scalesBench(f,d){
     }
     cupRing(q,.397,.001,-.175,.048)
     mug(q,.561,0,-.186)
-    price(q,-.559,-.036,-.289,5)
+    price(q,-.559,-.028,-.2878,9)
   })
 }
 
@@ -215,6 +221,10 @@ export function supplies(f,a,d){
   registerArt(f)
   anchor(f,'supplies','provisionService',0,0,0,{half:a,depth:d})
   fittings(f,a)
+  f.w.detail(2,()=>milkDivider(stations(f,a).cooler,shelvesAt[2]))
+  // An old bottle waiting to be returned, in the narrow gap between
+  // the owner's phone and the area occupied by the changing produce tray.
+  f.w.detail(2,()=>item(f,'soda',-a+.681,.971,.511,-.207,false,{empty:true,maxWidth:.068,seed:195}))
   wallCalendar(f.child(-a+.013,0,.841,-PI/2),'supplies',0,1.718,0,.501)
   pantry(f,d)
   household(f,a)

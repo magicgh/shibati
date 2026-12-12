@@ -20,18 +20,22 @@ Return at another hour to see the morning steamers, midday produce, evening shop
 | --- | --- | --- |
 | Walk | W, A, S, D | Drag the lower-right stick |
 | Look around | Drag the street view or use the arrow keys | Drag anywhere on the street view |
-| Walk faster | Hold Shift as you move | Push the stick to its edge for full walking speed |
+| Walk faster | Hold Shift as you move | Push the stick to its outer rim |
 | Settings | Select the wrench | Tap the wrench |
 | Close a panel | Escape or × | Tap × or outside the panel |
 
-The lower-left map follows your position. Its arrow shows the direction you face. The five accessible interiors are highlighted in amber.
+Hold Shift, or pull the touch stick to its rim, to see the double arrow turn amber. Release Shift or move back toward the centre for a normal walk.
+
+The lower-left map follows your position. Its arrow shows the direction you face. Select it to open a fixed overview of the stairway, lanes and shop entrances. The five accessible interiors are highlighted in amber.
 
 ## Settings
 
 - Choose Chinese or English for the interface. Shop signs and handwritten notices remain in Chinese.
-- Click the clock, move between months with the arrows and pick a day. Enter the time or drag across the light strip. Play the clock at normal speed or accelerate it up to 900×. The calendar has 365 days and no year selector.
+- Click the clock, move between months with the arrows and pick a day. Enter the time or drag across the light strip. Play the clock at 1×, 2×, 5× or 10×. The calendar has 365 days and no year selector.
 - Choose automatic resolution, HD or 4K. Use HD on lower-powered devices.
-- Switch between WebGPU and WebGL 2 when the browser supports them. You can also hide the pedestrians.
+- Switch between WebGPU and WebGL 2 when the browser supports them. Ray tracing starts enabled. Both paths use diffuse illumination sampled against the street geometry. WebGPU also traces nearby occlusion, colour bounce and reflections in standing water on the GPU.
+- Keep the 30 FPS limit or choose 60. The resolution setting applies to the main canvas. The WebGPU ray pass runs at up to 1024 pixels along its long edge and reconstructs indirect light across consecutive frames.
+- Change look sensitivity and walking motion, toggle pedestrians, or turn on the street sounds and adjust their volume.
 
 ## Run locally
 
@@ -58,4 +62,4 @@ Open [the production preview](http://127.0.0.1:4173/) to inspect the bundled sit
 
 ## License
 
-Shibati is available under the [MIT License](LICENSE). Three.js retains its [own MIT copyright notice](public/THREE-LICENSE.txt). The streets use selected SVG glyphs from Long Cang, Ma Shan Zheng and Zhi Mang Xing, distributed under the [SIL Open Font License](public/LETTERING-LICENSE.txt).
+Shibati is available under the [MIT License](LICENSE). Three.js retains its [own MIT copyright notice](public/THREE-LICENSE.txt). Ray queries use [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) under its [MIT license](public/BVH-LICENSE.txt). The streets use selected SVG glyphs from Long Cang, Ma Shan Zheng and Zhi Mang Xing, distributed under the [SIL Open Font License](public/LETTERING-LICENSE.txt).

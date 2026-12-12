@@ -28,10 +28,13 @@ test('both hotpot tables have a continuous 66 cm walking route past the folded d
   }
   assert.equal(room.timeProps.filter(a => a.kind === 'hotpotTable').length, 2)
   assert.equal(room.labels.filter(a => a.label === '山城啤酒').length, 1)
+  for(const key of ['beer/cq','beer/snow','beer/tsingtao']){
+    assert.ok(room.labels.some(a=>a.key===key),'missing cooler stock '+key)
+  }
 })
 
 test('hotpot service labels the beer and sends steam only from uncovered pots', () => {
-  const signs = { cards: new Map([['hotpot/sleeve0', [.12, .16, .202, .047]]]) }
+  const signs = { labels: [], cards: new Map(['cq','snow','tsingtao'].map(k=>['beer/'+k, [.12,.16,.202,.047]])) }
   for (const [hour, count] of [[9, 0], [11, 1], [12, 2], [16, 1], [19, 2], [22, 1], [23.5, 0]]) {
     const world = new World(), steam = []
     for (let table = 0; table < 2; table++) {

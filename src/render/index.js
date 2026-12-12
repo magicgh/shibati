@@ -1,3 +1,4 @@
+import { pathLight } from './trace.js'
 import { foliage } from './canopy.js'
 import { sunPass } from './sun.js'
 import { particles } from "./particles.js"
@@ -39,13 +40,14 @@ export async function view(state,gpu=false) {
   dome.frustumCulled=false
   dome.renderOrder=100
   scene.add(dome)
-  const post=darkroom(u)
+  const trace=pathLight(renderer,state,u)
+  const post=darkroom(u,trace)
   const air=particles(scene,u,maps)
   let lastShadow=state.shadow,stock,display
   const backend=renderer.backend.isWebGPUBackend?'webgpu':'webgl'
   canvas.dataset.backend=backend
   return {
-    canvas,backend,
+    canvas,backend,trace:trace?.info,
     resize(quality) {
       const [w,h]=bufferSize(innerWidth,innerHeight,quality)
       renderer.setSize(w,h,false)
@@ -62,6 +64,12 @@ export async function view(state,gpu=false) {
         maps.light.needsUpdate=true
         lastShadow=state.shadow
       }
+      if(state.diffuse&&maps.diffuse.image.data!==state.diffuse.pixels){
+        const {pixels,width,height}=state.diffuse
+        maps.diffuse.image={data:pixels,width,height}
+        maps.diffuse.needsUpdate=true
+      }
+      u.trace.value=state.tracing===false||!state.diffuse?0:1
       setSky(u,state.sky,state.shadow)
       u.eye.value.set(eye.x,eye.y,eye.z)
       u.angles.value.set(Math.sin(eye.pitch),Math.cos(eye.pitch),.5*canvas.height/Math.tan(camera.fov*Math.PI/360))
@@ -85,7 +93,7 @@ export async function view(state,gpu=false) {
       if(update)walkers.upload(state.world.groups.slice(state.staticCount))
       air.draw(state,t,eye)
       sunlight.render(renderer,scene,eye,state.sky)
-      post.render(renderer,scene,camera)
+      post.render(renderer,scene,camera,eye)
     },
     dispose(){
       post.dispose()

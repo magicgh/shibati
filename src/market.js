@@ -1,3 +1,4 @@
+import { coldNoodles } from './coldNoodles.js'
 import { repairKit, repairWares, servingKit, bagBundle } from './marketOdds.js'
 import { coolCart } from './coolCart.js'
 import { PI } from './math.js'
@@ -26,6 +27,13 @@ export function market(w) {
   cart.barrier(0,.71,.82,.69)
   cart.lamp(0,1.72,-.11,.89,.28,1.85)
   w.coolCart={pos:cart.at(0,0,0),angle:cart.a,groundY:a.y}
+  w.mapPins??=[]
+  w.mapPins.push({x:cart.x,z:cart.z,name:'cool',kind:1,side:1})
+  const junction=w.landings[8]
+  const noodle=w.root.child(junction.x2+2.21,junction.y+.001,junction.z2-.958,.119)
+  w.seeded(43271,()=>coldNoodles(noodle))
+  w.coldNoodles={pos:noodle.at(0,0,0),angle:noodle.a}
+  w.mapPins.push({x:noodle.x,z:noodle.z,name:'coldNoodles',kind:1,side:-1})
   w.seeded(10452,()=>{
     for(const [landing,x,z,angle,trade,width,paint,canopy] of vendors) {
       const f=w.root.child(x,w.landings[landing].y+.008,z,angle)

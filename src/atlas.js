@@ -14,7 +14,7 @@ const locations={
   home:['老民居','Family home'],noodles:['小面','Noodle shop'],
   supplies:['副食店','Grocery'],hotpot:['老灶火锅','Hotpot'],
   tea:['梯坎茶馆','Teahouse'],repair:['家电修理','Repair stand'],
-  cool:['凉虾凉糕','Dessert cart']
+  cool:['凉虾凉糕','Dessert cart'],coldNoodles:['凉面摊','Cold noodles']
 }
 const ns='http://www.w3.org/2000/svg'
 function tag(name,attrs,text){

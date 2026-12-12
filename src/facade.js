@@ -1,3 +1,4 @@
+import { blessing } from './fortune.js'
 import { M, tint, abs, PI, cos, sin } from "./math.js"
 import { pot, creeper } from "./plants.js"
 import { railing, air as condenser } from "./props.js"
@@ -68,7 +69,7 @@ function gate(f,x,y,width,h,roller=false){
       f.box(x+side*.027,y+h/2,-.181,.051,h,.079,M.wood,tint(c,.74))
       f.box(x+side*.11,y+.97,-.204,.064,.151,.046,M.metal,0x886a4c)
       f.bar([x+side*.107,y+.98,-.245],[x+side*.107,y+.89,-.252],.017,M.metal,0x655740,5)
-      if(width>1.05&&r()<.096&&side===-1)f.sign(x+side*width*.25,y+1.48,-.166,.273,.29,'福',0x96311f,0xd7af69,'seal')
+      if(width>1.05&&r()<.096&&side===-1)blessing(f,x+side*width*.25,y+1.48,-.165,.337,Math.sin(f.z*49)<0?1:2)
     }
     f.box(x,y+.844,-.225,.225,.036,.049,M.metal,0x433934)
     f.box(x+.032,y+.802,-.267,.063,.083,.034,M.metal,0xb29467)

@@ -14,7 +14,7 @@ function footprint(p,pose,offset,turn,lean){
       const radius=p.alley?.462+.043*p.variant:.508+.084*p.variant
       extra(-.073+lean*.91,.202,radius+.036,'high')
     }
-    else for(const v of [-.82,.82])extra(.133,v,.264,'low')
+    else for(const [u,,v] of pose.loads)extra(u,v,.267,'low')
   }
   return circles
 }
@@ -86,8 +86,8 @@ function passingOffset(a,agents,walker,eye,gait){
     // A carrying pole sweeps sideways as the route bends across a landing.
     let gap=spacing
     if(person.gear===4){
-      for(const {heading} of [base,predicted]){
-        const reach=.264+.82*abs(sin(heading))-.133*sign*cos(heading)
+      for(const {heading,loads} of [base,predicted])for(const [u,,v] of loads){
+        const reach=.267-sign*(u*cos(heading)+v*sin(heading))
         gap=max(gap,.334+reach*person.scale)
       }
     }
@@ -262,7 +262,7 @@ function poseFor(a,time){
   if(!a.offset&&!a.turn&&!a.plant&&!a.lift&&!a.lean)return p
   const t=p.phase%1
   const foot=p.foot.map(([x,y,z],i)=>{
-    const dx=i===p.swing?mix(a.lift,a.land,smooth(0,1,t)):a.plant
+    const dx=i===p.swing?mix(a.lift,a.land,p.reach??smooth(0,1,t)):a.plant
     return [x+dx,y,z]
   })
   return {...p,center:[p.center[0]+a.offset,p.center[1],p.center[2]],foot,

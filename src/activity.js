@@ -1,3 +1,4 @@
+import { coldNoodleStock, coldNoodleFan } from './coldNoodles.js'
 import { coolVendor } from './coolVendor.js'
 import { coolService } from './coolCart.js'
 import { ticking, handAngles } from './timepieces.js'
@@ -114,11 +115,17 @@ export function inventory(state){
   const {world,sky}=state,c=sky.climate
   const choice=assortment(c)
   const cartOpen=isOpen('cool',c.hour)&&c.temp>=17&&(c.month>=3&&c.month<=9)&&c.rain<.51
-  const key=[cartOpen,c.temp>22,c.index,floor(c.hour*2),choice.snack,choice.meal,c.temp>19].join('-')
+  const noodleOpen=c.hour>=9.5&&c.hour<19.5&&c.temp>14&&c.rain<.63
+  const key=[cartOpen,noodleOpen,c.temp>22,c.index,floor(c.hour*2),choice.snack,choice.meal,c.temp>19].join('-')
   if(state.stock?.key===key)return state.stock
   const shelf=new World(9581+c.index),inside=new World(744+c.index)
   const steam=[],items=[]
   const fans=[],screens=[],clocks=[]
+  if(world.coldNoodles){
+    const {pos,angle}=world.coldNoodles
+    coldNoodleStock(shelf.root.child(...pos,angle),c,noodleOpen,state.signs)
+    if(noodleOpen)items.push('coldNoodles')
+  }
   if(world.coolCart){
     const {pos,angle}=world.coolCart
     coolService(shelf.root.child(...pos,angle),c,cartOpen)
@@ -141,7 +148,7 @@ export function inventory(state){
       if(isOpen(a.trade,c.hour))items.push(a.trade)
     }else if(a.kind==='meal'&&isOpen(a.interior,c.hour)){
       meal(inside.root.child(...a.pos,a.angle),choice)
-      if(choice.meal==='noodles')steam.push({...a,radius:.066,weight:.4})
+      if(choice.meal==='noodles')steam.push({...a,radius:.066,weight:.4,heat:'bowl'})
     }else if(a.kind==='goods'&&isOpen(a.interior,c.hour)){
       groceries(inside.root.child(...a.pos,a.angle),a,choice,c)
     }
@@ -150,7 +157,7 @@ export function inventory(state){
   shelf.finish();inside.finish()
   lightGroups(shelf.groups,world.lamps,.61)
   lightGroups(inside.groups,world.lamps,.11)
-  return state.stock={key,cartOpen,choice,items,steam,screens,fans,clocks,groups:[...shelf.groups,...inside.groups]}
+  return state.stock={key,cartOpen,noodleOpen,choice,items,steam,screens,fans,clocks,groups:[...shelf.groups,...inside.groups]}
 }
 
 function fan(f,radius) {
@@ -167,6 +174,10 @@ export function household(state,t,eye) {
   const near=a=>(eye.x-a.pos[0])**2+(eye.z-a.pos[2])**2<14**2
   if(stock.cartOpen&&state.people?.length)coolVendor(state,world.coolCart,t,eye)
   const moving=new World(4)
+  if(world.coldNoodles&&near(world.coldNoodles)){
+    const {pos,angle}=world.coldNoodles
+    coldNoodleFan(moving.root.child(...pos,angle),stock.noodleOpen?t:0)
+  }
   driftingLeaves(world,moving,c,t,eye)
   const angles=handAngles(c,state.clockSecond)
   for(const clock of stock.clocks)if(near(clock)){

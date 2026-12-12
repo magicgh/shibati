@@ -3,6 +3,7 @@ import { oval } from './model.js'
 import { lamp } from './props.js'
 import { pipe, cylinder, turned, trim, table, seat, cupboard, ceilingFan, thermos, mug, enamel, drape } from './interiorProps.js'
 import { condiment, doorMarks, meterPlate, televisionMarks } from './homeMarks.js'
+import { soyOnShelf, snackDistance, snackOnTable, milkFootprint, rinsedCarton } from './brands/homeGoods.js'
 import { receipt, cupRing } from './interiorWear.js'
 import { television, taskLight } from './interiorAppliances.js'
 import { addCard } from './inkAtlas.js'
@@ -81,7 +82,7 @@ function kitchenShelf(f){
     [.168,.134],[.193,.109],[.201,.025],[.204,.005]],0xb2ada1,M.plain,16)
   cylinder(pot,0,.197,0,.017,.024,ink,M.plain,8,.033)
   for(const s of [-1,1])pipe(pot,[[s*.126,.129,-.045],[s*.169,.145,-.041],[s*.169,.145,.042],[s*.126,.129,.045]],.01,0x524a3d,M.plain)
-  condiment(f,0,.498,-.118,.049,.237,0x55341c)
+  soyOnShelf(f)
   condiment(f,1,.59,-.218,.046,.272,0x394929)
   condiment(f,2,.706,-.145,.053,.206,0x493522)
   // A bunch of wrinkled peppers hung by their stems to air-dry.
@@ -441,7 +442,8 @@ function newsprint(f,x,y,z){
 }
 
 function washstand(q){
-  table(q,0,0,.746,.582,.567,0x67452f,M.wood,[[0,0,.187]])
+  table(q,0,0,.746,.582,.567,0x67452f,M.wood,[[0,0,.187],milkFootprint])
+  q.w.detail(2,()=>rinsedCarton(q.child(0,.567,0)))
   // The scuffed rolled rim, enamel band and water share the exact same
   // ring vertices. No overlapping cylinders or seams through the water.
   const cream=0xe4d4b5,red=0x95372a
@@ -507,7 +509,7 @@ function oilcloth(p){
   const width=1.15,depth=.794
   const patches=[[-.352,.049,.048,.048],[-.152,.136,.041,.041],[.359,-.204,.071,.071],[.117,.067,.105,.125]]
   const tone=(x,z)=>{
-    let d=.084
+    let d=Math.min(.084,snackDistance(x,z))
     for(const [u,v,a,b] of patches)d=Math.min(d,Math.hypot(Math.max(0,abs(x-u)-a),Math.max(0,abs(z-v)-b)))
     return .64+.36*d/.084
   }
@@ -714,12 +716,13 @@ function home(f,a,d){
   seat(f,x-.629,z-.198,-.173,false,.281)
   // Faded check oilcloth, an enamel drinking mug and old glass-lined flask.
   oilcloth(f.child(x,.76,z))
+  f.w.detail(2,()=>snackOnTable(f.child(x,.76,z)))
   thermos(f,x+.359,.76,z-.204,0xa13229)
   f.w.detail(3,()=>flaskFlowers(f.child(x+.359,.76,z-.204)))
   mug(f,x-.152,.76,z+.136,enamel,0x993624)
   f.w.detail(2,()=>accountBook(f.child(x+.117,.76,z+.067,-.194)))
   bowl(f,x-.352,z+.049)
-  cupRing(f,x-.272,.761,z-.111,.037,0x6d5d45)
+  cupRing(f,x-.272,.761,z-.111,.037,0xb39673)
   washstand(f.child(-a+.473,0,.687))
   const rail=f.child(a-.115,0,1.753,PI/2)
   rail.bar([-.617,1.831,0],[.593,1.831,0],.019,M.metal,0x897650,6)

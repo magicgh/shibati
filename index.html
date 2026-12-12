@@ -34,7 +34,7 @@
           <g id="tick"><path d="m-4 -52 4 -4 4 4" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
           <use href="#tick" transform="rotate(90)"/><use href="#tick" transform="rotate(180)"/><use href="#tick" transform="rotate(270)"/>
         </svg>
-        <div id="knob"></div>
+        <div id="knob"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="m9 16 7-6 7 6m-14 6 7-6 7 6" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       </div>
     </div>
     <dialog id="about" aria-labelledby="place">
@@ -83,8 +83,8 @@
       <div class="playbar">
         <button id="play"><svg viewBox="0 0 24 24"><path id="playIcon" d="M6 4 20 12 6 20Z"/></svg><span id="playText"></span></button>
         <div id="timeSpeed" role="group" class="segment" data-label="timeSpeed">
-          <button data-speed="1">1×</button><button data-speed="60">60×</button>
-          <button data-speed="300" aria-pressed="true">300×</button><button data-speed="900">900×</button>
+          <button data-speed="1" aria-pressed="true">1×</button><button data-speed="2">2×</button>
+          <button data-speed="5">5×</button><button data-speed="10">10×</button>
         </div>
       </div>
       <label class="row"><span data-text="local"></span><input type="checkbox" role="switch" id="calLocal"></label>
@@ -111,6 +111,7 @@
           <option value="4k">4K</option>
         </select>
       </div>
+      <label class="row"><span data-text="tracing"></span><input type="checkbox" role="switch" id="tracing"></label>
       <label class="row"><span>WebGPU</span><small id="unavailable" data-text="unsupported" hidden></small><input type="checkbox" role="switch" id="gpu"></label>
       <div class="row">
         <label for="fps" data-text="fps"></label>

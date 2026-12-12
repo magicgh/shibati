@@ -1,3 +1,4 @@
+import { blessing } from './fortune.js'
 import { M, PI, TAU, sin, cos, ink, rng } from './math.js'
 import { addCard } from './inkAtlas.js'
 import { cylinder, turned, pipe } from './interiorProps.js'
@@ -5,7 +6,7 @@ import { cylinder, turned, pipe } from './interiorProps.js'
 // One small vector sheet for everything in this room. Each section is sampled
 // independently, including the curved neck and body labels on the condiments.
 const key='home-paper-marks',W=480,H=448
-const tile={key,label:'福',bg:0x94271b,fg:0xe7c682,kind:'vector',w:.32,h:.32,widthPx:W,heightPx:H}
+const tile={key,label:'出门关水电',bg:0x94271b,fg:0xe7c682,kind:'vector',w:.32,h:.32,widthPx:W,heightPx:H}
 // Pen outlines of the handwritten reminder. No system fonts or text nodes.
 const brush={
   出:'M18 20Q22 17 26 24L24 44Q46 41 73 39L77 21Q84 20 84 27L81 47Q77 51 74 45Q45 47 21 52Q15 50 16 44ZM45 6Q51 3 55 11L52 83L45 85Q48 34 45 6M11 61Q18 60 19 67L17 83L80 78L84 57Q89 53 92 61L88 89Q84 97 80 86Q45 87 14 92Q9 92 9 85Z',
@@ -55,7 +56,7 @@ const pen={
 }
 
 const cells={
-  fortune:[2,2,154,154], note:[164,2,152,154], badge:[324,2,154,68],
+  note:[164,2,152,154], badge:[324,2,154,68],
   plate:[324,77,154,79], cable:[2,163,218,77], check:[228,163,103,77], meter:[339,163,139,77],
 }
 for(let i=0;i<3;i++){
@@ -93,11 +94,6 @@ function artwork(){
       svg+='</g>'
     }
   }
-  card('fortune','#a62c19')
-  path('M1 4L148 2L151 150L3 152ZM6 8L8 148L148 145L144 7Z','#d6a551')
-  // Gold-bronze brush transfer rubbed thin at its left edge.
-  path('M18 16Q34 18 39 30Q40 39 30 36L17 17M10 48L43 38L50 45Q32 75 7 91L22 70L34 51Q15 57 10 48M27 70L38 63L37 123Q35 140 26 130L24 98M36 67Q59 76 50 86L36 78M55 25Q90 14 132 15Q139 17 137 23Q92 23 62 31M64 37L76 39L76 58L113 54L116 40L74 45L72 38L120 31L131 37L121 64L111 61L68 66L64 36M56 78L67 80L68 131L57 138M59 76Q85 75 126 67L138 73L132 137L121 140L121 79L65 85M65 100L124 93L123 102L63 108M65 125L124 119L124 128L63 133M90 79L101 76L98 125L89 126Z','#ebbc66')
-  for(let i=0;i<55;i++)rect(r(4,144)|0,r(13,143)|0,r(1,6)|0,1,'#a83e20a6')
   card('note','#dbd4ac')
   for(let j=0;j<6;j++)rect(6,17+j*24,140,1,'#93a7a1')
   rect(16,0,1,154,'#bd8a77')
@@ -291,8 +287,7 @@ export function doorMarks(leaf,side){
   const r=rng(809+side)
   const front=leaf.child(0,0,-.028)
   if(side>0){
-    slip(front,.002,1.492,-.0018,.335,.336,'fortune',-.033)
-    for(const t of [-1,1])front.panel(.146*t,1.651-.004*t,-.0024,.056,.019,M.cloth,0xc19f67,.858)
+    blessing(front,.004,1.491,-.0005,.398,0)
     shoppingBag(leaf.child(-.038,1.733,.028,PI))
   }else{
     // A note pinned to the bare leaf and torn traces of older paper.

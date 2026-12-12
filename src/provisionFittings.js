@@ -1,9 +1,12 @@
 import { M, PI, cos, sin, ink, tint } from './math.js'
 import { pipe, cylinder, aluminium, anchor, trim } from './interiorProps.js'
-import { wornEdge, cupRing, receipt } from './interiorWear.js'
+import { wornEdge, cupRing } from './interiorWear.js'
+import { receipt } from './brands/receipts.js'
 import { panel, ink as art } from './provisionArt.js'
 import { price, carton, tin, jar, candyJar, shippingBox, sticker, residue } from './provisionStock.js'
 import { shelvesAt, stations } from './provisionService.js'
+import { doorstep, coolerMarks, freezerMarks, cashier } from './brands/entry.js'
+import pastry from './brands/pastry.js'
 
 const cream=0xd5cfb0, brass=0xb49b67, rubber=0x282722
 
@@ -63,32 +66,48 @@ function phone(q){
 function tillGoods(q){
   for(let j=0;j<2;j++)for(let i=0;i<10;i++){
     const x=(i-4.5)*.135,y=.226+.217*j
-    const z=-.191+.011*sin(i*1.14+j)
-    if(j===0)carton(q,x,y,z,.121,.149,.168,i<4?'biscuits':i<7?'cake':'tea',.048*sin(i*21))
+    if(j===0){
+      if(i>=4&&i<7)continue // The peach-slice display fills these three bays.
+      if(i<4){
+        // A depth-first stack on the shopkeeper's side leaves the narrow
+        // ingredients panel visible behind the row closest to the glass.
+        const [cx,cz,angle]=[[-.608,-.193,.082],[-.438,-.171,1.681],[-.236,-.187,-.165],[-.493,.032,.106]][i]
+        carton(q,cx,y,cz,.121,.149,.168,'biscuits',angle)
+      }else carton(q,x,y,[-.209,-.146,-.218][i-7],.121,.149,.168,'tea',[.064,-.071,.123][i-7])
+    }
     else if(i<3){
-      for(let k=0;k<3;k++){
-        carton(q,x,y+.046*k,z,.119,.046,.114,'haw',.047*cos(k+i*3.1))
+      // One carton has sold. The 0.8 mm glued seam supports the next box.
+      const front=[-.215,-.129,-.202][i]
+      for(let k=0;k<(i===1?2:3);k++){
+        carton(q,x,y+.0468*k,front+.009*sin(7*i+2*k),.119,.046,.114,'haw',.076*cos(k+i*3.1))
       }
     }else if(i<7){
-      tin(q,x,y,z,i===6?'powder':'malt',.058,.139,.192*sin(i))
+      tin(q,x,y,[-.211,-.097,-.234,-.192][i-3],i===6?'powder':'malt',.058,.139,[.14,1.192,-.361,.196][i-3])
     }else {
-      jar(q,x,y,z,i===7?'chilli':'broad',.218*cos(i),.054,.137)
+      jar(q,x,y,[-.159,-.246,-.181][i-7],i===7?'chilli':'broad',[.23,-.087,-.932][i-7],.054,.137)
     }
   }
-  for(let i=0;i<9;i++){
+  for(let i=0;i<6;i++){
     const x=(i-4)*.152,z=-.17+.017*sin(i*3.7)
-    if(i<3)tin(q,x,.658,z,'powder',.067,.196,.174*cos(i))
-    else carton(q,x,.658,z,.137,.19,.182,i<6?'tea':'gift',.054*cos(i))
+    if(i<3){
+      const depth=[-.171,-.119,-.224][i]
+      tin(q,x,.658,depth,'powder',.067,.196,[.12,.964,-.316][i])
+    }else carton(q,x,.658,i===4?.065:z,.137,.19,.182,'tea',i===4?-.46:.074*cos(i))
   }
   // Equal care for the return face, seen from inside the door.
   const side=q.child(.574,0,.089,-PI/2)
   for(let j=0;j<3;j++){
     const y=[.226,.443,.658][j]
     for(let i=-1;i<=1;i++){
-      carton(side,.107*i,y,.011,.098,.147,.135,j===0?'cake':j===1?'biscuits':'tea',.036*sin(i*79))
+      if(!j){
+        for(let k=0;k<3;k++)pastry(side.child(.107*i+.004*sin(i*39+k),y,-.043+.038*k,.065*cos(i*11+k)),
+          {variant:'single',seed:i+2,lite:true})
+      }else carton(side,.107*i,y,.035*cos(i*81+j*2),.098,.147,.135,j===1?'biscuits':'tea',.056*sin(i*79+j))
     }
   }
-  for(const [x,y,k] of [[-.376,.209,6],[.466,.426,8],[-.287,.64,10],[.337,.64,9]])price(q,x,y,-.345,k,.104)
+  cashier(q)
+  // The slips overlap the 9 mm glass channel, with a submillimetre inset.
+  for(const [x,y,k] of [[-.376,.212,6],[.466,.429,8],[-.287,.644,10],[.337,.644,'rice']])price(q,x,y,-.3373,k,y===.212?.084:.104)
 }
 
 function register(f,a){
@@ -121,7 +140,7 @@ function register(f,a){
   }
   q.w.detail(2,()=>{
     tillGoods(q)
-    sticker(q,.498,.853,-.351,.289,.093,'credit',-.046)
+    sticker(q,.498,.866,-.33585,.289,.093,'credit',-.034)
     residue(q,-.565,.887,-.34,.118,.031,0xb59861)
     for(let i=-1;i<=1;i++){
       const x=i*.474
@@ -196,12 +215,11 @@ function fridge(q){
   }
   const side=q.child(-.342,0,0,PI/2)
   panel(side,'enamel',0,.995,.0005,.557,1.898,.978)
-  panel(side,'poster',0,1.274,-.001,.477,.654,.92)
-  for(const x of [-.171,.172])side.panel(x,1.595,-.003,.092,.034,M.cloth,0xc4b783)
+  coolerMarks(q,side)
   for(let k=0;k<8;k++)side.panel(-.079,.272+.018*k,-.002,.274,.006,M.plain,0x59221b)
   q.w.detail(2,()=>{
-    sticker(q,-.044,1.411,-.297,.293,.106,'deposit',-.066)
-    sticker(side,.057,.709,-.002,.206,.116,'repairSlip',.033)
+    sticker(q,.103,1.633,-.2965,.239,.084,'deposit',-.026)
+    sticker(side,.057,.709,.00055,.206,.116,'repairSlip',.033)
     residue(q,.054,.173,-.304,.106,.024,0xb4ab8a)
     const rear=q.child(0,0,.292,PI)
     rear.box(0,.922,0,.519,1.461,.018,M.plain,0x413e34)
@@ -237,15 +255,15 @@ function freezer(q){
   }
   panel(q,'compressor',0,.402,-.348,1.146,.621)
   q.panel(-.268,.426,-.349,.359,.212,M.cloth,0xb29b72)
-  sticker(q,-.266,.43,-.351,.353,.201,'ice',.022)
-  sticker(q,.117,.456,-.351,.261,.315,'iceMenu',-.044)
+  sticker(q,-.266,.43,-.34865,.353,.201,'ice',.022)
+  sticker(q,.117,.456,-.34765,.261,.315,'iceMenu',-.044)
   q.panel(.391,.512,-.349,.177,.061,M.plain,0x927856)
   q.panel(.391,.512,-.35,.154,.033,M.cloth,0xb5a985)
   q.panel(.411,.248,-.349,.211,.224,M.plain,0x979578)
   for(let i=0;i<10;i++)q.panel(.413,.163+.019*i,-.35,.173,.008,M.plain,0x57584b)
   q.panel(-.469,.179,-.351,.067,.037,M.plain,0x625543)
   q.panel(-.472,.178,-.353,.026,.019,M.night,0x8da347)
-
+  q.w.detail(2,()=>freezerMarks(q))
 }
 
 function hanging(rail){
@@ -279,7 +297,9 @@ export function scale(f,x,y,z){
     q.panel(x,y,-.1135,.008,.0015,M.plain,rubber)
   }
   cylinder(q,0,.301,.02,.049,.062,steel,M.glass,11,.03)
-  aluminium(q.child(0,.352,.022),[[0,0,.65],[0,.109],[.022,.168],[.051,.208],[.06,.215],[.062,.207],[.017,.138],[.009,.116],[.009,0]],0xafafa1,23)
+  // The central spindle hides a 1 mm recess under the pan. Give the first
+  // strip a real edge so its flat normals survive on the WebGPU path.
+  aluminium(q.child(0,.352,.022),[[0,.001,.65],[0,.109],[.022,.168],[.051,.208],[.06,.215],[.062,.207],[.017,.138],[.009,.116],[.009,0]],0xafafa1,23)
   q.bar([-.104,.047,.003],[-.186,.049,.003],.012,M.metal,brass,8,.017,1)
 }
 
@@ -287,6 +307,7 @@ export function fittings(f,a){
   const s=stations(f,a)
   register(f,a)
   phoneSign(f,a)
+  f.w.detail(2,()=>doorstep(f,a))
   fridge(s.cooler)
   freezer(s.freezer)
   hanging(s.rail)

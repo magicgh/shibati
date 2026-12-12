@@ -1,4 +1,6 @@
 import { cabinetBottle } from './hotpotLabels.js'
+import { beerBottle } from './beerBottle.js'
+import weiyi from './brands/weiyi.js'
 import { M, rng } from './math.js'
 import { pipe, trim } from './interiorProps.js'
 import { fridgePaper } from './hotpotNotes.js'
@@ -14,7 +16,11 @@ function shelf(q,y,row){
     if((row===0&&i===2)||(row===2&&i===-1)||(row===3&&i===1))continue
     const x=i*.084+r(-.004,.004),z=.09+r(-.031,.031)
     const p=q.child(x,y,z,r(-.54,.59)+(i===row-3||i===3&&row===0?3.172:0))
-    cabinetBottle(p,beer?0:1,.037,beer?.273:.227)
+    if(beer){
+      const brand=['cq','snow','tsingtao'][[0,1,0,2][row]]
+      beerBottle(p,brand,false,.037,.285,null,false)
+    }else if(i<2)weiyi(p,{w:.064,lite:true,seed:445+i})
+    else cabinetBottle(p,1,.037,.227)
   }
 }
 

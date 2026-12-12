@@ -1,5 +1,9 @@
+import dougan from './brands/dougan.js'
+import guoba from './brands/guoba.js'
+import plum from './brands/plum.js'
 import { M, PI, TAU, min, max, cos, sin, rng } from './math.js'
-import { handwriting, grocerNotes } from './provisionHand.js'
+import { bindPrint } from './brands/print.js'
+import { write, grocerNotes } from './provisionHand.js'
 
 // Original small-print illustrations for a neighbourhood grocer. The ink is
 // drawn once, alongside the other signs, before the Three.js material loads.
@@ -62,6 +66,7 @@ function art(id,label,widthPx,heightPx,bg,fg,draw){
 // The sign packer maps integer label IDs to real UV rectangles. The stock
 // rebuilt during the day reuses the same packed rectangles without rebaking.
 export function registerArt(f,signs){
+  if(signs)bindPrint(f,signs)
   if(!signs&&placement.has(f.w))return
   const lookup=new Map()
   for(const [id,card] of labels){
@@ -91,64 +96,7 @@ export function panel(f,id,x,y,z,w,h,s=1){
   f.panel(x,y,z,w,h,m,c,s,uv)
 }
 
-// Grease-pencil price slips, inherited by loose product bins and rack fronts.
-const pen={
-  ...handwriting,
-  '0':'M30 37C14 63 17 94 42 90C66 86 91 16 60 11Q40 9 28 40',
-  '1':'M27 34L56 10Q52 46 38 93',
-  '2':'M17 37C24 20 52 1 67 15C88 33 23 70 11 89Q54 81 76 89',
-  '3':'M20 30Q54 -1 69 14Q78 24 39 48Q82 33 71 65Q52 101 21 85',
-  '4':'M48 11L9 64L77 57M63 23L45 92',
-  '5':'M71 13L34 15L22 49C82 17 89 74 39 90Q21 95 13 77',
-  '6':'M68 13Q43 9 21 59C8 95 47 103 66 67C75 46 56 30 23 59',
-  '7':'M19 21L76 10Q44 52 33 92',
-  '8':'M27 29C36 -3 83 9 69 33C59 49 19 59 20 80C27 104 73 80 66 64Q58 50 27 29',
-  '9':'M63 44C24 82 13 43 35 20C48 6 75 9 68 37Q63 61 32 92',
-  '.':'M49 81L45 88',
-  '/':'M19 92L78 4',
-  '元':'M27 17Q57 12 78 14M12 39Q55 34 90 36M41 39Q36 75 9 89M63 36L57 79Q58 91 89 80L90 69',
-  '斤':'M79 9Q48 18 28 16Q32 65 9 90M29 40L88 36M64 37Q62 70 60 94',
-  '角':'M39 7Q29 21 12 34M30 20L68 14L48 35M17 36Q23 74 8 94M20 37L80 33L77 93L62 86M21 53L77 51M18 71L78 68M47 37L45 82',
-  '冰':'M10 28L24 40M11 84L31 52M35 40L49 37Q42 63 22 78M59 7L56 92L43 82M92 24L66 45M59 38Q76 66 91 75',
-  '糕':'M7 23L14 33M37 19L29 35M3 45L37 41M22 10L19 92M18 44L3 76M23 51L35 60M49 10L59 24M79 7L70 23M44 28L90 23M43 45L86 41M37 67L94 62M65 28L62 65M46 76L37 92M58 77L61 90M71 75L77 88M84 73L94 86',
-  '糖':'M7 25L14 35M33 22L28 37M3 46L34 42M21 10L18 91M18 46L3 78M20 52L32 62M59 7L67 16M43 25L91 21M43 24Q42 77 28 93M53 36L84 33L81 59L52 61M45 49L94 44M68 23L65 69M51 72L52 93M52 72L83 69L81 90L53 91',
-}
-function write(a,word,x,y,w,h,col,n=6){
-  const {ctx,curve,rand}=a
-  const total=[...word].reduce((s,c)=>s+(c==='.'?.38:1),0)
-  const cell=w/total
-  let u=x
-  for(const c of word){
-    const span=c==='.'?.38*cell:cell
-    ctx.save()
-    ctx.translate(u+span*.5,y+h*.5+rand(-1.7,1.7))
-    ctx.rotate(rand(-.076,.063))
-    ctx.scale(min(cell,span*1.9)/100,h/100)
-    ctx.translate(-47,-50)
-    if(pen[c]){
-      curve(pen[c],col,n)
-      ctx.globalAlpha=.38;ctx.translate(-1.4,.7);curve(pen[c],col,n*.56)
-      ctx.globalAlpha=1
-    }
-    ctx.restore()
-    u+=span
-  }
-}
-grocerNotes(art,write)
-
-const rates=['3角','5角','1元','1.5元','2元','2.5元','3元','3.5元','4元','5元','6元','8元','10元','12元','15元','18元','22元']
-for(const [index,str] of rates.entries()){
-  art('price'+index,str,91,48,index%3===1?0xf1cf7e:0xe8e2c6,index%4===1?0x21335b:0x9b291b,(a,t,b,c)=>{
-    const {curve,rect,rand}=a
-    if(index%3){
-      rect(5,8,188,2,0xce7956);rect(6,181,188,2,0xce7956)
-      rect(9,15,2,169,0xd3875a);rect(189,15,2,169,0xd3875a)
-    }else for(let i=0;i<5;i++)rect(0,29+i*38,200,.9,0xa99a74)
-    write(a,t,21,24,161,148,c,6.8)
-    if(index%2===0)curve('M70 180Q114 173 153 174',c,2.7)
-    rect(rand(35,100),0,62,12,0xceb989)
-  })
-}
+grocerNotes(art)
 
 function river(a,y,fg,back){
   const {curve,rect}=a
@@ -193,34 +141,39 @@ function seal(a,x,y,c,w=17){
   a.curve('M'+(x-w*.58)+' '+(y+w*.39)+'l'+w*.46+' '+(-w*.91)+' '+w*.66+' '+w*.84+'Z',0xf4cd78)
 }
 
+// Individually lettered fronts on the three short runs of hanging bags.
+// Keep the original stock IDs and pack these with the rest of the groceries.
+const snacks=[
+  ['dougan','奇爽麻辣豆干',0xded3b5,0xad211e,dougan],
+  ['chips','太阳锅巴',0x203882,0xa5331d,guoba],
+  ['plum','佳宝九制话梅',0x551616,0xfce1bd,plum],
+]
+for(const [id,name,bg,fg,draw] of snacks){
+  art(id,name,196,224,bg,fg,({ctx})=>{
+    ctx.save()
+    ctx.scale(200/196,200/224)
+    draw(ctx,196,224)
+    ctx.restore()
+  })
+}
+
 // Printing styles are shared across related products, but the labels have
 // different silhouettes, emblems, drawings and paper colours.
 const goods={
-  dougan:['麻辣豆干',0xe89924,0xad211e,'pepper'],
   pickles:['涪陵榨菜',0x28633c,0xefe6b6,'pepper'],
-  fava:['怪味胡豆',0xae231c,0xffd468,'bean'],
-  seeds:['香瓜子',0x1b6268,0xfbda91,'seeds'],
-  cracker:['小麻花',0x923721,0xffda7d,'bean'],
-  chips:['锅巴',0xe9c453,0xa5331d,'pepper'],
-  plum:['话梅',0x46586c,0xfce1bd,'bean'],
   sugar:['白砂糖',0xe7dcc0,0xab2622,'cane'],
-  salt:['井盐',0xeee8d8,0x246a8b,'hill'],
-  cake:['合川桃片',0xf2dca9,0xc02822,'hill'],
   biscuits:['牛奶饼干',0xc9422a,0xfde5b8,'cookie'],
   sesame:['黑芝麻糊',0x493631,0xcfa960,'seeds'],
   spice:['火锅底料',0xb5341a,0xe7dd9e,'pepper'],
   jasmine:['茉莉花茶',0x456839,0xecdb8b,'leaf'],
   tea:['重庆沱茶',0xb6a262,0x294a2a,'hill'],
-  soy:['黄豆酱油',0xe6bc68,0x901a16,'hill'],
   vinegar:['陈醋',0xa1351e,0xf7dc90,'hill'],
   broad:['豆瓣酱',0xdfc283,0xa41e1a,'pepper'],
   chilli:['油辣子',0x9c2714,0xffdc85,'pepper'],
   orange:['桔子汽水',0xf6d66a,0xbd3715,'orange'],
-  cola:['天府可乐',0x93211d,0xf3dfab,'cola'],
   lemonade:['柠檬水',0x40806b,0xf4e7a5,'orange'],
   beer:['山城啤酒',0xd2c477,0x176141,'hill'],
   clear:['白汽水',0x31748d,0xf1f1cc,'hill'],
-  milk:['鲜奶',0xf4e5c9,0x287556,'hill'],
   lightSpirit:['小曲白酒',0xdcd6c0,0x23496f,'hill'],
   riceWine:['甜米酒',0xe8c989,0x78372b,'cane'],
   sesameOil:['小磨香油',0xbd7418,0xf7dfad,'cane'],
@@ -237,11 +190,10 @@ const goods={
   coil:['盘香',0x156051,0xf3d17d,'spiral'],
   cooling:['花露水',0xadd3a3,0x2c5d43,'leaf'],
   haw:['山楂片',0xcc4b3a,0xf5dcb6,'bean'],
-  gift:['江津米花糖',0xad2517,0xf3d17d,'hill'],
   moon:['月饼',0xa02217,0xffca6f,'moon'],
 }
 for(const [id,[label,bg,fg,graphic]] of Object.entries(goods)){
-  const wrap=['riceWine','lightSpirit','sesameOil','chiliOil','cola','lemonade','soy','chilli','broad','beer','vinegar','orange','spirit','clear','water','milk','shampoo','cooling'].includes(id)
+  const wrap=['riceWine','lightSpirit','sesameOil','chiliOil','lemonade','chilli','broad','beer','vinegar','orange','spirit','clear','water','shampoo','cooling'].includes(id)
   const long=['herb','tooth','soap','haw'].includes(id)
   art(id,label,wrap?139:long?147:116,wrap?85:long?62:137,bg,fg,(a,name,bg,fg)=>{
     const {rect,oval,text,ctx,curve,rand}=a
@@ -270,8 +222,6 @@ for(const [id,[label,bg,fg,graphic]] of Object.entries(goods)){
         oval(x+1,y-1,7,1.73,seed?0x807865:0xf6bd57,angle)
       }
       if(graphic==='pepper')chili(a,128,148,.96)
-     }else if(graphic==='cola'){
-      curve('M0 123Q33 153 98 119T200 88V147Q147 116 94 142T0 148Z',0xf2b246)
     }else if(graphic==='orange'){
       fruit(a,115,132,37,0xf48922);fruit(a,76,142,24,0xf2a42d)
     }else if(graphic==='leaf'||graphic==='cane'){
@@ -286,13 +236,13 @@ for(const [id,[label,bg,fg,graphic]] of Object.entries(goods)){
       oval(98,126,37,35,fg)
       cloud(a,99,146,bg)
     }else{
-      river(a,146,fg,id==='milk'?0x769960:0xad914f)
+      river(a,146,fg,0xad914f)
     }
     if(!long){
       seal(a,26,25,red,14)
-      const maker={soy:'传统酿造',vinegar:'保宁风味',cake:'合川特产',gift:'江津特产',pickles:'涪陵特产',
-        fava:'山城小食',spice:'牛油老灶',suds:'洁白清香',tea:'渝州茶厂',jasmine:'渝州茶厂',
-        biscuits:'食品三厂',milk:'新鲜牛奶',powder:'麦芽营养',cola:'重庆出品',orange:'重庆出品'}
+      const maker={vinegar:'保宁风味',pickles:'涪陵特产',
+        spice:'牛油老灶',suds:'洁白清香',tea:'渝州茶厂',jasmine:'渝州茶厂',
+        biscuits:'食品三厂',powder:'麦芽营养',orange:'重庆出品'}
       text(maker[id]||'两江出品',69,28,61,11,fg)
       rect(120,25,52,1.9,fg)
     }
@@ -341,26 +291,6 @@ art('soda','冰镇汽水',310,92,0xb62c21,0xfaedca,(a,name,b,c)=>{
   a.ctx.save();a.ctx.translate(38,93);a.ctx.scale(.72,2.2);fruit(a,0,0,27,0xf08719);a.ctx.restore()
   text(name,130,90,114,107,0x8e1e12,.15)
   text(name,129,83,114,107,c,.15)
-})
-art('poster','青鸟汽水',264,361,0x195a60,0xffe8b7,(a)=>{
-  const {rect,text,oval,curve}=a
-  rect(4,3,192,194,0xd5c79f);rect(6,4,188,192,0x245d65)
-  oval(124,122,70,66,0xe1a344)
-  oval(108,102,80,60,0xe9ca8d)
-  river(a,131,0x963924,0xc86e34)
-  curve('M72 127L72 89Q66 80 67 73L68 54L56 54L54 79Q44 85 44 93L43 127Z',0x4a6642)
-  curve('M67 125L68 94L62 88L63 59L59 57L59 79L51 94L48 125Z',0xe2841a)
-  rect(55,51,15,5,0xbe2919)
-  rect(43,93,28,21,red)
-  text('青鸟',56,104,26,7,paper)
-  fruit(a,81,151,27,0xee8727);fruit(a,43,147,17,0xe79823)
-  text('青鸟汽水',101,30,171,32,0x9a3626,.13,true)
-  text('青鸟汽水',99,28,171,32,paper,.13,true)
-  text('清凉解暑',131,56,84,13,red)
-  curve('M121 87Q151 65 171 79L177 83L190 85L175 88Q159 108 133 94L93 105L117 89Q101 85 90 70L140 86Z',0x275d63)
-  curve('M128 89Q93 64 117 57Q131 78 154 83Q142 95 128 89Z',0x24808b)
-  oval(166,81,2.6,2.1,paper)
-  text('重庆饮料厂',123,182,105,11,paper)
 })
 art('call','公用电话',154,196,0xe1d4a5,0x23504c,({rect,curve,text})=>{
   rect(4,3,192,194,0x395d54);rect(8,6,184,188,0xe8d5a2)
@@ -439,11 +369,11 @@ for(const type of ['candyGlass','biscuitGlass']){
     rect(84,60,32,80,red)
     rect(84.6,62,30.8,76,0xe3d6ad)
     if(cookies){
-      text('饼干',100,90,24,45,0x843a23,.069,true)
-      write(a,'5元/斤',91,115,18,19,red,7.1)
+      write(a,'饼干',88,67,24,45,0x843a23)
+      write(a,'5元/斤',91,115,18,19,red)
     }else{
-      write(a,'糖',93,67,14,46,0x45221c,7.4)
-      write(a,'1角',93,115,14,20,red,7.1)
+      write(a,'糖',93,67,14,46,0x45221c)
+      write(a,'1角',93,115,14,20,red)
     }
     for(let j=0;j<16;j++){
       const x=j*13.333+rand(-2.2,3.1)
@@ -471,17 +401,7 @@ art('reverse','说明',94,117,0xceb886,0x694833,a=>{
 })
 art('ice','冰糕',208,120,0xe5d6a6,red,(a)=>{
   a.rect(0,0,200,6,red);a.rect(0,191,200,8,red)
-  write(a,'冰糕',7,10,183,177,red,6.8)
-})
-art('passbook','账簿',129,178,0xd9c9a3,dark,({rect,curve,rand,text})=>{
-  text('进销登记簿',100,15,99,11,dark)
-  for(let i=0;i<=16;i++)rect(12,28+i*10,177,.96,0x927b53)
-  for(const x of [12,35,106,133,162,189])rect(x,28,1,160,0x9e5f4c)
-  for(let j=0;j<11;j++)for(const [x,w] of [[17,13],[38,rand(22,61)],[113,13],[138,18],[166,16]]){
-    let line='M'+x+' '+(36+10*j)
-    for(let k=0;k<6;k++)line+='l'+rand(.001,w/13)+' '+rand(-8,-4)+' '+rand(.01,w/9)+' '+rand(4,8)
-    curve(line,j===6?red:0x3d5367,1.22)
-  }
+  write(a,'冰糕',7,10,183,177,red)
 })
 art('buttons','市话',128,146,0xd6ceaf,dark,({text,rect,rand})=>{
   for(let j=0;j<12;j++){
@@ -564,7 +484,7 @@ art('colaPoster','天府可乐',244,312,0xb64932,0xffdda0,a=>{
 for(const [id,title,bg,fg] of [
   ['beerMark','山城',0x19503a,0xead49c],['spiritMark','高粱',0x91261a,0xf9d795],
   ['lightMark','小曲',0x2d4862,0xe0ddc5],['riceMark','米酒',0x934934,0xe9d295],
-  ['drinkMark','白汽水',0x255d71,0xf0deb2],['orangeMark','桔子',0xc3521b,0xefd19d],['lemonMark','柠檬',0x415e26,0xf2d783],['colaMark','可乐',0xac2822,0xe8d7ae],
+  ['drinkMark','白汽水',0x255d71,0xf0deb2],['orangeMark','桔子',0xc3521b,0xefd19d],['lemonMark','柠檬',0x415e26,0xf2d783],
   ['sauceMark','酿造',0x77291d,0xd5b572]
 ]){
   art(id,title,98,63,bg,fg,({rect,text,oval})=>{

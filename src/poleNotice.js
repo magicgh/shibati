@@ -1,94 +1,133 @@
 import { M, rng } from './math.js'
+import { jot } from './handwriting.js'
 
-// A local training-course placard, as seen among the stalls in old street
-// photographs. All six characters are drawn as individual brush strokes.
-const strokes = {
-  培: 'M5 40Q17 40 34 37 M20 13L18 77 M4 84L34 71 M59 7L65 16 M37 25L90 22 M47 33L51 44 M78 30L69 46 M34 52L94 49 M44 62L45 92 M45 64L84 62L83 91 M47 87L82 86',
-  训: 'M11 10Q20 14 26 22 M5 40L22 38L21 83L35 69 M45 13Q46 48 44 62Q42 79 33 91 M64 17L63 79 M86 7L85 92',
-  电: 'M15 21L18 74 M17 23L82 20L79 67 M19 45L78 42 M19 68L78 65 M48 7Q49 23 48 71C48 87 49 90 60 90L80 89Q92 89 91 74',
-  脑: 'M11 12Q13 45 10 74L5 93 M12 14L34 12L33 85Q33 93 23 88 M13 38L32 36 M12 61L32 58 M61 6L68 16 M42 24Q70 21 94 22 M78 32Q68 56 55 69 M53 36L79 66 M46 39L45 87L88 85 M88 34L87 93',
-  会: 'M49 7Q32 31 6 42 M50 11Q70 31 94 39 M29 43L72 41 M12 61L89 58 M43 62Q34 76 20 88Q53 86 79 82 M66 69Q78 80 86 92',
-  计: 'M14 9Q23 14 29 23 M7 41L24 39L23 84L41 68 M38 43L94 39 M66 7L65 93',
-}
-
+// The one narrow course sign among the stalls. Lettering and the exposed
+// primer beneath it share a pen path, down to the small baseline movements.
 function paintedCard(ctx, width, height) {
   const r = rng(15842)
   ctx.save()
-  ctx.scale(width / 192, height / 364)
-  const stroke = (path, size, color) => {
-    ctx.strokeStyle = color
-    ctx.lineWidth = size
-    ctx.stroke(new Path2D(path))
-  }
-  const wash = ctx.createLinearGradient(26, 0, 118, 351)
-  wash.addColorStop(0, '#265781')
-  wash.addColorStop(.19, '#305c89')
-  wash.addColorStop(.6, '#5379a2')
-  wash.addColorStop(1, '#385273')
+  ctx.scale(width / 216, height / 466)
+  const wash = ctx.createLinearGradient(12, 0, 121, 453)
+  wash.addColorStop(0, '#264563')
+  wash.addColorStop(.19, '#2a5185')
+  wash.addColorStop(.6, '#416492')
+  wash.addColorStop(1, '#293d66')
   ctx.fillStyle = wash
-  ctx.fillRect(0, 0, 192, 364)
-  stroke('M7 9L184 8L186 355L8 356Z M11 67L182 65 M13 278L180 276', 2, '#c6ba8c')
-  ctx.lineJoin = 'round'
-  ctx.lineCap = 'square'
-  const text = (label, x, y, w, h, fg, border) => {
-    for (let j = 0; j < label.length; j++) {
-      ctx.save()
-      ctx.translate(x + w * j + r(-1, 1), y + r(-1.2, 1.2))
-      ctx.transform(w / 100, -.016, -.022, h / 100, 0, 0)
-      const d = strokes[label[j]]
-      if (border) stroke(d, 16, border)
-      stroke(d, 10, fg)
-      ctx.restore()
-    }
+  ctx.fillRect(0, 0, 216, 466)
+  ctx.fillStyle = '#92332b'
+  ctx.fillRect(4, 373, 209, 88)
+  ctx.strokeStyle = '#bfaa7794'
+  ctx.lineWidth = 2.1
+  ctx.stroke(new Path2D('M6 8L211 7L210 459L5 460Z M7 371L210 372'))
+  const text = (s, x, y, w, h, fg, seed, edge = false) => {
+    if (edge) jot(ctx, s, x, y, w, h, '#ecd8af', 'pen', seed, .064, 'pen')
+    jot(ctx, s, x, y, w, h, fg, 'pen', seed, edge ? .031 : .012, 'pen')
   }
-  text('培训', 45, 14, 51, 49, '#f0d179')
-  text('电脑', 14, 78, 83, 90, '#ba4637', '#f3dabb')
-  text('会计', 14, 179, 83, 89, '#ba4935', '#e8d2b1')
-  // The little monitor and abacus were painted separately from the lettering.
-  const gold = '#cbbf8b'
-  stroke('M30 294H81V326H30Z M36 300H75V320H36Z M55 327V335 M41 335H69 M29 344H83', 3, gold)
-  stroke('M104 295L159 294L161 340L105 341Z M104 313L159 312', 3, gold)
-  for (let i = 0; i < 5; i++) {
-    const x = 111 + i * 10.5
-    ctx.fillStyle = gold
-    ctx.fillRect(x, 296, 1.5, 44)
-    for (const y of [303 + (i % 2) * 4, 321, 327, 333])
-      ctx.fillRect(x - 2.8, y - i * .25, 7, 3.4)
+  text('新东方学校', 9, 12, 196, 46, '#e5ce6a', 2925)
+  text('电脑培训班', 25, 67, 165, 28, '#dbdbca', 81)
+  text('电脑', 18, 104, 182, 93, '#ae342d', 530, true)
+  text('会计', 15, 201, 185, 88, '#b13c2c', 322, true)
+  text('白班  晚班', 31, 303, 156, 29, '#e4d4bc', 41)
+  text('随到随学', 44, 337, 128, 27, '#efe0b9', 125)
+  text('请上楼报名', 14, 387, 191, 43, '#f3dfbf', 810)
+  // An old staple and a small scraped patch interrupt the red footer.
+  ctx.fillStyle = '#cab996'
+  ctx.fill(new Path2D('M41 416L46 408L53 411L54 405L67 402L73 408L70 418L74 426L64 423L55 433L52 421L43 420Z'))
+  for (let i = 0; i < 150; i++) {
+    ctx.fillStyle = i % 2 ? '#2e201210' : '#e6ca920d'
+    ctx.fillRect(r(0, 215), r(-51, 408), r(.34, 3.81), r(12, 128))
   }
-  // Vertical water trails, worn screen print, staple holes and broken corners.
-  for (let i = 0; i < 155; i++) {
-    ctx.fillStyle = i % 2 ? '#2e201210' : '#e6ca920c'
-    ctx.fillRect(r(0, 191), r(-10, 321), r(.34, 3.81), r(12, 118))
+  for (let i = 0; i < 2100; i++) {
+    const edge = i < 565
+    const x = edge ? i % 2 ? r(-1, 11) : r(206, 216) : r(-1, 216)
+    ctx.fillStyle = edge ? '#6347289d' : i % 2 ? '#ddccae57' : '#41352041'
+    ctx.fillRect(x, r(-1, 466), r(.28, 2.05), r(.49, 3.74))
   }
-  for (let i = 0; i < 1540; i++) {
-    const edge = i < 400
-    const x = edge ? i % 2 ? r(-1, 11) : r(180, 192) : r(-1, 192)
-    ctx.fillStyle = edge ? '#715638a3' : i % 2 ? '#ddccae57' : '#41352041'
-    ctx.fillRect(x, r(-1, 364), r(.3, 1.95), r(.5, 3.74))
-  }
-  stroke('M45 287L58 291L83 292 M104 23L119 17 M31 177L47 174', 1, '#dbcca5ac')
+  ctx.lineWidth = 1.14
+  ctx.strokeStyle = '#dbcca5ac'
+  ctx.stroke(new Path2D('M45 297L58 301L83 304 M104 23L119 17 M31 177L47 174 M137 445L180 430'))
   ctx.restore()
 }
 
 export function coursePlacard(p) {
-  const y = 2.592
-  const f = p.front(y)
-  const x = p.side * .319, z = -.248
-  const board = f.child(x, 0, z, -p.side * .247)
-  const w = .304, h = .575
-  const id = p.w.labels.length
-  p.w.labels.push({
-    kind:'number', key:'poles:training', label:'电脑会计培训', w, h,
-    bg:0x305480, fg:0xe4c483, widthPx:192, heightPx:364, paint:paintedCard,
+  const { g, side, w } = p
+  const y = 2.59, width = .302, height = .651
+  const board = g.child(-side * .284, y, p.centre(y) - .065, side * .51)
+  const id = w.labels.length
+  w.labels.push({
+    kind:'paper', key:'pole:training', label:'新东方学校电脑会计培训', w:width, h:height,
+    bg:0x305480, fg:0xe4c483, widthPx:216, heightPx:466, paint:paintedCard,
   })
-  board.box(0, 0, 0, w + .009, h + .011, .022, M.metal, 0x67452d)
-  board.panel(0, 0, -.012, w, h, M.sticker, 0xffffff, 1, [id + .001, .001, .998, .998])
-  for (const side of [-1, 1]) {
-    const dy = .241 * side
-    f.bar([0, dy, -.071], [x, dy, z + .018], .013, M.metal, 0x65462e, 4)
-    board.box(0, dy, .021, w + .01, .021, .029, M.metal, 0x544433)
-    for (const sx of [-.125, .125]) {
-      board.bar([sx, dy, -.012], [sx, dy, -.018], .006, M.metal, 0x6c472a, 5, .005, 1)
+  board.box(0, 0, 0, width + .009, height + .011, .018, M.metal, 0x61432c)
+  board.panel(0, 0, -.01, width, height, M.sticker, 0xffffff, 1, [id + .001, .001, .998, .998])
+  board.box(0, .328, -.001, .312, .004, .021, M.metal, 0xaa8052)
+  for (const dy of [-.237, .245]) {
+    const anchor = g.at(0, y + dy, p.centre(y + dy))
+    w.root.bar(anchor, board.at(0, dy, .019), .016, M.metal, 0x62503d, 4)
+    board.box(0, dy, .021, width + .009, .021, .027, M.metal, 0x544433)
+    for (const x of [-.124, .127]) {
+      board.bar([x, dy, -.009], [x, dy, -.016], .006, M.metal, 0x785135, 5, .005, 1)
     }
   }
+}
+
+function weather(ctx, W, H, seed) {
+  const r = rng(seed)
+  for (let j = 0; j < 430; j++) {
+    const x = j > 110 ? r(0, W) : j % 2 ? r(0, 5) : r(W - 5, W)
+    ctx.fillStyle = j < 110 ? '#85503188' : j % 2 ? '#ddd4bc86' : '#533b282a'
+    ctx.fillRect(x, r(0, H), r(.3, 2), r(.4, 4.5))
+  }
+}
+
+// A painted identification patch wraps around the concrete. The edge was
+// brushed on in several passes and has since lost most of its lower corner.
+export function poleStencil(p, y, angle) {
+  const { point, g, w } = p
+  const label = '梯' + '一二三四五六七八九十'[p.landing / 2] + '号'
+  const id = w.labels.length
+  const width = .079, height = .241
+  w.labels.push({
+    kind:'paper', key:'pole:mark:' + label, label, w:width, h:height, bg:0x403d35,
+    fg:0xe6dfc1, widthPx:96, heightPx:264,
+    paint(ctx, W, H) {
+      for (let i = 0; i < label.length; i++)
+        jot(ctx, label[i], 9, 9 + i * 81, 78, 77, '#ded6b9', 'pen', 3283 + i * id, .017, 'pen')
+      weather(ctx, W, H, id)
+    },
+  })
+  const angle0 = angle - p.side * Math.PI / 2
+  const arc = width / p.radius(y)
+  const r = rng(2159 * id)
+  let last
+  for (let j = 0; j <= 9; j++) {
+    const a = angle0 + arc * (j / 9 - .5)
+    const low = y - height / 2 + r(0, .007) + (j < 3 ? .019 - j * .006 : 0)
+    const edge = [point(a, low, .0018), point(a, y + height * .5 - r(0, .005), .0018)]
+    if (last) g.face(last[0], edge[0], edge[1], last[1], M.sticker, 0xffffff, .95,
+      [id + .001 + .998 * (j - 1) / 9, .001, .998 / 9, .998])
+    last = edge
+  }
+}
+
+// A small oxidised enamel plate, mounted with four rivets on the door.
+export function utilityWarning(f) {
+  const w = f.w, id = w.labels.length
+  w.labels.push({
+    kind:'paper', key:'pole:warning', label:'十八梯支线 高压危险 严禁攀登',
+    w:.214, h:.143, bg:0xe0ddcf, fg:0x942f25, widthPx:252, heightPx:168,
+    paint(ctx, W, H) {
+      ctx.fillStyle = '#a4362b'
+      ctx.fillRect(4, 84, W - 8, H - 89)
+      jot(ctx, '十八梯支线', 24, 14, 204, 53, '#8e261f', 'pen', 107, .013, 'pen')
+      jot(ctx, '高压危险', 41, 86, 170, 40, '#eadbc5', 'pen', 814, .017, 'pen')
+      jot(ctx, '严禁攀登', 47, 128, 158, 32, '#efdab6', 'pen', 831, .013, 'pen')
+      weather(ctx, W, H, 2923)
+    },
+  })
+  const m = f.child(-.026, .032, -.301)
+  m.box(0, 0, -.003, .219, .149, .008, M.metal, 0x6e533c)
+  m.panel(0, 0, -.0077, .214, .143, M.sticker, 0xffffff, 1, [id + .001, .001, .998, .998])
+  for (const x of [-.098, .098]) for (const y of [-.064, .064])
+    m.bar([x, y, -.007], [x, y, -.011], .0041, M.metal, 0x6c5540, 5, .003, 1)
 }
