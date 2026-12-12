@@ -1,0 +1,47 @@
+import {district} from './district.js'
+import {letters} from './letters.js'
+import {skyTime} from './solar.js'
+import {visitSeed} from './people.js'
+
+// Generate the texture array while the main thread lays out streets and type.
+export async function create(date,progress){
+  const worker=new Worker(new URL('./lights.worker.js',import.meta.url),{type:'module'})
+  const small = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth,innerHeight)<850
+  worker.postMessage({resolution:256})
+  const sky=skyTime(date)
+  const world=district()
+  progress(0.26)
+  await new Promise(resolve=>requestAnimationFrame(resolve))
+  const signs=letters(world)
+  progress(.44)
+  const config={world:{groups:world.groups,lamps:world.lamps},sky,size:small?1024:1536,samples:small?6:10}
+  const {groups,tex,shadow}=await new Promise((resolve,reject)=>{
+    worker.onerror=reject
+    worker.onmessage=e=>resolve(e.data)
+    worker.postMessage(config,world.groups.map(g=>g.buffer.buffer))
+  })
+  world.groups=groups
+  world.staticCount=groups.length
+  const state={sky,world,tex,signs,shadow,staticCount:groups.length,visit:visitSeed()}
+  let id=0,pending=false,latest=null
+  function send(){
+    pending=true
+    worker.postMessage({A:latest.A,B:latest.B,id})
+  }
+  worker.onmessage=({data})=>{
+    pending=false
+    if(data.id===id)state.shadow=data.shadow
+    else send()
+  }
+  state.setDate=date=>{
+    const now=skyTime(date), prev=state.sky
+    state.sky=now
+    if(now.flux>0 && (prev.flux<=0||Math.abs(now.A-state.shadow.A)+Math.abs(now.B-state.shadow.B)>.014||pending)){
+      latest=now
+      id++
+      if(!pending)send()
+    }
+  }
+  progress(.81)
+  return state
+}

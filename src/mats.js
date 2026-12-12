@@ -1,0 +1,167 @@
+import { rng, floor, abs, smooth, mix, M, sin, TAU, min, max, cos, pow, PI, exp, clamp } from "./math.js"
+
+// Procedural, periodic surface scans. RG carries luminance and patina, BA tangent slopes.
+function materials(N=256){
+  const D=N*N, count=25, pixels=new Uint8Array(D*4*count), elevation=new Float32Array(D)
+  const rnd=rng(2012)
+  const frac=x=>x-floor(x),noise=(x,y)=>{let t=Math.imul(x,36793)^Math.imul(y,72373);t=Math.imul(t^(t>>>13),0x5bd1e995);return ((t^(t>>>16))>>>0)/4294967296}
+  const distance=x=>.5-abs(frac(x)-.5)
+  const layers=[]
+  function field(fx,fy=fx){
+    const src=new Float32Array(fx*fy),out=new Float32Array(D)
+    for(let p=0;p<src.length;p++)src[p]=rnd(-1,1)
+    for(let y=0,i=0;y<N;y++){
+      const v=y*fy/N,j=floor(v),j2=(j+1)%fy,ty=smooth(0,1,v-j)
+      for(let x=0;x<N;x++,i++){
+        const u=x*fx/N,k=floor(u),k2=(k+1)%fx,tx=smooth(0,1,u-k)
+        out[i]=mix(mix(src[j*fx+k],src[j*fx+k2],tx),mix(src[j2*fx+k],src[j2*fx+k2],tx),ty)
+      }
+    }
+    layers.push(out);return out
+  }
+  const low=field(3),mid=field(8),cloud=field(16),dust=field(42),sand=field(95),fine=field(207)
+  const run=field(32,3),streak=field(126,9),fiber=field(230,7),horiz=field(3,35),vein=field(6,76)
+  const q=new Float32Array(D)
+  for(let i=0;i<D;i++)q[i]=low[i]*.55+mid[i]*.35+cloud[i]*.24+dust[i]*.16+sand[i]*.11+fine[i]*.08
+  const count1=[M.stone,M.render,M.peel,M.brick,M.block,M.wood,M.plank,M.bark,M.concrete,M.tile,M.metal,M.roof,M.cloth,M.shutter,M.glass,M.mesh,M.skyline,M.leaf,M.grate,M.ivy,M.light,M.night,M.plain]
+  for(let mat of count1){
+    const base=mat*D*4
+    for(let y=0,i=0;y<N;y++)for(let x=0;x<N;x++,i++){
+      let u=(x+.5)/N,v=(y+.5)/N,A=q[i],B=cloud[i],C=dust[i],F=sand[i],G=fine[i],random=rnd(-1,1)
+      let a=.91+.16*A+.068*C+.061*F+.07*G+.052*random
+      let b=.5+.3*A+.1*C,h=.11*A+.05*C+.05*F+.026*G+.015*random
+      let porous=smooth(.75,1.2,F*.4+G*.7+random*.37)
+      if(mat===M.plain){
+        a=.76+.43*A;b=.5+.3*low[i]+.18*mid[i];h=0
+      }else if(mat===M.stone){
+        const grain=A*.5+horiz[i]*.27+vein[i]*.17+C*.19+F*.12+G*.13
+        const fracture=abs(mid[i]+.024*C+.09*B+.1*low[i]+.012*F)
+        const flake=smooth(.036,.001,fracture)*smooth(-.32,.09,A)
+        const aggregate=smooth(.5,.78,F*.43+G*.35+C*.26+random*.3)
+        a=.91+grain*.26+.08*F+.074*G+.08*random-.36*porous-.26*flake+.26*aggregate
+        h=.56*grain+.4*A-.13*porous-.29*flake+.054*random
+        b=.5+A*.53+grain*.19
+      }else if(mat===M.brick||mat===M.render||mat===M.peel||mat===M.block){
+        const big=mat===M.block,plaster=mat===M.render||mat===M.peel
+        const nx=big?5:plaster?14:10,ny=big?11:plaster?44:31
+        const rough=(big?.018:.023)*(C+F*.54+G*.45)+B*.021
+        let ry=v*ny+rough,ri=floor(ry)
+        let rx=u*nx+ri*.5+noise(ri,12)*.23+rough*.34
+        if(big)rx+=.22*sin(u*TAU*2+noise(ri,5)*3)
+        const cell=noise(floor(rx),ri)
+        const mortar=min(distance(ry),distance(rx)*ny/nx)
+        const seam=smooth(.028,.103,mortar),rim=smooth(.14,.044,mortar)
+        const brick=.52+cell*.46+.14*A+.12*C+.12*F+.09*G+.07*random-.22*porous
+        h=mix(-.57+.1*G,.12*A+cell*.16+.12*C+.072*F+.057*G+.05*random,seam)
+        a=mix((big?.36:.78)+.09*G+.08*random,brick,seam)+.09*rim
+        b=big?.55+.4*A:.1+.83*seam*(.55+.5*cell)
+        if(plaster){
+          const rot=A*.56+.23*run[i]+.1*streak[i]+.09*C+.068*F+.065*G+.04*random
+          const paint=smooth(-.56,-.48,rot+(mat===M.render?.19:-.2))
+          const stain=max(0,-run[i]-.32*streak[i]-1.12*A-.14)
+          const crack=smooth(.035,.004,abs(mid[i]+.067*B+.014*(F+C)))*smooth(-.21,.14,-A)
+          const plasterTone=.914+.102*A+.09*C+.042*F+.064*G+.042*random-.31*crack-.17*stain-.15*porous
+          a=mix(a*.76,plasterTone,paint)
+          h=mix(h-.48,.16*A+.077*C+.045*F+.041*G+.032*random-.12*crack,paint)
+          b=mix(.93,.25+.25*stain+.19*A,paint)
+        }
+      }else if(mat===M.concrete){
+        const streaks=max(0,.8*run[i]+.37*streak[i]-.2)
+        a+=.09*streak[i]-.16*streaks-.33*porous
+        b=.55+.26*A+.32*streaks
+        h=h+.04*streak[i]-.16*porous
+      }else if(mat===M.wood||mat===M.plank||mat===M.bark){
+        const n=mat===M.plank?14:mat===M.bark?18:5
+        const s=u*n+.014*A+.008*G+(mat===M.bark?.32*low[i]:0)
+        const k=noise(floor(s),13)
+        const grain=.22*run[i]+.25*streak[i]+.15*fiber[i]+.11*G
+        const knot=cos(s*24+grain*5+2*mid[i])
+        const bevel=smooth(.002,.044,distance(s))
+        a=.67+.32*k+.11*A+grain+.08*knot+.039*random
+        if(mat===M.bark){
+          const furrow=smooth(.23,.4,grain-A*.1)
+          a=.86+.32*A+.13*F+.09*G+.19*grain-.43*furrow
+          h=.33*A+.56*grain-.52*furrow+.12*F;b=.5+.39*A
+        }else{
+          if(mat===M.plank){a*=.28+.72*bevel;h-=.36*(1-bevel)}
+          h+=.15*grain+.012*knot;b=.43+.4*A+.14*run[i]
+        }
+      }else if(mat===M.metal){
+        const oxide=smooth(.31,.6,A*.64+B*.16+C*.18+F*.19+G*.21+random*.1)
+        a=.91+.114*A+.058*C+.042*G+.06*random-.26*oxide
+        h=.04*A+.024*F+.01*random+.16*oxide;b=oxide
+      }else if(mat===M.tile){
+        const bevel=smooth(.018,.05,min(distance(u*14),distance(v*14)))
+        a=(.41+.59*bevel)*(.95+.1*A+.037*C+.022*random)
+        h=.22*bevel+.028*A;b=.5+.24*A
+      }else if(mat===M.roof){
+        const arc=cos(TAU*u*10),edge=frac(v*8+.024*B)
+        a=(.84+.24*A+.16*arc+.078*G+.07*C)*(.55+.45*smooth(0,.18,edge))
+        h=.36*arc-.42*edge+.04*C;b=.5+.32*A
+      }else if(mat===M.glass||mat===M.night){
+        a=.82+.11*A+.13*run[i]+.036*streak[i]+.03*G
+        b=.44+.46*low[i]+.15*B;h=.048*low[i]+.014*A+.005*C
+      }else if(mat===M.shutter){
+        const s=frac(v*14)
+        a=(.75+.19*run[i]+.09*A+.09*F+.1*G)*(.47+.53*smooth(0,.16,s)+.18*smooth(.84,.99,s))
+        h=.24*sin((s-.15)*TAU)+.03*A+.025*G;b=smooth(.48,.83,A+.28*F+.24*G)
+      }else if(mat===M.cloth){
+        a=.92+.12*run[i]+.11*A+.045*random+.06*fiber[i];b=.5+.36*A
+        h=.25*run[i]+.066*B+.07*streak[i]
+      }else if(mat===M.leaf){
+        let perp=abs(u-.5-.055*sin(TAU*v))
+        const rib=distance((v-perp*.8)*13)
+        a=perp<.323*pow(max(.0001,sin(PI*v)),.74)+.013*F?.82+.28*A+.12*F+.16*exp(-perp*100)+.15*exp(-rib*18):0
+        h=-.95*perp+.085*sin(v*PI)+.018*G
+      }else if(mat===M.mesh||mat===M.grate){
+        const edge=min(distance(u*(mat===M.mesh?28:14)),distance(v*(mat===M.mesh?28:3)))
+        a=edge<.12?1:.28
+        h=a*.26;b=.5
+      }else if(mat===M.skyline){
+        const U=u*5,V=v*5,window=frac(U)>.18&&frac(U)<.81&&frac(V)>.22&&frac(V)<.8
+        const k=noise(floor(U)+7,floor(V)+19)
+        a=(window?.25+.36*k:.95)+.09*A+.032*random
+        if(distance(V)<.043||distance(U)<.041)a*=.61
+        b=window&&k>.91?1:0
+        h=0
+      }else if(mat===M.ivy){
+        a=0;b=0;h=0
+      }else if(mat===M.light){
+        a=1;b=0;h=0
+      }
+      const j=base+i*4
+      pixels[j]=clamp(floor(a*191),0,255);pixels[j+1]=clamp(floor(b*255),0,255);elevation[i]=h
+    }
+    const k=clamp(N/320,.56,2)*85
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+      const j=base+(y*N+x)*4
+      pixels[j+2]=clamp(128+k*(elevation[y*N+(x+N-1)%N]-elevation[y*N+(x+1)%N]),0,255)
+      pixels[j+3]=clamp(128+k*(elevation[((y+N-1)%N)*N+x]-elevation[((y+1)%N)*N+x]),0,255)
+    }
+  }
+  // Compound fig leaves, with silhouette and sunlit edges, for intersecting canopy branches.
+  const offset=D*4*M.ivy
+  function sprig(x,y,t,len,w,a,b){
+    let dx=sin(t),dy=cos(t),extent=len+w
+    for(let j=max(0,floor(y-extent));j<min(N,y+extent);j++)for(let i=max(0,floor(x-extent));i<min(N,x+extent);i++){
+      let v=((i-x)*dx+(j-y)*dy)/len,u=((i-x)*dy-(j-y)*dx)/w
+      if(v<=0||v>=1||abs(u)>(b>.1?pow(sin(PI*v),.73):1))continue
+      let k=offset+4*(j*N+i)
+      pixels[k]=clamp(191*a*(.92+v*.14+u*.14+.09*q[j*N+i]+(abs(u)<.064?.15:0)),0,255)
+      pixels[k+1]=255*b;pixels[k+2]=128+u*42;pixels[k+3]=128+v*20
+    }
+  }
+  function twig(x,y,t,len,level){
+    const dx=sin(t)*len,dy=cos(t)*len
+    sprig(x,y,t,len,max(.7,len*.012),.4,0)
+    for(let k=0;k<6;k++){
+      const v=.18+k*.15,side=k%2===0?1:-1,d=t+side*rnd(.44,1.2)
+      if(level)twig(x+v*dx,y+v*dy,d,len*rnd(.31,.54),level-1)
+      else sprig(x+v*dx,y+v*dy,d,rnd(.043,.093)*N,rnd(.011,.027)*N,rnd(.47,1.24),rnd(.34,.98))
+    }
+  }
+  twig(.48*N,.008*N,.054,.86*N,2)
+  return {N,D,count,pixels}
+}
+
+export { materials }

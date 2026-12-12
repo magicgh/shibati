@@ -1,0 +1,80 @@
+import {
+  WebGPURenderer, Scene, PerspectiveCamera, SphereGeometry, Mesh,
+  LinearSRGBColorSpace, NoToneMapping
+} from 'three/webgpu'
+import { streetscape, MovingBatch } from './geometry.js'
+import { uniforms, setSky, makeTextures, districtMaterial, skyMaterial } from './shading.js'
+import { darkroom } from './post.js'
+import { fovFor } from '../cpu.js'
+
+export function bufferSize(w,h,quality,pixelRatio=devicePixelRatio) {
+  const scale=quality==='4k' ? 3840/Math.max(w,h)
+    :quality==='hd' ? Math.min(1,1280/Math.max(w,h))
+    :Math.min(pixelRatio,3840/Math.max(w,h))
+  return [Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale))]
+}
+
+export async function view(state,gpu=false) {
+  const canvas=document.createElement('canvas')
+  const renderer=new WebGPURenderer({
+    canvas,forceWebGL:!gpu,antialias:false,alpha:false,
+    powerPreference:'high-performance'
+  })
+  renderer.outputColorSpace=LinearSRGBColorSpace
+  renderer.toneMapping=NoToneMapping
+  renderer.setPixelRatio(1)
+  await renderer.init()
+
+  const scene=new Scene(), camera=new PerspectiveCamera(63,1,.042,395)
+  const u=uniforms(),maps=makeTextures(state)
+  const material=districtMaterial(u,maps)
+  const world=streetscape(scene,state.world,material)
+  const walkers=new MovingBatch(scene,material)
+  const dome=new Mesh(new SphereGeometry(261,32,16),skyMaterial(u,maps))
+  dome.frustumCulled=false
+  dome.renderOrder=100
+  scene.add(dome)
+  const post=darkroom(u)
+  let lastShadow=state.shadow
+  const backend=renderer.backend.isWebGPUBackend?'webgpu':'webgl'
+  canvas.dataset.backend=backend
+  return {
+    canvas,backend,
+    resize(quality) {
+      const [w,h]=bufferSize(innerWidth,innerHeight,quality)
+      renderer.setSize(w,h,false)
+      post.resize(w,h)
+      camera.aspect=w/h
+      camera.fov=fovFor(w/h)*180/Math.PI
+      camera.updateProjectionMatrix()
+      u.resolution.value.set(w,h)
+    },
+    draw(eye,t,update=true){
+      if(lastShadow!==state.shadow) {
+        maps.light.image.data=state.shadow.map
+        maps.light.needsUpdate=true
+        lastShadow=state.shadow
+      }
+      setSky(u,state.sky,state.shadow)
+      u.eye.value.set(eye.x,eye.y,eye.z)
+      u.angles.value.set(Math.sin(eye.pitch),Math.cos(eye.pitch),.5*canvas.height/Math.tan(camera.fov*Math.PI/360))
+      u.time.value=t
+      camera.position.set(eye.x,eye.y,-eye.z)
+      camera.rotation.set(eye.pitch,-eye.yaw,0,'YXZ')
+      dome.position.copy(camera.position)
+      world.cull(eye)
+      if(update)walkers.upload(state.world.groups.slice(state.staticCount))
+      post.render(renderer,scene,camera)
+    },
+    dispose(){
+      post.dispose()
+      walkers.dispose()
+      world.dispose()
+      material.dispose()
+      dome.geometry.dispose()
+      dome.material.dispose()
+      for(const map of Object.values(maps))map.dispose()
+      renderer.dispose()
+    }
+  }
+}
