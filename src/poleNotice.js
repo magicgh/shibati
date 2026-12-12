@@ -131,3 +131,52 @@ export function utilityWarning(f) {
   for (const x of [-.098, .098]) for (const y of [-.064, .064])
     m.bar([x, y, -.007], [x, y, -.011], .0041, M.metal, 0x6c5540, 5, .003, 1)
 }
+
+// The inspection window on an older induction meter. Its roller numerals
+// are cut from the same narrow strokes on each drum, behind a dirty pane.
+export function meterFace(f, index) {
+  const w = f.w, id = w.labels.length
+  w.labels.push({
+    kind:'paper', key:'pole:meter:' + index, label:'电度表', w:.249, h:.258,
+    bg:0x34342e, fg:0xd8cdaf, widthPx:216, heightPx:224,
+    paint(ctx, W, H) {
+      const rack = index === 6 ? '31546' : '70283'
+      const paths = [
+        'M1 1H14V24H1Z', 'M8 24V1L3 5', 'M1 6V1H14V10L1 20V24H14',
+        'M1 1H14V24H1M6 12H14', 'M12 24V1L1 17H16', 'M14 1H1V11H14V24H1',
+        'M14 1H1V24H14V11H1', 'M1 1H14L5 24', 'M1 1H14V24H1ZM1 12H14',
+        'M14 13H1V1H14V24H1',
+      ]
+      ctx.fillStyle = '#a99d80'
+      ctx.fillRect(19, 29, 179, 149)
+      jot(ctx, '电度表', 56, 36, 105, 33, '#383126', 'pen', 1980, .007, 'pen')
+      for (let i = 0; i < 5; i++) {
+        ctx.save()
+        ctx.translate(34 + i * 30, 77)
+        ctx.fillStyle = i === 4 ? '#8e3925' : '#28231b'
+        ctx.fillRect(0, 0, 28, 41)
+        ctx.translate(7, 8)
+        ctx.strokeStyle = '#ded9c0'
+        ctx.lineWidth = 3
+        ctx.lineJoin = 'round'
+        ctx.stroke(new Path2D(paths[rack[i]]))
+        ctx.restore()
+      }
+      ctx.fillStyle = '#27251d'
+      ctx.fillRect(37, 138, 142, 18)
+      ctx.fillStyle = '#827760'
+      ctx.fillRect(38, 145, 140, 6)
+      ctx.fillStyle = '#a7462c'
+      ctx.fillRect(111, 145, 12, 6)
+      const film = ctx.createLinearGradient(20, 0, 205, 153)
+      film.addColorStop(0, '#131e2099')
+      film.addColorStop(.49, '#a3cdca4c')
+      film.addColorStop(.51, '#9fbfbc27')
+      film.addColorStop(1, '#10141082')
+      ctx.fillStyle = film
+      ctx.fillRect(0, 0, W, H)
+      weather(ctx, W, H, index * 524)
+    },
+  })
+  f.panel(0, .063, -.304, .249, .258, M.sticker, 0xffffff, .95, [id + .001, .001, .998, .998])
+}

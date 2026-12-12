@@ -69,16 +69,17 @@ export function shaft(p) {
       }
     }
     for (const h of p.straps) runoff(p, r, h)
-    for (const y of [.764, 1.57, 2.29, 3.44]) {
+    for (const y of [r(.68,.96), r(1.27,1.78), r(1.95,2.46), r(3.17,3.74)]) {
       const angle = -p.side * PI / 2 + r(-1.21, 1.21)
       fissure(p, r, angle, y, r(-.049, .057), r(.0013, .0022), 10)
     }
   })
   w.detail(3, () => {
-    for (let i = 0; i < 8; i++) {
+    const pocks = r(3, 9)
+    for (let i = 0; i < pocks; i++) {
       const angle = -p.side * PI / 2 + r(-1.74, 1.74)
-      const y = i < 4 ? r(.434, .679) : r(.78, 2.347)
-      pit(p, r, angle, y, r(.012, .028), r(.019, .069))
+      const y = i === 0 ? r(.38, .687) : r(.48, 2.347)
+      pit(p, r, angle, y, r(.008, .029), r(.011, .043))
     }
     for (let i = 0; i < 39; i++) {
       const angle = r(-PI, PI), y = r(.35, 2.506), width = r(.013, .054)
@@ -112,20 +113,21 @@ function pit(p, r, a, y, width, h) {
   const { point, g } = p
   let last
   const arc = width / p.radius(y)
-  const n = 4
+  const n = 6, slope = r(-.57, .22)
   for (let i = 0; i <= n; i++) {
     const t = i / n
-    const top = y + h * (.052 + sin(t * PI) * r(.26, .67))
-    const low = y - h * (.062 + sin(t * PI) * r(.27, .64))
+    const mid = y + slope * t * h
+    const top = mid + h * (.069 + sin(t * PI) * r(.21, .61))
+    const low = mid - h * (.073 + sin(t * PI) * r(.23, .59))
     const b = a + arc * t
     const rim = [
-      point(b, low - .0027, .00075), point(b + .005, low, .0009),
-      point(b + .023, top, .00084), point(b + .034, top + .0028, .00073),
+      point(b, low - .0015, .00075), point(b + .004, low, .0009),
+      point(b + .012, top, .00084), point(b + .016, top + .0018, .00073),
     ]
     if (last) {
       for (let j = 0; j < 3; j++) {
-        const c = [0xc7b997, tint(0x867c67, r(.82, 1.076)), 0x565143][j]
-        g.face(last[j], rim[j], rim[j + 1], last[j + 1], M.stone, c, [1.1, 1.05, .79, .81])
+        const c = [0xbcad94, tint(0x92866f, r(.88, 1.11)), 0x71654f][j]
+        g.face(last[j], rim[j], rim[j + 1], last[j + 1], M.concrete, c, [1.08, 1.05, .87, .9])
       }
     }
     last = rim
