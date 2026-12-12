@@ -169,6 +169,13 @@ function raster(scene,eye,w,h,fast=false){
         B+=1.07*s+.63*spec*smoothness
         if(wet)water[p]=smoothness*(.12+.5*pow(1-nd,3))
       }
+      if(wet&&scene.feet){
+        let shade=0
+        for(const [x,y,z,s] of scene.feet)shade+=.36*max(0,1-((X-x)**2*1.81+(Y-y)**2*3.22+(Z-z)**2*1.43)/s**2)**2
+        if(scene.feet.length&&scene.soles)for(const [x,y,z,s] of scene.soles)shade+=.54*max(0,1-((X-x)**2*55+(Y-y)**2*130+(Z-z)**2*23)/s**2)**2
+        const visibility=max(.14,1-shade)
+        R*=visibility;G*=visibility;B*=visibility
+      }
       let glow=mat===M.light?max(.1,shade)*2.5:mat===M.night?.72:letter?max(0,shade-1):0
       if(mat===M.skyline&&stain>.85)glow=(1-dayMix)*.62
       if(glow){glow*=sqrt(lampGain);R+=glow*r*r*tone;G+=glow*g*g*tone;B+=glow*b*b*tone}

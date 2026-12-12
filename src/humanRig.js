@@ -47,18 +47,31 @@ function frameFor(person,pose) {
   const angle=phase*Math.PI,t=phase%1,wave=sin(angle),swing=cos(angle)
   const paceTime=pose.seconds??phase
   const porter=gear===4
-  const shoulder=(person.feminine?.163:.183)*(.54+build*.46)
-  const stepWidth=(person.feminine?.072:.083)*(.84+.16*build)
-  const hips=.092*(.73+.27*build)
+  const shoulder=(person.feminine?.16:.18)*(.58+build*.42)
+  const stepWidth=(person.feminine?.064:.076)*(.84+.16*build)
+  const hips=.089*(.73+.27*build)
   const sway=-(porter?.02:.014)*wave
   const neckForward=.035*age+.015
   const motion=sin(t*Math.PI)
   const spinePitch=.025+.055*age+.103*max(0,slope)+(porter?.071:0)
-  const twist=porter?.025:.092
+  const twist=porter?.019:.077
   const bones={}
   const turn=basis(center,heading)
   const ankles=[]
-  let hipY=.902+.024*motion*motion-.012*age
+  // The ankle joint is behind the shoe centre. Place the pelvis over the
+  // ankles at mid-stance and trail a little as the leading heel lands.
+  const pelvisZ=-.042-.011*cos(2*angle)+.013*slope
+  // Anticipate full extension when both shoes touch the ground. Interpolating
+  // these heights prevents a sudden hip drop when the next tread is lower.
+  function supportHeight(step){
+    if(!step)return .89
+    const [length,rise]=step
+    const reach=length*.5/scale+(rise>0?-.009:.014)
+    return min(.916-.012*age,.075-abs(rise)*.5/scale+sqrt(max(.01,(thigh+shin-.004)**2-reach*reach)))
+  }
+  const baseHeight=mix(supportHeight(pose.strideA),supportHeight(pose.strideB),t)
+  const lift=(.934-.004*age-baseHeight)*(1-.82*smooth(0,.58,abs(slope)))
+  let hipY=baseHeight+lift*motion*motion
   // Foot trajectory is in scene units. Resolve the stride in the individual's
   // local units first, so differently sized walkers all touch the same tread.
   for(const side of [0,1]){
@@ -67,20 +80,24 @@ function frameFor(person,pose) {
     const base=[dot(turn.x,local),local[1],dot(turn.z,local)]
     const yaw=(footYaw?.[side]??heading)-heading
     const offset=rotate(basis([0,0,0],yaw),[sign*stepWidth,0,0])
-    const roll=pose.swing===side?.168*motion*cos(t*Math.PI):0
+    const roll=pose.swing===side?.443*motion*cos(t*Math.PI):0
     const anchor=plus(base,offset)
     // Let the heel peel up and toes land first without pivoting below ground.
     anchor[1]+=.123*abs(sin(roll))+.002
     const shoe=bones['shoe'+side]=basis(anchor,yaw+sign*.035,roll)
     const ankle=ankles[side]=at(shoe,[0,.075,-.036])
-    const delta=(ankle[0]-sign*hips-sway)**2+(ankle[2]+.007)**2
-    hipY=min(hipY,ankle[1]+sqrt(max(.01,(thigh+shin-.006)**2-delta)))
+    const delta=(ankle[0]-sign*hips-sway)**2+(ankle[2]+.007-pelvisZ)**2
+    hipY=min(hipY,ankle[1]+sqrt(max(.01,(thigh+shin-.003)**2-delta)))
   }
   // Contralateral shoulder swing and a restrained lateral weight transfer.
-  const hip=bones.hip=basis([sway,hipY,0],.071*swing,0,.031*wave)
+  const hip=bones.hip=basis([sway,hipY,pelvisZ],.071*swing,0,.031*wave)
   const body=bones.body=basis(hip.p,-twist*swing,spinePitch,-.028*wave)
-  const glance=.122*sin(variant*67+paceTime*.84)+.039*sin(1.73*paceTime)
-  bones.head=compose(body,basis([.003,.609,neckForward],twist*swing*.64+glance,.034-.079*slope-.49*spinePitch,.023*wave))
+  const glance=.116*sin(variant*67+paceTime*(.69+.34*variant))+.038*sin(1.73*paceTime)
+  const chin=.047-.107*slope-.49*spinePitch+.014*sin(1.24*paceTime+variant*31)
+  bones.head=compose(body,basis([.003,.609,neckForward],twist*swing*.64+glance,chin,.023*wave))
+  const cycle=(paceTime+variant*12.96)%(3.31+1.843*variant)
+  const open=1-smooth(0,.074,cycle)*(1-smooth(.093,.192,cycle))
+  bones.lids=compose(bones.head,basis([0,.0081*open,-.0088*open]))
   const pole=bones.pole=basis(at(body,[.131,.468,-.006]),-.023*swing,.041*sin(2*angle)-.215*slope)
   for(const side of [0,1]){
     const sign=side*2-1
@@ -89,38 +106,44 @@ function frameFor(person,pose) {
     bones['thigh'+side]=bone(top,knee,thigh)
     bones['shin'+side]=bone(knee,ankle,shin,thigh)
 
-    const shoulderJoint=at(body,[shoulder*sign,.397,-.003])
-    const lift=(porter?.11:.162)*swing*sign
-    const wrist=at(body,[sign*(shoulder+.055),-.108+.076*swing*swing,.045+lift])
-    let bend=[sign*.31,-.46,-1]
-    let hold=0
+    const shoulderJoint=at(body,[shoulder*sign,.382,-.003])
+    const lift=(porter?.113:.183)*swing*sign
+    const wrist=at(body,[sign*(shoulder+.047),-.142+.031*swing*swing+.014*swing*sign,.047+lift])
+    let bend=[sign*.118,-.35,-1]
+    let pitch
     if(gear===1&&!side){
-      wrist[0]=shoulderJoint[0]-.068
+      wrist[0]=shoulderJoint[0]-.093
       wrist[1]=shoulderJoint[1]-.524
       wrist[2]=top[2]+.044+lift*.32
       bones.shopping=basis(plus(wrist,[0,-.056,0]),-.14,-.1*swing)
-      hold=1
+      pitch=-.058
     }
     if(gear===3&&!side){
-      wrist.splice(0,3,...at(body,[-.152,.205,.173]))
-      bend=[-.61,-1,-.35]
-      bones.umbrella=basis(plus(wrist,[.018,0,.022]),.073*sin(.43*paceTime),.035*sin(angle*2),.046)
-      hold=1
+      wrist.splice(0,3,...at(body,[-.154,.205,.156]))
+      bend=[-.372,-1,-.35]
+      bones.umbrella=basis(plus(wrist,[.023,0,.048]),.073*sin(.43*paceTime),.035*sin(angle*2),.046)
+      pitch=-1.47
     }
-    if((gear===2||gear===5)&&side){
-      wrist.splice(0,3,...at(body,[.155,.234,.16]))
-      bend=[.44,-1,-.2]
-      hold=1
+    if(gear===5&&person.sling!==sign){
+      wrist.splice(0,3,...at(body,[sign*(shoulder+.116),-.091+.023*swing*sign,.118+.104*swing*sign]))
+      bend=[sign*.32,-.4,-1]
+    }
+    if((gear===2&&side)||(gear===5&&person.sling===sign)){
+      const grasp=gear===2?[.163,.238,.168]:[sign*.056,.279,.194]
+      wrist.splice(0,3,...at(body,grasp))
+      bend=[.44*sign,-1,-.14]
+      pitch=1.396
     }
     if(porter&&side){
-      wrist.splice(0,3,...at(pole,[.031,-.017,.361]))
-      bend=[.4,-1,0]
-      hold=1
+      wrist.splice(0,3,...at(pole,[.028,-.053,.332]))
+      bend=[.289,-1,0]
+      pitch=Math.PI-.086
     }
     const elbow=solve(shoulderJoint,wrist,humerus,forearm,bend)
     bones['upper'+side]=bone(shoulderJoint,elbow,humerus)
     bones['lower'+side]=bone(elbow,wrist,forearm,humerus)
-    bones['hand'+side]=basis(wrist,.12*sign,hold?-.39:-.17-.16*swing*sign,.04*wave)
+    pitch??=-.73*Math.atan2(wrist[2]-elbow[2],elbow[1]-wrist[1])
+    bones['hand'+side]=basis(wrist,.079*sign,pitch,.035*wave)
     if(porter){
       // A flexible carrying pole transmits some of each step to both loads.
       const hook=at(pole,[0,-.043,.829*sign])
@@ -132,6 +155,28 @@ function frameFor(person,pose) {
     x:times(bones[k].x,scale), y:times(bones[k].y,scale), z:times(bones[k].z,scale)
   })
   return bones
+}
+
+// The renderer consumes an expanded quad stream. Adjacent quads have many
+// identical corners, so skin and light each unique position/normal just once.
+function sharedVertices(buffer,parts){
+  const bits=new Uint32Array(buffer.buffer,buffer.byteOffset,buffer.length)
+  const count=buffer.length/stride
+  const keys=new Int32Array(2**Math.ceil(Math.log2(count*2))).fill(-1)
+  const previous=new Int32Array(count)
+  for(const {from,to} of parts)for(let k=from;k<to;k+=stride){
+    let hash=Math.imul(bits[k],31)^Math.imul(bits[k+1],73)^Math.imul(bits[k+2],107)
+    hash=(hash^(hash>>>16))&(keys.length-1)
+    let q=keys[hash]
+    if(q>=from&&bits[k]===bits[q]&&bits[k+1]===bits[q+1]&&bits[k+2]===bits[q+2]
+       &&bits[k+3]===bits[q+3]&&bits[k+4]===bits[q+4]&&bits[k+5]===bits[q+5]){
+      previous[k/stride]=q
+    }else{
+      keys[hash]=k
+      previous[k/stride]=-1
+    }
+  }
+  return previous
 }
 
 // Bake the rest mesh once for each person / detail level. The two bones of
@@ -150,8 +195,9 @@ class Rig {
       if(second)for(let k=from;k<chunk.n;k+=stride)d[k+13]=smooth(start,end,d[k+1])
       this.parts.push({name,second,from,to:chunk.n})
     }
-    build(part,person,lod)
+    this.waist=build(part,person,lod)
     this.rest=chunk.buffer.slice(0,chunk.n)
+    this.shared=sharedVertices(this.rest,this.parts)
     this.group={npc:true,lod:0,n:chunk.n,x:0,z:0,minY:0,maxY:0,buffer:this.rest.slice()}
   }
   animate(person,pose,lamps){
@@ -159,14 +205,24 @@ class Rig {
     const src=this.rest,d=group.buffer
     const [x,y,z]=pose.center,scale=person.scale
     group.x=x;group.z=z
+    group.soles=[[...bones.shoe0.p,scale],[...bones.shoe1.p,scale]]
     group.minY=y-.24;group.maxY=y+2.3
     const nearby=lamps.filter(l=>abs(l.p[0]-x)<l.r+1&&abs(l.p[2]-z)<l.r+1)
     const shade=person.gear===3?.76:1
+    const waist=this.waist,hip=bones.hip,invScale=1/(scale*scale)
     for(const {name,second,from,to} of this.parts){
       const a=bones[name],b=second?bones[second]:null
+      const tucked=waist&&(name.startsWith('thigh')||name==='hip')
       const ax=a.x,ay=a.y,az=a.z,ap=a.p
       const bx=b?.x,by=b?.y,bz=b?.z,bp=b?.p
       for(let k=from;k<to;k+=stride){
+        const previous=this.shared[k/stride]
+        if(previous>=0){
+          d[k]=d[previous];d[k+1]=d[previous+1];d[k+2]=d[previous+2]
+          d[k+3]=d[previous+3];d[k+4]=d[previous+4];d[k+5]=d[previous+5]
+          d[k+13]=d[previous+13];d[k+14]=d[previous+14];d[k+15]=d[previous+15]
+          continue
+        }
         const px=src[k],py=src[k+1],pz=src[k+2]
         const nx=src[k+3],ny=src[k+4],nz=src[k+5]
         const weight=src[k+13]
@@ -178,6 +234,21 @@ class Rig {
             n=mix(n,nx*bx[i]+ny*by[i]+nz*bz[i],weight)
           }
           d[k+i]=q;d[k+3+i]=n/scale
+        }
+        // Gather the fabric under the shirt. Work in pelvic coordinates,
+        // since the forward thigh can rise sharply on an uphill step.
+        if(tucked&&py>-.306&&d[k+1]>hip.p[1]+(waist.hem-.102)*scale){
+          const dx=d[k]-hip.p[0],dy=d[k+1]-hip.p[1],dz=d[k+2]-hip.p[2]
+          const xh=(dx*hip.x[0]+dy*hip.x[1]+dz*hip.x[2])*invScale
+          const zh=(dx*hip.z[0]+dy*hip.z[1]+dz*hip.z[2])*invScale+.008
+          const q=(xh/waist.rx)**2+(zh/waist.rz)**2
+          if(q>1){
+            const yh=(dx*hip.y[0]+dy*hip.y[1]+dz*hip.y[2])*invScale
+            const tuck=(1/sqrt(q)-1)*smooth(waist.hem-.099,waist.hem-.012,yh)
+            d[k]+=tuck*(xh*hip.x[0]+zh*hip.z[0])
+            d[k+1]+=tuck*(xh*hip.x[1]+zh*hip.z[1])
+            d[k+2]+=tuck*(xh*hip.x[2]+zh*hip.z[2])
+          }
         }
         d[k+13]=clamp(.39+.21*(d[k+1]-y)/scale,.27,.88)*(name==='umbrella'?1:shade)
         let warm=0,cool=0

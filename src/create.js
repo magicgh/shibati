@@ -14,15 +14,17 @@ export async function create(date,progress){
   await new Promise(resolve=>requestAnimationFrame(resolve))
   const signs=letters(world)
   progress(.44)
-  const config={world:{groups:world.groups,lamps:world.lamps},sky,size:small?1024:1536,samples:small?6:10}
-  const {groups,tex,shadow}=await new Promise((resolve,reject)=>{
+  const {patches,interiors,shelters,solids,lamps}=world
+  const config={world:{groups:world.groups,lamps,patches,interiors,shelters,solids},sky,
+    size:small?768:1024,samples:small?6:10,fieldSize:small?640:1024}
+  const {groups,tex,shadow,contact}=await new Promise((resolve,reject)=>{
     worker.onerror=reject
     worker.onmessage=e=>resolve(e.data)
     worker.postMessage(config,world.groups.map(g=>g.buffer.buffer))
   })
   world.groups=groups
   world.staticCount=groups.length
-  const state={sky,world,tex,signs,shadow,staticCount:groups.length,visit:visitSeed()}
+  const state={sky,world,tex,signs,shadow,contact,staticCount:groups.length,visit:visitSeed()}
   let id=0,pending=false,latest=null
   function send(){
     pending=true

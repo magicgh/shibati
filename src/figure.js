@@ -1,15 +1,17 @@
 import { min, max, stride } from './math.js'
-import { portrait } from './model.js'
+import { portrait, eyelids } from './model.js'
 import { Rig } from './humanRig.js'
 import { torso, arms, legs } from './humanClothes.js'
 import { luggage } from './humanGear.js'
 
 function build(part,person,lod){
   legs(part,person,lod)
-  torso(part,person,lod)
+  const waist=torso(part,person,lod)
   arms(part,person,lod)
   part('head',f=>portrait(f,person,lod===0,lod))
+  if(lod===0)part('lids',f=>eyelids(f,person))
   luggage(part,person,lod)
+  return waist
 }
 
 // Mesh buffers live as long as the corresponding visitor profile. A change
@@ -19,6 +21,9 @@ function humanGroup(person,pose,distance,lamps=[]){
   const lod=distance<4.5?0:distance<10.8?1:distance<19?2:3
   let levels=cache.get(person)
   if(!levels)cache.set(person,levels=[])
+  // Release the most detailed buffers once the walker has left the area.
+  if(lod>=2)levels[0]=null
+  if(lod===3)levels[1]=null
   const rig=levels[lod]??=new Rig(person,lod,build)
   return rig.animate(person,pose,lamps)
 }

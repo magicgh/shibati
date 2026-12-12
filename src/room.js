@@ -1,8 +1,11 @@
 import { trades } from "./facade.js"
-import { min, max, M, PI, ink, clamp, tint, steel, hypot } from "./math.js"
+import { min, max, M, PI, ink, clamp, tint, steel, hypot, sin, cos } from "./math.js"
 import { noodles } from "./interiorNoodles.js"
 import { tea } from "./interiorTea.js"
 import { home } from "./interiorHome.js"
+import { supplies } from "./interiorSupplies.js"
+import { repair } from "./interiorRepair.js"
+import { repairedTiles, plasterEdge } from "./interiorWear.js"
 
 const decor={
   noodles:[M.tile,0xa69c87,0xd4c8a8,M.tile,0x699183],
@@ -14,16 +17,23 @@ const decor={
 
 function wall(p,width,kind){
   const [, ,base,m,col]=decor[kind]
-  const tiled=kind==='noodles',h=tiled?1.397:1.046
+  const tiled=kind==='noodles',h=tiled?1.574:1.046
   const n=Math.ceil(width/.79)
+  const offset=sin(p.x*.711+p.z*.792),v=cos(.434*p.z+.615*p.x)
+  const k=4.47+offset*.83
   for(let i=0;i<n;i++){
     let x=width*((i+.5)/n-.5)
+    const u=offset+(x-.5*width/n)/k
     p.panel(x,h/2,-.012,width/n,h,m,col,[.64,.64,.97,.97])
-    p.panel(x,h+.439,0,width/n,.89,M.render,base)
-    p.panel(x,(h+.884+3.034)/2,0,width/n,3.034-h-.884,M.render,base,[1,1,.68,.68])
+    p.panel(x,h+.442,0,width/n,.884,M.render,base,1,[u,v,width/n/k,.884/k])
+    p.panel(x,(h+.884+3.034)/2,0,width/n,3.034-h-.884,M.render,base,[1,1,.68,.68],[u,v+.884/k,width/n/k,(3.034-h-.884)/k])
   }
   p.box(0,.062,-.017,width,.121,.037,M.wood,0x453b31,.85,5)
   p.box(0,h,-.021,width,.035,.039,tiled?M.plain:M.wood,tiled?0x416d66:0x63472f,.91,1)
+  p.w.detail(2,()=>{
+    if(tiled)repairedTiles(p,width,h,col)
+    plasterEdge(p,width,h,base)
+  })
 }
 
 function roomShell(f,width,a,d,kind){
@@ -65,6 +75,11 @@ function roomShell(f,width,a,d,kind){
     }else{
       g.box(0,1.118,.029,.168,2.214,.345,M.shutter,0x787364)
       for(let j=-1;j<=1;j++)g.box(j*.073,1.113,-.152,.019,2.19,.067,M.metal,0x574f42)
+      g.box(0,.794,-.182,.114,.16,.024,M.metal,0x6f614b)
+      g.box(0,.798,-.201,.134,.043,.046,M.metal,0x7a6951)
+      for(let y of [1.229,1.262,1.472]){
+        g.panel(-t*.039,y,-.189,.051,.028+.013*sin(37*y),M.cloth,0xbbae87)
+      }
     }
   }
   if(!wood)f.box(0,2.479,.273,2*a-.224,.299,.287,M.shutter,0x817a67)
@@ -90,6 +105,7 @@ function floor(f,a,d,kind,obstacles){
     const row=grid[j],next=grid[j+1]
     f.floor((i+.5)*w-a,.009,(j+.5)*h-.02,w,h,mat,col,[row[i],row[i+1],next[i+1],next[i]])
   }
+  if(mat===M.tile)f.w.detail(2,()=>repairedTiles(f,2*a,d,col,true))
 }
 
 function canteen(f,width,depth,dry=false,kind=dry?'supplies':'noodles'){
@@ -100,8 +116,8 @@ function canteen(f,width,depth,dry=false,kind=dry?'supplies':'noodles'){
   rooms.push({...w.patches.at(-1),kind,type:kind,pos:f.at(0,0,0),angle:f.a,width,depth})
   const index=w.solids.length
   roomShell(f,width,a,d,kind)
-  const furnish={noodles,tea,home}[kind]
-  if(furnish)w.detail(1,()=>furnish(f,a,d))
+  const furnish={noodles,tea,home,supplies,repair}[kind]
+  w.detail(1,()=>furnish(f,a,d))
   floor(f,a,d,kind,w.solids.slice(index))
 }
 function advertisement(f,width,y,trade,tall=false){

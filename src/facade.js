@@ -17,6 +17,10 @@ const trades=[
 ]
 function windowBay(f,x,y,z,width,h,type='wood',guard=false){
   const w=f.w,r=w.random
+  if(y>3.4&&width>1.24){
+    const anchors=w.laundryAnchors??=[]
+    anchors.push({f,x,y:y+.24,z:z-(guard?1.03:.89),width:width+.21,guard})
+  }
   const old=type==='wood'
   const c=old?w.pick([0x443830,0x35291e,0x6b4732,0x394c44]):w.pick([0xb4b1a6,0x676d64,0x686f70,0x786f5f])
   const trim=old?M.wood:M.metal,n=old?4:3,s=width/n
@@ -121,19 +125,16 @@ function balcony(f,x,y,width){
     if(r()<.56)pot(f,x-width*.5+.27,y+.086,-.61,.161)
     if(r()<.45)creeper(f,x+.16,y+.74,-.985,1.18)
   })
+  const anchors=w.laundryAnchors??=[]
+  const anchor={f,x,y:y+1.91,z:-1.145,width:width*.84,balcony:true}
+  anchors.push(anchor)
+  // Keep the original random sequence so the rest of the street stays put.
   if(r()<.63){
-    let cx=x+r(-.25,.22),b=width*.42
-    f.bar([cx-b,y+1.83,-.95],[cx+b,y+1.83,-.95],.015,M.metal,col,4)
-    f.wire([cx-b,y+1.83,-.95],[cx-b,y+2.3,-.03],.08,.01)
-    f.wire([cx+b,y+1.83,-.95],[cx+b,y+2.3,-.03],.08,.01)
-    for(let j=0;j<3;j++){
-      let c=w.pick([0xc9c2a1,0xcdbaac,0x7a7976,0x466980,0x7a3432]),len=r(.54,1.14)
-      let left=cx-b+j*b*.645,wd=b*r(.43,.59)
-      for(let k=0;k<7;k++){
-        let q=t=>[left+t*wd,y+1.82-len+.036*cos(27*t),-.968+.034*sin(25*t)]
-        f.face(q(k/7),q((k+1)/7),[left+(k+1)*wd/7,y+1.85,-.972],[left+k*wd/7,y+1.85,-.972],M.cloth,c)
-      }
-    }
+    anchor.x+=r(-.25,.22)
+    anchor.bundle=Array.from({length:3},()=>({
+      color:w.pick([0xc9c2a1,0xcdbaac,0x7a7976,0x466980,0x7a3432]),
+      length:r(.54,1.14),share:r(.43,.59)
+    }))
   }
 }
 

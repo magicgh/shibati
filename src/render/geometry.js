@@ -30,6 +30,7 @@ function geometry(data, dynamic) {
 function makeMesh(geo, material) {
   const mesh = new Mesh(geo, material)
   mesh.scale.z = -1
+  mesh.layers.enable(1)
   mesh.matrixAutoUpdate = false
   mesh.updateMatrix()
   return mesh

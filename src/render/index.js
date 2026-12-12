@@ -1,3 +1,5 @@
+import { sunPass } from './sun.js'
+import { particles } from "./particles.js"
 import {
   WebGPURenderer, Scene, PerspectiveCamera, SphereGeometry, Mesh,
   LinearSRGBColorSpace, NoToneMapping
@@ -27,6 +29,7 @@ export async function view(state,gpu=false) {
 
   const scene=new Scene(), camera=new PerspectiveCamera(63,1,.042,395)
   const u=uniforms(),maps=makeTextures(state)
+  const sunlight=sunPass(u,maps)
   const material=districtMaterial(u,maps)
   const world=streetscape(scene,state.world,material)
   const walkers=new MovingBatch(scene,material)
@@ -35,7 +38,8 @@ export async function view(state,gpu=false) {
   dome.renderOrder=100
   scene.add(dome)
   const post=darkroom(u)
-  let lastShadow=state.shadow
+  const air=particles(scene,u,maps)
+  let lastShadow=state.shadow,stock,display
   const backend=renderer.backend.isWebGPUBackend?'webgpu':'webgl'
   canvas.dataset.backend=backend
   return {
@@ -44,6 +48,7 @@ export async function view(state,gpu=false) {
       const [w,h]=bufferSize(innerWidth,innerHeight,quality)
       renderer.setSize(w,h,false)
       post.resize(w,h)
+      sunlight.resize(quality)
       camera.aspect=w/h
       camera.fov=fovFor(w/h)*180/Math.PI
       camera.updateProjectionMatrix()
@@ -59,21 +64,37 @@ export async function view(state,gpu=false) {
       u.eye.value.set(eye.x,eye.y,eye.z)
       u.angles.value.set(Math.sin(eye.pitch),Math.cos(eye.pitch),.5*canvas.height/Math.tan(camera.fov*Math.PI/360))
       u.time.value=t
+      u.count.value=Math.min(state.feet?.length||0, u.people.length)
+      for(let i=0;i<u.count.value;i++){
+        u.people[i].fromArray(state.feet[i])
+        for(let k=2*i;k<2*i+2;k++)u.soles[k].fromArray(state.soles?.[k]||[-999,0,-999,1])
+      }
       camera.position.set(eye.x,eye.y,-eye.z)
       camera.rotation.set(eye.pitch,-eye.yaw,0,'YXZ')
       dome.position.copy(camera.position)
+      if(stock!==state.stock) {
+        stock=state.stock
+        display?.dispose()
+        display=streetscape(scene,stock,material)
+      }
       world.cull(eye)
+      display?.cull(eye)
       if(update)walkers.upload(state.world.groups.slice(state.staticCount))
+      air.draw(state,t,eye)
+      sunlight.render(renderer,scene,eye,state.sky)
       post.render(renderer,scene,camera)
     },
     dispose(){
       post.dispose()
+      sunlight.dispose()
       walkers.dispose()
+      air.dispose()
       world.dispose()
+      display?.dispose()
       material.dispose()
       dome.geometry.dispose()
       dome.material.dispose()
-      for(const map of Object.values(maps))map.dispose()
+      for(const map of Object.values(maps))if(!map.isRenderTargetTexture)map.dispose()
       renderer.dispose()
     }
   }

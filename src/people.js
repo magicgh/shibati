@@ -77,7 +77,9 @@ function gait(person,seconds){
   return {
     center,foot:side?[moving,b]:[b,moving],heading,phase:wrap(value,2),
     footYaw:side?[movingYaw,plantedYaw]:[plantedYaw,movingYaw],
-    swing:1-side,seconds,slope:clamp(rise*2,-1,1)
+    swing:1-side,seconds,slope:clamp(mix(climb,next,smooth(0,1,t))*4,-1,1),
+    strideA:[hypot(b[0]-a[0],b[2]-a[2]),climb],
+    strideB:[hypot(c[0]-b[0],c[2]-b[2]),next]
   }
 }
 const summer=[0xd6cab4,0x7d9db2,0xb6a18f,0xae5548,0x88a6a0,0xc68e56,0xd7b9a0,0x497382,0xd1c2b8,0xb87574,0x374f78]
@@ -129,13 +131,15 @@ function actors(scene,time,eye,refresh=false){
   if(!scene.people||refresh)scene.people=spawnPeople(w,V,scene.visit??98641)
   scene.staticCount??=w.groups.length
   w.groups.length=scene.staticCount
-  const feet=scene.feet=[]
+  const feet=scene.feet=[],soles=scene.soles=[]
   for(const person of scene.people){
     const pose=gait(person,time)
     const [x,y,z]=pose.center
     const distance=hypot(x-eye.x,y+1-eye.y,z-eye.z)
     if(distance>35||hypot(x-eye.x,z-eye.z)<.32)continue
-    w.groups.push(humanGroup(person,pose,distance,w.lamps))
+    const group=humanGroup(person,pose,distance,w.lamps)
+    w.groups.push(group)
+    soles.push(...group.soles)
     feet.push([x,y,z,person.scale])
   }
 }

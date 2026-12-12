@@ -1,3 +1,4 @@
+import {displacement,nearShadow} from './sun.js'
 import {
   DataArrayTexture, DataTexture, RepeatWrapping, LinearFilter, NearestFilter,
   LinearMipmapLinearFilter, FloatType, RedFormat, Vector2, Vector3, Vector4,
@@ -6,20 +7,21 @@ import {
 import {
   uniform, uniformArray, vec2, vec3, vec4, float, int, ivec2, texture, textureLoad, attribute,
   length, clamp, max, min, abs, mix, smoothstep, dot, normalize, exp, pow, fract, sin,
-  Fn, If, Discard, select, positionGeometry
+  Fn, If, Loop, Discard, select, positionGeometry
 } from 'three/tsl'
 import {M} from '../math.js'
 
 export function uniforms(){
   const v = (x=0,y=0,z=0)=>uniform(new Vector3(x,y,z))
-  const people=Array.from({length:12},()=>new Vector4(-999,0,-999,0))
+  const people=Array.from({length:20},()=>new Vector4(-999,0,-999,0))
+  const soles=Array.from({length:40},()=>new Vector4(-999,0,-999,0))
   return {
     sun:v(), ambient:v(),sunPower:v(),zenith:v(),horizon:v(),haze:v(),
     dayMix:uniform(1),lampGain:uniform(1),amber:uniform(1),flux:uniform(1),
     wetness:uniform(.4),wind:uniform(1),rain:uniform(0),mist:uniform(1),
     eye:v(),shadowAB:uniform(new Vector2()),shadowDim:uniform(new Vector2()),
     time:uniform(0), resolution:uniform(new Vector2()), angles:v(), people,
-    foot:uniformArray(people,'vec4'),exposure:uniform(1)
+    foot:uniformArray(people,'vec4'),soles,shoe:uniformArray(soles,'vec4'),count:uniform(0,'int'),exposure:uniform(1)
   }
 }
 export function setSky(u,sky,shadow){
@@ -31,7 +33,7 @@ export function setSky(u,sky,shadow){
 }
 
 export function makeTextures(state) {
-  const {tex,signs,shadow}=state
+  const {tex,signs,shadow,contact}=state
   const surfaces=new DataArrayTexture(tex.pixels,tex.N,tex.N,tex.count)
   surfaces.wrapS=surfaces.wrapT=RepeatWrapping
   const shopSigns=new DataTexture(signs.pixels,signs.width,signs.height)
@@ -45,7 +47,10 @@ export function makeTextures(state) {
   const light=new DataTexture(shadow.map,shadow.W,shadow.H,RedFormat,FloatType)
   light.minFilter=light.magFilter=NearestFilter
   light.needsUpdate=true
-  return {surfaces,shopSigns,light}
+  const floor=new DataTexture(contact.pixels,contact.width,contact.height)
+  floor.minFilter=floor.magFilter=LinearFilter
+  floor.needsUpdate=true
+  return {surfaces,shopSigns,light,floor}
 }
 
 function solarShadow(u,light,world,incidence){
@@ -86,11 +91,7 @@ export function districtMaterial(u,maps){
   const pos=attribute('position','vec3'),nrm=attribute('faceNormal','vec3')
   const a=attribute('surfaceUV','vec3'),ac=attribute('occlusion','vec4'),color=attribute('pigment','vec3')
   const is=id=>abs(a.z.sub(id)).lessThan(.3)
-  mesh.positionNode=Fn(()=>{
-    const wave=u.time.mul(1.43).add(pos.x.mul(.82)).add(pos.z.mul(.54))
-    const softness=select(is(M.ivy),a.y.mul(.066),select(is(M.leaf),a.y.mul(.021),0))
-    return pos.add(vec3(sin(wave),sin(wave.mul(.71)).mul(.23),sin(wave.mul(.55))).mul(softness).mul(u.wind))
-  })()
+  mesh.positionNode=Fn(()=>displacement(u,pos,a))()
   mesh.fragmentNode=Fn(()=>{
     const ray=pos.sub(u.eye)
     const range=length(ray)
@@ -120,15 +121,28 @@ export function districtMaterial(u,maps){
     })
     const facing=select(dot(nrm,dir).greaterThan(0),nrm.negate(),nrm)
     const flat=abs(facing.y).greaterThan(.72)
-    const wet=flat.and(is(M.stone))
-    const bump=select(sign.or(is(M.plain)),0,select(is(M.stone),.68,1.25))
+    const fieldUV=pos.xz.add(vec2(24,8)).div(vec2(48,184))
+    const patch=texture(maps.floor,fieldUV).toVar()
+    const altitude=abs(pos.y.add(pos.z.mul(.214)).sub(patch.b.mul(5).sub(2.5)))
+    const ground=smoothstep(.096,.32,altitude).oneMinus()
+    const wet=flat.and(is(M.stone)).and(patch.g.greaterThan(.21))
+    const saturation=patch.g.mul(u.wetness)
+    const damp=clamp(saturation.mul(.72).add(.29).sub(stain).mul(3.22),0,1).mul(saturation)
+    const dirt=patch.a.mul(smoothstep(.04,1.035,altitude).oneMinus()).mul(stain.mul(.58).add(.55))
+    If(sign.not().and(leaves.not()),()=>{
+      baseColor.mulAssign(vec3(1).sub(vec3(.26,.187,.232).mul(dirt)))
+    })
+    If(wet,()=>{
+      baseColor.mulAssign(float(1).sub(damp.mul(.293)))
+    })
+    const bump=select(sign.or(is(M.plain)),0,select(is(M.stone),float(1.46).sub(damp.mul(.94)),1.35))
     const normalTex=albedo.ba.sub(128/255).mul(bump).div(range.mul(.084).add(1))
     const uvNormal=select(flat,vec3(normalTex.x,0,normalTex.y),
       select(abs(facing.x).greaterThan(abs(facing.z)),vec3(0,normalTex.yx),vec3(normalTex,0)))
-    const normal=normalize(facing.add(uvNormal))
+    const normal=normalize(facing.add(uvNormal).add(vec3(0,.00001,0)))
     const nd=clamp(dot(normal,dir.negate()),0,1)
     const nl=dot(normal,u.sun)
-    const lit=solarShadow(u,maps.light,pos,nl)
+    const lit=nearShadow(u,maps,pos,facing,nl,solarShadow(u,maps.light,pos,nl))
     const cosine=select(leaves,abs(nl).mul(.44).add(.52),max(0,nl))
     const base=ac.x.mul(ac.x.mul(.21).add(.79)).mul(value).mul(value)
     const ambient=normal.y.mul(.14).add(.32).mul(ac.y).add(.073).add(normal.y.mul(.049))
@@ -136,7 +150,7 @@ export function districtMaterial(u,maps){
     const lighting=u.ambient.mul(ambient).add(u.sunPower.mul(cosine).mul(lit)).add(lamps.mul(u.lampGain))
     const result=baseColor.mul(baseColor).mul(base).mul(lighting).toVar()
     If(wet.or(is(M.glass)).or(is(M.metal)).or(is(M.tile)).or(is(M.shutter)),()=>{
-      const gloss=select(wet,smoothstep(.28,.77,stain).mul(.76).add(.24).mul(clamp(u.wetness.mul(1.48).add(.18),.19,1.26)),
+      const gloss=select(wet,clamp(saturation.mul(.55).add(.12).add(damp.mul(1.21)),.08,1.72),
         select(is(M.glass),1,.18))
       const highlight=pow(max(0,nd.mul(2).mul(nl).add(dot(dir,u.sun))),select(wet,62,22)).mul(lit).mul(u.flux)
       const fresnel=pow(nd.oneMinus(),4).mul(.8).add(.034)
@@ -144,6 +158,31 @@ export function districtMaterial(u,maps){
         .add(select(is(M.glass),ac.y.add(.32).mul(.07).mul(stain.add(.44)),0))
         .mul(u.dayMix.mul(.83).add(.17))
       result.addAssign(vec3(.78,.94,1.07).mul(reflection).add(vec3(1.2,.92,.63).mul(highlight).mul(gloss)))
+    })
+    const floorContact=mix(1,patch.r,ground.mul(select(flat,1,.64)))
+    result.mulAssign(floorContact)
+    // The soft shadow of the body spans a riser. Each sole has a shorter
+    // penumbra that disappears as the foot lifts off the stone.
+    If(wet.and(range.lessThan(29)),()=>{
+      const shadow=float(0).toVar()
+      Loop({start:int(0),end:u.count,type:'int'},({i})=>{
+        const person=u.foot.element(i)
+        const d=pos.sub(person.xyz)
+        const r=dot(d,d)
+        If(r.lessThan(1.72),()=>{
+          const q=d.div(person.w)
+          const falloff=max(0,float(1).sub(dot(q,q.mul(vec3(1.81,3.22,1.43)))))
+          shadow.addAssign(falloff.mul(falloff).mul(.36))
+          for(const foot of [0,1]){
+            const shoe=u.shoe.element(i.mul(2).add(foot))
+            const offset=pos.sub(shoe.xyz).div(person.w)
+            const compact=dot(offset,offset.mul(vec3(55,130,23)))
+            const edge=max(0,compact.oneMinus())
+            shadow.addAssign(edge.mul(edge).mul(.54))
+          }
+        })
+      })
+      result.mulAssign(max(.14,shadow.oneMinus()))
     })
     const emission=select(is(M.light),max(.1,ac.x).mul(2.5),
       select(is(M.night),.72,select(sign,max(0,ac.x.sub(1)),

@@ -13,6 +13,7 @@ export function software(state) {
     },
     draw(eye){
       const {width,height}=canvas
+      state.world.groups.push(...state.stock.groups)
       const {rgb}=raster(state,eye,width,height,true)
       ctx.putImageData(new ImageData(rgb,width,height),0,0)
     },

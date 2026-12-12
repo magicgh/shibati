@@ -1,3 +1,5 @@
+import { dressWindows } from "./laundry.js"
+import { market } from "./market.js"
 import { trades, walls } from "./facade.js"
 import { streets } from "./ground.js"
 import { home } from "./house.js"
@@ -160,6 +162,8 @@ function district(seed=2012){
     for(let n=0;n<Math.ceil(r(1,4));n++)
       f.wire([m.x1-.15,m.y+4.4+n*.23,m.z1+.42],[m.x2+.12,m.y+4.1+n*.21,m.z2-.51],r(.36,.88),r(.009,.021),ink,9)
   }
+  market(w)
+  dressWindows(w)
   distant(w)
   return w.finish()
 }

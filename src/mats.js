@@ -2,7 +2,7 @@ import { rng, floor, abs, smooth, mix, M, sin, TAU, min, max, cos, pow, PI, exp,
 
 // Procedural, periodic surface scans. RG carries luminance and patina, BA tangent slopes.
 function materials(N=256){
-  const D=N*N, count=25, pixels=new Uint8Array(D*4*count), elevation=new Float32Array(D)
+  const D=N*N, count=Object.keys(M).length, pixels=new Uint8Array(D*4*count), elevation=new Float32Array(D)
   const rnd=rng(2012)
   const frac=x=>x-floor(x),noise=(x,y)=>{let t=Math.imul(x,36793)^Math.imul(y,72373);t=Math.imul(t^(t>>>13),0x5bd1e995);return ((t^(t>>>16))>>>0)/4294967296}
   const distance=x=>.5-abs(frac(x)-.5)
@@ -23,7 +23,7 @@ function materials(N=256){
   const run=field(32,3),streak=field(126,9),fiber=field(230,7),horiz=field(3,35),vein=field(6,76)
   const q=new Float32Array(D)
   for(let i=0;i<D;i++)q[i]=low[i]*.55+mid[i]*.35+cloud[i]*.24+dust[i]*.16+sand[i]*.11+fine[i]*.08
-  const count1=[M.stone,M.render,M.peel,M.brick,M.block,M.wood,M.plank,M.bark,M.concrete,M.tile,M.metal,M.roof,M.cloth,M.shutter,M.glass,M.mesh,M.skyline,M.leaf,M.grate,M.ivy,M.light,M.night,M.plain]
+  const count1=[M.stone,M.render,M.peel,M.brick,M.block,M.wood,M.plank,M.bark,M.concrete,M.tile,M.metal,M.roof,M.cloth,M.shutter,M.glass,M.mesh,M.skyline,M.leaf,M.grate,M.ivy,M.light,M.night,M.plain,M.laundry]
   for(let mat of count1){
     const base=mat*D*4
     for(let y=0,i=0;y<N;y++)for(let x=0;x<N;x++,i++){
@@ -105,6 +105,12 @@ function materials(N=256){
         const s=frac(v*14)
         a=(.75+.19*run[i]+.09*A+.09*F+.1*G)*(.47+.53*smooth(0,.16,s)+.18*smooth(.84,.99,s))
         h=.24*sin((s-.15)*TAU)+.03*A+.025*G;b=smooth(.48,.83,A+.28*F+.24*G)
+      }else if(mat===M.laundry){
+        const fold=cos(u*TAU*5+.45*mid[i]+.95*sin(TAU*v))
+        const edge=1-smooth(.003,.018,min(distance(u),distance(v)))
+        a=.92+.064*run[i]+.04*A+.026*random+.065*fold-.13*edge
+        b=.47+.28*A
+        h=.2*run[i]+.18*fold+.085*edge
       }else if(mat===M.cloth){
         a=.92+.12*run[i]+.11*A+.045*random+.06*fiber[i];b=.5+.36*A
         h=.25*run[i]+.066*B+.07*streak[i]

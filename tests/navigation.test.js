@@ -111,6 +111,20 @@ test('each interior has a continuous central aisle from its street in both direc
   }
 })
 
+test('every stall rests on level ground and faces a walkable strip', () => {
+  const w = new Walker(world)
+  for (const {pos:[x,y,z],width,depth,height,angle,trade} of world.stalls) {
+    const c = Math.cos(angle), s = Math.sin(angle)
+    const local = (u,v) => [x+u*c+v*s,z-u*s+v*c]
+    for (const u of [-width/2,width/2]) for (const v of [-depth/2,depth/2]) {
+      near(w.height(...local(u,v),true),y-height,.02)
+    }
+    for (const u of [-width/4,0,width/4]) {
+      assert.ok(w.valid(...local(u,-depth/2-.38)), `Blocked stall front at ${trade}, ${x}, ${z}`)
+    }
+  }
+})
+
 test('rails and the top and bottom of the district stop a sprint without closing the path', () => {
   for (const {stairs} of streets) for (const r of stairs) {
     for (const side of [-1,1]) {

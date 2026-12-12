@@ -3,6 +3,7 @@ import { actors } from './people.js'
 import { create } from './create.js'
 import { view } from './render/index.js'
 import { software } from './render/fallback.js'
+import { inventory, household } from "./activity.js"
 import { controls } from './controls.js'
 import { streetMap } from './map.js'
 import { preferences, progress, menu } from './ui.js'
@@ -26,8 +27,11 @@ async function boot() {
     else {
       state.world.groups.length=state.staticCount
       state.feet=[]
+      state.soles=[]
       state.people=[]
     }
+    inventory(state)
+    household(state,time,eye)
     refresh=false
     map(eye)
     return eye

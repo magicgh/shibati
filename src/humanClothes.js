@@ -1,4 +1,4 @@
-import { M, abs, clamp, cos, max, min, mix, sin, sqrt, tint } from './math.js'
+import { M, abs, clamp, cos, max, min, mix, sin, sqrt, tint, PI } from './math.js'
 import { line, oval, rings, surface } from './model.js'
 
 const seg=lod=>[14,10,8,6][lod]
@@ -13,8 +13,31 @@ function section(rows,y){
 }
 function seam(f,rows,y0,y1,c,n){
   const band=[section(rows,y0),section(rows,y1)]
-  for(const row of band){row[3]+=.0025;row[4]+=.0025}
+  for(const row of band){row[3]+=.0043;row[4]+=.0043}
   rings(f,band,M.cloth,c,n)
+}
+
+// Break up rigid circular highlights with alternating pleats. The most
+// pronounced folds are at the knees, elbows, cuffs and tucked-in waist.
+function fabric(f,rows,c,n,lod,kind,seed){
+  if(lod>=2)return rings(f,rows,M.cloth,c,n)
+  const creaseY=kind==='leg'?-.429:kind==='arm'?-.286:.092
+  const tight=kind!=='body'
+  const d=tight?.079:.12
+  surface(f,rows.length,n,(i,a)=>{
+    const [x,y,z,w,r,ao=1]=rows[i]
+    const phi=seed*6.3
+    const t=i/(rows.length-1)
+    const strength=sin(t*PI)**.61
+    const crease=max(0,1-abs(y-creaseY)/d)
+    const tension=sin(a*3.01+phi+y*18)+.68*sin(a*4-3*y+phi)
+    const flow=cos(a*6-2.1*y+phi)+.42*cos(a*8+6*y)
+    const ripple=sin(a*1.94+y*94+phi)*(.45+.55*abs(sin(a)))
+    const tuck=(.014*flow+.007*tension+.035*crease*ripple)*strength
+    const pivot=tight?.007:.004
+    return [x+w*cos(a)*(1+tuck),y+pivot*strength*(tension*.43+crease*flow*.57),
+      z+r*sin(a)*(1+tuck),ao*(1+1.4*tuck)]
+  },M.cloth,c)
 }
 
 function shoe(f,p,lod,side){
@@ -61,8 +84,8 @@ function legs(part,p,lod){
   const n=seg(lod)
   part('hip',f=>{
     rings(f,[[0,-.095,-.02,.07,.026,.46],[0,-.082,-.02,.144*width,.079,.62],
-      [0,-.027,-.022,.17*width,.119*width,.95],[0,.035,-.011,.169*width,.12*width,1],
-      [0,.098,0,.151*width,.111*width,.77],[0,.11,0,.143*width,.099*width,.54]],M.cloth,pants,n)
+      [0,-.027,-.012,.161*width,.106*width,.95],[0,.035,-.006,.154*width,.103*width,1],
+      [0,.098,0,.145*width,.097*width,.77],[0,.109,0,.137*width,.083*width,.54]],M.cloth,pants,n)
     if(lod<=1&&style===2){
       rings(f,[[0,.074,-.003,.165*width,.117*width],[0,.103,-.002,.159*width,.114*width]],M.plain,0x382b22,n)
       f.box(.003,.088,.114*width,.042,.03,.008,M.metal,0x867661)
@@ -81,15 +104,15 @@ function legs(part,p,lod){
         [-.483,.689,.627,.88],[-.452,.737,.664,.99],
         [-.419,.724,.677,.93],[-.39,.768,.695,1],
         [-.342,.79,.734,.99],[-.264,.85,.833,.99],
-        [-.178,.92,.936,1],[-.092,.988,1.061,.96],
-        [-.02,.995,1.07,.89],[.016,.936,.91,.76],[.047,.704,.796,.64]
+        [-.178,.92,.936,1],[-.092,.965,1.025,.96],
+        [-.031,.813,.876,.89],[.012,.704,.715,.76],[.045,.524,.566,.64]
       ].map(([y,r,d,ao])=>{
         const calf=clamp((y+.78)/.2)*clamp((-.426-y)/.153)
         return [.002*sign*calf,y,-.009*calf,a*r,b*d,ao]
       })
       const reduced=lod===0?rows:(lod===1?[0,1,4,6,8,10,11,13,15,17,18]:
         lod===2?[1,6,9,11,14,16,18]:[1,6,10,15,17]).map(k=>rows[k])
-      rings(f,reduced,M.cloth,pants,n,lod<2)
+      fabric(f,reduced,pants,n,lod,'leg',p.variant+sign*.21)
       if(lod===0){
         seam(f,rows,hem+.015,hem+.019,tint(pants,.74),n)
         const edge=rows.slice(1,-2).map(([x,y,z,r])=>[x+sign*(r+.001),y,z])
@@ -111,15 +134,15 @@ function torso(part,p,lod){
   const n=[20,14,10,8][lod]
   const mass=.56+.44*build
   const fill=coat?.018:jacket?.01:0
-  const hip=(feminine?.184:.18)*mass+fill
-  const waist=(feminine?.139:.155)*mass+fill+.009*age
+  const hip=(feminine?.187:.184)*mass+fill
+  const waist=(feminine?.145:.155)*mass+fill+.009*age
   const chest=(feminine?.164:.182)*mass+fill
-  const depth=(feminine?.111:.118)*mass+fill
+  const depth=(feminine?.116:.119)*mass+fill
   const tucked=!jacket&&style===2
   const hem=coat&&feminine?-.097:tucked?.067:style===5?-.049:-.012
   const puff=coat&&(style===0||style===1)
   const rows=[
-    [0,hem-.009,-.012,hip*.83,depth*.84,.54],[0,hem,-.011,hip,depth*1.068,.9],
+    [0,hem-.009,-.012,hip*.73,depth*.73,.54],[0,hem,-.011,hip,depth*1.068,.9],
     [0,hem+.012,-.011,hip*1.012,depth*1.081,1],
     [0,max(.042,hem+.03),-.006,hip*.98,depth*1.02,.92],
     [0,max(.082,hem+.045),.001,waist+.011,depth,.98],
@@ -151,7 +174,7 @@ function torso(part,p,lod){
   part('body',f=>{
     const profile=lod===0?rows:lod===1?rows.filter((v,j)=>j<3||j%2===0||j>=rows.length-5):
       [hem-.009,hem,.074,.159,.31,.408,.448,.47].map(y=>section(rows,y))
-    rings(f,profile,M.cloth,shirt,n,lod<2)
+    fabric(f,profile,shirt,n,lod,'body',p.variant)
     if(lod<=1){
       seam(f,rows,hem+.004,hem+.013,tint(shirt,.76),n)
       if(jacket||style===2||style===3){
@@ -172,16 +195,30 @@ function torso(part,p,lod){
           if(lod===0)seam(f,rows,y+.014,y+.017,tint(shirt,1.13),n)
         }
       }
+      if(lod===0){
+        const yoke=[]
+        for(let j=-6;j<=6;j++){
+          const t=j/6,y=.343+.021*t*t
+          const [, ,z,a,b]=section(rows,y)
+          yoke.push([.88*a*t,y,z-b*sqrt(1-(.88*t)**2)-.003])
+        }
+        if(jacket||style===2||style===3)
+          line(f,yoke,.0018,M.cloth,tint(shirt,.8),4)
+      }
       for(const sign of [-1,1]){
         if(jacket){
           line(f,[front(sign*.134,.157,.001),front(sign*.091,.054,.005)],.0065,M.cloth,tint(shirt,.6),4)
           if(lod===0)line(f,[front(sign*.139,.159,.003),front(sign*.096,.054,.007)],.0032,M.cloth,tint(shirt,1.06),4)
         }
         if((style===2||style===3)&&(!jacket||p.gear===4)){
-          const a=front(.061*sign,.341,.005),b=front(.132*sign,.336,.004)
-          const c=front(.119*sign,.268,.004),d=front(.059*sign,.272,.005)
-          f.face(a,b,c,d,M.cloth,tint(shirt,.94))
-          f.bar(a,b,.004,M.cloth,tint(shirt,.77),4)
+          const at=(t,k)=>front(sign*(.052+.073*t),.344-.074*k-.009*k*(1-abs(t*2-1)),.006)
+          for(let ii=0;ii<3;ii++){
+            const a=ii/3,b=(ii+1)/3
+            f.face(at(a,0),at(b,0),at(b,1),at(a,1),M.cloth,tint(shirt,.942))
+            f.bar(at(a,0),at(b,0),.0033,M.cloth,tint(shirt,.79),4)
+            f.bar(at(a,1),at(b,1),.0017,M.cloth,tint(shirt,.823),3)
+          }
+          if(lod===0)oval(f,...front(sign*.087,.325,.009),.005,.005,.003,M.plain,0xb4a38c,6)
         }
       }
     }
@@ -197,7 +234,7 @@ function torso(part,p,lod){
         [.002,.456,.002,.109,.097,.96],[-.005,.478,.006,.099,.087,.83],
         [.003,.49,.006,.097,.083,1],[.006,.507,.004,.085,.078,.91],
         [0,.514,.006,.057,.06,.67]],M.cloth,wool,n,true)
-      const s=p.sling
+      const s=p.sling??1
       rings(f,[[.068*s,.209,.131,.026,.007,.8],[.065*s,.218,.137,.038,.012,.98],
         [.068*s,.31,.143,.037,.018],[.071*s,.398,.099,.039,.021],
         [.036*s,.463,.086,.04,.027]],M.cloth,wool,seg(lod),true)
@@ -218,13 +255,14 @@ function torso(part,p,lod){
       }
     }
   })
+  return tucked?null:{hem,rx:.158*mass+fill,rz:.107*mass+fill}
 }
 
 function hand(f,p,lod,i){
   const sign=sideOf(i)
   const {skin,gear}=p
   const handle=!i&&(gear===1||gear===3)
-  const grip=handle||i&&(gear===2||gear===4||gear===5)
+  const grip=handle||i&&(gear===2||gear===4)||gear===5&&p.sling===sign
   // The inside of each palm turns towards the thumb and the carried object.
   const a=-sign
   if(lod>=2){
@@ -264,7 +302,7 @@ function arms(part,p,lod){
   const short=!jacket&&(warm||style===1||style===0)
   const rolled=!jacket&&!short&&p.motif%2===0
   const n=seg(lod)
-  const r=(feminine?.054:.059)*(.67+.33*build)+(coat?.012:jacket?.007:0)
+  const r=(feminine?.05:.056)*(.67+.33*build)+(coat?.011:jacket?.006:0)
   const cuff=short?-.186:rolled?-.346:-.523
   for(let i=0;i<2;i++){
     part('upper'+i,f=>{
@@ -290,7 +328,7 @@ function arms(part,p,lod){
       ].filter(([y],j)=>j<5||y>cuff+.034)
       const profile=rows.filter((_,j)=>lod===0||j===1||j===rows.length-1||j%(lod===1?2:3)===0)
         .map(([y,size,shade])=>[0,y,0,r*size,r*size*1.102,shade])
-      rings(f,profile,M.cloth,tint(shirt,.977),n,lod<=1)
+      fabric(f,profile,tint(shirt,.977),n,lod,'arm',p.variant+i*.26)
       if(lod<=1)seam(f,profile,cuff+.008,cuff+.015,tint(shirt,.75),n)
       if(lod===0&&style===0)seam(f,profile,-.119,-.098,tint(shirt,1.19),n)
     },'lower'+i,-.248,-.33)

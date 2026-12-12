@@ -1,0 +1,112 @@
+import {
+  Scene, NodeMaterial, DoubleSide, OrthographicCamera,
+  RenderTarget, NearestFilter, Vector2, Vector3
+} from 'three/webgpu'
+import {
+  attribute, uniform, vec2, vec3, vec4, float, int, abs, mix, floor, clamp, smoothstep,
+  max, min, dot, texture, fract, sin, Fn, select, varying, If, Discard
+} from 'three/tsl'
+import { M } from '../math.js'
+
+const planeHeight=p=>p.y.add(p.z.mul(.214))
+const project=(p,u)=>p.xz.sub(u.slope.mul(planeHeight(p))).sub(u.area.xy).div(u.area.z).add(.5)
+
+// Both passes use identical displaced vertices so shadows move with the cloth.
+export function displacement(u,pos,a) {
+  const wave=u.time.mul(1.43).add(pos.x.mul(.82)).add(pos.z.mul(.54))
+  const is=id=>abs(a.z.sub(id)).lessThan(.3)
+  const softness=select(is(M.ivy),a.y.mul(.066),select(is(M.leaf),a.y.mul(.021),0))
+  const curl=sin(wave.add(pos.x.mul(3.4)).sub(pos.z.mul(2.8)))
+  const hem=select(is(M.laundry),a.y.oneMinus().mul(.11),0)
+  const billow=vec3(curl,sin(wave).mul(.15),sin(wave.mul(1.27))).mul(hem).mul(u.wind)
+  return pos.add(billow).add(vec3(sin(wave),sin(wave.mul(.71)).mul(.23),sin(wave.mul(.55))).mul(softness).mul(u.wind))
+}
+
+// The near cascade follows the walker. The distant map spans the entire district.
+// Encode two bytes of height in an ordinary color target on both WebGL and WebGPU.
+export function sunPass(u,maps){
+  const target=new RenderTarget(1,1,{minFilter:NearestFilter,magFilter:NearestFilter})
+  const mat=new NodeMaterial()
+  mat.side=DoubleSide
+  const camera=new OrthographicCamera(-76,76,76,-76,.01,245)
+  camera.layers.set(1)
+  camera.rotation.x=-Math.PI/2
+  u.area=uniform(new Vector3(0,0,34))
+  u.slope=uniform(new Vector2())
+  u.nearSize=uniform(2048)
+  maps.closeShadow=target.texture
+  const coord=attribute('surfaceUV','vec3')
+  const pos=displacement(u,attribute('position','vec3'),coord)
+  const h=planeHeight(pos)
+  const value=varying(h.add(10).div(48))
+  mat.vertexNode=Fn(()=>{
+    const xy=project(pos,u).mul(2).sub(1).mul(vec2(1,-1))
+    return vec4(xy,float(54).sub(h).div(95),1)
+  })()
+  mat.fragmentNode=Fn(()=>{
+    const leaf=abs(coord.z.sub(M.ivy)).lessThan(.3).or(abs(coord.z.sub(M.leaf)).lessThan(.3))
+    If(leaf,()=>{
+      const alpha=texture(maps.surfaces,coord.xy).depth(int(coord.z.add(.1))).level(0).r
+      If(alpha.lessThan(.23),()=>{Discard()})
+    })
+    const encoded=clamp(value,0,.99999).mul(255)
+    return vec4(floor(encoded).div(255),fract(encoded),0,1)
+  })()
+  return {
+    resize(quality){
+      const size=quality==='4k'?3072:quality==='hd'?1024:2048
+      u.nearSize.value=size
+      target.setSize(size,size)
+    },
+    render(renderer,scene,eye,sky) {
+      // Snap the light-space origin to its texel grid to eliminate shimmer.
+      const extent=34,scale=u.nearSize.value/extent
+      const h=eye.y-1.5+.214*eye.z
+      const cx=eye.x-sky.A*h+Math.sin(eye.yaw)*4
+      const cz=eye.z-sky.B*h+Math.cos(eye.yaw)*4
+      u.area.value.set(Math.round(cx*scale)/scale,Math.round(cz*scale)/scale,extent)
+      u.slope.value.set(sky.A,sky.B)
+      camera.position.set(eye.x,90,-eye.z)
+      renderer.setRenderTarget(target)
+      if(sky.flux>.0001){
+        scene.overrideMaterial=mat
+        renderer.render(scene,camera)
+        scene.overrideMaterial=null
+      }else renderer.clear()
+    },
+    dispose(){target.dispose();mat.dispose()}
+  }
+}
+
+export function nearShadow(u,maps,p,normal,nl,broad){
+  const vis=float(0).toVar()
+  If(u.flux.greaterThan(.0001),()=>{
+    const pixel=u.area.z.div(u.nearSize)
+    const offset=normal.mul(pixel.mul(1.16))
+    const st=project(p.add(offset),u)
+    const d=max(abs(st.x.sub(.5)),abs(st.y.sub(.5)))
+    vis.assign(broad)
+    If(d.lessThan(.499),()=>{
+      const h=planeHeight(p)
+      const bias=abs(nl).oneMinus().mul(1.46).add(.36).mul(pixel)
+      const center=st.mul(u.nearSize).sub(.5)
+      const origin=floor(center).add(.5)
+      const q=fract(center)
+      // Four taps in each direction, continuously weighted at texel edges.
+      const light=float(0).toVar()
+      const total=float(0).toVar()
+      for(let i=-1;i<3;i++)for(let j=-1;j<3;j++){
+        const off=vec2(i,j)
+        const raw=texture(maps.closeShadow,origin.add(off).div(u.nearSize)).level(0).rg
+        const depth=dot(raw,vec2(48,48/255)).sub(10)
+        const dist=q.sub(off)
+        const weight=max(0,float(1).sub(dot(dist,dist).mul(.239)))
+        const test=smoothstep(-.012,.012,h.add(bias).sub(depth))
+        light.addAssign(test.mul(weight))
+        total.addAssign(weight)
+      }
+      vis.assign(mix(light.div(total),broad,smoothstep(.35,.49,d)))
+    })
+  })
+  return vis
+}

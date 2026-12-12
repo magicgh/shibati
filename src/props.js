@@ -75,6 +75,13 @@ function utility(f,x,y,z,width=.36){
 }
 function awning(f,width,drop=1.14,choice=0,h=2.94){
   const w=f.w,r=w.random,cols=[[0x9c3725,0x932615],[0x6d9297,0xb0ada2],[0x315b56,0x345c57],[0x77716a,0x7b736a],[0x4f7585,0x3f768b],[0xb17140,0x98572d]][choice]
+  // Save the footprint and actual lip of the canopy for shelter and runoff.
+  const lip=h-drop*.31
+  const a=f.at(-width*.5,0,-drop),b=f.at(width*.5,0,0)
+  const roofs=w.shelters??=[]
+  roofs.push({x1:Math.min(a[0],b[0]),x2:Math.max(a[0],b[0]),
+    z1:Math.min(a[2],b[2]),z2:Math.max(a[2],b[2]),y:f.y+h,
+    edge:[f.at(-width*.49,lip-.17,-drop-.023),f.at(width*.49,lip-.17,-drop-.023)]})
   const n=Math.ceil(width/.19)
   const p=(i,t)=>[width*(i/n-.5),h-t*drop*.31-.066*sin(PI*t)-t*.03*sin(i/n*PI)-.014*sin(i*2.42),-drop*t-.015*cos(i)]
   for(let i=0;i<n;i++){

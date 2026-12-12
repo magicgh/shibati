@@ -36,17 +36,17 @@ function shoulderBag(f,p,lod){
   const c=p.bag,strap=tint(c,.68)
   const side=p.sling
   const n=lod===0?14:8
-  const x=-side*.219
+  const x=-side*.19
   // Leather or canvas shoulder satchel with a turned flap and buckle.
-  const g=f.child(x,0,-.031,side*1.42)
+  const g=f.child(x,-.015,-.116,side*.96)
   rings(g,[[0,-.12,0,.088,.04,.58],[0,-.112,0,.157,.071,.9],
     [0,-.061,0,.17,.077,1],[0,.082,0,.168,.074,.98],
     [0,.118,0,.159,.066,.85],[0,.123,0,.097,.043,.77]],M.cloth,c,n,true)
   g.box(0,.066,-.065,.27,.098,.026,M.cloth,tint(c,1.16))
   if(lod<=1)g.box(0,.011,-.086,.036,.054,.011,M.metal,0xa7895a)
-  line(f,[[x,.094,-.136],[x*.49,.213,-.158],[.093*side,.403,-.113],
+  line(f,[[x*.69,.079,-.215],[x*.49,.213,-.158],[.093*side,.403,-.113],
     [.128*side,.456,-.056],[.134*side,.457,.043],[.131*side,.392,.104],
-    [.105*side,.33,.137],[-.042*side,.202,.154],[x,.094,.092]],.016,M.cloth,strap,5)
+    [.105*side,.33,.137],[-.042*side,.202,.154],[x*1.237,.083,.003]],.016,M.cloth,strap,5)
 }
 function backpack(f,p,lod){
   const c=p.bag,n=lod===0?16:9
@@ -86,22 +86,36 @@ function produce(f,p,lod,y,i){
     oval(f,0,y,0,.18,.055,.18,M.cloth,leafy?0x77964c:color,8)
     return
   }
-  for(let j=0;j<9;j++){
-    const a=j*2.4,d=.046*Math.sqrt(j)
+  const count=leafy?11:citrus?17:14
+  for(let j=0;j<count;j++){
+    const a=j*2.4,d=.152*Math.sqrt(j/count)
     const x=d*cos(a),z=d*sin(a)
     if(leafy){
-      const g=f.child(x,y+.009,z,1.47-a)
+      const g=f.child(x,y-.046,z,1.47-a)
       for(let k=-1;k<=1;k++){
-        g.bar([0,0,0],[k*.015,.086,.043],.012,M.plain,0xc1bb77,4,.006)
-        const end=.14+.041*sin(4.72*j+k)
-        g.face([k*.01-.009,.027,.021],[k*.01+.009,.027,.021],[k*.037+.023,end,.071],
-          [k*.037-.028,end-.015,.063],M.cloth,tint(0x749244,.94+.16*cos(j*3+k)))
+        const end=.16+.044*sin(4.72*j+k)-.16*d
+        g.bar([0,0,0],[k*.015,.081,.034],.011,M.plain,0xb7b676,4,.008)
+        const c=tint(0x739145,.9+.211*cos(j*3+k))
+        const leaf=(t,side)=>{
+          const b=.008+.026*sin(PI*t)-.007*t
+          return [k*.038*t+side*b,.044+t*end-.012*side*side*sin(PI*t),.022+.065*t]
+        }
+        const steps=lod===0?4:2
+        for(let m=0;m<steps;m++)for(let side of [-1,1]){
+          const u=m/steps,v=(m+1)/steps
+          g.face(leaf(u,0),leaf(u,side),leaf(v,side),leaf(v,0),M.cloth,c,.71+.28*v)
+        }
+        if(lod===0)g.bar(leaf(0,0),leaf(.83,0),.003,M.plain,0x8ca659,3,.0007)
       }
     }else{
-      const r=citrus?.041:.052
-      const h=y+.031-.28*d
-      oval(f,x,h,z,r,r*.94,r,M.plain,tint(color,.86+.15*cos(a*2)),lod===0?7:5)
-      if(lod===0)f.bar([x,h+r*.89,z],[x+.007,h+r*1.13,z],.0036,M.plain,0x617234,4)
+      const r=(citrus?.041:.047)*(.99+.052*sin(j*8.1))
+      const h=y+.046-.43*d+.009*cos(j*4.4)
+      oval(f,x,h,z,r,r*.94,r,M.plain,tint(color,.92+.14*cos(a*2)),lod===0?8:5)
+      if(lod===0){
+        f.bar([x,h+r*.88,z],[x+.005,h+r*1.07,z],.0031,M.plain,0x53572c,4)
+        if(j%3===0)f.face([x,h+r,z],[x+.028,h+r*.93,z+.009],
+          [x+.048,h+r*.71,z+.007],[x+.021,h+r*.85,z-.008],M.cloth,0x55743b)
+      }
     }
   }
 }
@@ -113,7 +127,9 @@ function basket(f,p,lod,i){
   rings(f,[[0,h-.219,0,.01,.01,.51],[0,h-.216,0,.137,.138,.74],
     [0,h-.196,0,.151,.158,.88],[0,h-.048,0,.191,.193,1],
     [0,h-.011,0,.203,.202,.95],[0,h+.006,0,.196,.198,.97],
-    [0,h+.0065,0,.17,.168,.69],[0,h+.007,0,.006,.006,.42]],M.cloth,c,n)
+    [0,h+.0065,0,.185,.184,.75]],M.cloth,c,n)
+  rings(f,[[0,h-.109,0,.003,.003,.22],[0,h-.101,0,.16,.162,.31],
+    [0,h+.0065,0,.185,.184,.67]],M.cloth,plait,n)
   if(lod<=1){
     const strands=lod===0?22:9
     for(let j=0;j<strands;j++){

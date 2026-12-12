@@ -1,6 +1,6 @@
-import { M, PI, cos, sin, tint, ink, steel } from './math.js'
+import { M, PI, cos, ink, steel } from './math.js'
 import { lamp } from './props.js'
-import { anchor, pipe, cylinder, turned, ceilingFan, table, seat, cupboard, enamel, blue, mug, thermos, basin, pottedFern } from './interiorProps.js'
+import { anchor, cylinder, turned, aluminium, bambooPrint, drape, ceilingFan, table, seat, cupboard, enamel, blue, mug, thermos, basin, pottedFern } from './interiorProps.js'
 
 function gaiwan(f,x,y,z,open=false){
   const q=f.child(x,y,z)
@@ -9,19 +9,25 @@ function gaiwan(f,x,y,z,open=false){
   turned(q,0,0,0,[[.016,.027,.76],[.035,.04],[.061,.051],[.079,.068]],enamel)
   cylinder(q,0,.076,0,.068,.004,blue,M.plain,12,.068,false)
   cylinder(q,0,.067,0,.059,.006,0x7d4e1c,M.glass,12)
-  const v=open?q.child(.095,-.05,.055):q
+  const v=open?q.child(.11,-.076,.055):q
   cylinder(v,0,.078,0,.063,.014,0xede4d4,M.plain,12,.034)
   cylinder(v,0,.092,0,.013,.014,enamel,M.plain,10,.022)
   cylinder(v,0,.106,0,.022,.003,blue,M.plain,10)
+  f.w.detail(3,()=>{
+    for(let i=0;i<6;i++){
+      const u=q.child(0,.05,0,i*PI/3)
+      u.face([-.008,-.003,-.045],[0,-.009,-.044],[.008,.004,-.05],[0,.009,-.052],M.plain,0x345d90)
+    }
+  })
 }
 
 function kettle(f,x,y,z){
-  const p=f.child(x,y,z,-.246),c=0xb5ac90
-  turned(p,0,0,0,[[0,.111,.5],[.028,.143],[.109,.154],[.183,.141],[.212,.103],[.219,.082]],c,M.metal,16)
-  cylinder(p,0,.219,0,.093,.016,0xd3c8a5,M.metal,16,.069)
+  const p=f.child(x,y,z,-.246),c=0xc2c1af
+  aluminium(p,[[0,.111,.43],[.028,.143,.63],[.109,.154],[.183,.141],[.212,.103,1.17],[.219,.082,.76]],c,24)
+  cylinder(p,0,.219,0,.093,.016,0xd3c8a5,M.glass,16,.069)
   cylinder(p,0,.232,0,.026,.029,ink,M.plain,8,.034)
-  p.bar([.109,.096,0],[.201,.133,0],.054,M.metal,c,10,.033)
-  p.bar([.201,.133,0],[.27,.246,0],.033,M.metal,c,10,.023,1)
+  p.bar([.109,.096,0],[.201,.133,0],.054,M.glass,c,10,.033)
+  p.bar([.201,.133,0],[.27,.246,0],.033,M.glass,c,10,.023,1)
   p.bar([.269,.245,0],[.272,.248,0],.018,M.plain,ink,8,.018,1)
   p.wire([0,.175,-.137],[0,.175,.137],-.222,.012,steel,11)
   p.wire([0,.343,-.078],[0,.343,.078],-.047,.022,ink,7)
@@ -100,12 +106,14 @@ function tea(f,a,d){
   blind(f,-a+.858,1.455)
   for(let j of [-1,1]){
     const tz=j<0?1.133:1.446,tx=j*x
-    table(f,tx,tz,.928,.886,y,0x825332)
+    const contacts=j<0?[[0,0,.208,.234],[.281,-.19,.064],[-.316,.244,.061]]:
+      [[.291,.197,.074],[-.046,-.279,.061],[-.204,.246,.069],[.129,-.078,.101,.14]]
+    table(f,tx,tz,.928,.886,y,0x825332,M.wood,contacts)
     bambooChair(f,tx-.064,tz-.669,j*.196)
     bambooChair(f,tx+.023,tz+.707,PI-j*.155)
     if(j<0){
       chess(f,tx,y+.002,tz)
-      gaiwan(f,tx+.308,y+.002,tz-.198,true)
+      gaiwan(f,tx+.281,y+.002,tz-.198,true)
       gaiwan(f,tx-.316,y+.002,tz+.244)
     }else{
       thermos(f,tx+.291,y+.002,tz+.197,0x1a7869)
@@ -121,7 +129,9 @@ function tea(f,a,d){
     if(j<0)seat(f,tx-.694,tz+.068,.2,false,.31)
   }
   const tx=a-.98,tz=d-.402
-  cupboard(f,tx,tz,1.84,.728,.855,0x795138,M.wood,3)
+  cupboard(f,tx,tz,1.84,.728,.855,0x795138,M.wood,3,[[-.412,0,.172],[.316,.051,.169,.076],[.662,-.099,.133]])
+  drape(f,tx-.612,.871,tz-.414,.286,.438,0x9e937b)
+  f.box(tx-.612,.867,tz-.358,.286,.008,.135,M.cloth,0x9e937b)
   const hob=f.child(tx-.412,.858,tz)
   cylinder(hob,0,0,0,.185,.068,0x332f28,M.metal,14,.196)
   cylinder(hob,0,.068,0,.164,.051,0x66503b,M.metal,14,.157)
@@ -140,7 +150,7 @@ function tea(f,a,d){
     f.sign(u,1.891,d-.245,.051,.05,'茶',0xcaba8b,0x4c3524,'seal')
   }
   const bench=f.child(-a+1.137,0,d-.487)
-  table(bench,0,0,1.926,.681,.701,0x714528)
+  table(bench,0,0,1.926,.681,.701,0x714528,M.wood,[[-.648,.045,.136],[-.116,-.053,.055],[.524,-.057,.05],[.693,.115,.074]])
   seat(bench,-.278,-.533,-.123,false,.311)
   f.w.detail(1,()=>{
     pottedFern(bench,-.648,.704,.045,.154)
@@ -156,12 +166,9 @@ function tea(f,a,d){
   scroll.panel(.173,-.348,-.01,.057,.074,M.plain,0x8d2d1b)
   for(let t of [-1,1])scroll.bar([-.392,t*.676,0],[.392,t*.676,0],.023,M.wood,0x654729,7,.023,true)
   scroll.wire([-.299,.673,.014],[.299,.673,.014],-.134,.006,ink,7)
-  const panel=f.child(-a+.038,0,1.48,-PI/2)
+  const panel=f.child(-a+.072,0,1.65,-PI/2)
   for(let i=0;i<3;i++){
-    const u=-.73+i*.73
-    panel.box(u,1.792,0,.573,.823,.03,M.wood,0x58391e)
-    panel.panel(u,1.797,-.019,.517,.756,M.cloth,0xb6a17e)
-    panel.sign(u,1.793,-.024,.438,.611,'梨园社'[i],0xb6a17e,0x4f3822,'seal')
+    bambooPrint(panel,-.649+i*.649,1.786,0,.531,.846,1.31*i)
   }
   ceilingFan(f,'tea',0,1.587,.658)
   lamp(f,-x,2.964,1.264,.641)
