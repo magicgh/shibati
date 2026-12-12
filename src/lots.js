@@ -90,6 +90,7 @@ function outdoor(g,room,trade,d,seed){
       for(const dx of [-.65,.65]){
         stool(zone,dx,.012,0,.31,true)
         zone.barrier(dx,0,.29,.29)
+        if(dx<0)g.w.catPerch={pos:zone.at(dx,.012+.31*1.21+.021,0),yaw:2.96,seat:true}
       }
     }else if(!room&&r()<.42){
       const x=d*.5-.51
@@ -109,7 +110,18 @@ function ordinary(g,a,d,trade,room,side,main,index,seed){
     hanging:focus,gable:true,drop:3}
   // Room decoration is stable under changes to outdoor building order.
   if(room)options.number=4*a.i+side+2
-  if(!home(g,d-.023,3.94,levels,kind,options))return
+  if(!home(g,d-.023,3.94,levels,kind,options)){
+    if(room==='noodles'){
+      // A broad stone cap on the back parapet replaces the cat's stool.
+      // It belongs to the cleared plot, well outside the lane and entrance.
+      const cap=g.child(-d*.345,0,3.94-.265)
+      cap.box(0,.36,-.07,.425,.782,.342,M.brick,0x70503c,.87,4)
+      cap.box(0,.802,0,.491,.104,.518,M.stone,0x837867)
+      cap.barrier(0,0,.491,.518)
+      w.catPerch={pos:cap.at(0,.854,0),yaw:1.22,seat:false}
+    }
+    return
+  }
   if(main&&a.i>0&&a.i<18)outdoor(g,room,trade,d,seed)
 }
 

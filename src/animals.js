@@ -53,23 +53,19 @@ function bedding(g) {
   }
 }
 
-export function animalHomes(world,offset=.24) {
-  const a=world.landings[1],b=world.landings[3]
-  // This red stool and its obstacle are part of the noodle-shop's outdoor set.
-  const x=a.x1-.048+.88+offset,z=a.z-1.24-.65,seat=a.y+.012+.31*1.21+.021
-  const right=b.x2-.66,along=b.z-.79
-  world.animals=[
-    {cat:true,x,y:seat,z,yaw:2.96},
-    {cat:false,x:right,y:b.y+.039,z:along,yaw:-2.967}
-  ]
+export function animalHomes(world) {
+  const b=world.landings[3],right=b.x2-.66,along=b.z-.79
+  world.animals=[{cat:false,x:right,y:b.y+.039,z:along,yaw:-2.967}]
   const g=world.root.child(right,b.y,along)
   g.barrier(0,0,.578,1.078)
   world.detail(1,()=>bedding(g))
-  // Contact under planted paws is anchored to the seat, even in deep shade.
-  // This includes the hanging tail and the forward reach of the whiskers.
-  const stool=world.root.child(x,seat,z)
-  stool.barrier(.052,-.02,.394,.364)
-  world.detail(1,()=>grid(stool,17,18,M.metal,0xb52f1c,(u,v)=>{
+  // Only add the stool's contact patch and obstacle if that seat exists.
+  if(!world.catPerch)return
+  const {pos:[x,y,z],yaw,seat}=world.catPerch
+  world.animals.unshift({cat:true,x,y,z,yaw})
+  const perch=world.root.child(x,y,z,seat?0:yaw-Math.PI)
+  if(seat)perch.barrier(.052,-.02,.394,.364)
+  world.detail(1,()=>grid(perch,17,18,seat?M.metal:M.stone,seat?0xb52f1c:0x837867,(u,v)=>{
     const px=(u-.5)*.296,pz=(v-.5)*.308
     const haunch=spot(px,pz-.035,.121,.113)
     const toe=spot(abs(px)-.034,pz+.091,.029,.035)

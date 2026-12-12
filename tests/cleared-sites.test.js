@@ -85,6 +85,13 @@ test('removing all six furnished rooms and a sloping-lane house leaves neighbour
   assert.equal(q.mapBlocks.length,w.mapBlocks.length-omitted.size)
   assert.equal(cartography(map).rooms,'')
   assert.equal(nav.door,undefined)
+  const cat=w.animals.find(a=>a.cat),moved=q.animals.find(a=>a.cat)
+  assert.equal(w.catPerch.seat,true)
+  assert.equal(q.catPerch.seat,false)
+  assert.ok(nav.valid(cat.x,cat.z),'the old stool must leave no collision')
+  assert.ok(!nav.valid(moved.x,moved.z))
+  assert.ok(Math.abs(moved.y-q.landings[1].y-.854)<1e-6)
+  assert.ok(Math.hypot(moved.x-cat.x,moved.z-cat.z)>3)
   for(const b of roomLots){
     const f=q.root.child(...b.door)
     for(let j=-7;j<=34;j++){
