@@ -231,14 +231,6 @@ function thermos(f,x,y,z,c=0xb33f2a){
   })
 }
 
-function bottle(f,x,y,z,r=.036,h=.275,c=0x335738,label=0xd6b84d){
-  const shape=[[0,1,.48],[.63,.97],[.764,.52],[.97,.463]]
-  turned(f,x,y,z,shape.map(([a,b,k])=>[h*a,r*b,k]),c,M.glass,8)
-  cylinder(f,x,y+h*.965,z,r*.541,h*.037,0xc8ac79,M.metal,8)
-  cylinder(f,x,y+h*.24,z,r*1.016,h*.248,label,M.plain,8,r*1.009,false)
-  f.w.detail(3,()=>f.panel(x,y+h*.366,z-r*1.023,r*1.3,h*.077,M.plain,tint(c,.82)))
-}
-
 function basin(f,x,y,z,r,c){
   turned(f,x,y,z,[[0,r*.68,.61],[r*.11,.78*r],[r*.49,r*.95],[r*.52,r]],c,M.plain)
   cylinder(f,x,y+r*.494,z,r,.046*r,tint(c,1.2),M.plain,12,r,false)
@@ -264,4 +256,4 @@ function pottedFern(f,x,y,z,r=.128){
   })
 }
 
-export { anchor, pipe, cylinder, turned, aluminium, drape, bambooPrint, trim, fluorescent, ceilingFan, table, seat, cupboard, shelves, enamel, blue, mug, thermos, bottle, basin, pottedFern }
+export { anchor, pipe, cylinder, turned, aluminium, drape, bambooPrint, trim, fluorescent, ceilingFan, table, seat, cupboard, shelves, enamel, blue, mug, thermos, basin, pottedFern }

@@ -9,7 +9,7 @@ function selected(f,width,trade,opt,seed){
   if(abs(f.s)<.9)return false
   if(trade===1||opt.hanging)return true
   const main=f.w.landings.some(a=>abs(f.z-a.z)<.1&&min(abs(a.x1-f.x),abs(a.x2-f.x))<.15)
-  if(main?[2,4,7,8,14,15].includes(trade):[12,13,17].includes(trade))return true
+  if(main?[2,4,6,7,8,14,15].includes(trade):[12,13,17].includes(trade))return true
   return rng(seed)()<.47
 }
 

@@ -1,3 +1,6 @@
+import { coolVendor } from './coolVendor.js'
+import { coolService } from './coolCart.js'
+import { ticking, handAngles } from './timepieces.js'
 import { calendarPage } from "./provisionCalendar.js"
 import { provisionService } from "./provisionService.js"
 import { refreshNoodleShop } from "./noodleService.js"
@@ -11,7 +14,7 @@ import { sunshade } from './market.js'
 
 export const hours={
   fruit:[6,19.5], greens:[5.5,17.5], bread:[5.5,18.5], snacks:[7,21.5], phone:[9,19.5],
-  noodles:[5.5,20.5], tea:[6,22], hotpot:[10.5,23.5], supplies:[7,21], repair:[9,18.5], home:[6,23.5]
+  noodles:[5.5,20.5], tea:[6,22], hotpot:[10.5,23.5], supplies:[7,21], repair:[9,18.5], cool:[10,21.5], home:[6,23.5]
 }
 export function isOpen(kind,hour){
   const [begin,end]=hours[kind]
@@ -110,13 +113,20 @@ export function lightGroups(groups,lamps,daylight=.52){
 export function inventory(state){
   const {world,sky}=state,c=sky.climate
   const choice=assortment(c)
-  const key=[c.index,floor(c.hour*2),choice.snack,choice.meal,c.temp>19].join('-')
+  const cartOpen=isOpen('cool',c.hour)&&c.temp>=17&&(c.month>=3&&c.month<=9)&&c.rain<.51
+  const key=[cartOpen,c.temp>22,c.index,floor(c.hour*2),choice.snack,choice.meal,c.temp>19].join('-')
   if(state.stock?.key===key)return state.stock
   const shelf=new World(9581+c.index),inside=new World(744+c.index)
   const steam=[],items=[]
-  const fans=[],screens=[]
+  const fans=[],screens=[],clocks=[]
+  if(world.coolCart){
+    const {pos,angle}=world.coolCart
+    coolService(shelf.root.child(...pos,angle),c,cartOpen)
+    if(cartOpen)items.push('cool')
+  }
   for(const a of world.timeProps){
-    if(a.kind==='fan')fans.push(a)
+    if(a.kind==='clock')clocks.push(a)
+    else if(a.kind==='fan')fans.push(a)
     else if(a.kind==='tv')screens.push(a)
     else if(a.kind==='calendar')calendarPage(inside.root.child(...a.pos,a.angle),a,c,state.signs)
     else if(a.kind==='hotpotTable')hotpotService(inside.root.child(...a.pos,a.angle),a.table,c,isOpen('hotpot',c.hour),steam,state.signs)
@@ -140,7 +150,7 @@ export function inventory(state){
   shelf.finish();inside.finish()
   lightGroups(shelf.groups,world.lamps,.61)
   lightGroups(inside.groups,world.lamps,.11)
-  return state.stock={key,choice,items,steam,screens,fans,groups:[...shelf.groups,...inside.groups]}
+  return state.stock={key,cartOpen,choice,items,steam,screens,fans,clocks,groups:[...shelf.groups,...inside.groups]}
 }
 
 function fan(f,radius) {
@@ -155,8 +165,13 @@ function fan(f,radius) {
 export function household(state,t,eye) {
   const {world,stock,sky}=state,c=sky.climate
   const near=a=>(eye.x-a.pos[0])**2+(eye.z-a.pos[2])**2<14**2
+  if(stock.cartOpen&&state.people?.length)coolVendor(state,world.coolCart,t,eye)
   const moving=new World(4)
   driftingLeaves(world,moving,c,t,eye)
+  const angles=handAngles(c,state.clockSecond)
+  for(const clock of stock.clocks)if(near(clock)){
+    ticking(moving.root.child(...clock.pos,clock.angle),clock,angles)
+  }
   for(const a of stock.fans)if(near(a)){
     const speed=isOpen(a.interior,c.hour)?smooth(18,31,c.temp)*6.43:0
     fan(moving.root.child(...a.pos,a.angle+t*speed),a.radius)

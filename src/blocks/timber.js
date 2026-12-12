@@ -1,3 +1,4 @@
+import { household } from './householdTraces.js'
 // Street-facing chuan-dou timber house. The floor beams and cantilevered upper
 // wall share the column grid. Below the plinth the front posts stand out from
 // the retaining wall, so the same module also works on an exposed slope.
@@ -136,9 +137,9 @@ function shutter(f, span, head, r, c, main) {
 
 // Geometry for the fading New Year diamond and individual brush strokes. No
 // dependency on the sign atlas when a surrounding block is streamed in.
-function blessing(f, x, y, size, r) {
+function blessing(f, x, y, size, r, visible) {
   const z = -.015
-  f.face([x-size,y,z],[x,y-size*.96,z],[x+size,y+.012,z],[x-.011,y+size,z],
+  if(visible)f.face([x-size,y,z],[x,y-size*.96,z],[x+size,y+.012,z],[x-.011,y+size,z],
     M.cloth,0xb63722,[.93,.76,.85,.69])
   const marks = [
     [1.4,.3,2.8,1.8,1.32], [.1,3.3,3.9,2.6,.94], [3.9,2.6,2.4,5.24,1.06],
@@ -150,6 +151,8 @@ function blessing(f, x, y, size, r) {
   ]
   const k = size*.086
   for (let i=0; i<marks.length; i++) {
+    // Even a household without the paper keeps the original wood RNG stream.
+    if(!visible){r();continue}
     const [a,b,c,d,h] = marks[i]
     const u = (d-b)/hypot(c-a,d-b), v = (a-c)/hypot(c-a,d-b)
     const p = (a,b,s) => [x+((a-6)+u*s)*k, y-((b-6)+v*s)*k, z-.002-.0003*i]
@@ -211,7 +214,7 @@ function sash(f, span, h, y, z, r, frame, open=0, lit=false) {
   }
 }
 
-function infill(f, width, head, z, r, frame, plaster, upstairs, lit=false, wired=false) {
+function infill(f, width, head, z, r, frame, plaster, upstairs, lit=false, wired=false, traces=null) {
   const opening = upstairs ? min(2.03,width*r(.524,.804)) : min(1.733,width*r(.424,.654))
   const h = upstairs ? min(1.519,head*r(.459,.576)) : r(.845,1.238)
   const y = upstairs ? head*r(.54,.602) : r(1.334,1.591)
@@ -222,7 +225,9 @@ function infill(f, width, head, z, r, frame, plaster, upstairs, lit=false, wired
   if (!upstairs)g.panel(0,.306,-.008,width,.61,M.brick,0x87614b,[.45,.48,.84,.81])
   const offsets = r(-.062,.062)*width
   const p = g.child(offsets,0,-.047)
-  sash(p,opening,h,y,0,r,pick(r,paint),upstairs && r()>.38?(r()<.5?1:-1):0,lit)
+  const finish=pick(r,paint),swing=upstairs && r()>.38?(r()<.5?1:-1):0
+  sash(p,opening,h,y,0,r,finish,swing,lit)
+  if(traces)traces.sill(p.child(0,y-h*.5+.004,0),opening,swing===1?-1:1)
   if(!upstairs) {
     if (wired)g.w.detail(2,()=>{
       const half = .5*width, gap = half+abs(offsets)-.5*opening
@@ -539,6 +544,7 @@ export default function timber(f, width, depth, seed) {
   const life = rng(imul(seed|0,0x85ebca6b)^0x11430187)
   const light = r()<.617 ? floor(r(0,count)) : -1
   const drying = life()<.74 ? floor(life(0,count)) : -1
+  const traces = household(seed,true)
   const wired = axes.findIndex((x,i)=>i<count&&i!==entry&&i!==secondary)
   service(f,deck,front,axes,entry,life)
   for (let i=0;i<count;i++) {
@@ -548,9 +554,12 @@ export default function timber(f, width, depth, seed) {
     const head = deck-.338
     if(i===entry || i===secondary) {
       shutter(bay,span,head,r,pick(r,wood),i===entry)
-      if(i===entry) f.w.detail(2,()=>blessing(bay,span*.203,1.469,r(.207,.267),r))
+      if(i===entry){
+        f.w.detail(2,()=>blessing(bay,span*.203,1.469,r(.207,.267),r,traces.spring))
+        traces.door(bay,span)
+      }
     } else infill(bay,span,head,.087,r,frame,true,false,false,i===wired)
-    infill(bay.child(0,deck,0),span,eaves-deck,front,r,frame,plaster||r()<.18,true,i===light)
+    infill(bay.child(0,deck,0),span,eaves-deck,front,r,frame,plaster||r()<.18,true,i===light,false,i===(entry===drying?(entry+1)%count:entry)?traces:null)
     if (i===drying) f.w.detail(1,()=>dryingRail(bay.child(0,deck,0),span,front,life))
   }
   // Rear and flanks are enclosed even when the neighbouring site drops away.

@@ -47,6 +47,150 @@ const ink={
   元:'M20 21 L78 16 M8 45 L92 40 M38 45 Q35 79 10 91 M60 46 Q56 77 60 84 Q62 90 81 86 Q89 85 91 71',
   五:'M17 17 L84 13 M46 18 L32 82 M21 48 L75 42 L69 79 M6 85 L94 80',
   角:'M39 7 Q27 28 10 37 M31 19 L73 15 L56 35 M26 36 Q29 74 10 92 M26 36 L83 33 L82 85 Q80 94 65 86 M27 54 L81 51 M23 72 L80 69 M53 37 L51 88',
+  花:'M9 22 L92 18 M31 6 L34 31 M71 6 L66 29 M39 37 Q28 55 5 68 M26 52 L25 92 M59 35 Q54 75 60 85 Q66 93 87 86 L92 72 M87 40 Q69 63 38 74',
+  生:'M30 13 Q24 33 8 47 M24 32 L84 27 M18 58 L80 53 M51 6 L49 84 M7 88 Q52 83 95 84',
+  芝:'M9 21 L91 17 M31 7 L33 31 M71 4 L67 29 M47 34 L55 45 M19 53 L78 48 Q58 65 24 81 M7 90 Q23 73 38 79 Q65 90 92 85',
+  麻:'M51 5 L58 13 M19 21 L94 18 M20 22 Q22 67 5 89 M24 43 L54 40 M41 28 L39 92 M36 46 Q34 62 20 74 M44 50 L53 62 M60 42 L95 39 M76 25 L73 92 M72 46 Q65 64 52 77 M79 46 Q85 63 96 70',
+  水:'M8 37 L37 33 Q30 61 7 78 M49 6 L48 84 Q48 95 29 83 M85 20 L60 43 M51 29 Q65 65 93 76',
+  桂:'M6 34 L40 29 M22 9 L20 92 M18 39 Q12 58 4 66 M27 42 L38 53 M45 23 L88 20 M67 6 L65 38 M38 44 L95 40 M46 64 L88 61 M67 47 L65 84 M35 88 L94 84',
+  山:'M14 35 L14 86 L86 81 M50 7 L47 81 M86 32 L86 89',
+  楂:'M4 32 L37 30 M20 8 L18 93 M16 36 L2 68 M23 41 L34 54 M40 21 L92 18 M65 6 L63 43 M58 24 L36 45 M70 25 L94 39 M45 48 L47 80 M47 49 L83 47 L82 79 M47 62 L81 60 M48 77 L81 75 M35 91 L94 88',
+  酸:'M4 16 L42 14 M9 33 L10 91 M10 34 L40 31 L40 88 M21 17 Q22 51 13 57 M29 16 L29 48 L36 48 M12 65 L39 64 M11 84 L39 82 M66 7 L51 28 L87 24 M78 14 L91 31 M60 36 L45 48 M77 33 L92 45 M68 43 L45 67 M62 55 L85 52 Q77 80 44 93 M55 59 Q68 84 94 90',
+  梅:'M4 34 L36 30 M21 8 L18 91 M17 39 L3 67 M24 42 L34 56 M58 6 L36 34 M49 21 L93 17 M49 38 L43 75 L92 73 M49 38 L84 34 L79 85 Q77 94 63 86 M36 58 L96 54 M59 43 L65 50 M58 62 L65 68',
+  汤:'M15 9 L26 21 M7 37 L19 46 M9 83 L26 58 M38 18 L81 13 L43 45 L89 40 Q85 90 77 91 L64 84 M50 48 Q45 66 29 76 M70 45 Q61 75 41 90',
+  先:'M33 10 Q24 28 14 38 M25 27 L82 23 M51 6 L49 46 M6 51 L94 46 M39 54 Q35 82 10 91 M60 52 Q57 82 63 87 L84 86 Q91 84 91 73',
+  说:'M10 9 L23 20 M5 39 L21 36 L20 82 L35 70 M44 7 L54 21 M80 5 L70 22 M40 30 L42 57 M42 29 L85 26 L83 53 L42 55 M54 58 Q52 81 33 91 M70 56 L69 84 Q72 91 89 86 L93 74',
+  自:'M45 6 L36 21 M20 23 L21 92 M21 23 L81 19 L80 92 M22 46 L79 43 M22 65 L77 62 M21 88 L78 85',
+  制:'M17 10 L8 31 M13 24 L57 20 M34 6 L33 93 M5 41 L62 38 M13 54 L13 84 M15 54 L55 51 L54 77 L46 72 M69 19 L67 67 M88 7 L87 86 Q86 95 70 87',
+  冷:'M10 18 L22 33 M6 79 L26 49 M57 7 Q49 25 28 43 M59 11 Q72 31 94 40 M52 35 L62 44 M31 56 L82 52 L59 77 M45 69 L71 91',
+  开:'M15 18 L83 14 M6 49 L94 45 M36 20 Q38 72 14 90 M68 18 L66 91',
+  加:'M5 33 L47 28 Q47 85 37 89 L25 82 M25 9 Q24 64 5 86 M59 28 L60 85 M61 29 L90 25 L90 84 M61 79 L89 76',
+  黑:'M19 9 L20 39 L81 36 L82 7 L19 10 M31 19 L40 28 M68 15 L59 27 M49 10 L49 63 M17 51 L82 48 M7 66 L92 62 M20 74 L10 91 M38 73 L42 88 M58 72 L65 87 M77 70 L90 86',
+  碎:'M5 17 L39 14 M22 19 Q19 40 3 54 M13 45 L14 82 M15 44 L34 42 L34 78 L14 80 M59 6 L66 16 M40 26 L92 22 M54 32 L39 55 M52 40 L61 50 M77 30 L65 54 M75 39 L90 51 M35 68 L96 63 M65 54 L64 93',
+  片:'M28 11 L28 49 Q27 78 11 90 M62 6 L61 34 M29 37 L89 32 M28 57 L71 53 L72 92',
+  炒:'M8 29 L6 45 M38 24 L27 40 M21 7 Q24 70 5 88 M23 60 L37 78 M65 6 L64 60 M50 25 L40 51 M80 24 L93 43 M86 51 Q71 82 39 92',
+  熟:'M25 6 L29 13 M6 18 L49 16 M12 26 L13 38 L42 37 L43 24 L12 26 M10 46 L42 43 L29 53 L27 67 L19 64 M6 59 L48 54 M65 6 Q69 53 45 70 M54 25 L78 20 Q76 69 91 65 L94 55 M54 36 L74 53 M19 75 L10 91 M36 75 L42 90 M56 74 L64 88 M77 72 L90 87',
+  少:'M49 7 L47 59 M28 25 Q21 44 8 54 M68 24 Q83 31 90 43 M78 49 Q62 82 13 91',
+  半:'M13 14 L30 32 M80 12 L65 30 M12 43 L88 39 M5 64 L95 60 M49 5 L49 94',
+  勺:'M37 7 Q27 28 10 43 M30 27 L87 24 Q88 68 79 86 Q73 99 52 81 M31 47 L53 62',
+}
+// A pointed nib follows each hand-drawn SVG curve. Build a filled outline
+// from the local tangent, with pressure changing along one continuous stroke.
+function brush(g,stroke,r,weight,color){
+  const parts=stroke.match(/[MLQ]|-?[0-9.]+/g)
+  let i=1,x=+parts[i++],y=+parts[i++]
+  const points=[[x,y]]
+  let length=0
+  while(i<parts.length){
+    const curve=parts[i++]==='Q',cx=+parts[i++],cy=+parts[i++]
+    const X=curve?+parts[i++]:cx,Y=curve?+parts[i++]:cy
+    const n=max(4,Math.ceil(Math.hypot(X-x,Y-y)*.19))
+    for(let j=1;j<=n;j++){
+      const t=j/n,u=1-t
+      const px=curve?u*u*x+2*u*t*cx+t*t*X:u*x+t*X
+      const py=curve?u*u*y+2*u*t*cy+t*t*Y:u*y+t*Y
+      const last=points[points.length-1]
+      length+=Math.hypot(px-last[0],py-last[1])
+      points.push([px,py])
+    }
+    x=X;y=Y
+  }
+  const left=[],right=[],head=r(.46,.91),tip=r(.1,.58),phase=r(0,1.1)
+  if(x<points[0][0]-13)weight*=1.09
+  if(length<29)weight*=.89
+  for(let j=0;j<points.length;j++){
+    const [x,y]=points[j]
+    const a=points[max(0,j-1)],b=points[min(points.length-1,j+1)]
+    const dx=b[0]-a[0],dy=b[1]-a[1],n=Math.hypot(dx,dy)||1
+    const t=j/(points.length-1),p=sin(PI*t)
+    const pressure=head*(1-t)+tip*t+.55*p+.079*sin(7*t+phase)
+    const w=weight*.5*pressure*r(.96,1.04)
+    const wx=(-dy/n+.113)*w,wy=(dx/n-.061)*w
+    left.push([x+wx,y+wy])
+    right.push([x-wx,y-wy])
+  }
+  g.beginPath()
+  g.moveTo(...left[0])
+  for(const p of left)g.lineTo(...p)
+  for(let j=right.length-1;j>=0;j--)g.lineTo(...right[j])
+  g.closePath()
+  g.fillStyle=color;g.globalAlpha=.96;g.fill()
+}
+// One shared slip sheet for all the preserves. Two long-necked bottles
+// contain sour plum drink and brown sugar syrup, the others hold dry goods.
+const supplies=['酸梅汤','花生碎','黑芝麻','红糖水','糖桂花','冰糖','山楂片']
+function write(g,r,s,x,y,w,h,color,vertical=false,pressure=1) {
+  for(let j=0;j<s.length;j++){
+    const c=s[j]
+    g.save()
+    g.translate(x+(vertical?0:j*w)+r(-.03,.03)*w,y+(vertical?j*h:0)+r(-.03,.03)*h)
+    g.transform(w*.0095,r(-.00055,.00028)*h,-w*.00064,h*.00968,w*.049,0)
+    for(const d of ink[c].split(' M')){
+      const k=('糖搓酸梅麻说碎熟黑'.includes(c)?.79:1)*pressure*r(6.1,9.5)
+      brush(g,d.startsWith('M')?d:'M'+d,r,k,color)
+    }
+    g.restore()
+  }
+}
+function preserves(g,W,H){
+  const r=rng(27512)
+  const red='#862f22',teal='#325048'
+  for(let i=0;i<8;i++){
+    const x=(i%4)*112,y=Math.floor(i/4)*91
+    const text=supplies[i]||'老荫茶'
+    const fg=[red,teal,'#3d3024','#a14427',teal,red,'#743427',teal][i]
+    g.save()
+    g.translate(x,y)
+    g.fillStyle=['#dfcfaa','#e6d9ab','#cdcabb','#e7d092'][i%4]
+    g.fillRect(0,0,112,91)
+    // Cut-up office slips, lined notebook paper and hand-ruled pharmacy labels.
+    g.strokeStyle=fg
+    if(i===2||i===5){
+      g.lineWidth=.83
+      g.strokeStyle='#38677a9a'
+      for(let y=9;y<90;y+=16){
+        g.beginPath();g.moveTo(0,y);g.lineTo(112,y-1);g.stroke()
+      }
+      g.strokeStyle='#9c382e99'
+      g.stroke(new Path2D('M10 0 L11 91'))
+    }else{
+      g.lineWidth=1.4
+      g.strokeRect(5,5,102,81)
+      g.beginPath();g.moveTo(6,62);g.lineTo(106,61);g.stroke()
+    }
+    const step=text.length===3?31:39
+    write(g,r,text,(112-step*text.length)*.5,18,step,36,fg,false,1.18)
+    const note=['自制','炒熟','炒熟','自制','半勺','加水','半勺','自制'][i]
+    write(g,r,note,38,65,17,15,'#4c4033')
+    g.fillStyle=fg
+    if(i!==2&&i!==5)g.fillRect(9,10,94,1.7)
+    g.fillStyle='#91653b35'
+    for(let k=0;k<12;k++)
+      g.fillRect(r(-2,112),r(2,86),r(.46,1.2),r(2,15))
+    g.restore()
+  }
+  for(let i=0;i<4;i++){
+    const x=i*112
+    g.fillStyle=i<2?'#d9cda9':i===2?red:teal
+    g.fillRect(x,182,112,66)
+    if(i<2){
+      write(g,r,i?'自制红糖水':'自制酸梅汤',x+7,188,19,19,red)
+      write(g,r,i?'加冷开水':'加冰水',x+11,212,14,14,'#393229')
+      for(let j=0;j<3;j++){
+        g.fillStyle=j===2?'#9a4b31':'#82704e'
+        g.fillRect(x+11,231+j*4,j===1?91:72,1.25)
+      }
+    }else{
+      write(g,r,i===2?'酸梅':'红糖',x+19,198,36,34,'#f7e5af',false,1.25)
+      g.fillStyle='#e2c481'
+      g.fillRect(x+6,189,100,2.6)
+      g.fillRect(x+5,239,101,1.9)
+    }
+  }
+  for(let j=0;j<1400;j++){
+    g.fillStyle=j%2?'#382c2028':'#ffeece2f'
+    g.fillRect(r(0,W),r(0,H),r(.53,1.47),r(.6,3.35))
+  }
 }
 function paintCard(type) {
   return (g,W,H)=>{
@@ -56,47 +200,32 @@ function paintCard(type) {
     g.save()
     g.fillStyle=ground
     g.fillRect(0,0,W,H)
-    const write=(s,x,y,w,h,color,vertical=false,pressure=1)=>{
-      for(let j=0;j<s.length;j++){
-        const c=s[j]
-        g.save()
-        g.translate(x+(vertical?0:j*w)+r(-.03,.03)*w,y+(vertical?j*h:0)+r(-.03,.03)*h)
-        g.transform(w*.0095,r(-.00055,.00028)*h,-w*.00064,h*.00968,w*.049,0)
-        g.strokeStyle=color
-        g.lineCap='round'
-        g.lineJoin='round'
-        for(const d of ink[c].split(' M')){
-          const p=new Path2D(d.startsWith('M')?d:'M'+d)
-          const k=((c==='糖'||c==='搓')?.74:1)*pressure*r(6,9.8)
-          g.lineWidth=k
-          g.globalAlpha=.91
-          g.stroke(p)
-          g.save()
-          g.globalAlpha=.55
-          g.translate(k*.28,r(-.28,.28)*k)
-          g.lineWidth=k*.55
-          g.stroke(p)
-          g.restore()
-        }
-        g.restore()
-      }
-    }
+    const letter=(...args)=>write(g,r,...args)
     if(type===0){
       g.fillStyle='#2d4857'
       for(const x of [12,19,W-14,W-23])g.fillRect(x,0,x===19||x===W-23?2:4,H)
-      write('手搓',35,45,101,92,'#2f4656')
-      write('冰粉',29,163,W-61,(H-208)*.5,oxide,true,1.17)
+      letter('手搓',35,45,101,92,'#2f4656')
+      letter('冰粉',29,163,W-61,(H-208)*.5,oxide,true,1.17)
     }else if(type===1){
       g.strokeStyle='#9d4434'
       g.lineWidth=1.9
       g.strokeRect(7,7,W-14,H-14)
       g.stroke(new Path2D('M18 119 L501 114'))
-      write('红糖冰粉',21,30,75,72,'#302922')
-      write('二元',349,22,72,76,oxide)
-      write('老荫茶',32,147,83,78,'#302922')
-      write('五角',341,137,76,80,oxide)
+      letter('红糖冰粉',21,30,75,72,'#302922')
+      letter('二元',349,22,72,76,oxide)
+      letter('老荫茶',32,147,83,78,'#302922')
+      letter('五角',341,137,76,80,oxide)
+      letter('少糖先说',167,224,23,21,'#453d34')
+      // Worn crease, old tape, and an incomplete tea-cup stain.
+      g.strokeStyle='#5d341a34'
+      g.lineWidth=3
+      g.beginPath();g.arc(48,231,52,3.42,5.76);g.stroke()
+      g.stroke(new Path2D('M283 4 Q271 81 278 132 L282 251 M8 133 L277 122 L512 124'))
+      g.strokeStyle='#fff3d158'
+      g.lineWidth=2.1
+      g.stroke(new Path2D('M285 5 L280 130 L284 250 M8 135 L277 124 L511 126'))
     }else if(type===2){
-      write('老荫茶',9,7,96,98,'#942e26')
+      letter('老荫茶',9,7,96,98,'#942e26')
     }else{
       // Faded red peony transfer on the brown-sugar enamel mug.
       const fill=(d,c)=>{
@@ -143,14 +272,66 @@ function paintCard(type) {
     g.restore()
   }
 }
+// Give each label one local ID, even when the same stall is built twice.
+function labelID(f,spec) {
+  const labels=f.w.labels
+  const id=labels.findIndex(x=>x.key===spec.key)
+  if(id>=0)return id
+  labels.push(spec)
+  return labels.length-1
+}
 function card(f,type,w,h) {
-  const [label,widthPx,heightPx]=[['手搓冰粉',272,690],['红糖冰粉二元 老荫茶五角',520,256],['老荫茶',304,110],['牡丹',176,112]][type]
-  const id=f.w.labels.length
-  f.w.labels.push({label,key:'ice:'+type,kind:'ink',bg:0xddd3ac,fg:0x91332a,
+  const [label,widthPx,heightPx]=[['手搓冰粉',272,690],['红糖冰粉二元 老荫茶五角 少糖先说',520,256],
+    ['老荫茶',304,110],['牡丹',176,112]][type]
+  const id=labelID(f,{label,key:'ice:'+type,kind:'ink',bg:0xddd3ac,fg:0x91332a,
     w,h,widthPx,heightPx,paint:paintCard(type)})
   return (u=0,v=0,du=1,dv=1)=>[id+.001+.998*u,.001+.998*v,.998*du,.998*dv]
 }
-
+function strip(f,index){
+  const id=labelID(f,{key:'ice:preserves',label:supplies.join(' '),kind:'ink',bg:0xdaccaa,fg:0x8b2e26,
+    w:.448,h:.248,widthPx:448,heightPx:248,paint:preserves})
+  const x=(index%4)*112+2,y=91*Math.floor(index/4)+2,w=108,h=index<8?87:62
+  return (u,du)=>[id+(x+w*u)/448,(248-y-h)/248,w*du/448,h/248]
+}
+// Press the label against the same local facets that form the bottle.
+// Fractional end panels leave a narrow clean strip on both sides.
+function wrap(f,index,n,rad,bottom,top,steps){
+  const uv=strip(f,index)
+  const p=(j,h)=>{
+    const k=Math.floor(j),t=j-k
+    const a=TAU*k/n,b=TAU*(k+1)/n
+    return [rad*((1-t)*sin(a)+t*sin(b)),h,-rad*((1-t)*cos(a)+t*cos(b))]
+  }
+  const span=steps[steps.length-1]-steps[0]
+  for(let i=1;i<steps.length;i++){
+    const a=steps[i-1],b=steps[i]
+    f.face(p(a,bottom),p(b,bottom),p(b,top),p(a,top),M.sticker,0xffffff,
+      [.81,.91,.97,1],uv((a-steps[0])/span,(b-a)/span))
+  }
+}
+function labelledJar(f,j,radius,h,y,t,bottle) {
+  const index=j<3?j:j-1
+  const height=max(h*.391,min(radius*1.46,h*.7))
+  wrap(f,index,7,radius+.0036,h*.466-height*.5,h*.466+height*.5,[-1,0,1])
+  if(bottle){
+    // Lower glass takes on the colour of the contents at a distinct fill level.
+    const level=j===0?h*.597:h*.73
+    wall(f,.011,level,radius+.0012,M.glass,j===0?0x533529:0x743219,7,radius+.0012)
+    wall(f,level,level+.004,radius+.0011,M.glass,j===0?0x784834:0x9e5226,7,radius+.0011)
+    wrap(f,j===0?8:9,7,radius+.0024,h*.18,h*.715,[2.51,3,4,4.49])
+    wrap(f,j===0?10:11,7,t+.0013,y+.01,y+.043,[-1,0,1])
+  }
+  // Moulded glass heel and tiny longitudinal gleams. Keep their placement
+  // independent of the stream used for the original kitchen layout.
+  wall(f,.003,.011,radius+.001,M.glass,0x746c4c,7,radius+.001)
+  const v=rng(8712+j)
+  for(const s of [-1,1]){
+    const a=TAU/7*s,x=sin(a)*(radius+.002),z=-cos(a)*(radius+.002)
+    const glint=v(.81,.98)*h
+    f.face([x,.018,z],[x+.002,.018,z],[x+.003,glint,z],[x,glint,z],
+      M.glass,0xc8b991,[.48,.58,1.1,.97])
+  }
+}
 // Depth remains fully closed beyond the serving recess. The end walls are
 // lime over brick with cloudy marks below the cills and a clay-tile gable.
 function shell(f,width,depth,r){
@@ -354,6 +535,7 @@ function door(f,w,r){
   }
 }
 function hatch(f,w,r){
+  const jars=[]
   const a=w/2
   f.floor(0,.121,.585,w,1.17,M.concrete,0x727062,.76)
   f.panel(0,1.176,1.174,w,2.069,M.peel,0xae9b75,[.61,.56,.79,.7])
@@ -392,6 +574,7 @@ function hatch(f,w,r){
       const hcap=y+(bottle?.053:0),lidColor=j%2?0x932821:0x837053
       wall(jar,hcap,hcap+.023,t+.005,M.metal,lidColor,7,t+.004)
       lid(jar,hcap+.023,t+.004,7,M.metal,lidColor)
+      jars.push([jar,j,rad,h,y,t,bottle])
       if(j%4!==2){
         // Transfer paper pressed down over two facets of the glass.
         const mark=(a,b,d,y,ink,fc)=>{
@@ -416,6 +599,7 @@ function hatch(f,w,r){
       f.face([x-u,2.139,-.054],[x,2.136,-.054],[x+u*.4,2.127+h,-.054],[x-.019,2.134+h*.42,-.054],M.wood,0x73533e,.89)
     }
   })
+  return jars
 }
 function shade(f,w,r){
   // Oiled canvas over two steel stays. Lighter stitch lines and a doubled
@@ -497,6 +681,7 @@ function counter(f,w,r,contacts){
   })
   const receipt=f.child(.185,.526,-.459)
   const uv=card(receipt,1,.734,.362)
+  receipt.w.detail(2,()=>dogear(receipt))
   const p=(i,v)=>{
     const x=i*.367-.367
     return [x,.362*(v-.5)+.048*x,-.006*sin(i*1.9+v)-.008*(1-v)]
@@ -656,12 +841,103 @@ function rings(f,r){
     }
   }
 }
+function peanutTin(f){
+  const n=10
+  wall(f,0,.118,.069,M.glass,0x9b713b,n,.072)
+  wall(f,.116,.122,.075,M.glass,0xbcb99f,n,.075)
+  wall(f,.122,.105,.075,M.glass,0x785633,n,.067)
+  lid(f,.105,.067,n,M.plain,0xbc7c38)
+  wrap(f,1,n,.073,.022,.094,[-1.3,-1,0,1,1.3])
+  const r=rng(9751)
+  for(let i=0;i<26;i++){
+    const a=i*2.391,dist=.054*Math.sqrt(i/26),x=sin(a)*dist,z=cos(a)*dist
+    const u=r(.006,.012),v=r(.004,.009),h=r(.109,.119)
+    const c=pick(r,[0xd0aa5e,0x885022,0xe8c682,0xb5712f])
+    const p=(a,h,b)=>[x+a*cos(i)+b*sin(i),h,z-a*sin(i)+b*cos(i)]
+    const A=p(-u,.104,-v),B=p(u*.88,.104,-v*.92),C=p(u,.104,v),D=p(-u*.8,.104,v*.72)
+    const q=p(u*.1,h,v*.02)
+    f.face(A,B,q,D,M.plain,c,[.78,.81,1.24,.86])
+    f.face(q,B,C,D,M.plain,tint(c,.89),[1.24,.81,.82,.86])
+  }
+  rod(f,[.026,.096,.008],[.107,.228,.037],.005,0xc8be9d,M.glass)
+}
+function utensils(f) {
+  const n=9
+  // A battered tea tin keeps the clean spoons upright. The heads of the
+  // spoons are bowl shaped and have slightly rolled outer edges.
+  wall(f,0,.129,.059,M.metal,0x6f7866,n,.061)
+  wall(f,.126,.135,.064,M.glass,0xb7ac89,n,.064)
+  wall(f,.135,.061,.064,M.metal,0x4a4038,n,.05)
+  lid(f,.061,.05,n,M.plain,0x332e29)
+  wrap(f,7,n,.063,.025,.109,[-1.17,-1,0,1,1.17])
+  const r=rng(592)
+  const rim=[[0,-.004,.001],[-.008,.005,0],[-.014,.012,-.002],[-.018,.024,-.004],
+    [-.017,.038,-.007],[-.011,.05,-.009],[0,.054,-.01],[.011,.05,-.009],
+    [.017,.038,-.007],[.018,.024,-.004],[.014,.012,-.002],[.008,.005,0]]
+  const turns=[-.41,.72,1.23,.16,.84,.49]
+  for(let i=0;i<6;i++){
+    const a=TAU*i/6,x=sin(a),z=cos(a)
+    const reach=r(.052,.087),h=r(.194,.25)
+    const head=f.child(x*reach,h,z*reach,turns[i]+r(-.096,.074))
+    f.bar([x*.009,.06,z*.009],[x*reach,h+.006,z*reach],.004,M.glass,0xafa991,3,.006,1)
+    for(let j=0;j<12;j+=2){
+      head.face(rim[j+1],rim[(j+2)%12],[0,.027,.007],rim[j],M.glass,
+        0xbdbbac,[1.16,.99,.62,1.05])
+    }
+  }
+}
+// Blend the occlusion from each new tin into the existing counter grain.
+// The original board vertices stay untouched at LOD 0 and 1.
+function contact(f,x,z,r){
+  const y=.0011
+  const value=(u,v)=>{
+    const p=((u-x)**2+(v-z)**2)/(r*r)
+    return .913-.26*(v+.477)**3-.65*exp(-p*3.68)
+  }
+  for(let i=-2;i<2;i++)for(let j=-2;j<2;j++){
+    const l=x+i*r*.5,a=z+j*r*.5,b=l+r*.5,d=a+r*.5
+    f.face([l,y,a],[l,y,d],[b,y,d],[b,y,a],M.wood,0x937051,
+      [value(l,a),value(l,d),value(b,d),value(b,a)],[a/1.1,l/1.1,r/2.2,r/2.2])
+  }
+}
+function glints(f){
+  const r=rng(781)
+  for(const [x,y,z,a] of [[.515,.0588,-.321,.076],[.268,.1238,.015,.057]]){
+    const p=(t,d)=>[x+sin(t)*(a+d),y,z+cos(t)*(a+d)]
+    for(let j=0;j<6;j++){
+      const u=r(-.7,.8),v=u+r(.06,.39),b=r(-.013,.001)
+      f.face(p(u,b),p(v,b),p(v,b+.0019),p(u,b+.001),M.glass,0xe6bc8b,r(.63,.98))
+    }
+  }
+  // Condensation beads gather in a little cluster, not a regular rim.
+  for(let j=0;j<17;j++){
+    const a=r(-1.24,-.46),y=r(.081,.178),u=r(.004,.016)
+    const p=(a,y)=>[-.166+sin(a)*(.16+y*.227),y,-.088-cos(a)*(.16+y*.227)]
+    f.face(p(a-u,y),p(a+u,y),p(a+u,y+.004),p(a,y+.007),M.glass,0xeaf1db,.96)
+  }
+}
+function dogear(f){
+  const a=[.283,-.167,-.008],b=[.367,-.089,-.004],c=[.28,-.088,-.049]
+  const crease=[.315,-.123,-.012]
+  f.face(a,crease,c,c,M.cloth,0xd6c7a7,[.68,.96,1.08,.91])
+  f.face(crease,b,c,c,M.cloth,0xe4d7b8,[.83,.69,1.02,1.04])
+  f.face(a,c,[.277,-.091,-.044],[.281,-.165,-.008],M.cloth,0xbda777)
+  f.face(a,b,[.367,-.159,-.006],[.293,-.167,-.009],M.cloth,0xc0ae87,[.69,.68,.91,.86])
+  for(const u of [-.31,.314]){
+    const h=.173+.048*u
+    for(let i=0;i<3;i++){
+      const x=u-.027+i*.021
+      f.face([x,h-.017,-.012],[x+.002,h-.017,-.012],[x+.009,h+.014,-.012],[x+.006,h+.012,-.012],
+        M.cloth,0x998863,.81)
+    }
+  }
+}
 export default function ice(f,width,depth,seed=0) {
   const r=rng(Math.imul(27987+seed,0x61c88647)^0x143419)
   shell(f,width,depth,r)
   const w=width-.054,bay=2.97+(width-5)*.394
   const g=f.child((bay-w)*.5,0,0)
-  hatch(g,bay,r)
+  const jars=hatch(g,bay,r)
   door(f.child(bay*.5,0,0),w-bay,r)
   shade(g,bay,r)
   const u=bay*.5-.602
@@ -677,6 +953,14 @@ export default function ice(f,width,depth,seed=0) {
     serving(t.child(.515,0,-.321,-.114),r)
     rag(t.child(-.508,.002,-.468),r)
     cup(t.child(-u-.292,0,-.236,.279))
-    t.w.detail(2,()=>rings(t,r))
+    t.w.detail(2,()=>{
+      rings(t,r)
+      for(const jar of jars)labelledJar(...jar)
+      contact(t,.54,.062,.123)
+      contact(t,u+.257,-.131,.113)
+      glints(t)
+      peanutTin(t.child(.54,0,.062,-.181))
+      utensils(t.child(u+.257,0,-.131,-.221))
+    })
   })
 }

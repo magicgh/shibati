@@ -234,7 +234,7 @@ class Rig {
     this.group={npc:true,lod:0,n:chunk.n,x:0,z:0,minY:0,maxY:0,buffer:this.rest.slice()}
   }
   animate(person,pose,lamps){
-    const bones=frameFor(person,pose),group=this.group
+    const bones=pose.bones??frameFor(person,pose),group=this.group
     const src=this.rest,d=group.buffer
     const [x,y,z]=pose.center,scale=person.scale
     group.x=x;group.z=z
@@ -304,4 +304,4 @@ class Rig {
     return group
   }
 }
-export { Rig, frameFor }
+export { Rig, frameFor, basis, compose, at, solve, bone }

@@ -2,6 +2,7 @@
 // The recessed display, shop counter and stair door share one masonry shell.
 import { rng, M, floor, min, max, sin, cos, TAU, PI, mix, tint } from '../math.js'
 import { addCard, cardUV } from '../inkAtlas.js'
+import benchNotes from './tailorBench.js'
 
 const iron=0x35312a, brass=0xb98e52, pine=0x795337, teal=0x506657
 const fabric=[0x36516b,0x685b6e,0xb36955,0xac996b,0x853e40,0x72847a,0x38555a,0xc7b99d]
@@ -295,6 +296,11 @@ function wheel(f,rad,n,bright){
  }
  f.bar([0,0,-.022],[0,0,.041],.019,M.metal,0x887457,6,.018,1)
 }
+function varnish(x,z){
+  const dist=(a,b,c,d)=>Math.exp(-((x-a)**2/(c*c)+(z-b)**2/(d*d)))
+  return 1.01-.74*dist(.046,0,.323,.159)-.53*dist(-.405,.139,.13,.081)
+    -.34*dist(.43,.054,.16,.071)-.46*dist(-.244,-.146,.138,.226)
+}
 function treadle(f){
  const black=0x303130
  for(const s of [-1,1]){
@@ -321,11 +327,7 @@ function treadle(f){
  bar(f,[.366,.392,0],[.255,.392,0],.018,iron)
  f.box(.044,.741,0,1.139,.042,.493,M.wood,0x98643c,1,2)
  // Keep the worn varnish continuous below the head, spools, scissors and denim.
- const shade=(x,z)=>{
-   const dist=(a,b,c,d)=>Math.exp(-((x-a)**2/(c*c)+(z-b)**2/(d*d)))
-   return 1.01-.74*dist(.046,0,.323,.159)-.53*dist(-.405,.139,.13,.081)
-     -.34*dist(.43,.054,.16,.071)-.46*dist(-.244,-.146,.138,.226)
- }
+ const shade=varnish
  const p0=(x,z)=>[x,.762,z]
  for(let i=0;i<9;i++)for(let j=0;j<5;j++){
    const left=1.139*(i/9-.5)+.044,right=left+1.139/9,near=.493*(j/5-.5),far=near+.493/5
@@ -372,17 +374,40 @@ function treadle(f){
  bar(f,[-.114,1.043,-.045],[-.114,.798,-.045],.0014,0xecd2a3,M.plain)
 }
 
+const legPath=[[-.028,.782],[-.117,.782],[-.211,.766],[-.249,.767],[-.261,.699],[-.273,.458]]
+function leg(i,u){
+ const [z,y]=legPath[i]
+ return [-.227+.238*u-.041*i,y+(i<4?.004*(1+sin(u*8)):-.038*u),z-(i>=4?.011*sin(u*11+i*.6):0)]
+}
+function chalkHem(f){
+ // Tailor's chalk lies across the existing cloth mesh. Sample the same
+ // lower two rows as the hem to keep dashes attached even on the folds.
+ const hem=(i,t)=>{
+   const a=leg(4,i/5),b=leg(5,i/5)
+   return [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)-.0025]
+ }
+ for(let i=0;i<5;i++){
+   const chalk=t=>hem(i,t)
+   f.face(chalk(.731),hem(i+1,.731),hem(i+1,.718),chalk(.718),M.cloth,0xb3bac0,.89)
+   for(const t of [.726,.874]){
+     const a=chalk(t),b=hem(i+1,t)
+     const q=(k,l)=>[mix(a[0],b[0],k),mix(a[1],b[1],k)+l,mix(a[2],b[2],k)-.0011]
+     f.face(q(.14,0),q(.84,.0009),q(.81,.0021),q(.15,.0017),M.cloth,0xe6d5b4,.93)
+   }
+ }
+ // One dart is pinned just below the new hemline.
+ const pin=hem(3,.802)
+ f.bar([pin[0]-.013,pin[1]-.009,pin[2]],[pin[0]+.011,pin[1]+.013,pin[2]-.002],
+   .0011,M.glass,0xc9bcab,3)
+ f.panel(pin[0]+.011,pin[1]+.013,pin[2]-.004,.006,.006,M.plain,0xa5352d)
+}
+
 // A denim trouser leg underneath the presser foot folds over the rounded lip.
 function cutting(f,r){
- const path=[[-.028,.782],[-.117,.782],[-.211,.766],[-.249,.767],[-.261,.699],[-.273,.458]]
- const leg=(i,u)=>{
-   const [z,y]=path[i]
-   return [-.227+.238*u-.041*i,y+(i<4?.004*(1+sin(u*8)):-.038*u),z-(i>=4?.011*sin(u*11+i*.6):0)]
- }
- for(let j=0;j<path.length-1;j++)for(let i=0;i<5;i++)
+ for(let j=0;j<legPath.length-1;j++)for(let i=0;i<5;i++)
    f.face(leg(j,i/5),leg(j,(i+1)/5),leg(j+1,(i+1)/5),leg(j+1,i/5),M.cloth,0x34475a,[.74,.86,.98,.91])
  // A narrow ochre topstitch follows the deflected denim.
- for(let j=0;j<path.length-1;j++){
+ for(let j=0;j<legPath.length-1;j++){
    const stitch=(k,u)=>{
      const v=leg(k,u)
      v[1]+=.003
@@ -589,10 +614,12 @@ function goods(f,w,r){
  bar(h,[-span*.486,2.196,.454],[span*.486,2.196,.454],.019,0x93836d)
  const pressing=span>2.573
  const length=span-(pressing?.612:0)
+ let tagged
  const n=min(7,max(4,floor(length/.456)))
  for(let i=0;i<n;i++){
    const x=(length-.189)*((i+.5)/n-.5)-(span-length)*.5
    const g=h.child(x+r(-.049,.046),2.201,.454+r(-.017,.015),r(.177,.948))
+   if(i===1)tagged=g
    if(i%4===1)trousers(g,r)
    else garment(g,r,i===2?0x873e3d:pick(r,fabric),i%3===0,i===2)
  }
@@ -612,6 +639,7 @@ function goods(f,w,r){
  f.box(.041,2.181,.118,.916,.046,.096,M.metal,0x997c65,1,3)
  f.box(.041,2.149,.12,.859,.031,.042,M.light,0xffedbc,1,2)
  f.lamp(.041,2.014,.051,.68,.94,2.69)
+ return {rack,side,tagged}
 }
 
 function door(f,w,r){
@@ -664,7 +692,7 @@ export default function tailor(f,width,depth,seed){
      }
    })
  }
- goods(f.child(center,0,0),span,r)
+ const {rack,side,tagged}=goods(f.child(center,0,0),span,r)
  door(f.child((split+end)/2,0,0),end-split-.153,r)
  // One adult table, canted slightly toward the lane. The contact strip
  // follows its four feet, leaving the domestic doorway unencumbered.
@@ -688,5 +716,9 @@ export default function tailor(f,width,depth,seed){
    f.face([x-.037,y,-.111],[x,y,-.111],[x,y+.041,-.111],[x,y+.041,-.111],M.plank,0x664832)
    f.face([x-.037,y,-.112],[x,y+.041,-.112],[x-.034,y+.03,-.117],[x-.034,y+.03,-.117],
      M.cloth,0xb6a17a,[.81,.96,.72,.72])
+ })
+ f.w.detail(2,()=>{
+   benchNotes(table,f.child(start-.092,1.436,0),rack,side,tagged,seed,varnish)
+   chalkHem(table)
  })
 }

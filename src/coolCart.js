@@ -3,6 +3,7 @@
 // Place coolService in the stock world at the same local frame as coolCart.
 // Regenerate for changes in c.index, floor(c.hour*2), c.temp > 22 or open.
 import { M, TAU, PI, cos, sin, rng, tint, floor, max, clamp } from './math.js'
+import { cartPrint } from './coolCartPrint.js'
 
 const top=.875, milk=0xe8e1c8, blue=0x294275, teal=0x427770, rust=0x744635
 const iron=0x47423b, pewter=0x918f80, nickel=0xbbb8aa, rubber=0x302e2c
@@ -220,7 +221,39 @@ function basin(f,flowerAngle){
     }
   })
 }
-function iceBin(f){
+// The tin plate straddles the front two facets of the ice bin. The rolled
+// brass rim follows the crease, as do the scratches in the enamel.
+function makerPlate(f,print){
+  const slope=Math.tan(PI/16)
+  const point=(x,y,d=0)=>[x,y,-.1412+slope*Math.abs(x)-d]
+  const r=rng(58765)
+  for(const side of [-1,1]){
+    const x=side<0 ? -.051 : 0,x1=x+.051
+    f.face(point(x,.111),point(x1,.111),point(x1,.177),point(x,.177),
+      M.sign,0xffffff,1,print('maker',side<0?0:.5,0,.5))
+    for(const y of [.11,.178])
+      f.bar(point(x,y),point(x1,y),.0011,M.metal,0xad894b,4)
+    for(const y of [.117,.171]){
+      const u=side*.045
+      f.bar(point(u,y),point(u,y,.0021),.0017,M.metal,0x947444,5,.0015,1)
+      f.panel(u,y,point(u,y,.0022)[2],.0022,.00052,M.plain,0x483627)
+    }
+  }
+  for(let i=0;i<14;i++){
+    const x=r(-.047,.045),y=i%2 ? .114 : .174
+    f.face(point(x,y,.0006),point(x+.003,y-.0006,.0006),
+      point(x+.005,y+.001,.0006),point(x+.001,y+r(.001,.0032),.0006),M.metal,i%2?0x9e8668:0xab8b56)
+  }
+  // Condensation trails collect below the nameplate. Each bead sits on the
+  // faceted wall, with a dark wet edge and a bright reflection of the sky.
+  for(let i=0;i<19;i++){
+    const x=r(-.049,.048),y=r(.059,.104),w=r(.0007,.0022),h=r(.0017,.0045)
+    const p=(u,v,d)=>point(x+u*w,y+v*h,d-.001)
+    f.face(p(-1,0,0),p(0,-.74,.0003),p(1,.05,0),p(0,1.5,.0009),M.glass,0x3d7067)
+    if(i%3===0)f.face(p(-.8,.05,.0005),p(-.35,.01,.0009),p(.1,.39,.0013),p(-.37,.51,.0013),M.plain,0xccdac3)
+  }
+}
+function iceBin(f,print){
   shadow(f,.131)
   lathe(f,[[.127,0,0,0,.58],[.136,.015,iron],[.136,.031,0x365555],[.14,.048,0x799487],
     [.14,.237,0x71978d,M.cloth],[.144,.243,0x52766e],[.144,.263,0x32595a],
@@ -234,27 +267,72 @@ function iceBin(f){
   f.w.detail(2,()=>{
     for(let i=0;i<16;i++){
       const a=i*TAU/16,x=.14*cos(a),z=.14*sin(a)
-      f.bar([x,.053,z],[x,.233,z],.0022,M.plain,0x42635e,3)
+      if(i===12){
+        f.bar([x,.053,z],[x,.108,z],.0022,M.plain,0x42635e,3)
+        f.bar([x,.181,z],[x,.233,z],.0022,M.plain,0x42635e,3)
+      }else f.bar([x,.053,z],[x,.233,z],.0022,M.plain,0x42635e,3)
     }
-    f.panel(0,.149,-.141,.052,.035,M.metal,0x803b2c)
-    f.panel(0,.15,-.142,.043,.024,M.metal,0xba885a)
+    makerPlate(f,print)
+    // A brass ferrule at each end takes the wear from the wire bail.
+    for(const s of [-1,1]){
+      f.bar([s*.079,.257,-.155],[s*.085,.257,-.154],.0088,M.metal,0xa28b5d,6,.0088,1)
+    }
+    f.bar([-.005,.256,-.165],[.004,.256,-.165],.00855,M.cloth,0x66472b,6)
+    const scratch=rng(1351)
+    for(let i=0;i<21;i++){
+      const angle=(i%5-2)*TAU/16
+      const g=f.child(0,0,0,angle),x=scratch(-.047,-.008),y=i%2 ? .027 : .251,z=i%2 ? -.137 : -.1446
+      const p=(u,v)=>[u,v,z-u*.1989]
+      g.face(p(x,y),p(x+.008,y-.001),p(x+scratch(.006,.019),y+.001),p(x+.002,y+.002),
+        M.cloth,i%3?0xb0b8a4:0x4e665a)
+    }
   })
 }
-function sugarJar(f){
+// A spill starts inside the lip, hugs each change of radius and ends in
+// a bead. The jar has fourteen sides and the centre of one faces the lane.
+function syrupStain(f,a,length,w){
+  const edge=[[.071,.183],[.078,.18],[.078,.174],[.075,.17],[.075,.161],
+    [.086,.151],[.093,.134],[.094,.115],[.094,length+.009],[.094,length+.003],[.094,length]]
+  const spread=[1.45,1.63,1,.91,1.04,.87,.63,.71,.6,1,.21],sector=TAU/14
+  const p=(i,d,offset=0)=>{
+    const [r,y]=edge[i]
+    const x=a+.014*sin(i+a*6)+w*d*spread[i]
+    const arc=x-Math.round(x/sector)*sector
+    const radius=r*cos(PI/14)/cos(arc)+.00078+offset
+    return [radius*sin(x),y,-radius*cos(x)]
+  }
+  for(let i=0;i<edge.length-1;i++){
+    f.face(p(i,-1),p(i,1),p(i+1,1),p(i+1,-1),M.metal,0x5e220e,[.86,.96,.93,.83],[.55,.34,.007,.022])
+    if(i===2||i===5||i===8)f.face(p(i,-.66,.0003),p(i,-.27,.0003),
+      p(i+1,-.35,.0003),p(i+1,-.52,.0003),M.plain,0xcd8a4d)
+  }
+}
+function sugarJar(f,print){
   shadow(f,.086)
-  lathe(f,[[.079,0,0,0,.58],[.087,.011,0x513b23],[.094,.024,0x753517],[.094,.115,0x8e3717],
-    [.093,.134,0x562512],[.086,.151,0xa76429],[.075,.161,0xbb8c59],[.075,.17,pewter],
-    [.078,.174,0x9e804b],[.078,.18,nickel],[.071,.183,0xaf9165],[.07,.156,0x733116],[.086,.12,0x6e3116],
+  lathe(f,[[.079,0,0,0,.58],[.087,.011,0x513b23],[.094,.024,0x753517,M.metal],[.094,.115,0x963e1d,M.metal],
+    [.093,.134,0x612618,M.metal],[.086,.151,0xab672c,M.metal],[.075,.161,0xbb8c59,M.metal],[.075,.17,pewter],
+    [.078,.174,0x9e804b],[.078,.18,nickel,M.metal],[.071,.183,0xaf9165,M.metal],[.07,.156,0x733116],[.086,.12,0x6e3116],
     [0,.12,0x281510]],14)
   f.w.detail(2,()=>{
-    const g=f.child(0,0,0,.42)
-    g.panel(0,.069,-.0944,.012,.085,M.metal,0xb57339)
-    g.panel(.012,.063,-.0941,.003,.067,M.metal,0xd89551)
-    for(let i=0;i<3;i++){
-      const a=f.child(0,0,0,i*.123-.3)
-      a.bar([0,.158,-.08],[0,.133,-.094],.003,M.plain,0x6a250e,4,.002)
-      a.bar([0,.133,-.094],[0,.112-.017*i,-.094],.002,M.plain,0x5b210e,4,.004)
+    const g=f.child(0,0,0,.89)
+    g.panel(0,.069,-.093,.007,.083,M.metal,0xb57339)
+    g.panel(.009,.063,-.093,.002,.067,M.metal,0xd89551)
+    // A reused glass jar identified with a narrow torn label. Its middle
+    // spans one flat facet. Both wings wrap around neighbouring faces.
+    const point=(x,y,d=0)=>[x,y+.013-.052*x,-.0928+max(0,Math.abs(x)-.02091)*.4816-d]
+    const w=.04182
+    for(let i=0;i<4;i++){
+      const x=(i/2-1)*w,b=x+w/2
+      f.face(point(x,.043),point(b,.043),point(b,.081),point(x,.081),M.sticker,0xffffff,1,print('syrup',i/4,0,.25))
     }
+    for(let i=0;i<12;i++){
+      const x=(i-6)*.0066
+      f.face(point(x,.043),point(x+.004,.041+.001*cos(i*4)),point(x+.0066,.043),
+        point(x+.002,.0435,.0002),M.cloth,0xcdb690)
+    }
+    syrupStain(f,.092,.095,.031)
+    syrupStain(f,.326,.104,.017)
+    syrupStain(f,.453,.087,.024)
   })
 }
 function rag(f){
@@ -271,14 +349,63 @@ function rag(f){
     for(let k=0;k<3;k++)f.face(p(i,k),p(i+1,k),p(i+1,k+1),p(i,k+1),M.cloth,tint(c,.89+.12*cos(i*1.72)))
   }
 }
-function ticket(f){
-  // Price slip hanging from a spring clip.
-  f.bar([-.702,1.389,-.31],[-.545,1.389,-.31],.0035,M.metal,iron,5)
-  f.box(-.614,1.324,-.313,.15,.111,.003,M.plank,0xb6956c)
-  f.sign(-.614,1.325,-.316,.144,.107,'1元',0xdec18e,0x34302a,'chalk')
-  f.box(-.621,1.38,-.319,.021,.036,.013,M.wood,0x906038)
-  f.box(-.621,1.38,-.327,.023,.006,.005,M.metal,iron)
-  f.face([-.554,1.272,-.317],[-.542,1.277,-.317],[-.542,1.286,-.317],[-.55,1.282,-.324],M.cloth,0xe1c79b)
+// A folded scrap cut from a ruled exercise book. Warp the actual sheet,
+// keeping the brush strokes continuous across its two old creases.
+function ticket(f,print){
+  f.w.detail(2,()=>{
+    f.bar([-.702,1.389,-.31],[-.545,1.389,-.31],.0035,M.metal,iron,5,.0035,1)
+    const g=f.child(-.614,1.323,-.315)
+    const paper=(i,j,d=0)=>{
+      const u=i/8,v=j/4
+      const fold=max(0,u-v-.72)
+      const x=.154*(u-.5)-fold*.044
+      const y=.115*(v-.5)+.007*(u-.5)+fold*.051-.0012*sin(i*7.4+j*.21)*(1-v)
+      const z=-.001-.004*(1-v)+.0014*cos(i*PI/2)-.002*(j===2)-.079*fold
+      return [x,y,z+d]
+    }
+    for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+      g.face(paper(i,j),paper(i+1,j),paper(i+1,j+1),paper(i,j+1),M.sticker,
+        0xffffff,[.94,1,.99,.945],print('price',i/8,j/4,1/8,1/4))
+      // Match the triangulation of both paper skins even at the rolled tip.
+      g.face(paper(i,j,.00065),paper(i+1,j,.00065),paper(i+1,j+1,.00065),paper(i,j+1,.00065),M.cloth,0xba9f75)
+    }
+    // Faint blue rules still show through the back of the page.
+    for(let j=1;j<4;j++)for(let i=0;i<8;i++){
+      g.face(paper(i,j,.00105),paper(i+1,j,.00105),paper(i+1,j+.022,.00105),paper(i,j+.022,.00105),
+        M.cloth,0x847c63)
+    }
+    // A lifted corner and fibres on the ragged lower cut.
+    g.face(paper(6,0,-.0009),paper(7,0,-.0009),paper(8,1,-.0009),[.054,-.037,-.018],M.cloth,0xe4c897,[.85,.7,1,.89])
+    g.face(paper(7,0,-.0009),paper(8,0,-.0009),paper(8,1,-.0009),paper(8,1,-.0009),M.cloth,0xdbc394,[.85,1,.7,.7])
+    const r=rng(761)
+    for(let i=0;i<6;i++){
+      const a=paper(i,0),b=paper(i+1,0)
+      g.face(a,[a[0]+.003,a[1]-r(.001,.003),a[2]],[b[0]-.003,b[1]-.0007,b[2]],b,M.cloth,0xb79462)
+    }
+    // Two worn beech jaws with a torsion spring threaded around their pin.
+    const clip=g.child(-.009,.062,-.0019)
+    for(const s of [-1,1]){
+      const p=(x,y,v)=>[x,y,s*(.0018+.15*(y+.019)+v)]
+      const jaw=0x9a6640
+      clip.face(p(-.0075,-.022,0),p(.0075,-.022,0),p(.006,.026,0),p(-.006,.026,0),M.wood,jaw)
+      clip.face(p(-.0075,-.022,.005),p(.0075,-.022,.005),p(.006,.026,.005),p(-.006,.026,.005),M.wood,0xbb885b)
+      for(const side of [-1,1])clip.face(p(side*.0075,-.022,0),p(side*.0075,-.022,.005),
+        p(side*.006,.026,.005),p(side*.006,.026,0),M.wood,0x895536)
+      for(const y of [-.022,.026]){
+        const x=y>0 ? .006 : .0075
+        clip.face(p(-x,y,0),p(x,y,0),p(x,y,.005),p(-x,y,.005),M.wood,0xb79869)
+      }
+      clip.bar([-.006,.003,.01*s],[.006,.003,.01*s],.0011,M.metal,iron,4)
+    }
+    // The wire coils around a dowel and the ends curl over opposite jaws.
+    clip.bar([-.011,.005,0],[.011,.005,0],.0026,M.metal,iron,6,.0026,true)
+    const wind=k=>[(k/18-.5)*.018,.005+.0034*cos(k*TAU/6),.0034*sin(k*TAU/6)]
+    for(let i=0;i<18;i++)clip.bar(wind(i),wind(i+1),.00087,M.metal,i%6?pewter:iron,3)
+    for(const s of [-1,1]){
+      clip.bar(wind(s>0?18:0),[s*.008,.003,s*.011],.00095,M.metal,iron,4)
+      clip.bar([s*.008,.003,s*.011],[-s*.004,-.005,s*.011],.00095,M.metal,iron,4)
+    }
+  })
 }
 
 // Static geometry. Call exactly once on the main world, before letters().
@@ -288,11 +415,12 @@ export function coolCart(f){
   paintwork(f)
   hood(f)
   f.w.detail(1,()=>{
-    ticket(f)
+    const print=cartPrint(f.w)
+    ticket(f,print)
     const t=f.child(0,top,0)
     for(const [x,z] of pans)basin(t.child(x,0,z),x<0 ? .076 : -.234)
-    iceBin(t.child(bucket[0],0,bucket[1]))
-    sugarJar(t.child(syrup[0],0,syrup[1]))
+    iceBin(t.child(bucket[0],0,bucket[1]),print)
+    sugarJar(t.child(syrup[0],0,syrup[1]),print)
     rag(t.child(.269,0,0))
   })
 }

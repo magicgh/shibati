@@ -1,3 +1,4 @@
+import { clockMount } from './timepieces.js'
 import { M, PI, min, max, sin, cos, clamp, rng, tint } from './math.js'
 import { trades } from './facade.js'
 
@@ -270,9 +271,7 @@ function emblem(f,w,s,r,i){
       const a=k*PI/6,d=k%3?.124:.101
       stroke(sin(a)*.143,cos(a)*.143,sin(a)*d,cos(a)*d,-.008,k%3?.006:.013,fg)
     }
-    stroke(0,0,-.072,.042,-.01,.015,fg)
-    stroke(0,0,.086,.069,-.01,.01,fg)
-    disk(0,0,-.012,.013,0x8d3e25,8)
+    clockMount(g,.132,-.01,'emblem')
   }else{
     g.panel(0,0,-.003,.284,.183,M.metal,fg)
     g.panel(-.092,.092,-.003,.052,.036,M.metal,fg)

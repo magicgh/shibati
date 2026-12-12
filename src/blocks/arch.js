@@ -4,6 +4,7 @@ import { M, PI, TAU, abs, clamp, cos, floor, max, min, mix, rng, sin, sqrt, tint
 // back from the street, leaving just enough room to hang washing over the lane.
 const wood = 0x513d2f
 const iron = 0x544336
+const number171={label:'171',bg:0x225479,fg:0xe0dcc6,kind:'number',w:.273,h:.152}
 const mortar = 0x5d594d
 const soot = 0x332d26
 const greens = [0x597056, 0x5d756b, 0x526b60, 0x75805f]
@@ -36,7 +37,9 @@ function stone(f, r, points, z, bed, color, shade, wear) {
 
 // A few brush marks deliberately cross mortar joints. Width and paint density
 // vary along each stroke independently of the scene's type atlas.
-function brush(f, r, x, y, z, sx, sy, paths, color, pressure) {
+// Consume the same nib variations even for an erased inscription. Later
+// windows, roofing and the neighbouring wing use the original random stream.
+function brush(f, r, x, y, z, sx, sy, paths, color, pressure, visible=true) {
   let line=0
   for (const path of paths) {
     for (let i=0;i<path.length-2;i+=2) {
@@ -52,7 +55,8 @@ function brush(f, r, x, y, z, sx, sy, paths, color, pressure) {
         const tip=j===n && i+4===path.length
         const k=pressure*(tip?.44:r(.78,1.27))
         const c=strip(t,k),d=strip(t,-k*r(.79,1.2))
-        f.face(a,b,c,d,M.concrete,tint(color,r(.87,1.12)),r(.8,1.05))
+        const pigment=tint(color,r(.87,1.12)),shade=r(.8,1.05)
+        if(visible)f.face(a,b,c,d,M.concrete,pigment,shade)
         a=d
         b=c
       }
@@ -61,7 +65,7 @@ function brush(f, r, x, y, z, sx, sy, paths, color, pressure) {
   }
 }
 
-function oldMark(f,r,x,width) {
+function oldMark(f,r,x,width,visible) {
   const w=min(.73,width*.84), h=w*1.36
   const g=f.child(x-w*.5,1.67-h*.5,-.034)
   const chalk=0xcbbf99
@@ -83,7 +87,7 @@ function oldMark(f,r,x,width) {
     [.462,.562,.694,.627,.954,.672],
     [.748,.612,.733,.368,.724,.083],
     [.566,.49,.66,.449,.918,.311],
-  ],0xe7482d,w*.051)
+  ],0xe7482d,w*.051,visible)
   f.w.detail(2,()=>{
     // Fragments of flaking character strokes, lime and moss.
     for(let j=0;j<30;j++){
@@ -94,7 +98,7 @@ function oldMark(f,r,x,width) {
     for(const [x,y] of [[.193,.29],[.708,.17],[.431,.47],[.873,.335]]){
       const u=x*w,v=y*h
       g.face([u,v,-.008],[u+.01,v,-.008],[u+.005,v-r(.035,.097),-.008],
-        [u+.002,v-.029,-.008],M.concrete,0xa53d29,.8)
+        [u+.002,v-.029,-.008],M.concrete,visible?0xa53d29:0x7c715e,.8)
     }
   })
 }
@@ -158,7 +162,7 @@ function door(f,r,radius,spring,depth) {
       [.01,.7,.12,.91,.119,.12],
       [.385,.95,.29,.76,.261,.28,.32,.113,.446,.247,.49,.73,.428,.94,.385,.95],
       [.652,.825,.91,.827],[.61,.461,.91,.51],[.709,.963,.683,.183],[.85,.99,.832,.21]
-    ],0xeadcb2,.009)
+    ],0xeadcb2,.009,false)
     for(let i=0;i<17;i++){
       const x=r(-.68,.698)
       if(abs(x)<.057)continue
@@ -171,7 +175,7 @@ function door(f,r,radius,spring,depth) {
 
 // Seventeen radial blocks, including a proud keystone. Reveals meet a real
 // arched timber door, recessed nearly half a metre behind the masonry.
-function portal(f,r,width,h,showMark) {
+function portal(f,r,width,h,showMark,seed) {
   const half=width/2
   const spring=r(1.54,1.642)
   const radius=r(.77,.842),outer=radius+r(.274,.317)
@@ -263,7 +267,8 @@ function portal(f,r,width,h,showMark) {
   f.box(0,h-.058,.012,width,.118,.112,M.concrete,0x8e836e,.86,1)
   const pier=half-outer
   const center=-(half+outer)/2
-  if(showMark)f.w.detail(1,()=>oldMark(f,r,center,pier))
+  f.w.detail(2,()=>portalWear(f,seed,radius,outer,spring,depth,cap,half))
+  if(showMark)f.w.detail(1,()=>oldMark(f,r,center,pier,seed===171))
   else {
     // On another dwelling, only traces of the old lime patch have survived.
     f.panel(center,1.422,-.028,pier*.82,.81,M.peel,0xa69579,.89)
@@ -661,9 +666,81 @@ export default function arch(f,width,depth,seed=53) {
   const wingH=height-r(.198,.425)
   shell(main,r,inner,depth-.041,height,masonry,0x9b896c)
   shell(annex,r,next,depth-setback-.041,wingH,2.751,0x908066)
-  portal(main,r,inner,masonry,seed%4!==0)
+  portal(main,r,inner,masonry,seed%4!==0,seed)
   loft(main.child(0,masonry,0),r,inner,height-masonry)
   wing(annex,r,next,wingH,sign)
   const fixtures=rng(0x9765cd99 ^ (seed|0))
   f.w.detail(1,()=>service(main,fixtures,inner,height,masonry,sign,next))
+}
+
+// Rust washed down the hinge straps, damage where a chain rubbed at the
+// latch, thin exfoliations in the jamb and damp green seams in the voussoirs.
+function portalWear(f,seed,radius,outer,spring,z,cap,half){
+  const r=rng((seed|0)^0x2289ee71)
+  const right=(outer+half)*.5
+  const ash=0x987b54
+  if(seed===171){
+    const q=f.child(right,1.785,-.033)
+    q.box(0,0,0,.287,.167,.027,M.metal,0x403c32,.91,1)
+    let id=f.w.labels.indexOf(number171)
+    if(id<0)id=f.w.labels.push(number171)-1
+    q.panel(0,.001,-.016,.273,.152,M.sign,0xffffff,1,[id+.001,.001,.998,.998])
+    for(let t of [-1,1]){
+      q.panel(t*.117,0,-.019,.013,.011,M.metal,0xa89062)
+      q.panel(t*.116,.002,-.02,.008,.002,M.plain,0x463325)
+    }
+  }
+  for(const side of [-1,1]){
+    for(let j=0;j<6;j++){
+      const y=spring*(j+.015)/6
+      const x=side*(radius+r(.05,.152))
+      const v=r(.032,.114)
+      f.face([x,y,-.042],[x+side*v,y+.007,-.039],[x+side*v*.51,y+.02,-.038],[x,y+.009,-.037],
+        M.concrete,0x605a49,.89)
+      for(let k=0;k<4;k++){
+        const l=r(.006,.018),a=x+v*side*r(-.29,.97),b=y+r(.009,.038)
+        f.face([a-l,b,-.042],[a+l,b+.003,-.042],[a+l*.43,b+.009,-.044],[a,b+.011,-.041],
+          M.stone,tint(0xb5a47d,r(.68,1.03)))
+      }
+    }
+    for(const y of [.284,1.436]){
+      const p=f.child(side*radius*.857,y,z-.054)
+      p.box(0,0,0,.197,.043,.012,M.metal,0x392e25,.86,1)
+      p.panel(0,.015,-.007,.185,.004,M.metal,ash)
+      for(const t of [-1,1]){
+        p.panel(t*.079,0,-.008,.018,.017,M.metal,0x958164)
+        p.panel(t*.079,.001,-.009,.013,.004,M.plain,0x39291f)
+        const x=t*.079,d=r(.043,.117)
+        p.face([x-.009,-.006,-.007],[x+.009,-.006,-.007],
+          [x+.001,-d,.026],[x-.003,-.85*d,.027],M.wood,0x613722,.74)
+      }
+    }
+    for(let j=0;j<24;j++){
+      const x=side*r(.078,radius-.091),y=r(.46,1.39),h=r(.057,.269)
+      const col=tint(j%3===0?0x483629:0x907559,r(.71,1.19))
+      f.face([x-.004,y,z-.019],[x+.006,y+.008,z-.019],[x+.003,y+h,z-.018],[x-.001,y+h*.74,z-.019],
+        M.wood,col,.91)
+    }
+    for(let j=0;j<9;j++){
+      const x=side*r(outer+.048,half-.153),y=cap*(1+j%2)/10
+      const a=f.child(x,y,-.025)
+      const v=r(.029,.078),h=r(.016,.074)
+      a.face([-v,0,0],[v,0,0],[v*.63,h*.6,0],[-v*.41,h,0],M.stone,0x53613a,.62)
+      a.face([-v,-.004,-.001],[v*.84,-.004,-.001],[v*.26,-h*.51,-.003],[-v*.73,-h*.14,-.004],
+        M.stone,0x57583b,.74)
+      for(let k=0;k<3;k++){
+        const w=r(-v,v),len=r(.046,.166)
+        a.face([w-.007,0,-.004],[w+.007,.008,-.004],[w+.013,-len,-.014],[w-.009,-len*.74,-.012],
+          M.creeper,tint(0x6e8036,r(.64,1.03)),[.59,.62,.9,.89],[0,0,1,1])
+      }
+    }
+  }
+  const lock=f.child(.023,.855,z-.114)
+  lock.panel(0,-.006,-.001,.014,.021,M.plain,0x392f24)
+  lock.panel(0,.001,-.003,.019,.01,M.metal,0x231e1a)
+  for(let j=0;j<12;j++){
+    const x=r(-.099,.092),y=r(-.112,-.058)
+    lock.face([x-.005,y,.091],[x+.006,y+.001,.091],[x+.015,y+.024,.091],[x+.008,y+.031,.091],
+      M.wood,tint(0xa58968,r(.77,1.24)))
+  }
 }

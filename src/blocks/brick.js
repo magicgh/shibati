@@ -1,4 +1,5 @@
 import { M, PI, TAU, clamp, cos, floor, min, mix, rng, scales, sin, tint } from '../math.js'
+import { doorLife, letting, meterLife, sillLife } from './doorstep.js'
 
 // Exposed load-bearing brick tenement. Each window is a closed recess, so the
 // masonry reveals stay visible at the acute viewing angles of a narrow alley.
@@ -211,7 +212,7 @@ function mementos(f,r) {
   f.w.detail(2,()=>{
     const paper=f.child(r(-.091,.091),r(1.192,1.562),-.021)
     paper.face([-.09,-.161,0],[.114,-.132,0],[.082,.096,0],[-.082,.159,0],M.peel,0x827258)
-    paper.sign(0,0,-.006,.145,.256,r()<.51?'搬家':'出租',0xc7bea2,0x3b4144,'paper')
+    letting(paper,r()<.51)
     paper.face([-.073,-.127,-.007],[-.039,-.125,-.007],[-.072,-.092,-.007],[-.079,-.111,-.032],M.cloth,0xbcae8a)
     for(let i=0;i<6;i++) {
       const x=r(.097,.19), y=r(-.193,.157), v=r(.015,.047)
@@ -284,7 +285,7 @@ function entrance(f, width, height, r) {
   }
   f.box(0, .939, .057, .357, .043, .041, M.metal, 0x514a40, .82, 9)
   f.box(.062, .863, .023, .063, .084, .05, M.metal, 0x8a6c45, .94, 1)
-  if (r() < .63) f.sign(-half * .5, top * .687, .083, .247, .253, '福', 0x9b2715, 0xe0c592, 'seal')
+  if (r() < .125) f.sign(-half * .5, top * .687, .083, .247, .253, '福', 0x9b2715, 0xe0c592, 'seal')
   f.box(0, .047, .028, width + .139, .102, .23, M.stone, 0x7b7769, .95, 5)
 }
 
@@ -477,7 +478,7 @@ function leanTo(f, width, height, r) {
   f.panel(0, height - .042, end, right * 2, .084, M.metal, 0x524b42)
 }
 
-function services(f, width, eave, y, r) {
+function services(f, width, eave, y, r, seed) {
   const side = r() < .5 ? 1 : -1
   const x = side * (width / 2 - .133)
   const up = -.046
@@ -492,6 +493,7 @@ function services(f, width, eave, y, r) {
     box.panel(0,.05,-.081,.209,.168,M.metal,iron)
     box.panel(0,.056,-.085,.187,.129,M.glass,0x293437)
     box.panel(0,.068,-.09,.124,.029,M.concrete,0xbfad8b)
+    meterLife(box,seed,false)
     for (let i = 0; i < 3; i++) box.panel(0,-.067 - i * .033,-.084,.224,.012,M.metal,0x48433c)
     for (const a of [-.086, .086]) box.bar([a,.18,-.037], [a,y - 1.78,-.048], .013, M.plain, soot, 3)
   })
@@ -646,6 +648,7 @@ export default function brick(f, width, depth, seed = 1) {
           limewash(g,wall,l,e,base,top,a,b,sill,head,patina)
         if (door) {
           entrance(bay,openingWidth,head-sill,r)
+          doorLife(bay,openingWidth,seed,false)
           porchLamp(bay,head)
           g.box(x, head + .152,-.236,openingWidth+.47,.125,.564,M.concrete,mortar,.95,1)
           continue
@@ -660,6 +663,8 @@ export default function brick(f, width, depth, seed = 1) {
           else brickedUp(bay,openingWidth,head-sill,patina,color)
         } else {
           glazing(bay, openingWidth, head-sill, r, front, i > 0, bars, warm)
+          if (front && i===0 && j===(gate+1)%columns)
+            sillLife(bay,openingWidth,head-sill,seed,false)
           if (bars) cage(bay, openingWidth, head-sill, i > 0, r)
           if (dryingRack) drying(bay,openingWidth,head-sill-.215,r)
           if (front && r() < .57) rainHood(g.child(x,head+.238,0), openingWidth, r)
@@ -692,6 +697,6 @@ export default function brick(f, width, depth, seed = 1) {
   for(const side of [-1,1])
     elevation(f.child(side * span / 2,0,run / 2,-side * PI / 2),run,side)
   f.floor(0,-2.5,run / 2,span,run,M.stone,0x534f45)
-  services(f,span,eave,ground-.162,r)
+  services(f,span,eave,ground-.162,r,seed)
   roof(f,span,run,eave,color,r)
 }

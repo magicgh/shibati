@@ -68,6 +68,9 @@ function profile(q,r,h,levels,m,c,n,band){
   let prev
   for(const [j,[rise,spread,value=1]] of levels.entries()){
     const ring=[],y=h*rise
+    const lower=levels[max(0,j-1)],upper=levels[min(levels.length-1,j+1)]
+    const slope=r*(upper[1]-lower[1])/(h*(upper[0]-lower[0]))
+    const normalScale=1/Math.sqrt(1+slope*slope)
     const label=band?.neck&&j===9?{id:band.neck,start:8,end:9,brightness:band.brightness}:band
     const paper=label&&j>label.start&&j<=label.end
     const sides=label?.all?n:Math.round(n*.2)*2
@@ -76,7 +79,7 @@ function profile(q,r,h,levels,m,c,n,band){
       const a=(i/n-.5)*TAU
       const glow=m===M.glass?.65*max(0,cos(a*4-1.44))**4+.32*max(0,cos(a*2+.83))**12:0
       const p=q.at(r*spread*sin(a),y,-r*spread*cos(a))
-      const normal=q.dir([sin(a),0,-cos(a)])
+      const normal=q.dir([sin(a)*normalScale,-slope*normalScale,-cos(a)*normalScale])
       const light=value*(.88+.071*cos(a)+glow)
       ring.push({p,normal,light})
       if(!i||!prev)continue
@@ -112,13 +115,43 @@ const bottles={
 }
 const foil={
   beer:'beerMark',spirit:'spiritMark',lightSpirit:'lightMark',riceWine:'riceMark',
-  clear:'drinkMark',orange:'drinkMark',cola:'colaMark',lemonade:'drinkMark',
+  clear:'drinkMark',orange:'orangeMark',cola:'colaMark',lemonade:'lemonMark',
   soy:'sauceMark',vinegar:'sauceMark',sesameOil:'sauceMark',chiliOil:'sauceMark'
 }
-export function softDrink(f,x,y,z,id,angle=0,h=.285,r=.037,shade=1){
+// Crimped bottle crowns catch the light in individual folds. Only the front
+// row receives these small facets and the stamped enamel inset.
+function crown(q,h,r,c,id){
+  const p=(theta,v,t)=>[r*v*sin(theta),h*t,-r*v*cos(theta)]
+  const n=18
+  for(let i=0;i<n;i++){
+    const a=TAU*i/n,b=TAU*(i+.5)/n,d=TAU*(i+1)/n
+    const lo=p(a,1,.966),hi=p(a,.876,.993)
+    const mid=p(b,1.06,.969),top=p(b,.876,.993)
+    q.face(lo,mid,top,hi,M.plain,c,.71)
+    q.face(mid,p(d,1,.966),p(d,.876,.993),top,M.plain,c,[1.13,.74,.89,1.13])
+  }
+  q.bar([0,.992*h,0],[0,h,0],.886*r,M.plain,tint(c,1.13),n,.83*r,1)
+  q.bar([0,.999*h,0],[0,1.002*h,0],.686*r,M.plain,tint(c,.91),12,.686*r,1)
+  if(id==='orange'||id==='lemonade'){
+    const citrus=id==='orange'?0xf2b657:0x78864f
+    q.bar([0,h,0],[0,h*1.003,0],.56*r,M.plain,0xf2ddae,14,.56*r,1)
+    for(let j=0;j<8;j++){
+      const a=j*TAU/8,b=(j+1)*TAU/8
+      q.face(p(a,.069,1.005),p(a+.076,.476,1.005),p(b-.078,.476,1.005),p(b,.069,1.005),M.plain,citrus)
+    }
+  }else if(id==='clear'){
+    q.bar([0,h,0],[0,h*1.004,0],.523*r,M.plain,0x406466,14,.523*r,1)
+    q.bar([0,1.003*h,0],[0,h*1.005,0],.366*r,M.plain,0xbdb890,12,.366*r,1)
+  }else{
+    const star=i=>p(i*TAU/10,i%2?.204:.46,1.004)
+    for(let j=0;j<5;j++)q.face([0,1.004*h,0],star(2*j-1),star(2*j),star(2*j+1),M.plain,0xf0d594,.804)
+  }
+}
+
+export function softDrink(f,x,y,z,id,angle=0,h=.285,r=.037,shade=1,close=false){
   const q=f.child(x,y,z,angle)
   const [glass,cap]=bottles[id]
-  const n=12,high=id==='milk'||id==='water'||id==='shampoo'
+  const n=close?16:12,high=id==='milk'||id==='water'||id==='shampoo'
   const neck=high?.621:id==='vinegar'||id==='soy'?.514:.412
   const drink=id==='spirit'||id==='lightSpirit'||id==='beer'||id==='riceWine'
   const back=drink?'wineInfo':foil[id]==='sauceMark'?'oilInfo':high||id==='cooling'?'back':'drinkInfo'
@@ -132,13 +165,35 @@ export function softDrink(f,x,y,z,id,angle=0,h=.285,r=.037,shade=1){
   if(foil[id])levels.push([.818,neck],[.921,neck])
   levels.push([.954,neck,1.07])
   profile(q,r,h,levels,M.glass,tone,n,{id,start:2,end:3,back,neck:foil[id],brightness:shade})
-  q.bar([0,.936*h,0],[0,.96*h,0],r*(neck+.069),M.glass,tint(glass,1.19),n)
-  q.bar([0,.954*h,0],[0,h,0],r*(neck+.097),M.plain,tint(cap,shade),n,r*(neck+.071),1)
+  const crimped=shade>.91&&r>=.037&&['orange','lemonade','cola','clear','beer'].includes(id)
+  q.bar([0,.936*h,0],[0,.967*h,0],r*(neck+.061),M.glass,tint(glass,1.31),n)
+  if(crimped)crown(q,h,r*(neck+.089),cap,id)
+  else q.bar([0,.954*h,0],[0,h,0],r*(neck+.097),M.plain,tint(cap,shade),n,r*(neck+.071),1)
   if(shade>.92){
-    const rim=neck*r
-    if(!foil[id])q.panel(-rim*.52,h*.854,-rim*.925,.0019,h*.118,M.glass,0xb3c5ae,.762)
-    q.face([.481*r,h*.479,-.881*r],[.532*r,h*.479,-.86*r],[.553*r,h*.578,-.861*r],
-      [.51*r,h*.578,-.88*r],M.glass,0xb8bca1,.69)
+    // Narrow reflections run around the shoulder before the neck foil.
+    const point=(a,v,y)=>[(v+.007)*r*sin(a),y*h,-(v+.007)*r*cos(a)]
+    const line=(a,w,from,to,brightness)=>{
+      const [v,p]=from,[u,b]=to
+      q.face(point(a,p,v),point(a+w,p,v),point(a+.77*w,b,u),point(a+.21*w,b,u),
+        M.plain,0xc4d9c4,brightness)
+    }
+    const t=.479+.073*sin(x*137+z*28)
+    line(t,.036,[.483,1],levels[4],[.386,.537,.716,.74])
+    line(t,.062,levels[4],levels[5],[.72,.85,.903,.697])
+    line(t,.046,levels[5],levels[6],[.721,.69,.43,.389])
+    line(-1.01,.031,[.062,1],[.174,1],[.28,.27,.54,.41])
+    if(!foil[id])line(-.592,.077,levels[7],[.939,neck],[.615,.64,.75,.75])
+    if(high){
+      for(let j=0;j<17;j++){
+        const a=j*TAU/17
+        q.face(point(a,neck+.098,.957),point(a+.065,neck+.098,.957),
+          point(a+.065,neck+.081,.997),point(a,neck+.081,.997),M.plain,tint(cap,1.36))
+      }
+    }
+    if(id==='water')for(let i=0;i<3;i++){
+      const start=.508+.061*i
+      q.bar([0,start*h,0],[0,(start+.011)*h,0],r*1.013,M.glass,0x72a3a1,12,r*1.018)
+    }
   }
 }
 

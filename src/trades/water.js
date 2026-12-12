@@ -1,4 +1,5 @@
 import { M, PI, TAU, cos, sin, floor, min, rng, tint } from '../math.js'
+import { waterDetails, topTicket } from './waterInk.js'
 
 // 厚慈街口老虎灶. Boiler arrangement and flask finishes follow Zheng Zhongtian's
 // recollections (重庆晨报, 2024-06-17). The dwelling above is a reconstruction.
@@ -339,6 +340,7 @@ function wicket(f,r) {
       const g=f.child(.186+i*.011,1.0025+i*.013,-.213+r(-.014,.014),r(-.25,.25))
       g.box(0,.0065,0,.076,.013,.04,M.cloth,0xc2a887,.99,4)
       g.floor(0,.0135,0,.063,.025,M.plain,i===2?0x824438:0x485e61)
+      if(i===2)f.w.detail(2,()=>topTicket(g))
     }
   })
   f.box(0,.936,-.172,1.133,.078,.349,M.wood,0x72523b,.96,1)
@@ -572,4 +574,5 @@ export default function water(f,width,depth,seed=0){
   storey(f,h,d,eave,r)
   roof(f,h,d,eave,r)
   chimney(f,eave,eave+d*.184)
+  f.w.detail(2,()=>waterDetails(f))
 }

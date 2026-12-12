@@ -2,6 +2,7 @@
 // tenement share that landing. Only the apron of the step occupies the street.
 // The three-yuan wash is documented in an October 2010 account of Shibati.
 import { M, PI, TAU, rng, min, max, floor, sin, cos, mix, tint } from '../math.js'
+import { barberLabels } from './haircutLabels.js'
 
 const iron=0x423c33, steel=0xada899, soot=0x282522, elm=0x674731, enamel=0xd6d4b7
 const pick=(r,arr)=>arr[floor(r(0,arr.length))]
@@ -340,19 +341,126 @@ function mirror(f,r){
   })
 }
 
-function tools(f,r){
-  // Small ordinaries kept on a varnished dresser under the mirror.
-  for(const [x,z,col,h] of [[-.66,.044,0x497165,.194],[-.578,.078,0x95552f,.143],[-.475,.071,0xa18b55,.213],[.594,.063,0xa09f8b,.21]]){
-    const u=x===.594?.033:x===-.475?.042:.038
-    f.bar([x,0,z],[x,h-.038,z],u,M.glass,col,6,u)
-    f.bar([x,h-.038,z],[x,h-.019,z],u,M.glass,col,6,.018)
-    f.bar([x,h-.019,z],[x,h,z],.02,M.plain,0xc7c7aa,6,.02,1)
-    f.panel(x,h*.44,z-u-.001,.049,h*.274,M.cloth,enamel)
-    f.panel(x,h*.39,z-u-.002,.042,.008,M.cloth,0x863f37)
+// Four separate toiletries keep the original footprints on the dresser.
+// Each printed band follows the facets of its actual bottle wall.
+// Frame.bar chooses a world-space tangent for a vertical axis. Build these
+// rings in local space so labels and shoulders stay flush at every street yaw.
+function sleeve(f,y0,y1,r0,r1,n,m,col,cap=false){
+  const d=Math.hypot(y1-y0,r1-r0),a=(y1-y0)/d,b=(r0-r1)/d
+  const point=(i,y,r)=>[r*sin(i*TAU/n),y,-r*cos(i*TAU/n)]
+  const normal=i=>f.dir([a*sin(i*TAU/n),b,-a*cos(i*TAU/n)])
+  for(let i=0;i<n;i++){
+    const l=point(i,y0,r0),r=point(i+1,y0,r0),q=point(i+1,y1,r1),p=point(i,y1,r1)
+    const nl=normal(i),nr=normal(i+1)
+    f.w.emit(f.at(...l),f.at(...r),f.at(...q),f.at(...p),m,col,1,[i*r0*TAU/n,y0,r0*TAU/n,d],[nl,nr,nr,nl])
+    if(cap)f.face([0,y1,0],p,q,q,m,col,.94)
+  }
+}
+
+function band(f,uv,id,radius,n,first,last,y,h){
+  const point=(i,t)=>{
+    const angle=i*TAU/n
+    return [(radius+.00067)*sin(angle),y+h*t,-(radius+.00067)*cos(angle)]
+  }
+  for(let i=first;i<last;i++){
+    const t=(i-first)/(last-first)
+    f.face(point(i,0),point(i+1,0),point(i+1,1),point(i,1),M.sticker,0xffffff,.91,
+      uv(id,t,t+1/(last-first)))
+  }
+}
+
+function bottle(f,uv,id,col,u,h){
+  const cap=[0xcfc6ac,0x763025,0x62411f,0x31514a][id]
+  const y=h-.04
+  sleeve(f,0,.008,u*.88,u,12,M.glass,tint(col,.76))
+  sleeve(f,.008,y,u,u,12,M.glass,col)
+  sleeve(f,y,h-.025,u,.018,12,M.glass,tint(col,1.12))
+  sleeve(f,h-.025,h-.017,.018,.018,12,M.glass,tint(col,.81))
+  sleeve(f,h-.017,h-.015,.018,.021,12,M.plain,0xc9ae7f)
+  sleeve(f,h-.015,h,.021,.019,12,M.plain,cap,true)
+  const length=min(2.42*u,(y-.012)*.83)
+  band(f,uv,id,u,12,-2,2,(y+.006-length)*.5,length)
+  band(f,uv,5,u,12,5,7,(y+.006-length)*.5,length)
+  if(id===0||id===3){
+    f.bar([0,h,0],[0,h+.021,0],.008,M.plain,cap,5)
+    const s=id===0?-1:1
+    f.box(.012*s,h+.022,0,.051,.009,.017,M.plain,cap)
+    f.panel(.036*s,h+.017,-.006,.005,.009,M.plain,cap)
+  }
+}
+
+function papers(f,uv){
+  // A pencilled supply list. The sheet is held by one strip of masking tape
+  // and lifts slightly towards the folded lower edge.
+  const memo=f.child(.823,1.228,.949,-.014)
+  const puck=(t,v)=>[(t-.5)*.246+.011*(1-v),.19*(v-.5)-.017*t,-.008-.013*(1-v)**2-.003*sin(6*t)*v]
+  for(let i=0;i<4;i++){
+    const a=i/4,b=(i+1)/4
+    memo.face(puck(a,0),puck(b,0),puck(b,1),puck(a,1),M.sticker,0xffffff,.96,uv(6,a,b))
+  }
+  memo.face([-.029,.075,-.014],[.037,.073,-.014],[.037,.092,-.013],[-.029,.094,-.013],M.cloth,0xb69564,.92)
+  memo.face([-.029,.094,-.013],[.037,.092,-.013],[.037,.112,.003],[-.029,.114,.003],M.cloth,0xcdac75,.97)
+  memo.face(puck(0,0),puck(.13,0),[-.103,-.077,-.029],puck(0,.153),M.cloth,0xcab492,.96)
+  memo.face(puck(0,0),puck(1,0),[.139,-.116,-.011],[-.115,-.099,-.011],M.cloth,0xb19c72,.71)
+  // Small redeemed pink ticket slipped under one corner of the mirror.
+  const ticket=f.child(.438,1.764,.852,-.039)
+  ticket.face([-.074,-.04,-.006],[.074,-.026,-.011],[.074,.041,0],[-.074,.027,0],M.sticker,0xffffff,.94,uv(7))
+  ticket.panel(.052,.032,-.006,.031,.022,M.cloth,0x987655)
+  // A thumb-worn drawer pull with a handwritten tab.
+  f.panel(.367,.709,.632,.113,.046,M.metal,0x493122)
+  f.panel(.366,.71,.63,.105,.04,M.sticker,0xffffff,.87,uv(8))
+  for(const x of [.316,.417])f.panel(x,.709,.628,.007,.018,M.metal,0x8a704a)
+  // Mineral trails on the splashback behind the tap.
+  for(let i=0;i<7;i++){
+    const x=.734+i*.088,y=1.102-.027*sin(31*i),h=.116+.113*cos(4*i)
+    f.face([x-.004,y-h,.947],[x+.004,y-h,.947],[x+.012,y,.947],[x-.002,y,.947],M.tile,0x6d806d,.76)
+  }
+}
+
+// Ground contact does not reach the dresser. Short, tapered rings under the
+// bottle feet darken the wood where moisture collects.
+function foot(f,x,z,r){
+  const p=(i,s)=>[x+cos(i*TAU/8)*r*s,.00068,z+sin(i*TAU/8)*r*s]
+  for(let i=0;i<8;i++)f.face(p(i,.89),p(i+1,.89),p(i+1,1.184),p(i,1.184),
+    M.wood,0x694128,[.23,.19,.659,.673])
+}
+
+function shears(f){
+  for(const s of [-1,1]){
+    const y=s===1?.0026:.0012
+    const loop=(i,r)=>{
+      const a=i*PI/4
+      return [-.059+cos(a)*r,y,s*.016+sin(a)*r*.93]
+    }
+    for(let j=0;j<8;j++)f.face(loop(j,.011),loop(j+1,.011),loop(j+1,.016),loop(j,.016),
+      M.glass,0xc5c0ab,[.633,.89,1.083,.744])
+    const a=.015*s,b=.005*s
+    f.face([-.051,y,a+b],[-.051,y,a-b],[.005,y,-b],[.004,y,b],M.glass,0xada899)
+    f.face([-.004,y,b],[.005,y,-b],[.082,y,-a],[.066,y,-a*.57],M.glass,0xb5b4a4)
+  }
+  f.floor(0,.0034,0,.007,.007,M.metal,0x534837)
+  f.floor(.001,.0039,0,.002,.007,M.glass,0xc1baa7)
+}
+
+function tools(f,r,uv){
+  const stock=[[-.66,.044,0x497165,.194],[-.578,.078,0x95552f,.143],[-.475,.071,0xa18b55,.213],[.594,.063,0xa09f8b,.21]]
+  shears(f.child(-.533,0,-.076,-.117))
+  for(const [id,[x,z,col,h]] of stock.entries()){
+    const u=id===3?.033:id===2?.042:.038
+    foot(f,x,z,u*.876)
+    bottle(f.child(x,0,z,[.104,-.162,.078,-.142][id]),uv,id,col,u,h)
   }
   // The squat white powder jar has a dark Bakelite lid.
-  f.bar([.245,0,.016],[.245,.059,.016],.051,M.glass,0xbeb8a6,7,.052)
-  f.bar([.245,.059,.016],[.245,.075,.016],.054,M.plain,0x422d20,7,.052,1)
+  foot(f,.245,.016,.052)
+  // A few flecks of powder beside the jar.
+  for(let j=0;j<7;j++){
+    const x=.312+.034*sin(29*j),z=-.046+.021*cos(8*j)
+    f.floor(x,.00072,z,.0017+.00034*j,.00136+.00057*j,M.plain,0xe4d9bb,.86)
+  }
+  const jar=f.child(.245,0,.016,-.083)
+  sleeve(jar,0,.059,.052,.052,10,M.glass,0xbeb8a6)
+  sleeve(jar,.059,.075,.054,.052,10,M.plain,0x422d20,true)
+  band(jar,uv,4,.052,10,-1,1,.004,.052)
   // Comb teeth, electric clipper and shaving brush.
   const comb=f.child(.103,.004,-.055,-.24)
   comb.floor(0,0,0,.171,.011,M.plain,0x803626)
@@ -367,6 +475,11 @@ function tools(f,r){
     [-.303,-.41,-.182],[-.246,-.463,-.177],[-.163,-.437,-.167],[-.15,-.28,-.105]],.006)
   f.bar([.412,0,-.063],[.412,.083,-.063],.028,M.wood,0x95603c,6,.019)
   f.bar([.412,.083,-.063],[.412,.142,-.063],.019,M.cloth,0xb8a17f,7,.035,1)
+  f.bar([.412,.079,-.063],[.412,.093,-.063],.021,M.metal,0x896c41,7,.023)
+  for(let i=0;i<6;i++){
+    const x=.393+.008*i
+    f.face([x,.096,-.082],[x+.002,.096,-.082],[x+.006,.145,-.094],[x+.002,.14,-.094],M.cloth,0x89765a,.91)
+  }
   for(let i=0;i<8;i++)f.panel(r(-.69,.69),r(-.064,-.011),-.152,r(.007,.035),.004,M.plank,0x99825f)
 }
 
@@ -566,7 +679,11 @@ function dresser(f,r,paint){
       a.panel(-.102,.002,-.118,.012,.049,M.cloth,0x694432)
     }
   })
-  f.w.detail(2,()=>tools(g.child(0,.882,.743),r))
+  f.w.detail(2,()=>{
+    const uv=barberLabels(f.w)
+    tools(g.child(0,.882,.743),r,uv)
+    papers(g,uv)
+  })
 }
 
 export default function haircut(f,width,depth,seed=0){

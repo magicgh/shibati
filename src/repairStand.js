@@ -2,6 +2,7 @@ import { M, TAU, sin, cos, rng, clamp, ink, tint } from './math.js'
 import { table, cylinder, pipe } from './interiorProps.js'
 import { radio, television, taskLight } from './interiorAppliances.js'
 import { addCard, cardUV } from './inkAtlas.js'
+import { makeTickets } from './repairTickets.js'
 
 // One stroke per move. The baselines and stroke weights are intentionally
 // different for the red oxide enamel and the smaller ink-on-cardboard strip.
@@ -122,6 +123,100 @@ function board(label,vertical){
   return {key,label,kind:'repair',w:widthPx/440,h:heightPx/440,bg:0xdbc9a2,fg:0x812716,widthPx,heightPx,paint}
 }
 const enamel=board('修收音机',false),paper=board('家电维修',true)
+
+const slipUV=makeTickets(brush,lettering)
+
+function tag(f,name,x,y,z,w,h){
+  const uv=slipUV(f.w,name)
+  if(uv)f.panel(x,y,z,w,h,M.sign,0xffffff,1,uv)
+}
+
+// The lower corner peels away from a creased carbon copy. Each strip uses
+// the corresponding region of the same handwritten receipt.
+function depositSlip(f,a){
+  const uv=slipUV(f.w,'receipt')
+  if(!uv)return
+  const q=f.child(-a*.805,1.518,-.045)
+  const v=[0,.103,.147,.426,.447,.862,1],u=[0,.057,.733,.897,1]
+  const pt=(i,j)=>{
+    const x=u[i]-.5,y=v[j]-.5
+    const lift=.016*Math.max(0,1-7*v[j])+Math.max(0,u[i]-v[j]-.733)*.077
+    const fold=j===3?.003:j===2?.0014:0
+    return [.185*x-.009*y,.218*y+.007*x,-lift-fold-.0014*(1-v[j])]
+  }
+  for(let j=0;j<v.length-1;j++)for(let i=0;i<u.length-1;i++){
+    if(j===0&&i===3)continue
+    const crop=[uv[0]+u[i]*uv[2],uv[1]+v[j]*uv[3],(u[i+1]-u[i])*uv[2],(v[j+1]-v[j])*uv[3]]
+    const b=j===0?.79:j===3?.86:.98
+    q.face(pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1),M.sticker,0xffffff,b,crop)
+  }
+  // Clip the missing triangle and turn its back over onto the front.
+  const start=pt(3,0),end=pt(4,1),crease=pt(3,1)
+  const tip=[crease[0]-.005,crease[1]+.002,start[2]-.012]
+  q.face(start,end,crease,crease,M.cloth,0xac9669,.76)
+  q.face(start,end,tip,tip,M.cloth,0xe8d9b6,.96)
+  for(const s of [-1,1]){
+    const x=s*.057
+    q.face([x-.021,.093,-.002],[x+.017,.089,-.002],[x+.021,.122,.001],[x-.012,.126,.001],M.cloth,0xb5a176)
+    q.bar([x,.097,.004],[x,.097,-.005],.004,M.metal,0x524234,5,.004,1)
+    q.face([x-.007,.103,-.0026],[x+.001,.101,-.0026],[x-.001,.119,-.001],[x-.008,.119,-.001],M.cloth,0x927e51)
+  }
+  for(let i=0;i<8;i++){
+    const y=.083-i*.014,x=-.093-y*.04
+    const side=-.0014-.0013*(1-i/8)
+    q.face([x,y,side],[x+.005,y-.003,side],[x+.004,y+.007,side],[x-.003,y+.006,side-.001],M.cloth,0xe7d7ac)
+  }
+  // A remnant of the previous ticket and its oxidised staple remain behind.
+  q.face([-.077,-.119,.001],[-.037,-.123,.001],[.01,-.047,.001],[-.069,-.049,.001],M.cloth,0xa69269,.85)
+  q.face([-.062,-.122,.0006],[-.048,-.119,.0006],[-.041,-.095,.0006],[-.062,-.097,.0006],M.cloth,0xada07e)
+  q.panel(-.054,-.116,.0002,.009,.0017,M.metal,0x584336)
+}
+
+function junction(f,a){
+  const q=f.child(a*.329,1.267,-.075)
+  q.box(0,0,0,.169,.145,.067,M.metal,0x605445)
+  q.box(0,0,-.036,.175,.143,.016,M.metal,0x8d846b)
+  q.box(0,0,-.046,.131,.087,.007,M.plain,0x674d39)
+  tag(q,'junction',0,0,-.05,.126,.078)
+  const rust=rng(2719)
+  for(let j=0;j<10;j++){
+    const side=j%2?-1:1,x=side*rust(.067,.081),y=rust(-.064,.063)
+    const p=(u,v)=>[x+u,y+v,-.0443-j*.00002]
+    q.face(p(0,-.006),p(.004,0),p(-.001,.005),p(-.006,.003),M.metal,j%3?0x67513e:0x544333)
+  }
+  for(const t of [-1,1]){
+    for(const s of [-1,1]){
+      const x=t*.073,y=s*.054
+      q.bar([x,y,-.043],[x,y,-.05],.007,M.metal,0x51402c,6,.006,1)
+      const b=s*t*.0014
+      q.face([x-.004,y-b,-.0505],[x+.004,y+b,-.0505],[x+.004,y+b+.0015,-.0505],[x-.004,y-b+.0015,-.0505],M.plain,0x27201a)
+    }
+    const x=t*.045
+    cylinder(q,x,-.092,0,.014,.023,0x624b35,M.metal,6,.015,true)
+    const p=(a*.329+x-.198)/(a-.279)
+    const bottom=1.18+.011*p-.26*p*(1-p)-1.267
+    q.bar([x,bottom,0],[x,-.088,0],.005,M.plain,t<0?0x655944:0x34312c,5)
+    q.box(x,bottom,0,.016,.015,.015,M.cloth,0x322e2b)
+  }
+}
+
+function radioInk(q,w){
+  tag(q,'band',0,.372*w,-.165*w,.894*w,.071*w)
+  tag(q,'tape',0,.116*w,-.185*w,.245*w,.038*w)
+  // The tuning strip is recessed in an aluminium trim. Two narrow highlights
+  // across the cassette window follow the moulded edges.
+  for(const t of [-1,1]){
+    q.box(0,(.372+t*.039)*w,-.161*w,.908*w,.006*w,.013*w,M.metal,t>0?0x867e66:0x403b32,1,1)
+    q.panel(0,(.201+t*.041)*w,-.19*w,.219*w,.003*w,M.plain,t>0?0x716d62:0x3d3931)
+    q.panel(t*.144*w,.195*w,-.185*w,.005*w,.181*w,M.plain,0x292925)
+    const x=t*.061*w,y=.201*w
+    q.bar([x,y,-.194*w],[x,y,-.196*w],.012*w,M.plain,0x392e22,8,.012*w,1)
+    for(let j=0;j<5;j++){
+      const a=TAU*j/5
+      q.panel(x+.011*w*cos(a),y+.011*w*sin(a),-.197*w,.004,.004,M.plain,0xe7cfa5)
+    }
+  }
+}
 
 function placard(f,card,x,y,z,w,h){
   const world=f.w
@@ -269,13 +364,21 @@ function multimeter(f,x){
   q.box(0,.115,0,.178,.23,.105,M.plain,0x302e28)
   q.panel(0,.167,-.054,.15,.092,M.plain,0xc4ba9c)
   q.panel(0,.17,-.055,.139,.072,M.plain,0xede0b8)
-  q.bar([0,.131,-.057],[.038,.19,-.057],.002,M.plain,ink,3)
+  tag(q,'meter',0,.168,-.0565,.142,.087)
+  // The probes are idle on the bench, so the pointer rests on its zero stop.
+  q.bar([0,.132,-.059],[-.047,.181,-.059],.0015,M.plain,ink,3)
+  q.bar([0,.132,-.056],[0,.132,-.061],.007,M.metal,0x594d39,7,.006,1)
   q.bar([0,.068,-.052],[0,.068,-.073],.038,M.plain,0x514f49,11,.038,1)
   q.box(.006,.074,-.076,.012,.05,.01,M.plain,0x302e2b)
   q.panel(.006,.094,-.082,.004,.012,M.plain,0xc4ba9e)
+  for(const s of [-1,1]){
+    q.box(0,.168+s*.045,-.056,.149,.004,.009,M.metal,s>0?0x736653:0x44362d,1,1)
+    q.panel(.073*s,.168,-.057,.003,.088,M.plain,0x574637)
+    q.panel(.066*s,.062,-.054,.013,.003,M.plain,0xd4c49f)
+    if(s>0)q.panel(.066,.062,-.0545,.003,.013,M.plain,0xd4c49f)
+  }
   q.w.detail(2,()=>{
     for(let k=-6;k<=6;k++){
-      q.panel(k*.01,.195-k*k*.00043,-.056,.0019,k%2?.006:.011,M.plain,ink)
       q.panel(.047*cos(k*.47),.068+.047*sin(k*.47),-.054,.003,.005,M.plain,0xc6bfa8)
     }
   })
@@ -360,7 +463,9 @@ function parts(f,a,r){
     d.w.detail(3,()=>drawerLabel(d,j*4+i))
   }
   const rw=width*.975
-  radio(q.child(0,0,0,.071),0,.256,0,rw)
+  const set=q.child(0,.256,0,.071)
+  radio(set,0,0,0,rw)
+  f.w.detail(2,()=>radioInk(set,rw))
   q.bar([rw*.315,.256+rw*.436,.012],[rw*.582,.256+rw*.936,.051],.0035,M.plain,0xb5b0a5,4,.002)
 }
 
@@ -375,6 +480,7 @@ function stored(f,a,r){
     t.panel(.143,y,z,.141,.073,M.plain,0xd4c5a6)
     for(let j=0;j<4;j++)t.panel(.124,y+.021-j*.012,z-.002,r(.043,.089),.005,M.plain,0x5c4d3c)
   }
+  f.w.detail(2,()=>tag(t,'stamp',.143,.467,-.219,.134,.033))
   const q=f.child(.382*a,0,-.417,-.053)
   q.box(0,.279,0,.383,.558,.398,M.wood,0x543929)
   q.panel(0,.273,-.201,.342,.509,M.plain,0x282524)
@@ -474,16 +580,18 @@ function crtWear(crt,tv){
   const p=(x,h,d=0)=>[x,-h,-.027-h*.35-d]
   q.face(p(-.04,.009),p(.04,.009),[.04,.0008,0],[-.04,.0008,0],M.cloth,0xd9c592)
   q.face(p(-.04,.072),p(.041,.077),p(.04,.009),p(-.04,.009),M.cloth,0xcbb98f)
-  for(let i=0;i<5;i++){
-    const h=.019+i*.009
-    q.face(p(-.028,h+.002,.001),p(.021-.002*i,h+.002,.001),p(.027-.002*i,h,.001),p(-.028,h,.001),M.plain,i?0x665845:0x904e3d)
-  }
+  const uv=slipUV(crt.w,'tag')
+  if(uv)q.face(p(-.04,.072,.0009),p(.041,.077,.0009),p(.04,.009,.0009),p(-.04,.009,.0009),M.sign,0xffffff,1,uv)
+  tag(crt,'badge',0,.081*tv,-.285*tv-.0008,tv*.094,tv*.024)
   q.floor(.004,.0012,.054,.025,.077,M.cloth,0xa88a59)
   for(let t of [-1,1]){
     const side=crt.child(t*.5007*tv,.398*tv,-.175*tv,-t*Math.PI*.5)
     for(let i=0;i<11;i++)side.panel(0,i*.018,0,.088,.006,M.plain,0x302f2a)
-    side.panel(.008,-.13,0,.082,.046,M.plain,0xaeac91)
-    side.panel(.008,-.127,-.001,.052,.009,M.plain,0x57503c)
+    side.panel(0,-.114,0,.105,.065,M.plain,0x564e3c)
+    tag(side,'spec',0,-.114,-.0008,.101,.061)
+    for(const i of [-1,1])for(const j of [-1,1]){
+      side.bar([i*.047,-.114+j*.027,.001],[i*.047,-.114+j*.027,-.002],.002,M.metal,0x524635,4,.002,1)
+    }
   }
   for(let j=0;j<4;j++)crt.panel((-.29+.068*j)*tv,.074*tv,-.283*tv,.024,.002,M.plain,0x50483b)
 }
@@ -508,12 +616,14 @@ export default function repairStand(f,width=2.7,seed=58){
     television(crt,0,0,0,tv,r()<.47?0x918b74:0x686963)
     // The factory plinth stops just above the case's reference plane.
     for(let t of [-1,1])crt.box(t*.307*tv,.003,0,.058,.006,.368*tv,M.plain,0x211f1c)
-    f.w.detail(3,()=>crtWear(crt,tv))
+    f.w.detail(2,()=>crtWear(crt,tv))
     taskLight(f,-a*.207,.805,-.241,0x436560)
     parts(f,a,r)
     stored(f,a,r)
   })
   f.w.detail(2,()=>{
+    depositSlip(f,a)
+    junction(f,a)
     powerStrip(f,a)
     multimeter(f,a*.234)
     chassis(f,-.092)

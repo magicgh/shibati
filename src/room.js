@@ -1,3 +1,5 @@
+import { wallCalendar } from './provisionCalendar.js'
+import { quartzClock } from './timepieces.js'
 import advertisement from './shopboard.js'
 import { min, max, M, PI, ink, clamp, tint, hypot, sin, cos } from "./math.js"
 import { noodles } from "./interiorNoodles.js"
@@ -117,7 +119,13 @@ function canteen(f,width,depth,dry=false,kind=dry?'supplies':'noodles'){
   const index=w.solids.length
   roomShell(f,width,a,d,kind)
   const furnish={noodles,tea,home,supplies,hotpot}[kind]
-  w.detail(1,()=>furnish(f,a,d))
+  w.detail(1,()=>{
+    furnish(f,a,d)
+    if(kind==='home'){
+      wallCalendar(f,kind,-.566,1.77,d-.012,.41)
+      quartzClock(f.child(1.162,2.065,d-.045))
+    }
+  })
   floor(f,a,d,kind,w.solids.slice(index))
 }
 export { canteen, advertisement }

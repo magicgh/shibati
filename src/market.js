@@ -1,4 +1,5 @@
 import { repairKit, repairWares, servingKit, bagBundle } from './marketOdds.js'
+import { coolCart } from './coolCart.js'
 import { PI } from './math.js'
 import { frame, tieBack } from './marketFrame.js'
 import { umbrellaPost, tools } from './marketKit.js'
@@ -19,6 +20,12 @@ const vendors=[
 // Woodwork and iron fittings remain after the last customers have gone.
 export function market(w) {
   w.stalls=[]
+  const a=w.landings[0]
+  const cart=w.root.child(a.x1+1.328,a.y+.002,a.z2-1.309,-PI/2-.072)
+  w.seeded(25311,()=>coolCart(cart))
+  cart.barrier(0,.71,.82,.69)
+  cart.lamp(0,1.72,-.11,.89,.28,1.85)
+  w.coolCart={pos:cart.at(0,0,0),angle:cart.a,groundY:a.y}
   w.seeded(10452,()=>{
     for(const [landing,x,z,angle,trade,width,paint,canopy] of vendors) {
       const f=w.root.child(x,w.landings[landing].y+.008,z,angle)

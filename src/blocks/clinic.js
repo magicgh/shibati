@@ -1,4 +1,5 @@
 import { M, PI, TAU, clamp, cos, mix, rng, sin, tint } from '../math.js'
+import { doorLife, meterLife, sillLife } from './doorstep.js'
 
 // Adapted to an infill plot from the pre-restoration photographs of the
 // Shanguo Lane courtyard house. The tall ventilated stairwell, patched upper
@@ -344,7 +345,7 @@ function entrance(f,w,h,r,numbered) {
   })
 }
 
-function elevation(f, span, front, paint, r, numbered) {
+function elevation(f, span, front, paint, r, numbered, seed) {
   const half=span/2
   const doorWidth=clamp(span*.198,1.41,1.76)
   const portal=doorWidth+.68
@@ -378,9 +379,16 @@ function elevation(f, span, front, paint, r, numbered) {
       masonry(f,l,b,lo,y,mat,.91,detail)
       masonry(f,l,b,y+h,hi,mat,.88,detail)
       if(center) {
-        if(level===0)entrance(frame,w,h,r,numbered)
+        if(level===0){
+          entrance(frame,w,h,r,numbered)
+          doorLife(frame,w,seed,true)
+        }
         else screen(frame,w,h,paint.brick.color)
-      } else windowSet(frame,w,h,level,front,r,front&&level===1&&x===cols[0].x)
+      } else {
+        windowSet(frame,w,h,level,front,r,front&&level===1&&x===cols[0].x)
+        if(front && level===0 && x===cols[seed&1?count:count-1].x)
+          sillLife(frame,w,h,seed^0x35dcd6,true)
+      }
       edge=b
     }
     masonry(f,edge,half,lo,hi,mat,1,front&&level===0)
@@ -476,7 +484,7 @@ function roof(f,width,depth,paint,r) {
 
 // Unmatched runs of drain pipe, brackets and telephone wire accumulated over
 // successive repairs. The lowest fittings stay behind the projecting stone sill.
-function fixtures(f, width, r) {
+function fixtures(f, width, r, seed) {
   const x=width/2-.093
   const end=eaves-.029
   const m=0x62584a
@@ -498,6 +506,7 @@ function fixtures(f, width, r) {
     }
     f.box(-x+.047,1.67,-.038,.191,.303,.075,M.metal,0x6b756c,.88,1)
     f.panel(-x+.047,1.706,-.077,.148,.105,M.glass,0x36302c,.72)
+    meterLife(f.child(-x+.047,1.67,0),seed,true)
     f.bar([-x+.051,1.796,-.035],[-x+.018,3.417,-.039],.012,M.metal,0x575143,4)
   })
 }
@@ -509,9 +518,9 @@ export default function clinic(f,width,depth,seed=35) {
     stone:{mat:M.brick,color:tint(0xbda78c,r(.91,1.07)),u:4.35,v:7.04}
   }
   const w=width-.172,d=depth-.111
-  elevation(f,w,true,paint,r,seed===35)
+  elevation(f,w,true,paint,r,seed===35,seed)
   elevation(f.child(0,0,d,PI),w,false,paint,r,false)
   for(const s of sides)elevation(f.child(s*w/2,0,d/2,-s*PI/2),d,false,paint,r,false)
-  fixtures(f,w,r)
+  fixtures(f,w,r,seed)
   roof(f,w,d,paint,r)
 }

@@ -1,3 +1,4 @@
+import { household } from './householdTraces.js'
 import {M, PI, TAU, cos, sin, rng, tint, min, max, floor, mix, cross, unit, sub} from '../math.js'
 
 // The roof garden above the shop roofs in the old neighbourhood: groups of
@@ -136,7 +137,7 @@ function blessing(g) {
   stroke(39,91,93,90,6)
 }
 
-function doorway(g,r,x,w,h,paint) {
+function doorway(g,r,x,w,h,paint,traces) {
   reveal(g,x,.075,w,h-.075,.225,paint)
   const t=g.child(x,.075,.208)
   const color=choose(r,shutters)
@@ -162,11 +163,12 @@ function doorway(g,r,x,w,h,paint) {
     })
   }
   t.w.detail(2,()=>{
-    if(r()<.71)blessing(t.child(-w*.233,1.431,-.037))
+    if(r()<.71&&traces.spring)blessing(t.child(-w*.233,1.431,-.037))
     t.box(0,.878,-.068,.285,.037,.023,M.metal,0x534231)
     t.bar([.019,.824,-.096],[.021,.907,-.083],.007,M.metal,0x796342,4)
     t.box(.024,.821,-.104,.07,.059,.029,M.metal,0x95724c)
   })
+  traces.door(t,w)
   g.box(x,.037,0,w+.14,.078,.166,M.stone,0x797363,.91,5)
   g.box(x,h+.064,-.226,w+.328,.125,.47,M.concrete,0x908c78,1,1)
   g.lamp(x,h-.258,-.351,.96,.76,2.79)
@@ -253,7 +255,7 @@ function wash(g,r,a,b) {
   }
 }
 
-function elevation(g,r,span,bays,floors,paint,entry=-1) {
+function elevation(g,r,span,bays,floors,paint,entry=-1,traces=null) {
   const front=entry>=0
   const hue=r(0,3)
   const bay=span/bays
@@ -280,9 +282,10 @@ function elevation(g,r,span,bays,floors,paint,entry=-1) {
       if(!door){
         plaster(g,l,u,y,bottom,paint,hue,[darkness,darkness,.59,.68])
         sash(g,r,x,bottom,w,end-bottom,front,ground,paint,hue,balcony)
+        if(front&&ground&&i===perch)traces.sill(g.child(x,bottom,0),w,i===0?-1:1)
         if(balcony)porch(g.child(x,y,0),r,bay*.796,paint,hue)
       }else{
-        doorway(g,r,x,w,end,paint)
+        doorway(g,r,x,w,end,paint,traces)
         meter(g,r,x+(i===0?1:-1)*bay*.48,span,top-.172)
       }
       if(front&&ground){
@@ -553,7 +556,7 @@ export default function terrace(f,width,depth,seed=0) {
   const height=floors.at(-1)
   const direction=r()<.5?-1:1
   const doorwayIndex=r()<.26?floor(bays/2):direction<0?0:bays-1
-  elevation(f,r,width,bays,floors,paint,doorwayIndex)
+  elevation(f,r,width,bays,floors,paint,doorwayIndex,household(seed,false))
   for(const side of [-1,1]){
     const wall=f.child(side*width/2,0,depth/2,-side*PI/2)
     elevation(wall,r,depth,depth>6.7?2:1,floors,tint(paint,.81))

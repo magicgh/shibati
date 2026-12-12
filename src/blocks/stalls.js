@@ -2,17 +2,14 @@
 // shallow, closed shopfront. No part of a display occupies the pavement.
 import { M, PI, TAU, cos, sin, rng, min, max, floor, mix, tint } from '../math.js'
 
+import { placard, counterWear } from './stallTags.js'
+
 const wood = 0x715139
 const iron = 0x493e32
 const black = 0x24221d
 const brass = 0xb58943
 const cloth = [0x446467, 0x884033, 0xa78350, 0x394768, 0x9f6645, 0xc1bba3, 0x75535b]
-const signs = [
-  ['老张裁缝',0x455247,0xead4a2],
-  ['修鞋',0xceaf77,0x593021],
-  ['日杂百货',0x923b2d,0xedd6a4],
-  ['理发',0xbabda3,0x8f271e],
-]
+const widths = [4,2,4,2]
 const pick = (r, items) => items[floor(r(0, items.length))]
 const line = (f, a, b, radius, color, mat=M.metal) => f.bar(a,b,radius,mat,color,3)
 
@@ -161,7 +158,7 @@ function partyWall(f,x,w,r){
   })
 }
 
-function shopShade(f,w,r,trade){
+function shopShade(f,w,r,trade,aging,offer){
   // Faded oilcloth and a loose sheet-metal patch above the alley. The bottom
   // hem is kept above a tall umbrella even when it sags between the brackets.
   const n=Math.ceil(w/.368), length=r(.672,1.01), h=r(2.48,2.57)
@@ -187,12 +184,11 @@ function shopShade(f,w,r,trade){
   }
   line(f,[-a,h-.047,-length],[a,h-.047,-length],.023,iron)
   // The shorter sign is hung on a piece of plank, leaving the ends of a
-  // previous paint job visible. Only these four entries occupy atlas space.
-  const [text,bg,fg]=signs[trade]
-  const span=min(w-.158,text.length*r(.326,.421))
+  // previous paint job visible. Keep the old width and random sequence.
+  const span=min(w-.158,widths[trade]*r(.326,.421))
   const sign=f.child((w-span)*r(-.35,.35),2.262,-.038,r(-.013,.013))
   sign.box(0,0,0,span+.075,.411,.059,M.wood,0x5b3c28,.91,1)
-  sign.sign(0,.003,-.034,span,.347,text,bg,fg,'shop',trade===3?.165:.063)
+  f.w.detail(2,()=>placard(sign,span,trade,aging,offer))
   f.w.detail(2,()=>{
     for(const s of [-1,1]){
       sign.panel(s*(span/2-.02),.005,-.038,.012,.181,M.metal,iron,.8)
@@ -251,7 +247,7 @@ function bench(f,w,y,c,contacts){
   })
 }
 
-function alcove(f,width,r,trade){
+function alcove(f,width,r,trade,aging,offer){
   const w=width-.202
   const door=min(.714,w*.286),side=r()>.5?1:-1
   const work=w-door,wooden=trade===0||trade===1
@@ -276,7 +272,7 @@ function alcove(f,width,r,trade){
     f.panel(corner,.711,.151,door-.133,.399,M.plank,tint(post,.79))
     for(const y of [.359,1.862])f.panel(corner+side*(door*.5-.069),y,.152,.095,.044,M.metal,iron)
   })
-  shopShade(f,width-.026,r,trade)
+  shopShade(f,width-.026,r,trade,aging,offer)
   const g=f.child(-side*door*.5,0,0)
   const warm=trade<2?.91:.43
   g.box(0,2.054,.483,work*.44,.051,.092,M.wood,iron,.91,5)
@@ -620,9 +616,12 @@ export default function stalls(f,width,depth,seed=0){
   structure(f,width-.048,depth-.092,r,bays,timber)
   partyWall(f,start,.173,r)
   for(const {x,w,trade} of bays){
-    const {g,work}=alcove(f.child(x,0,0),w,r,trade)
+    const aging=rng(Math.imul(seed+11,0x32331a)^Math.imul(trade+3,0x42601))
+    const offer=floor(aging(0,3))
+    const {g,work}=alcove(f.child(x,0,0),w,r,trade,aging,offer)
     const build=[tailor,cobbler,sundries,barber][trade]
     build(g,work,r)
+    f.w.detail(2,()=>counterWear(g,work,trade,aging,offer))
     partyWall(f,x+w*.5,.173,r)
   }
 }

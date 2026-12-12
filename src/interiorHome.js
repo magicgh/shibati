@@ -1,7 +1,8 @@
 import { M, PI, TAU, sin, cos, abs, tint, ink, unit, rng } from './math.js'
 import { oval } from './model.js'
 import { lamp } from './props.js'
-import { pipe, cylinder, turned, trim, table, seat, cupboard, ceilingFan, thermos, mug, enamel, drape, bottle } from './interiorProps.js'
+import { pipe, cylinder, turned, trim, table, seat, cupboard, ceilingFan, thermos, mug, enamel, drape } from './interiorProps.js'
+import { condiment, doorMarks, meterPlate, televisionMarks } from './homeMarks.js'
 import { receipt, cupRing } from './interiorWear.js'
 import { television, taskLight } from './interiorAppliances.js'
 import { addCard } from './inkAtlas.js'
@@ -80,9 +81,9 @@ function kitchenShelf(f){
     [.168,.134],[.193,.109],[.201,.025],[.204,.005]],0xb2ada1,M.plain,16)
   cylinder(pot,0,.197,0,.017,.024,ink,M.plain,8,.033)
   for(const s of [-1,1])pipe(pot,[[s*.126,.129,-.045],[s*.169,.145,-.041],[s*.169,.145,.042],[s*.126,.129,.045]],.01,0x524a3d,M.plain)
-  bottle(f,.498,0,-.118,.049,.237,0x55341c,0xbc8a42)
-  bottle(f,.59,0,-.218,.046,.272,0x394929,0xb84f28)
-  bottle(f,.706,0,-.145,.053,.206,0x493522,0xcfc09c)
+  condiment(f,0,.498,-.118,.049,.237,0x55341c)
+  condiment(f,1,.59,-.218,.046,.272,0x394929)
+  condiment(f,2,.706,-.145,.053,.206,0x493522)
   // A bunch of wrinkled peppers hung by their stems to air-dry.
   const r=rng(625),k=f.child(-.75,-.022,-.273)
   k.wire([0,0,0],[.002,-.383,.01],.026,.003,0xb08d57,5)
@@ -169,7 +170,7 @@ function entry(f,a){
       q.bar([handle,1.008,-.061],[handle,1.008,-.103],.024,M.glass,0x94794f,8,.033,1)
       q.panel(handle,.953,-.077,.009,.017,M.plain,ink)
     }
-    leaf.sign(0,1.502,-.041,.346,.351,'福',0xa92b18,0xe5b655,'seal')
+    f.w.detail(2,()=>doorMarks(leaf,t))
   }
   f.box(0,2.197,0,1.378,.168,.152,M.wood,wood)
   f.sign(.023,2.192,-.083,.286,.139,'33',0x295279,0xf6f1da,'number')
@@ -179,6 +180,7 @@ function entry(f,a){
   meter.box(0,0,0,.216,.306,.101,M.metal,0x6b7165,.88,1)
   meter.panel(0,.048,-.054,.15,.093,M.glass,0x344341)
   meter.panel(0,.061,-.056,.103,.024,M.plain,0xb8af94)
+  f.w.detail(2,()=>meterPlate(meter))
   meter.box(.009,-.079,-.063,.061,.074,.032,M.plain,ink)
   meter.wire([.045,.141,0],[-.039,.842,.042],.181,.009,ink,8)
   meter.wire([-.023,-.147,0],[.086,-.518,.077],.112,.007,ink,6)
@@ -691,6 +693,7 @@ function home(f,a,d){
   for(const s of [-1,1])for(const t of [-1,1])
     screen.box(-.11+s*.294,.647,.026+t*.144,.07,.006,.056,M.plain,ink)
   television(screen,-.11,.646,.026,.783,0x595d5c,true)
+  f.w.detail(2,()=>televisionMarks(screen.child(-.11,.646,.026),.783))
   runner(screen)
   screen.box(.509,.6745,-.103,.191,.061,.29,M.cloth,0xb0a478)
   screen.box(.524,.717,-.12,.167,.024,.225,M.cloth,0x764236)

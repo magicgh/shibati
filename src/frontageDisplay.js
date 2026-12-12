@@ -1,3 +1,7 @@
+import { shopSlip } from './shopSlips.js'
+import { registerArt } from './provisionArt.js'
+import { softDrink, carton, jar, parcel } from './provisionStock.js'
+import { quartzClock } from './timepieces.js'
 import { M, TAU, cos, sin, min, tint, ink } from './math.js'
 
 // Shallow street-facing display cases. The shadow back is just in front of
@@ -120,35 +124,42 @@ function hardware(f,w,trade){
 
 function provisions(f,w,trade){
   const r=f.w.random
-  const n=Math.ceil(w/.169)
+  const second=f.w.directory?.at(-1)?.ordinal===1
+  const spirits=trade===6&&second
+  const n=Math.max(4,Math.floor((w-.076)/.144))
+  const stock=spirits?['lightSpirit','spirit','riceWine','spirit','lightSpirit']:
+    trade===6?['soy','soy','vinegar','chiliOil','sesameOil']:
+    trade===7?['orange','clear','orange','lemonade','cola']:['chilli','pickles']
+  registerArt(f)
   f.box(0,1.276,-.135,w-.066,.043,.177,M.wood,0x85603e,.87,1)
   f.w.detail(1,()=>{
-    const colors=[0x7b4c2a,0x38594c,0x926d34,0x8f392a,0x624734]
     for(let j=0;j<n;j++){
-      const u=w*((j+.5)/n-.5)
+      const u=(w-.076)*((j+.5)/n-.5)+r(-.011,.011)
       if(j===n-3)continue
-      if(trade===6){
-        const h=.286+r(-.011,.014)
-        f.panel(u,1.296+.363*h,-.122,.098,h*.727,M.glass,0x345338)
-        f.face([u-.049,1.296+.718*h,-.122],[u+.049,1.296+.718*h,-.122],
-          [u+.018,1.296+.887*h,-.122],[u-.018,1.296+.887*h,-.122],M.glass,0x375438)
-        f.panel(u,1.296+.934*h,-.122,.031,h*.164,M.glass,0x375438)
-        f.panel(u,1.296+h,-.124,.038,.012,M.plain,0xa48652)
-        f.panel(u,1.408,-.125,.086,.072,M.plain,j%4?0xbb9e59:0xa24729)
-      }else{
-        const h=r(.129,.268)
-        f.box(u,1.297+h/2,-.102,w/n*.841,h,.125,M.cloth,colors[j%5],.8,5)
-        f.panel(u,1.297+h*.571,-.167,.105,h*.266,M.plain,0xd1bc8c,.89)
+      const id=stock[j%stock.length],height=spirits?.292:trade===7?.236:.271
+      const twist=r(-.28,.292)+(j===2?2.913:0)
+      if(trade===9)jar(f,u,1.2975,-.117,id,twist,.056,.158+r(-.012,.033))
+      else softDrink(f,u,1.2975,r(-.141,-.119),id,twist,height+r(-.024,.022),.041,.96,j%3===0)
+    }
+    const bins=Math.max(3,Math.floor(w/.217))
+    const packets=trade===7?['milk','milk','biscuits','cake','cake','gift','sesame','powder','fava','jasmine']:
+      ['salt','salt','salt','sugar','sugar','broad','chilli','pickles','spice','spice','sesame']
+    for(let j=0;j<bins;j++){
+      if(j===3||j===bins-1&&second)continue
+      const u=(w-.063)*((j+.5)/bins-.5),h=r(.193,.293)
+      if(spirits)softDrink(f,u,.84,-.126,stock[(j+2)%stock.length],r(-.448,.372),h+.043,.054)
+      else if(trade===9)jar(f,u,.84,-.173,stock[j%2],r(-.25,.74),.075,h*.84)
+      else{
+        const id=packets[(j+(second?5:0))%packets.length]
+        if(id==='broad'||id==='chilli')jar(f,u,.84,-.159,id,r(-.6,.53),.074,h*.873)
+        else if(['salt','sugar','pickles','fava','spice'].includes(id))
+          parcel(f,u,.84,r(-.151,-.117),(w-.086)/bins*.876,h*.894,.122,id,r(-.143,.204))
+        else carton(f,u,.84,-.136,(w-.085)/bins*.876,h,.147,id,r(-.066,.031))
       }
     }
-    for(let j=0;j<6;j++){
-      const u=w*((j+.5)/6-.5),h=r(.245,.324)
-      f.box(u,.855+h/2,-.123,w*.146,h,.144,M.cloth,colors[(j+1)%5],.83,5)
-      f.panel(u,.863+h*.51,-.199,w*.081,.072,M.plain,0xb9a880)
-    }
   })
-  f.sign(0,1.783,-.093,min(w*.533,.841),.238,trade===6?(f.z>30?'散装':'香油'):trade===7?'汽水':'泡菜',
-    trade===6?0x224d38:0x8d3221,0xe2d19d,'number')
+  const slip=trade===6?(spirits?'wine':'oil'):trade===7?(second?'cooler':'drink'):'pickles'
+  shopSlip(f,w*(second?.234:-.247),trade===6?1.665:1.681,trade===6?-.2564:-.295,slip,min(.399,w*.478),spirits?323:trade*17)
 }
 
 function pharmacy(f,w){
@@ -224,15 +235,7 @@ function service(f,w,trade){
     }else if(trade===15){
       for(let i=-1;i<=1;i++){
         const p=f.child(i*w*.264,1.342,-.113)
-        p.bar([0,0,.021],[0,0,-.012],.15,M.metal,i===0?0x784323:0x896d4d,12,.135,1)
-        p.bar([0,0,-.014],[0,0,-.018],.12,M.plain,0xbfb594,12,.12,1)
-        for(let j=0;j<12;j++){
-          const a=j*TAU/12
-          p.panel(.096*cos(a),.096*sin(a),-.021,.011,.018,M.plain,ink)
-        }
-        // The secondhand clocks in the case are stopped at different times.
-        p.bar([0,0,-.026],[.056*cos(i*2.43),.056*sin(i*2.43),-.026],.005,M.plain,0x4a2f24,3)
-        p.bar([0,0,-.027],[-.08*sin(2*i+.19),.08*cos(2*i+.19),-.027],.004,M.plain,ink,3)
+        quartzClock(p,.147-.013*i,i===0?0x784323:i===1?0x5b4935:0x896d4d,'display')
         p.box(0,.156,0,.052,.027,.04,M.plain,0xa5884c,1,5)
         for(let j of [-1,1])p.panel(j*.076,-.136,-.018,.031,.044,M.metal,0x86714e)
       }

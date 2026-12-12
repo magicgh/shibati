@@ -1,6 +1,7 @@
 // A family iron shop and pot mender beneath a brick-and-timber dwelling.
 // The shop is a shallow display, fully backed by the old party walls.
 import { M, PI, TAU, cos, sin, floor, min, max, rng, tint, mix, hypot, unit, exp } from '../math.js'
+import { finishCounter, finishForge, finishScale, packageTag, repairWok } from './hardwareInk.js'
 
 const soot=0x272522,iron=0x494945,rust=0x754734,pine=0x775339,beam=0x47372b,zinc=0x9d9b89
 const pick=(r,a)=>a[floor(r(0,a.length))]
@@ -212,6 +213,7 @@ function wok(f,R,tilt,paint,scrap){
       for(let j=0;j<5;j++)f.face(pt(j,-1),pt(j+1,-1),pt(j+1,1),pt(j,1),M.metal,j%2?iron:0x958871)
     }
   })
+  if(scrap)f.w.detail(2,()=>repairWok(f,at))
   return at(0,1.16,.01)
 }
 
@@ -325,9 +327,11 @@ function sundries(f,w,r){
           g.bar([0,0,0],[0,h,0],d*.416,M.metal,c,6,d*.45,1)
           g.panel(0,h*.5,-d*.427,d*.667,h*.53,M.cloth,0xbdaf81)
           g.panel(0,h-.019,-d*.429,d*.698,.018,M.metal,zinc)
+          f.w.detail(2,()=>packageTag(g,row,j,d,h,null))
         }else{
           g.box(0,h/2,0,d,h,.232,M.cloth,c,[.62,.66,.91,.96],5)
           const bias=r(-.26,.23)
+          f.w.detail(2,()=>packageTag(g,row,j,d,h,bias))
           if(bias<-.082){
             g.panel(0,h*.58,-.119,d*.646,h*.452,M.cloth,0xc2ab7d,.95)
             g.panel(0,h*.732,-.122,d*.61,h*.068,M.plain,0x8d3721,.96)
@@ -489,6 +493,11 @@ function shop(f,w,r){
   const span=counterEnd-counterStart
   hearth(f.child(fire,0,0),r)
   sundries(f.child(counter,0,0),span,r)
+  f.w.detail(2,()=>{
+    finishForge(f.child(fire,0,0))
+    finishCounter(f.child(counter,0,0),span)
+    if(span>2.841)finishScale(f.child(counter+.109,.76,.159,.134))
+  })
   if(span>2.841)f.w.detail(1,()=>balance(f.child(counter+.109,.76,.159,.134)))
   if(span>1.976)f.w.detail(1,()=>kettle(f.child(counterStart+.828,.76,.209,-.174)))
   if(span>2.424)f.w.detail(1,()=>hose(f.child(counterEnd-.271,1.791,-.03),0x416359))

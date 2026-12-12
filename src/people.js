@@ -3,7 +3,7 @@ import { floor, max, hypot, mix, smooth, abs, blend, sin, PI, sub, TAU, clamp, c
 import { umbrella } from "./humanGear.js"
 import { pedestrianPoses } from "./separation.js"
 
-const MAX_PEOPLE=17 // Leave room for up to three street animals.
+const MAX_PEOPLE=17 // Reserve space for the hawker, a cat and a dog.
 function visitSeed(){
   if(typeof crypto!=='undefined'&&crypto.getRandomValues)return crypto.getRandomValues(new Uint32Array(1))[0]
   return (Date.now()^floor(Math.random()*4294967296))>>>0

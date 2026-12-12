@@ -34,9 +34,9 @@ export function counterDrinks(f,c){
   for(let i=0;i<5;i++)for(let j=0;j<3;j++){
     const x=.101*(i-2)+rand(-.004,.004),z=.117*(j-1)+rand(-.004,.004)
     const id=['lemonade','cola','clear','orange',c.index%2?'water':'orange'][i]
-    const rot=rand(-.278,.278)
+    const rot=rand(-.397,.397)+(j===2&&i===2?2.432:0)
     if(i!==0&&i!==4&&rand()<.046*(c.hour-10))continue
-    softDrink(q,x,.024,z,id,rot,id==='cola'?.282:.263,.039)
+    softDrink(q,x,.024,z,id,rot,id==='cola'?.282:.263,.039,1,true)
   }
   price(q,.117,.071,-.206,2,.088)
   price(q,-.135,.071,-.206,3,.085)
@@ -62,7 +62,7 @@ function drinks(q,c,open){
       const z=empty<rate?-.057:-.164
       softDrink(q,x,y,z+dz,product,ang,height,r,open?1:.72)
       if(k%2&&z<-.1){
-        softDrink(q,x-.017,y,.021,product,ang-.589,height,r,open?.79:.66)
+        softDrink(q,x-.017,y,.021,product,ang+(k===3?2.88:-.674),height,r,open?.79:.66)
       }
     }
     price(q,j%2?.09:-.138,y-.011,-.256,[3,3,2,4][j],.092)

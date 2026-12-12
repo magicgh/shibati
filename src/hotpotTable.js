@@ -200,7 +200,7 @@ function setting(f,x,z,id){
   anchor(p,'hotpot','hotpotTable',0,0,0,{table:id})
   if(id){
     bench(q,-.057,.731,-.051)
-    bench(q,.067,-.747,.034)
+    bench(q,.021,-.747,.034)
     seat(q,-.769,.193,.068,true,.315)
   }else{
     seat(q,-.203,-.745,-.014,true,.306)

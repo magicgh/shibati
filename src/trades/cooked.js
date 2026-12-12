@@ -1,3 +1,4 @@
+import { cookedDetails } from './cookedDetails.js'
 import { M, PI, TAU, sin, cos, rng, tint, floor, unit, sub, cross, plus, times } from '../math.js'
 import { addCard, specialCards } from '../inkAtlas.js'
 
@@ -544,8 +545,6 @@ function hatch(f,w,r,eaves){
       f.bar([x,1.208,1.16],[x,1.241,1.16],.052,M.glass,c,6,.019)
       f.bar([x,1.24,1.16],[x,1.301,1.16],.019,M.glass,c,5,.017)
       f.bar([x,1.294,1.16],[x,1.318,1.16],.022,M.plain,0xa54723,5,.022,1)
-      f.panel(x,1.123,1.106,.067,.074,M.cloth,0xc4b98f)
-      f.panel(x,1.135,1.103,.062,.023,M.cloth,0xa43815)
     }
   })
   f.w.detail(1,()=>{
@@ -577,4 +576,5 @@ export default function cooked(f,width,depth,seed){
   const eaves=upper(f,width-.076,depth-.033,r)
   hatch(f,width-.076,r,eaves)
   counter(f,r)
+  cookedDetails(f,seed)
 }

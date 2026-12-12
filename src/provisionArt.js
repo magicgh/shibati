@@ -62,6 +62,7 @@ function art(id,label,widthPx,heightPx,bg,fg,draw){
 // The sign packer maps integer label IDs to real UV rectangles. The stock
 // rebuilt during the day reuses the same packed rectangles without rebaking.
 export function registerArt(f,signs){
+  if(!signs&&placement.has(f.w))return
   const lookup=new Map()
   for(const [id,card] of labels){
     if(signs){
@@ -218,7 +219,7 @@ const goods={
   cola:['天府可乐',0x93211d,0xf3dfab,'cola'],
   lemonade:['柠檬水',0x40806b,0xf4e7a5,'orange'],
   beer:['山城啤酒',0xd2c477,0x176141,'hill'],
-  clear:['凉汽水',0x31748d,0xf1f1cc,'hill'],
+  clear:['白汽水',0x31748d,0xf1f1cc,'hill'],
   milk:['鲜奶',0xf4e5c9,0x287556,'hill'],
   lightSpirit:['小曲白酒',0xdcd6c0,0x23496f,'hill'],
   riceWine:['甜米酒',0xe8c989,0x78372b,'cane'],
@@ -563,7 +564,7 @@ art('colaPoster','天府可乐',244,312,0xb64932,0xffdda0,a=>{
 for(const [id,title,bg,fg] of [
   ['beerMark','山城',0x19503a,0xead49c],['spiritMark','高粱',0x91261a,0xf9d795],
   ['lightMark','小曲',0x2d4862,0xe0ddc5],['riceMark','米酒',0x934934,0xe9d295],
-  ['drinkMark','汽水',0xd4952a,0x752317],['colaMark','可乐',0xac2822,0xe8d7ae],
+  ['drinkMark','白汽水',0x255d71,0xf0deb2],['orangeMark','桔子',0xc3521b,0xefd19d],['lemonMark','柠檬',0x415e26,0xf2d783],['colaMark','可乐',0xac2822,0xe8d7ae],
   ['sauceMark','酿造',0x77291d,0xd5b572]
 ]){
   art(id,title,98,63,bg,fg,({rect,text,oval})=>{
