@@ -1,3 +1,4 @@
+import { clearSite } from '../live/sites.js'
 import { PI } from '../math.js'
 import { home } from '../house.js'
 import { register } from '../lots.js'
@@ -33,7 +34,9 @@ function place(g,model,seed,name,floors){
   // The street-corner slab reaches beyond its wall. Register its footprint
   // at the wall itself, allowing for the projecting price board below it.
   const ledge=model===corner?.6:0
-  register(g.child(-ledge*.5,0,0),w-ledge,d,floors,-1,name)
+  const lot=g.child(-ledge*.5,0,0)
+  if(clearSite(lot,w-ledge,d))return
+  register(lot,w-ledge,d,floors,-1,name)
   const trim=model===corner?.454:0
   g.barrier(-trim*.5,d/2,w-trim,d)
   g.w.seeded(seed,()=>model.default(g,w,d,seed))

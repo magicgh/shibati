@@ -1,4 +1,5 @@
 import { shanguo35 } from './blocks/shanguoSurvey.js'
+import { siteKey } from './live/sites.js'
 import { corners } from './terrain.js'
 import { degrees, northUp } from './geography.js'
 import { mix } from './math.js'
@@ -70,8 +71,8 @@ export function cartography(world,project=northUp){
   let courts=''
   if(world.east){
     const house=world.east.house24,clinic=world.east.stations.yard35.lot
-    courts+=court(clinic,...shanguo35.court)
-    courts+=court(house,-.89,1.75,5.5,house.depth-.62-1.95-4.91)
+    if(!world.omitted?.has(siteKey(clinic.x,clinic.y,clinic.z)))courts+=court(clinic,...shanguo35.court)
+    if(!world.omitted?.has(siteKey(house.x,house.y,house.z)))courts+=court(house,-.89,1.75,5.5,house.depth-.62-1.95-4.91)
   }
   const kiosk=world.east?.kiosk
   if(kiosk)shop(kiosk.pos[0],kiosk.pos[2],kiosk.angle)

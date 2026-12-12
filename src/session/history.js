@@ -23,10 +23,16 @@ function dependencies(path,code,files,base){
 // Each placement retains the view used to construct it. Revisions may
 // change a helper without touching the entry file or moving the object.
 export function project(base,changes,lang){
-  const slots=new Map(),edits={}
+  const slots=new Map(),edits={},vacancies=new Set()
   let files=base
   const source=slot=>({...files,[entry]:slots.get(slot)?.code??base[entry]})
   for(const [index,action] of changes.entries()){
+    if(action.vacancy!==undefined){
+      const id=action.vacancy
+      if(typeof id!=='string'||!(/^-?\d+\/-?\d+\/-?\d+$/.test(id))||vacancies.has(id)||action.patches.length)throw Error('patch')
+      vacancies.add(id)
+      continue
+    }
     const {patches,view,expect={}}=action
     const slot=action.slot??index
     if(!Number.isInteger(slot)||slot<0||slot>index||!view)throw Error('patch')
@@ -75,7 +81,7 @@ export function project(base,changes,lang){
   // Removing the final import must also detach its helpers from the worker.
   for(const path of Object.keys(edits))if(!used.has(path))delete edits[path]
   // A stale, detached helper by itself can no longer change the scene.
-  if(changes.at(-1)?.patches.every(({path})=>path!==entry&&!Object.hasOwn(base,path)&&!used.has(path)))throw Error('unwired')
+  if(changes.at(-1)?.patches.length&&changes.at(-1).patches.every(({path})=>path!==entry&&!Object.hasOwn(base,path)&&!used.has(path)))throw Error('unwired')
   function target(prompt,adding){
     if(adding||!layers.length)return changes.length
     const candidates=[...slots].map(([slot,layer])=>({slot,...layer}))
@@ -84,7 +90,7 @@ export function project(base,changes,lang){
   function focus(slot){
     return [...(slots.get(slot)?.paths??[])]
   }
-  return {source,target,focus,layers,edits,global}
+  return {source,target,focus,layers,edits,global,vacancies}
 }
 
 export function restore(snapshot){

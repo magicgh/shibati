@@ -1,3 +1,4 @@
+import { clearSite } from './live/sites.js'
 import { houciService as serviceLines } from './poleHouci.js'
 import { M, PI, rng, mix, sin, cos, tint, min, max } from './math.js'
 import { register, building } from './lots.js'
@@ -19,6 +20,7 @@ const shops={houci,greengrocer,skewers,buns,wash,cinema,charred}
 export function quarter(f,key,seed){
   const mod=shops[key]
   const [w,d]=mod.size
+  if(clearSite(f,w,d))return false
   register(f,w,d,key==='buns'?1:2,-1,key)
   f.barrier(0,d*.5,w,d)
   f.w.seeded(seed,()=>mod.default(f,w,d,seed))
@@ -113,7 +115,7 @@ export function lowerMarket(w){
     if(x-end>1)drainage(street,end,x+.454)
     else if(x>end)street.box((x+end)/2,1.14,.41,x-end+.18,3.04,.692,M.brick,0x815f4a,.77)
     const width=shops[key].size[0]
-    quarter(street.child(x+width/2,0,0),key,seed)
+    if(quarter(street.child(x+width/2,0,0),key,seed)===false){end=x+width;continue}
     if(key==='cinema'||key==='buns'){
       const edge=key==='cinema'?x-.068:x+width
       street.box(edge,.062,.089,key==='cinema'?.604:.292,.123,.18,M.stone,0x8d846e,.94)

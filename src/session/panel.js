@@ -1,6 +1,7 @@
 import './editor.css'
 const labels={
   zh:{
+    noBuilding:'没有找到这栋建筑。请对准要移除的楼房，或写出店名。',
     title:'实时场景编辑',nothing:'没有可以撤销的修改。',retry:'正在修正未通过的修改',notice:'如果验证失败，会将失败原因发送给模型修正一次，可能产生额外费用。',score:'本次会话已通过',fixed:'修正后通过',
     walking:'新增行人没有可行走的路线。',transport:'该物件缺少可用的承载面或出入口。',collision:'实物碰撞或通行检查未通过。',compileError:'未通过代码编译检查。',close:'关闭',prompt:'描述想做的修改',hint:'想修改什么？',
     options:'API 设置',missing:'尚未配置 API，请先在设置中填写接口地址、密钥和模型 ID。',service:'服务商',compatible:'其他 OpenAI 兼容接口',provider:'API Base',key:'API Key',model:'模型 ID',modelHint:'模型 ID',
@@ -10,6 +11,7 @@ const labels={
     failed:'未能运行修改，已保留当前场景。',timeout:'处理超时，未应用新修改。',expired:'原项目已更新，之前的修改不再适用。',storage:'浏览器没有可用的会话存储空间。',unwired:'改动未连接到场景。'
   },
   en:{
+    noBuilding:'Building not found. Face the building or name the shop.',
     title:'Real-time scene editing',nothing:'There are no edits to undo.',retry:'Repairing the edit',notice:'If a scene check fails, one repair request may incur an additional provider charge.',score:'Passed this session',fixed:'after repair',
     walking:'The new pedestrian has no walking route.',transport:'The moving surface needs a usable entrance and a working ride.',collision:'The solid object or route failed the collision check.',compileError:'The new code did not compile.',close:'Close',prompt:'Describe your edit',hint:'What would you like to change?',
     options:'API settings',missing:'API not configured. Enter the base URL, key and model ID in Settings.',service:'Provider',compatible:'Other OpenAI-compatible',provider:'API Base',key:'API Key',model:'Model ID',modelHint:'Model ID',

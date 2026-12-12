@@ -1,3 +1,5 @@
+import {siteKey} from '../live/sites.js'
+import {visibleSites} from './sites.js'
 import {visibleFlights} from '../live/escalator.js'
 import { Walker } from '../nav.js'
 import { region, surfaceHeight, blocked } from '../terrain.js'
@@ -76,6 +78,7 @@ export function observe(world,camera){
   const nearby=[]
   for(const room of [...world.interiors,...world.stalls]){
     const [x,y,z]=room.pos
+    if(world.hiddenPlots?.has(siteKey(x,y,z)))continue
     nearby.push({kind:room.trade??room.kind,x,y,z,angle:room.angle,width:room.width,depth:room.depth})
   }
   for(const name of ['coolCart','doufunao','coldNoodles']){
@@ -85,6 +88,8 @@ export function observe(world,camera){
       nearby.push({kind:name,x,y,z,angle:thing.angle})
     }
   }
-  return {...frame,flights:visibleFlights(world,frame),spans:cables,spots:spots.slice(0,6),nearby:nearby.sort((a,b)=>distance(a)-distance(b)).slice(0,7)
+  const buildings=visibleSites(world,frame,world.hiddenPlots??new Set()).slice(0,4)
+    .map(({room,form,levels,door:[x,y,z,angle]})=>({kind:room??form??'house',levels,...fields({x,y,z,angle},['x','y','z','angle'])}))
+  return {...frame,buildings,flights:visibleFlights(world,frame),spans:cables,spots:spots.slice(0,6),nearby:nearby.sort((a,b)=>distance(a)-distance(b)).slice(0,7)
     .map(p=>({kind:p.kind,...fields(p,Object.keys(p).filter(k=>Number.isFinite(p[k])))}))}
 }

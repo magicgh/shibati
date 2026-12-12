@@ -8,13 +8,13 @@ import {skyTime} from './solar.js'
 import {visitSeed} from './people.js'
 
 // Generate the texture array while the main thread lays out streets and type.
-export async function create(date,progress,view){
+export async function create(date,progress,view,vacancies){
   const worker=new Worker(new URL('./lights.worker.js',import.meta.url),{type:'module'})
   const small = matchMedia('(pointer: coarse)').matches && Math.min(innerWidth,innerHeight)<850
   worker.postMessage({resolution:256})
   const ink=loadInk()
   const sky=skyTime(date)
-  const world=district(undefined,view)
+  const world=district(undefined,view,vacancies)
   wireDistrict(world)
   progress(0.26)
   await new Promise(resolve=>requestAnimationFrame(resolve))

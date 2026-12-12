@@ -1,3 +1,4 @@
+import { clearSite } from '../live/sites.js'
 import { wildflowers } from '../quarters/courtyard/planting.js'
 import { houseCourses, plinth } from './footing.js'
 import { M, PI, TAU, sin, cos, tint, rng, stride } from '../math.js'
@@ -12,6 +13,7 @@ import cover from '../verge/drainCover.js'
 function parcel(w,lot,build,levels,seed,depthBelow){
   const {x,y,z,angle,width,depth}=lot
   const f=w.root.child(x,y,z,angle)
+  if(clearSite(f,width,depth))return null
   register(f,width,depth,levels)
   if(seed===35){
     const {lip,nose,footprint}=shanguo35
@@ -45,7 +47,7 @@ export function landmarks(w,net){
   const {stations:s,house24}=net
   net.courses=houseCourses(net)
   const h=parcel(w,house24,yuetai,4,24,3.57)
-  plinth(h,net)
+  if(h)plinth(h,net)
   parcel(w,s.yard35.lot,measuredHouse,4,35,.018)
   parcel(w,s.yard44.lot,courtyard,2,441,2.38)
 }

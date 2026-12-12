@@ -1,3 +1,4 @@
+import { clearSite } from '../live/sites.js'
 import { M, PI, cos, floor, tint, rng } from '../math.js'
 import { home } from '../house.js'
 import { building, register } from '../lots.js'
@@ -75,6 +76,7 @@ function waterworks(f,w){
 // above it are reconstructed from the available gap between the old eaves.
 function north(f,w){
   const center=f.child(0,0,.049)
+  if(clearSite(center.child(.255,0,.253),4.884,3.744))return center
   wall(center,w,2.963,1.04,M.peel,0x97886f,2819)
   const end=(w*.5-1.742)
   const service=center.child(end,0,-.016)

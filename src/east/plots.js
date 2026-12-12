@@ -24,8 +24,9 @@ function strip(w,l,side){
 export function planLots(w,net){
   const fronts=[],houses=[],screens=[]
   const active=p=>p.x1< -11&&p.x2> -205&&p.z1<178&&p.z2>26
-  const occupied=w.mapBlocks.filter(active).map(p=>p.planes?p:polygon(corners(p)))
-  const roads=w.patches.filter(active).map(p=>p.planes?p:polygon(corners(p)))
+  const vacant=[...(w.cleared?.values()??[])]
+  const occupied=w.mapBlocks.concat(vacant.map(v=>v.footprint)).filter(active).map(p=>p.planes?p:polygon(corners(p)))
+  const roads=w.patches.filter(p=>active(p)&&!vacant.some(v=>v.patch===p)).map(p=>p.planes?p:polygon(corners(p)))
   const key=seed=>(Math.imul(seed,149401639)+16891)>>>0
   const r=rng(608195)
   const test=p=>{

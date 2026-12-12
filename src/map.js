@@ -1,10 +1,24 @@
 import { bearing, cartography, stepLines } from './cartography.js'
 import { northUp } from './geography.js'
+import { mappedWorld } from './live/sites.js'
 import { atlas } from './atlas.js'
 
 // Fixed scale, centred on the walker. North stays at the top when the
 // overview opens, so a fork does not suddenly jump to the opposite side.
 export function streetMap(world,settings){
+  let hidden=world.hiddenPlots
+  let map=drawMap(mappedWorld(world,hidden),settings)
+  return eye=>{
+    if(hidden!==world.hiddenPlots){
+      hidden=world.hiddenPlots
+      map.dispose()
+      map=drawMap(mappedWorld(world,hidden),settings)
+    }
+    map.update(eye)
+  }
+}
+
+function drawMap(world,settings){
   const chart=cartography(world)
   const expanded=atlas(world,settings,chart)
   const scale=3.48
@@ -25,7 +39,7 @@ export function streetMap(world,settings){
     '<circle r="10.1" fill="#142724" opacity=".93"/><path d="M0 -8 6 6 0 3.4 -6 6Z" fill="#ffb071" stroke="#fff7df" stroke-linejoin="round" stroke-width="1.4"/></g></svg>'
   const streets=map.querySelector('#streets'),arrow=map.querySelector('#pointer')
   let offset,heading
-  return eye=>{
+  function update(eye){
     expanded(eye)
     const [x,z]=northUp(eye.x,eye.z)
     const value='translate('+(-x*scale).toFixed(2)+' '+(-z*scale).toFixed(2)+') scale('+scale+')'
@@ -33,4 +47,5 @@ export function streetMap(world,settings){
     const dir='rotate('+bearing(eye.yaw).toFixed(2)+')'
     if(dir!==heading)arrow.setAttribute('transform',heading=dir)
   }
+  return {update,dispose:expanded.dispose}
 }

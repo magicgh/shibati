@@ -108,10 +108,10 @@ addEventListener('message',async function boot(event){
     // The active renderer owns the base street; only edits to existing
     // district modules require regenerating that street. New props are hot.
     const code=Object.fromEntries(Object.entries(changes).filter(([path])=>!/^src\/__placed_\d+\.js$/.test(path)))
-    const global=JSON.stringify(code)
+    const global=JSON.stringify([code,options.vacancies??[]])
     const hot=live?.walk&&live.global===global
     const overrides='{'+Object.entries(changes).map(([key,fn])=>JSON.stringify(key)+':'+fn).join(',\n')+'}'
-    if(!options.global.length&&options.layers.some(layer=>layer.path)){
+    if(!options.vacancies?.length&&!options.global.length&&options.layers.some(layer=>layer.path)){
       const layers=await exportGeometry(id,overrides,options)
       if(job!==id)throw Error('cancel')
       if(layers){

@@ -82,7 +82,7 @@ function join(w,l,a,b,drop,r){
 export function conduits(w,net,houses,posts){
   const r=rng(521461)
   for(const h of houses){
-    if(!Number.isInteger(h.street)||h.width<2.52)continue
+    if(h.cleared||!Number.isInteger(h.street)||h.width<2.52)continue
     const f=w.root.child(h.x,h.y,h.z,h.angle)
     const left=h.storeys>1?h.level+r(1.36,1.86):h.level-.223
     const sign=h.seed%3!==0?-1:1

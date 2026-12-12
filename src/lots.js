@@ -1,3 +1,4 @@
+import { clearSite } from './live/sites.js'
 import arch from './blocks/arch.js'
 import brick from './blocks/brick.js'
 import clinic from './blocks/clinic.js'
@@ -44,6 +45,7 @@ export function register(f,width,depth,levels,trade=-1,form){
 export function building(f,form,width,depth,seed){
   const levels=form===clinic||form===terrace?3:form===brick?4:2
   const name=([arch,brick,clinic,stalls,terrace,timber,cooked,haircut,hardware,ice,tailor,water].indexOf(form))
+  if(clearSite(f,width,depth))return
   register(f,width,depth,levels,-1,name)
   f.w.seeded(seed,()=>form(f,width,depth,seed))
   // Seal gaps near the rear wall. Recessed counters, boiler flues and
@@ -65,6 +67,7 @@ export function building(f,form,width,depth,seed){
 function streetUse(g,kind,d,seed){
   const w=g.w
   const b=kind==='well'?0x958770:kind==='repair'?0x867c64:0x726f61
+  if(clearSite(g,d,3.94))return
   register(g,d,3.94,1,-1,kind)
   g.box(0,.124,1.81,d+.03,5.28,3.62,M.block,b,.84,5)
   g.panel(0,1.42,-.003,d,2.53,M.peel,b,[.63,.67,.91,.86])
@@ -106,7 +109,7 @@ function ordinary(g,a,d,trade,room,side,main,index,seed){
     hanging:focus,gable:true,drop:3}
   // Room decoration is stable under changes to outdoor building order.
   if(room)options.number=4*a.i+side+2
-  home(g,d-.023,3.94,levels,kind,options)
+  if(!home(g,d-.023,3.94,levels,kind,options))return
   if(main&&a.i>0&&a.i<18)outdoor(g,room,trade,d,seed)
 }
 

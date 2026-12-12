@@ -4,6 +4,7 @@ import {project,restore} from './history.js'
 import {assemble,validLayer,attach} from './layer.js'
 import {providers} from './providers.js'
 import {panel} from './panel.js'
+import {demolition,selectSite} from './sites.js'
 import {observe} from './look.js'
 import {requestEdit} from './model.js'
 import {sources,warmup,sandbox} from './harness.js'
@@ -110,7 +111,7 @@ export function install({state,walker,settings,snapshot,display}){
   }
   p.editPrompt.addEventListener('input',()=>{
     p.editError.textContent=''
-    if(!job&&configured()&&!historyCommand(p.editPrompt.value)&&p.editPrompt.value.length>12&&!shortContext(p.editPrompt.value)){
+    if(!job&&configured()&&!historyCommand(p.editPrompt.value)&&!demolition(p.editPrompt.value)&&p.editPrompt.value.length>12&&!shortContext(p.editPrompt.value)){
       if(!import.meta.env.DEV)void sources().catch(()=>{})
       void warmup()
     }
@@ -149,6 +150,7 @@ export function install({state,walker,settings,snapshot,display}){
   function reset(){
     job?.abort()
     changes=[]
+    state.world.hiddenPlots=null
     attach(state,null)
     disconnect()
     buttons()
@@ -167,6 +169,8 @@ export function install({state,walker,settings,snapshot,display}){
   async function start(restoring=null,undo=false){
     if(job)return
     const prompt=p.editPrompt.value.trim()
+    const request=!restoring&&demolition(prompt)
+    let vacancy
     if(!restoring){
       if(!prompt){p.editPrompt.focus();return}
       const command=historyCommand(prompt)
@@ -176,12 +180,15 @@ export function install({state,walker,settings,snapshot,display}){
         if(command==='reset'||changes.length===1)return reset()
         return start({changes:changes.slice(0,-1),visit:state.visit},true)
       }
-      if(!configured()){
+      if(request){
+        vacancy=selectSite(state.world,walker.pose(),state.world.hiddenPlots??new Set(),request)
+        if(!vacancy){p.editError.textContent=text.noBuilding;return}
+      }else if(!configured()){
         p.editError.textContent=text.missing
         p.editPrompt.focus()
         return
       }
-      if(!save(preferences,config())){p.editError.textContent=text.storage;return}
+      if(!request&&!save(preferences,config())){p.editError.textContent=text.storage;return}
     }
     p.btn.classList.remove('unread')
     p.el.close()
@@ -199,18 +206,20 @@ export function install({state,walker,settings,snapshot,display}){
       const view=restoring?saved.at(-1).view:observe(state.world,walker.pose())
       if(!restoring)view.aspect=innerWidth/Math.max(1,innerHeight)
       const expect=restoring?saved.at(-1).expect??{}:expectation(prompt)
-      const quick=safeSource(saved)&&(restoring||shortContext(prompt))
+      const quick=safeSource(saved)&&(restoring||request||shortContext(prompt))
       if(!quick)void warmup()
       const files=quick?small:await sources()
       const previous=project(files,saved,lang)
-      const slot=previous.target(prompt,expect.adding)
+      const slot=vacancy?saved.length:previous.target(prompt,expect.adding)
       const from=previous.source(slot),focus=previous.focus(slot)
       const anchor=expect.relocate?view:previous.layers.find(l=>l.slot===slot)?.view??view
       const here=()=>restoring&&!undo?(restoring.eye??view):walker.pose()
-      for(let pass=0;pass<(restoring?1:2);pass++){
+      for(let pass=0;pass<(restoring||vacancy?1:2);pass++){
         signal.throwIfAborted()
         let result,patches,candidate=saved
-        if(!restoring){
+        if(vacancy){
+          candidate=[...saved,{vacancy,patches:[],view,expect:{removing:true}}]
+        }else if(!restoring){
           modelError=true
           count=true
           const response=await requestEdit({...config(),files:from,lang,view:anchor,focus,prompt,signal,repair,
@@ -223,9 +232,9 @@ export function install({state,walker,settings,snapshot,display}){
           progress('check',pass?.89:.71)
           result=restoring?previous:project(files,candidate,lang)
           let layer=null
-          if(Object.keys(result.edits).length){
+          if(result.vacancies.size||Object.keys(result.edits).length){
             progress('compile',pass?.91:.77)
-            const options={eye:here(),visit,snapshot:snapshot(),sky:{dayMix:state.sky.dayMix,climate:state.sky.climate}}
+            const options={vacancies:[...result.vacancies],eye:here(),visit,snapshot:snapshot(),sky:{dayMix:state.sky.dayMix,climate:state.sky.climate}}
             frame??=await sandbox(lang,{
               test:()=>progress('test',.97),
               lost(){
@@ -275,6 +284,7 @@ export function install({state,walker,settings,snapshot,display}){
               }
             }
           }
+          state.world.hiddenPlots=result.vacancies.size?result.vacancies:null
           changes=candidate
           state.visit=visit
           buttons()
@@ -286,7 +296,7 @@ export function install({state,walker,settings,snapshot,display}){
         }catch(error){
           prepared?.cancel()
           prepared=null
-          if(pass||restoring||signal.aborted||!Object.hasOwn(report,error.message))throw error
+          if(pass||vacancy||restoring||signal.aborted||!Object.hasOwn(report,error.message))throw error
           repair={reason:report[error.message],path:error.where,previous:patches}
           progress('retry',.8)
         }

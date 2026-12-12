@@ -1,3 +1,5 @@
+import { World } from './world.js'
+import { clearSite } from './live/sites.js'
 import { identify } from './tenants.js'
 import { doorstepPot } from './stoop.js'
 import { wallWeather, wornPlaster } from './wallWeather.js'
@@ -21,6 +23,22 @@ function streetLevel(f) {
 }
 
 function home(f,width,depth,levels,kind,opt={}){
+  if(clearSite(f,width,depth)){
+    // The unseeded rows share a random stream. Consume exactly this house's
+    // draws in isolation, so deleting it cannot repaint the rest of the lane.
+    const w=f.w,shade=new World()
+    shade.random=w.random
+    shade.patches=w.patches.slice()
+    shade.interiors=[]
+    shade.timeProps=[]
+    drawHome(shade.root.child(f.x,f.y,f.z,f.a),width,depth,levels,kind,opt)
+    return false
+  }
+  drawHome(f,width,depth,levels,kind,opt)
+  return true
+}
+
+function drawHome(f,width,depth,levels,kind,opt){
   const w=f.w,r=w.random,wall=walls[kind],shop=opt.shop??-1,commercial=shop>=0
   const open=!!opt.open
   const corner=f.at(-width/2,0,0),far=f.at(width/2,0,depth)

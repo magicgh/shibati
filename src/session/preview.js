@@ -9,8 +9,12 @@ import {software} from '../render/fallback.js'
 import {simulate,updateSun} from '../simulation.js'
 import {assemble,validLayer,attach} from './layer.js'
 
-export async function start({snapshot,visit,eye}){
-  const state=await create(wallTime(snapshot.date),()=>{})
+export async function start({snapshot,visit,eye,vacancies=[]}){
+  const state=await create(wallTime(snapshot.date),()=>{},undefined,vacancies)
+  if(vacancies.some(id=>!state.world.cleared.has(id))){
+    state.dispose()
+    throw Error('unwired')
+  }
   state.visit=visit
   const walker=state.walker=new Walker(state.world)
   let graphics,refresh=true,rendering=false,pending,previous

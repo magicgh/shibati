@@ -70,7 +70,9 @@ Check the [production preview](http://127.0.0.1:4173/). Vite writes a static sit
 
 Allow time for the model to respond and the browser to check the change. Wait times depend on your provider, device and the size of the edit.
 
-The walk works without an account or API key. To make a private variation, connect a model in **Settings → API settings**. Choose OpenAI, Claude, Gemini, OpenRouter or an OpenAI-compatible service. Supply the base URL, API key and provider’s model ID. The endpoint must allow browser requests from this site.
+Face a street building and type `Remove the building in front of me` or name a shop, such as `Remove the noodle shop`. The browser clears that plot, updates both maps and rebuilds collision surfaces. Type `Undo the last edit` to bring it back. These commands work locally without an API key.
+
+For other edits, connect a model in **Settings → API settings**. Choose OpenAI, Claude, Gemini, OpenRouter or an OpenAI-compatible service. Supply the base URL, API key and provider’s model ID. The endpoint must allow browser requests from this site.
 
 Open the pencil icon beside **ⓘ** and describe one edit.
 

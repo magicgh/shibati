@@ -1,3 +1,4 @@
+import { clearSite } from '../live/sites.js'
 import { shell, stoopStones, doorLanding } from './fabric.js'
 import { stoop, shade, slip, backWindows } from './doorways.js'
 import { courtWalls, courtRoof } from './courtWindows.js'
@@ -258,6 +259,7 @@ export function dwelling(w,plot,screen){
   const f=w.root.child(x,y,z,angle)
   const r=rng(seed),d=depth,b=width*.5
   const distant=!screen
+  if(!distant&&clearSite(f,width,depth)){plot.cleared=true;return}
   const [mat,base]=select(r,walls)
   const timber=mat===M.plank
   const colour=tint(base,r(.89,1.08))

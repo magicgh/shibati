@@ -1,3 +1,4 @@
+import { siteKey } from './live/sites.js'
 import { northUp } from './geography.js'
 import { bearing, cartography, stepLines } from './cartography.js'
 import { placeLabels } from './atlas/layout.js'
@@ -78,6 +79,7 @@ function places(world){
     // These two portals sit slightly off their facade centre lines.
     for(const [lot,u,name] of [[stations.yard35.lot,0,'yard35'],[stations.yard44.lot,-.671,'yard44'],[house24,.43,'house24']]){
       const {x,z,angle}=lot
+      if(world.omitted?.has(siteKey(x,lot.y,z)))continue
       put(x+u*Math.cos(angle),z-u*Math.sin(angle),name,3,1)
     }
     if(kiosk)put(kiosk.pos[0],kiosk.pos[2],'kiosk',4,1)
@@ -188,10 +190,12 @@ export function atlas(world,settings,chart=cartography(world)){
   dialog.querySelector('.close').onclick=()=>dialog.close()
   dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
   window.addEventListener('resize',overview)
-  return eye=>{
+  function update(eye){
     look=eye
     if(!dialog.open)return
     if(!frame||eye.x!==lastX||eye.z!==lastZ)overview()
     else if(eye.yaw!==lastYaw)marker()
   }
+  update.dispose=()=>{window.removeEventListener('resize',overview);drawing.remove()}
+  return update
 }
