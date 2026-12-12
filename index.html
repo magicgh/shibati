@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#182020">
+    <link rel="icon" type="image/svg+xml" href="./step.svg">
+    <title>十八梯</title>
+    <script type="module" crossorigin src="./assets/index-RpOLyHyb.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-DSBA9QKb.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-mL87lFXl.css">
+  </head>
+  <body>
+    <main id="scene"></main>
+    <div id="loading" aria-busy="true">
+      <svg viewBox="0 0 50 50" fill="none" stroke="currentColor">
+        <circle cx="25" cy="25" r="22" opacity=".22"/>
+        <circle id="progress" cx="25" cy="25" r="22" pathLength="1" stroke-dasharray="1" transform="rotate(-90 25 25)"/>
+        <path d="M10 34h8v-6h7v-6h7v-6h8" stroke-width="1.75" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div id="hud" hidden>
+      <time id="clock"><span id="date"></span><b id="hour"></b></time>
+      <div id="tools">
+        <button id="info" class="round" data-label="info" aria-haspopup="dialog" aria-controls="about">
+          <svg viewBox="0 0 24 24"><path d="M10 11h2v6m-2 0h4"/><circle cx="12" cy="7.3" r="1.3" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button id="settings" class="round" data-label="settings" aria-haspopup="dialog" aria-controls="preferences">
+          <svg viewBox="0 0 24 24"><path d="M13.2 6.2a5 5 0 0 0-.5 4.8L4 19.2a2.1 2.1 0 0 0 3 3L15.4 14A5.5 5.5 0 0 0 22.5 7l-3.8 3.4-3.4-1-1-3.5 3.4-3.2a5.3 5.3 0 0 0-4.5 3.5Z" transform="translate(-.4 -.2) scale(.96)"/></svg>
+        </button>
+      </div>
+      <div id="map" aria-hidden="true"></div>
+      <div id="stick" role="group" data-label="move">
+        <svg class="pad" viewBox="-64 -64 128 128" fill="none">
+          <circle r="48" stroke="currentColor" opacity=".28" stroke-width=".85"/>
+          <g id="tick"><path d="m-4 -52 4 -4 4 4" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></g>
+          <use href="#tick" transform="rotate(90)"/><use href="#tick" transform="rotate(180)"/><use href="#tick" transform="rotate(270)"/>
+        </svg>
+        <div id="knob"></div>
+      </div>
+    </div>
+    <dialog id="about" aria-labelledby="place">
+      <header><h1 id="place" data-text="title"></h1><button class="close" data-label="close" autofocus><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
+      <p data-text="description"></p>
+    </dialog>
+    <dialog id="preferences" aria-labelledby="settingTitle">
+      <header><h1 id="settingTitle" data-text="settings"></h1><button class="close" data-label="close" autofocus><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
+      <div class="row">
+        <span data-text="language"></span>
+        <div class="segment" id="language">
+          <button data-lang="zh" lang="zh-CN">中文</button>
+          <button data-lang="en" lang="en">English</button>
+        </div>
+      </div>
+      <label class="row"><span data-text="local"></span><input type="checkbox" role="switch" id="local"></label>
+      <div class="row">
+        <span data-text="date"></span>
+        <div class="fields">
+          <select id="month" data-label="month"></select>
+          <select id="day" data-label="day"></select>
+        </div>
+      </div>
+      <div class="row">
+        <span data-text="time"></span>
+        <div class="fields">
+          <select id="hours" data-label="hours"></select><span aria-hidden="true">:</span>
+          <select id="minutes" data-label="minutes"></select>
+        </div>
+      </div>
+      <div class="row">
+        <label for="quality" data-text="resolution"></label>
+        <select id="quality">
+          <option value="auto" data-text="auto"></option>
+          <option value="hd">HD</option>
+          <option value="4k">4K</option>
+        </select>
+      </div>
+      <label class="row"><span>WebGPU</span><small id="unavailable" data-text="unsupported" hidden></small><input type="checkbox" role="switch" id="gpu"></label>
+      <label class="row"><span data-text="people"></span><input type="checkbox" role="switch" id="people"></label>
+    </dialog>
+  </body>
+</html>
