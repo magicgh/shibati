@@ -1,19 +1,25 @@
 import { M, PI, max, min, scales, sin, tint } from '../../math.js'
 import { sash } from './sash.js'
 import { basementSill } from '../../east/footing.js'
+import { courseHeights, legacyUpperWidth, northRow } from './north.js'
 
 // One stock of small grey brick, two different firings of red repairs,
 // pale coarse blocks and the narrow levelling courses between them.
 const grey=0x726c62, fired=0xab684d, clay=0xa16a51, buff=0xa39275
 const eave=11.17, low=-3.58
+const [red,firstLintel,block,secondLintel,upperBlock,upperRed,thirdLintel,attic]=courseHeights
 const belt=[
-  [low,4.02,M.brick,grey],[4.02,5.31,M.brick,fired],
-  [5.31,5.62,M.brick,0x70695b],[5.62,8.07,M.block,buff],
-  [8.07,8.38,M.brick,0x74695e],[8.38,9.29,M.block,0xa89b81],
-  [9.29,eave,M.brick,clay]
+  [low,red,M.brick,grey],[red,firstLintel,M.brick,fired],
+  [firstLintel,block,M.brick,0x70695b],[block,secondLintel,M.block,buff],
+  [secondLintel,upperBlock,M.brick,0x74695e],[upperBlock,upperRed,M.block,0xa89b81],
+  [upperRed,thirdLintel,M.brick,clay],[thirdLintel,attic,M.brick,0x74695e],
+  [attic,eave,M.brick,0x9d634b]
 ]
-const other=[...belt.slice(0,3),[5.62,6.53,M.block,buff],[6.53,8.07,M.brick,clay],
-  belt[4],[8.38,eave,M.brick,0x9d634b]]
+// Only the older photographs of the north, east and west faces show this
+// banding. Leave the obscured south return in its previous condition.
+const other=[[low,4.02,M.brick,grey],[4.02,5.31,M.brick,fired],
+  [5.31,5.62,M.brick,0x70695b],[5.62,6.53,M.block,buff],[6.53,8.07,M.brick,clay],
+  [8.07,8.38,M.brick,0x74695e],[8.38,eave,M.brick,0x9d634b]]
 
 export function elevation(f,l,u,columns,name,r) {
   const south=name.startsWith('south'), north=name==='north'
@@ -39,11 +45,14 @@ export function elevation(f,l,u,columns,name,r) {
   f.panel((l+u)/2,(low+eave)/2,.27,u-l,eave-low,M.render,0x302b25,.42)
   let bottom=low
   for(let j=first;j<4;j++){
-    const sill=j*2.78+(j<0?.865:.904), head=sill+1.491
+    const row=north?northRow(u-l,j):null
+    const sill=row?.sill??j*2.78+(j<0?.865:.904), head=row?.head??sill+1.491
     fill(l,u,bottom,sill)
     let start=l
-    for(const [i,x] of columns.entries()){
-      const w=(j<0?1.18:north?1.447:1.312)+r(-.022,.022),a=x-w/2,b=x+w/2
+    for(const [i,axis] of columns.entries()){
+      const cell=row?.cells[i],x=cell?.x??axis
+      const w=north?(cell?.w??legacyUpperWidth):(j<0?1.18:1.312)+r(-.022,.022)
+      const a=x-w/2,b=x+w/2
       const actual=j<0?basementSill(f,x,w,name,sill):sill
       if(head-actual<.53)continue
       fill(start,a,sill,head)
@@ -60,7 +69,8 @@ export function elevation(f,l,u,columns,name,r) {
     f.w.detail(2,()=>{
       // Older brick shows through the patches in the block courses.
       for(let i=0;i<(north?14:7);i++){
-        const x=r(l+.36,u-.36),y=r()<.5?5.78:8.57
+        const x=r(l+.36,u-.36),y=north||name==='west'?
+          (r()<.5?block+.17:upperBlock+.151):(r()<.5?5.78:8.57)
         const w=r(.13,.4),h=r(.09,.18)
         f.panel(x,y,-.0037-i*.00025,w,h,M.brick,tint(fired,r(.77,1.14)),.87)
       }

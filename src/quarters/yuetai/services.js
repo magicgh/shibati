@@ -1,4 +1,5 @@
 import { M, PI, rng, sin, cos, tint } from '../../math.js'
+import { northRow } from './north.js'
 const iron=0x493d30, rust=0x674934
 const cord=0x2e2b28
 
@@ -152,14 +153,20 @@ export function household(f,h,n,seed){
     ])if(!f.w.east)towel(f.child(x,y,z),w,len,c,r)
     tin(f.child(-h*.73,.905,0),.367,r)
     tin(f.child(h*.364,.905,0),-.356,r)
-    const g=north.child(-.132*n,6.947,0)
-    rail(g,1.768,.429)
+    const row=northRow(n,1),[shade,rack]=row.cells
+    const g=north.child(rack.x,row.sill-.036,0)
+    rail(g,rack.w+.081,.429)
     if(!f.w.east)towel(g.child(.212,.092,-.429),.386,.56,0x897669,r)
     // In the north record the far left second-storey sash is shaded by
     // a cloth pinned just inside the frame.
-    north.bar([-.353*n-.745,7.67,.09],[-.353*n+.745,7.649,.09],.018,M.wood,0x644532,5)
-    north.face([-.353*n-.567,6.859,.074],[-.353*n+.556,6.81,.082],
-      [-.353*n+.611,7.649,.09],[-.353*n-.623,7.67,.09],
-      M.cloth,0xb4a27e,.89,[0,0,1,1])
+    const curtain=north.child(shade.x,row.head-.174,0)
+    const half=shade.w*.5
+    curtain.bar([-half,0,.087],[half,-.018,.087],.018,M.wood,0x644532,5)
+    const pleat=(j,b)=>{
+      const t=j/12,v=sin(t*28.2)*.011+sin(t*8)*.01
+      return [(2*t-1)*half*(b?.852:.911),-.018*t-(b?.876+.035*sin(3.14*t):0),.087-(b?.032+v:0)]
+    }
+    for(let j=0;j<12;j++)curtain.face(pleat(j,1),pleat(j+1,1),pleat(j+1,0),pleat(j,0),
+      M.cloth,0xb4a27e,[.86,.93,.83,.74],[j/12,0,1/12,1])
   })
 }

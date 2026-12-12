@@ -1,4 +1,5 @@
 import { M, floor, rng, sin, tint } from '../../math.js'
+import { shades } from './north.js'
 
 const paint=[0x4b3129,0x48372c,0x522e23,0x564538,0x4a362e,0x684632]
 const glass=[0x475153,0x44423a,0x4a4942,0x373c3a,0x504d43,0x464846]
@@ -56,20 +57,84 @@ function swing(f,d,h,s,angle,wood,col){
   g.face([-s*d,0,-.02],[-s*d,0,.02],[-s*d,h,.02],[-s*d,h,-.02],M.wood,0x73533c)
 }
 
+// The lower row in the north photograph has a missing casement, two
+// narrow side lights and a patched lower pane. Keep the deep reveals even
+// when the inspection camera is too far from the wall to show the putty.
+function lowerNorth(f,w,h,i,wood,col){
+  const half=w/2,k=h-.35
+  const upright=(x,y,height,width,depth=.109)=>{
+    f.box(x,y+height/2,depth,width,height,.044,M.wood,wood,.94)
+    f.panel(x-width*.35,y+height/2,depth-.0227,.006,height,M.wood,tint(wood,1.26))
+  }
+  const rail=(x,y,width,height,depth=.109)=>{
+    f.box(x,y,depth,width,height,.044,M.wood,wood,.93)
+    f.panel(x,y+height*.328,depth-.0227,width,.005,M.wood,tint(wood,1.34))
+  }
+  if(i===1){
+    // The old frame has gone. The coloured fabric and jambs are visible
+    // inside the dark aperture. The far side remains behind the masonry.
+    f.panel(0,h*.5,.155,w,h,M.render,0x322e2b,[.78,.52,.47,.63])
+    for(let j=0;j<8;j++){
+      const p=(n,t)=>[-half+.021+.054*n+.092*(1-t),.062+.042*sin(n*.37)+t*(h-.121),
+        .126+.012*sin(2.31*n+.8*t)]
+      f.face(p(j,0),p(j+1,0),p(j+1,1),p(j,1),M.cloth,0x693a33,[.66,.84,.58,.45],[j/8,0,.125,1])
+    }
+    return
+  }
+  const width=w-.108
+  const posts=[-half+.054,...[[-.146,.167],[],[-.316,-.106,.18],[-.193,.193]][i].map(x=>x*w),half-.054]
+  for(const s of [-1,1])upright(s*(half-.027),0,h,.054)
+  rail(0,.027,width,.054)
+  rail(0,h-.027,width,.054)
+  rail(0,k,width,.052)
+  for(const x of posts.slice(1,-1))upright(x,.054,h-.108,.041)
+  for(let j=1;j<posts.length;j++){
+    const a=posts[j-1],b=posts[j],x=(a+b)/2,d=b-a
+    const missing=j===2&&(i===0||i===3)||i===2&&j===1
+    if(missing){
+      f.panel(x,k*.5+.013,.152,d-.026,k-.062,M.render,0x2d2928,[.49,.62,.56,.38])
+      continue
+    }
+    const count=i===2?2:3
+    for(let n=0;n<count;n++){
+      const y=.054+n*(k-.08)/count,H=(k-.08)/count
+      const patch=i===2&&n===0||i===3&&j===1&&n===2
+      f.panel(x,y+H*.5,.142,d-.025,H,patch?M.plank:M.glass,
+        patch?0x736254:tint(col,1+.1*sin(23*i+5*j+9*n)),[.56,.72,.83,.85])
+      if(n)rail(x,y,d-.023,.023,.116)
+    }
+  }
+  f.w.detail(3,()=>{
+    const r=rng(24200+419*i)
+    for(const x of posts.slice(1,-1)){
+      for(const y of [.228,k-.189]){
+        f.box(x,y,.074,.064,.108,.026,M.metal,0x5d4936,.83)
+        for(const s of [-1,1])f.bar([x,y+s*.034,.062],[x,y+s*.034,.057],.006,M.metal,0x99805b,6,.005,true)
+      }
+      for(let n=0;n<11;n++){
+        const a=x+r(-.014,.013),y=r(.071,k-.086),b=a+r(.002,.007)
+        f.face([a,y,.086],[b,y+.004,.086],[b,y+.011,.086],[a-.004,y+r(.016,.058),.086],
+          M.peel,tint(0xa9976e,r(.6,.97)),.81)
+      }
+    }
+  })
+}
+
 export function sash(f,w,h,j,i,name,r){
   const x=w*.5, k=h-.351, d=(w-.078)/3
   const wood=pick(r,paint),col=pick(r,glass)
   const detailed=name==='west'||name==='southWest'||name==='north'
   const near=detailed&&j===0
-  const lit=r()<.091&&j>=0
-  const open=r()<.41&&j>0?(r()<.5?-1:1):0
+  const north=name==='north', west=name==='west'||name==='southWest'
+  const lit=r()<.091&&j>=0&&!(north&&j===0)
+  const open=north?[[0,0,0,0],[0,-1,-1,-1],[-1,-1,0,0],[0,0,0,0]][j][i]:
+    r()<.41&&j>0?(r()<.5?-1:1):0
   const fabric=r()<.38&&!lit?pick(r,cloth):null
   const repaired=r()<.13
-  const striped=name==='north'?(j===1&&i===0||j===2&&i===2||j===3&&(i===1||i===2)):
+  const striped=name==='north'?shades[j][i]==='stripe':
     detailed&&j>0&&r()<.28
-  const cover=striped||j>0&&(name==='north'?j===2&&i%2===0||j===3&&i===0:r()<.14)
-  const north=name==='north', west=name==='west'||name==='southWest'
-  const blind=!lit&&j>=0&&(north?(i+2*j)%5===1:west?(i+j+name.length)%4===2:false)
+  const cover=name==='north'?!!shades[j][i]:striped||j>0&&r()<.14
+  const blind=!lit&&j>=0&&west&&(i+j+name.length)%4===2
   const back=lit?0x877359:col
   f.panel(0,h/2,.159,w,h,lit?M.night:M.glass,back,[.43,.47,.69,.62])
   // Low-detail heads and sills are retained as a single stone return.
@@ -88,6 +153,9 @@ export function sash(f,w,h,j,i,name,r){
       f.face([a,-.146,-.116],[a,-.146,0],[a,0,0],[a,0,-.116],M.stone,0x867664,.78)
     }
     f.panel(0,h+.076,-.0059,w+.263,.152,M.brick,0x736859,.9,[0,0,.633,.081])
+    if(cover)canopy(f.child(0,h+.087,0),w+r(.22,.49)+(north&&striped?.274:0),
+      r(north?.431:.352,north?.555:.539),r,striped)
+    if(north&&near)return lowerNorth(f,w,h,i,wood,col)
     // Inside glass the curtain stays in the frame. Outdoor laundry is
     // handled separately because its shader displaces an unfixed hem.
     if(blind){
@@ -96,16 +164,19 @@ export function sash(f,w,h,j,i,name,r){
       f.face([left,.03,.145],[right,.058,.146],[right+.036,k-.023,.154],[left+.022,k+.012,.154],
         M.cloth,tone,[.58,.71,.81,.53],[0,0,1,1])
     }
-    if(fabric)f.panel(d*(r()<.5?-1:1),k*.5,.1525,d*.88,k*.9,M.cloth,fabric,.57,[0,0,1,1])
+    if(fabric&&!north)f.panel(d*(r()<.5?-1:1),k*.5,.1525,d*.88,k*.9,M.cloth,fabric,.57,[0,0,1,1])
     for(const s of [-1,1]){
       f.panel(s*(x-.026),h*.5,.118,.052,h,M.wood,wood)
       f.panel(s*d*.5,h*.5,.122,.052,h,M.wood,tint(wood,1.05))
     }
     for(const y of [.029,k,h-.028])f.panel(0,y,.113,w,.056,M.wood,wood,.92)
-    if(cover)canopy(f.child(0,h+.087,0),w+r(.22,.49)+(north&&striped?.274:0),
-      r(north?.431:.352,north?.555:.539),r,striped)
   })
   f.w.detail(2,()=>{
+    if(north&&near){
+      drip(f,x-.07,r)
+      drip(f,.05-x,r)
+      return
+    }
     for(const y of [k*.25,k*.51,k*.745]){
       const cut=open===0?0:d
       f.panel(-open*d*.49,y,.127,w-.089-cut,.022,M.wood,wood,.9)
