@@ -46,7 +46,8 @@ function solve(a,b,upper,lower,dir) {
 }
 function posture(person,pose) {
   const {age,gear}=person,{phase,slope=0}=pose
-  const angle=phase*Math.PI,wave=sin(angle),swing=cos(angle)
+  const angle=phase*Math.PI,rest=pose.rest||0
+  const wave=sin(angle)*(1-rest)+rest*.4*sin(pose.seconds*1.58),swing=cos(angle)*(1-rest)
   const porter=gear===4,haul=porter&&person.porter
   const old=smooth(.52,.953,age)
   const up=max(0,slope),down=max(0,-slope),stairs=abs(slope)
@@ -119,6 +120,7 @@ function frameFor(person,pose) {
   // Contralateral shoulder swing and a restrained lateral weight transfer.
   hip.p[1]=hipY
   const glance=.116*sin(variant*67+paceTime*(.69+.34*variant))+.038*sin(1.73*paceTime)
+    +(pose.rest||0)*.47*sin(paceTime*.964+variant*2.73)
   const chin=.051+.123*up+.292*down-.45*spinePitch+.021*sin(1.24*paceTime+variant*31)
   bones.head=compose(body,basis([.003,.609,neckForward],twist*swing*.64+glance,chin,.023*wave))
   const cycle=(paceTime+variant*12.96)%(3.31+1.843*variant)
@@ -141,12 +143,25 @@ function frameFor(person,pose) {
       -.132+.036*swing*swing+.017*swing*sign+.012*stairs+.012*layers,
       .051+lift+.072*up+.025*down])
     let bend=[sign*(.256+.114*stairs+.437*layers+(person.feminine?.115:0)),-.35,-1]
+    // A warm evening pause at a gate. Keep the other hand free for a
+    // shopping bag and never release a pole, canopy or shoulder strap.
+    if(side&&person.fanning&&pose.rest&&gear<2){
+      const wave=sin(paceTime*7.9+variant*4.75)
+      const fan=at(body,[shoulder+.079,.353+.037*wave,.25+.036*wave])
+      for(let j=0;j<3;j++)wrist[j]=mix(wrist[j],fan[j],pose.rest)
+      bend=[.66,-.94,-.25]
+    }
     let hand
     const grasp=grip(person,side)
     if(gear===1&&!side){
       wrist[0]=shoulderJoint[0]-.11
       wrist[1]=shoulderJoint[1]-.513+.008*layers
       wrist[2]=top[2]+.044+lift*(person.role==='repair'?.166:.32)
+      if(person.packing&&pose.rest){
+        const draw=pose.rest*(.75+.25*sin(paceTime*2.9))
+        wrist[1]+=.125*draw
+        wrist[2]+=.168*draw
+      }
       bend=[-.51-.32*layers,-.36,-1]
       hand=basis(wrist,-.067,-.075*swing)
       bones.shopping=basis(at(hand,grasp.center),-.067,-.075*swing)

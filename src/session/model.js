@@ -75,7 +75,7 @@ function endpoint(base,lang,provider,model){
 
 // Follow only local file references. No URL is fetched during validation.
 // A new module may import its own helper or use an SVG via "?raw".
-function references(path,source){
+export function references(path,source){
   const found=[]
   // Ignore commented-out imports and ordinary string literals. Bundling
   // later checks the actual module syntax and resolves the full graph.
@@ -338,7 +338,7 @@ function excerpt(text,at,limit){
   }
 }
 
-function selectSources(ranked,prompt){
+function selectSources(ranked,prompt,focus=[]){
   const snippets=[],sent=new Set()
   let left=28*KiB
   function include(doc,budget){
@@ -365,6 +365,8 @@ function selectSources(ranked,prompt){
   }
   const byPath=path=>ranked.find(doc=>doc.path===path)
   include(byPath('src/additions.js'),5400)
+  // A revision may name its subject in a different language than the helper.
+  for(const path of focus.slice(0,3))include(byPath(path),7400)
   let count=0
   for(const doc of ranked){
     if(left<500||count>=8||doc.score<=0||count>0&&doc.score<9)break
@@ -392,6 +394,7 @@ function instructions(lang){
     'For an existing file, before must be an exact nonempty unique substring of the original, including spaces and newlines. Include enough surrounding text for uniqueness. Use non-overlapping replacements. Do not repeat an entire file unnecessarily. No ellipses or line numbers.',
     'For a new file use before:"" and the complete source in after. Only .js, .wgsl and .svg under src/ may be created. Use simple ASCII filenames. Import each new file from an edited existing module, directly or indirectly. Use relative paths with explicit extensions. For inline SVG use import art from "./art.svg?raw". Never delete files.',
     'Edit only project code, never the editor (src/session.js or src/session/), host, storage, credentials, networking or sandbox. Use existing dependencies and procedural geometry or inline SVG. No remote assets, model calls or external side effects. If no change is possible return an empty patches array.',
+    'Independent placements have separate versions of src/additions.js. For a revision edit the supplied placement or its imported local helper, keeping the same spot and unrelated objects unless relocation is requested. To remove a placement restore place(w, view, []) and remove its associated calls and imports.',
     'For requested new scenery prefer src/additions.js, already called before w.finish(). Replace its placement comment or import and invoke a new local module there. Build visible geometry in the existing street. Do not make a separate page or world.',
     'When the whole task can be realized with the integrated assets, return one patch for src/additions.js with before exactly place(w, view, []) if that call is empty, otherwise match the existing call exactly and after exactly place(w, view, [JSON objects]). Use double quoted JSON keys and strings. Pick from kind pug, dog, cat, fan, bench, plant, lanterns, person, escalator. Reuse the jointed pug for a 哈巴狗 or 巴哥犬. Do not rebuild these assets from boxes. Each item has an integer spot index. Optional angle in radians and #rrggbb color for objects, speed for fan and lanterns, count for lanterns. For lanterns choose an index into view.spans, a cable across a flight of stairs. For multiple animals use separate items on different spots.',
     'Use kind person for all added pedestrians or NPCs. They are rigged people with walking routes. Optional role (porter, produce, repair, clerk, post, tailor, resident), age (18-99 years), gender (female or male), direction (up or down), speed and shirt color. For a moving escalator always use kind escalator, spot indexes view.flights, direction is up or down. Its treads carry the viewer and NPCs. Never substitute a mesh without physical support.',
@@ -493,7 +496,7 @@ function cancellable(promise,signal,lang){
 
 const field=value=>typeof value==='string'?value.trim():''
 
-export async function requestEdit({base,key,model,prompt,files,view,signal,onProgress,repair,lang='zh',provider='openai'}={}){
+export async function requestEdit({base,key,model,prompt,files,view,focus=[],signal,onProgress,repair,lang='zh',provider='openai'}={}){
   base=field(base);key=field(key);model=field(model);prompt=field(prompt)
   abortIfNeeded(signal,lang)
   if(!base||!key||!model||/[\s\x00-\x1f\x7f]/.test(key)||/[\x00-\x1f\x7f]/.test(model))fail(lang,'fields')
@@ -509,8 +512,8 @@ export async function requestEdit({base,key,model,prompt,files,view,signal,onPro
   progress('search',.02)
   const scene=observation(view)
   const kit=files['src/additions.js']
-  const selected=shortContext(prompt)&&kit?.includes('place(w, view, [])')?
-    [{path:'src/additions.js',source:kit}]:selectSources(await rank(files,prompt,scene,signal,progress,lang),prompt)
+  const selected=!focus.length&&shortContext(prompt)&&kit?.includes('place(w, view, [])')?
+    [{path:'src/additions.js',source:kit}]:selectSources(await rank(files,prompt,scene,signal,progress,lang),prompt,focus)
   const containsKey=value=>typeof value==='string'&&(value===key||key.length>=6&&value.includes(key))
   if([url,model,prompt].some(containsKey)||scene?.nearby.some(item=>containsKey(item.kind))||
       selected.some(item=>containsKey(item.path)||containsKey(item.source)))fail(lang,'private')

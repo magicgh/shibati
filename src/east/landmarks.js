@@ -1,6 +1,9 @@
+import { wildflowers } from '../quarters/courtyard/planting.js'
+import { houseCourses, plinth } from './footing.js'
 import { M, PI, TAU, sin, cos, tint, rng, stride } from '../math.js'
 import { register } from '../lots.js'
-import clinic from '../blocks/clinic.js'
+import { shanguo35 } from '../blocks/shanguoSurvey.js'
+import { measuredHouse } from '../blocks/clinic.js'
 import courtyard from '../quarters/courtyard.js'
 import yuetai from '../quarters/yuetai.js'
 import { fig, growTrees } from '../figTree.js'
@@ -10,17 +13,27 @@ function parcel(w,lot,build,levels,seed,depthBelow){
   const {x,y,z,angle,width,depth}=lot
   const f=w.root.child(x,y,z,angle)
   register(f,width,depth,levels)
-  f.barrier(0,depth/2,width,depth)
+  if(seed===35){
+    const {lip,nose,footprint}=shanguo35
+    const record=w.mapBlocks.at(-1)
+    record.perimeter=footprint.map(([u,v])=>{
+      const [x,,z]=f.at(u,0,v)
+      return [x,z]
+    })
+    f.barrier(0,(depth+lip)/2,width,depth-lip)
+    f.barrier(0,lip/2,2*nose,lip)
+  }else f.barrier(0,depth/2,width,depth)
   w.seeded(seed,()=>build(f,width,depth,seed))
   // Continue the masonry under the lowest exposed storey to the solid hill.
   const lower=-8.5
-  f.box(0,(lower-depthBelow)*.5,depth*.5,width-.21,-lower-depthBelow+.022,
-    depth-.29,M.block,0x625a4e,.72,4)
-  if(seed===35||seed===441){
-    const half=seed===35?.061:.079
+  const inset=seed===35?shanguo35.lip:0
+  f.box(0,(lower-depthBelow)*.5,(depth+inset)*.5,width-.21,-lower-depthBelow+.022,
+    depth-.29-inset,M.block,0x625a4e,.72,4)
+  if(seed===441){
+    const half=.079
     for(const k of [-1,1]){
       const u=k*(width/2-half)
-      const head=seed===441?2.438:.873
+      const head=2.438
       f.box(u,(head-6)*.5,.13,2*half+.013,head+6,.363,M.block,0x63604f,.77,4)
       f.box(u,head,.121,2*half+.047,.118,.396,M.stone,0x827461,.92,4)
     }
@@ -28,58 +41,16 @@ function parcel(w,lot,build,levels,seed,depthBelow){
   return f
 }
 
-// A continuous shoulder meets the old brick basement. The west doorway
-// is at the upper landing. The lower portion of the fifth storey is only
-// exposed round the eastern and southern returns.
-function plinth(f,net){
-  const ring=['nw','ne','se','sw']
-  for(let j=0;j<3;j++){
-    const a=net.stations[ring[j]],b=net.stations[ring[j+1]]
-    const s=net.links.find(l=>l.a===a.id&&l.b===b.id)
-    const span=Math.hypot(b.x-a.x,b.z-a.z),turn=Math.atan2(a.z-b.z,b.x-a.x)
-    const g=f.w.root.child(a.x,a.y,a.z,turn)
-    const y=b.y-a.y,far=j===1?4.74:2.84
-    // Looking along the alley the house is to the left in the district
-    // survey frame. Front and back retaining ramps disappear into the wall.
-    const cut0=Math.sqrt(a.r*a.r-s.half*s.half),cut1=Math.sqrt(b.r*b.r-s.half*s.half)
-    const length=span-cut0-cut1,n=Math.ceil(length/1.71)
-    const r=rng(j+788197)
-    for(let i=0;i<n;i++){
-      const span0=cut0+length*i/n,span1=cut0+length*(i+1)/n
-      const left=y*i/n,right=y*(i+1)/n
-      const side=-s.half-.008
-      const back=-far
-      const h=j===1?.089:.206
-      const p=[span0,left+h,side],q=[span1,right+h,side]
-      g.face([span0,left-7,side],[span1,right-7,side],q,p,
-        M.block,0x6c6354,[.35,.4,.83,.77])
-      g.face([span0,left+h-.047,back],[span1,right+h-.047,back],q,p,
-        M.stone,tint(0x757664,r(.87,1.08)))
-      if(i===0||i===n-1){
-        const x=i===0?span0:span1,t=i===0?left:right
-        g.face([x,t-7,back],[x,t-7,side],[x,t+h,side],[x,t+h-.047,back],M.block,0x71604a)
-      }
-    }
-  }
-  // The two short cheeks just outside the west wall sit on different
-  // levels. Leave the lit doorway and all of the fifth storey exposed.
-  for(const s of [-1,1]){
-    const h=s<0?0:net.stations.sw.y-net.house24.y
-    const x=s*8.402
-    f.box(x,h-3.17,.662,.927,6.631,1.311,M.block,0x716a57,.79,4)
-    f.box(x,h+.14,.637,.916,.086,1.342,M.stone,0x837762,.92,4)
-  }
-  f.box(0,-3.566,10.09,16.003,.141,20.19,M.block,0x5c5546,.77,4)
-}
 export function landmarks(w,net){
   const {stations:s,house24}=net
+  net.courses=houseCourses(net)
   const h=parcel(w,house24,yuetai,4,24,3.57)
   plinth(h,net)
-  parcel(w,s.yard35.lot,clinic,4,35,.018)
+  parcel(w,s.yard35.lot,measuredHouse,4,35,.018)
   parcel(w,s.yard44.lot,courtyard,2,441,2.38)
 }
 
-function surround(f,size,seed){
+function surround(f,size,seed,flowers){
   const r=rng(seed),n=13
   const wet=tint(0x635f50,r(.82,1.02))
   const edge=(u,t,d)=>[d*sin(u),t,d*cos(u)]
@@ -91,7 +62,7 @@ function surround(f,size,seed){
     f.face(edge(a,-.071,m),edge(b,-.071,m),q,l,M.block,wet,.86)
     f.face(l,q,v,u,M.concrete,tint(wet,r(.91,1.26)))
     f.face(u,v,edge(b,0,d),edge(a,0,d),M.brick,wet,.65)
-    if(i%3===0){
+    if(!flowers&&i%3===0){
       const g=f.child(...edge(a,.016,d-.05),a)
       for(let k=0;k<7;k++){
         const x=r(-.12,.13),w=r(.016,.045),t=r(.063,.244)
@@ -100,6 +71,7 @@ function surround(f,size,seed){
       }
     }
   }
+  if(flowers)wildflowers(f,size,seed)
   f.barrier(0,0,(size+.031)*2,(size+.031)*2)
 }
 
@@ -115,8 +87,12 @@ export function oldFigs(w,net){
   net.figs=[]
   for(const [i,[q,x,z,h,b,rad]] of trees.entries()){
     const g=w.root.child(q.x+x,q.y,q.z+z,(i%2?.5:-.5)*PI)
-    surround(g,rad,73047+624*i)
-    w.seeded(9215+i*1388,()=>fig(g.child(0,.021,0),h,b))
+    // The occupant described three almost arm-span trunks amid wild
+    // flowers. Preserve soil around each flare instead of filling the
+    // whole border with the bottom of a canopy-scaled cone.
+    const planted=q===yard44
+    surround(g,rad,73047+624*i,planted)
+    w.seeded(9215+i*1388,()=>fig(g.child(0,.021,0),h,b,planted?rad*.328:Infinity))
     net.figs.push([g.x,g.y,g.z])
   }
   growTrees(w)

@@ -4,6 +4,7 @@ import { M, TAU, cos, sin, min, tint, rng } from '../math.js'
 import { barberLabels } from './haircutLabels.js'
 import { barberBottle } from './haircut.js'
 import { quartzClock } from '../timepieces.js'
+import { wearCard } from '../wallMasks.js'
 
 function lookingGlass(f,w,h){
   // A nickel-rimmed oval. Narrow chords follow the silvered edge. A muted
@@ -137,7 +138,7 @@ export function barber(f,w){
       f.panel(-w*.078,1.207,-.052,.163,.119,M.sticker,0xffffff,.91,uv(6))
       for(let i=0;i<16;i++){
         const u=r(-.46,.46)*w
-        f.panel(u,1.034+r(-.017,.016),-.197,r(.005,.027),r(.002,.007),M.wood,i%3?0x947556:0x604327)
+        wearCard(f,u,1.034+r(-.017,.016),-.197-i*.000038,r(.018,.058),r(.007,.018),M.wallFlake,i%3?0xb7955f:0x604327)
       }
     })
   })

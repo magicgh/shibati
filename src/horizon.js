@@ -1,11 +1,15 @@
 import roofFittings from './quarters/roof.js'
 import { tradeLights, ringLights, bulb } from './skyline/illumination.js'
+import { cityLots, nearLane, terraces } from './skyline/yuzhong.js'
+import { cladding, scatteredWindows } from './skyline/eraGlass.js'
+import { visibleElevation } from './skyline/section.js'
+import { skylineBatch } from './skyline/cells.js'
 import { riverside, riversideRoad } from './riverside.js'
 import { ridgeBay } from './ridgeWindows.js'
 import tower from './tower.js'
 import river from './river.js'
-import { angle, local, plan, grade } from './geography.js'
-import { M, PI, cos, sin, min, max, rng, smooth, tint, mix, floor } from './math.js'
+import { angle, local, grade } from './geography.js'
+import { M, PI, cos, sin, min, max, rng, tint, floor } from './math.js'
 
 // Place named landmarks by distance and bearing from the surveyed terrace.
 // The intervening anonymous skyline follows the storey rhythms in old photos.
@@ -48,33 +52,33 @@ function tradeCentre(g) {
 
 // On the older residential towers the open rooftop truss is visible between
 // two curved rings, with individual stanchions and a central service cabin.
-function roofCage(g,height,r){
-  const tint=0xb3ad90
-  const pt=(i,j)=>{
+function roofCage(g,height){
+  const ochre=0xab986b,steel=0x807557
+  const pt=(i,ratio,y)=>{
     const a=PI*i/16
-    const ratio=1-.53*j
-    return [12.2*ratio*sin(a),height-.015+5.1*(1-(j-1)**2),9.3*ratio*cos(a)]
+    return [12.2*ratio*sin(a),height+y,9.3*ratio*cos(a)]
   }
+  // The broad outer hoop sits over the parapet. Pulling it in by even a
+  // metre hides the crown behind the last gallery when seen from below.
+  const bow=[[.917,-.11],[.921,2.247],[.861,3.627],[.77,4.577],[.591,4.823]]
   for(let i=0;i<32;i++){
-    for(const t of [.37,.76,1]){
-      g.bar(pt(i,t),pt(i+1,t),.114,M.metal,tint,4)
-    }
-    for(const t of [0,.25,.5,.75]){
-      g.bar(pt(i,t),pt(i,t+.25),.14,M.metal,tint,4)
-    }
-    if(i%4===1)g.bar(pt(i,.08),pt(i+1,.71),.09,M.metal,0x827861,4)
+    for(const j of [1,3,4])g.bar(pt(i,...bow[j]),pt(i+1,...bow[j]),.122,M.metal,ochre,4)
+    for(let j=1;j<bow.length;j++)g.bar(pt(i,...bow[j-1]),pt(i,...bow[j]),.128,M.metal,ochre,4)
+    g.bar(pt(i,.773,5.166),pt(i+1,.773,5.166),.106,M.metal,ochre,4)
+    if(i%2)g.bar(pt(i,...bow[1]),pt(i+1,...bow[3]),.082,M.metal,steel,3)
+    else g.bar(pt(i,...bow[3]),pt(i,.773,5.166),.091,M.metal,steel,3)
   }
   g.box(-1,height+1.33,.86,7.8,3.35,5.24,M.concrete,0x888277)
+  g.box(-1,height+2.961,.86,8.23,.218,5.67,M.concrete,0x716e60)
 }
 
-function skyline(w){
+function skyline(w,lots){
   const r=rng(487166)
   // World x,z are downhill aligned. Use an independent local grid for the
   // city. Globe headings in this table are measured clockwise from north.
   const at=(x,z,h,a=0)=>{
     const [u,v]=local(x,z)
-    const p=w.root.child(u,h,v,a-angle),batch=Object.create(w)
-    batch.lod=-1;batch.faces=0
+    const p=w.root.child(u,h,v,a-angle),batch=skylineBatch(w)
     const cell=batch.cell(u,v)
     batch.cell=()=>cell
     p.w=batch
@@ -105,16 +109,20 @@ function skyline(w){
   for(let i=0;i<4;i++)for(let j=0;j<12;j++){
     const x=(j-5.75)*62+r(-11,9)-24*i,z=-197-94*i+r(-25,17)
     const kind=(i*3+j*7)%6
-    const h=r(58,118)+i*18
+    // A cast-in-place tower behind the old roofline. Its mast must clear
+    // the intermediate residential slabs to read from the stair landings.
+    const ordinary=r(58,118)+i*18
+    const h=i===0&&j===5?157.68:ordinary
     plots.push([x,z,r(17,39),r(17,35),h,kind,r(-.6,.39)])
   }
   let i=0
   for(const [x,z,width,depth,height,type,yaw] of plots){
     const level=3.7+min(0,-z*.155)+r(-5.3,2.9)
     const g=at(x,z,level-6.83,yaw)
+    lots.tower(g,width,depth,i,type)
     tower(g,width,depth,height,6*(231+i)+type)
     if(i<2){
-      roofCage(g,height,r)
+      roofCage(g,height)
       ringLights(g,height,i)
     }
     w.faces+=g.w.faces;i++
@@ -132,7 +140,13 @@ function tenement(f,d,h,bays,seed){
   const width=bays*2.94
   f.box(0,h*.5-2.1,d*.5,width,h+4.2,d,kind,col,.95,5)
   const cap=0x706959
-  const quality=Math.abs(f.x)<47&&f.z<299?2:Math.abs(f.x)<83&&f.z<343?1:0
+  // The walk ends before the two outer rows behind the crest. Retain the
+  // deep cages at a window across an alley. Farther rows can share the
+  // smaller sash details, with real stair towers and gallery projections.
+  const distance=nearLane(f.x,f.z)
+  const close=Math.abs(f.x)<47&&f.z<299?2:Math.abs(f.x)<83&&f.z<343?1:0
+  const riverView=f.z>255&&Math.abs(f.x)<26
+  const quality=riverView?close:min(close,distance<16?2:distance<34?1:0)
   const style={trim:r()<.6?0x674e3e:0x49443a,colour:col,slab:r()<.48,plaster:kind}
   for(let side=0;side<4;side++){
     const count=side&1?Math.round(d/3.36):bays
@@ -140,6 +154,11 @@ function tenement(f,d,h,bays,seed){
     const g=f.child(0,0,d*.5,side*PI/2).child(0,0,-(side&1?width:d)*.5)
     if(count<2)continue
     const level=side===2?Math.max(0,quality-1):quality
+    const shared=!quality&&close&&visibleElevation(g)
+    if(shared){
+      cladding(g,span,h,steps,count,brick?0:1,seed+side*1071,-.057)
+      scatteredWindows(g,span,h,steps,count,seed+side*13241)
+    }
     if(level>0){
       g.box(0,h-.23,-.18,span+.26,.198,.47,M.concrete,tint(col,1.14),1,5)
       if(style.slab)for(let i=1;i<steps;i++)g.box(0,h*i/steps,-.06,span,.087,.17,M.concrete,tint(col,.78),1,5)
@@ -149,7 +168,7 @@ function tenement(f,d,h,bays,seed){
       if(n===1&&count>4){
         g.box(x,h*.48,-.296,w*.82,h*1.12,.78,M.concrete,tint(col,1.04),1,5)
         g.panel(x,h*.5,-.703,1.03,h-.74,M.skyline,0x756e60,1,[.2,.01,.2,steps/5])
-      }else{
+      }else if(!shared){
         ridgeBay(g,x,w,h,steps,r,style,level)
       }
     }
@@ -194,12 +213,13 @@ function tenement(f,d,h,bays,seed){
   }
 }
 
-function ridges(world){
+function ridges(world,lots){
   const r=rng(69843),f=world.root.child(0,0,0)
-  const batch=Object.create(world)
-  batch.faces=0;batch.lod=-1
-  batch.cell=(x,z)=>world.cell.call(batch,40*floor(x/40)+20,40*floor(z/40)+20)
+  const batch=skylineBatch(world)
   f.w=batch
+  const house=(g,d,h,bays,seed)=>{
+    if(lots.house(g,d,bays))tenement(g,d,h,bays,seed)
+  }
   // Anonymous residential infill behind the visible party walls.
   for(const side of [-1,1]){
     for(let strip=0;strip<2;strip++){
@@ -210,7 +230,7 @@ function ridges(world){
         const y=-grade*(z+.5*length)-2.82
         const g=f.child(x+r(-1.8,.8),y,z+length*.5,side*PI*.5+r(-.08,.09))
         const depth=r(6,11),seed=floor(r(1,100000))
-        if(!world.east||side>0||z+length<32||z>162)tenement(g,depth,h,n,seed)
+        if(!world.east||side>0||z+length<32||z>162)house(g,depth,h,n,seed)
         z+=length+r(.21,2.8)
       }
     }
@@ -220,7 +240,7 @@ function ridges(world){
     for(let x=-86;x<90;){
       const n=floor(r(3,8)),length=n*2.94
       const g=f.child(x+length/2,-3.7+j*.92,z+r(-2,1.3),PI+r(-.079,.073))
-      tenement(g,r(6,12),r(9,16)+3*j,n,floor(r(1,1000000)))
+      house(g,r(6,12),r(9,16)+3*j,n,floor(r(1,1000000)))
       x+=length+r(1.4,4.3)
     }
   }
@@ -233,12 +253,12 @@ function ridges(world){
       const h=r(5.1,11.7)+row*r(.4,1.1)
       const g=f.child((x+wd*.5)*b,-44-row*2.44,z,r(-.184,.227))
       const depth=r(8.3,14.4),seed=floor(r(1,1000000))
-      if(row||x>29)tenement(g,depth,h,bays,seed)
+      if(row||x>29)house(g,depth,h,bays,seed)
       x+=wd+r(1.38,3.34)
     }
   }
   // A stone apron and shelf roads sit well below the visible rooflines.
-  riverside(f,r,tenement)
+  riverside(f,r,house)
   const [rx,rz]=local(108,568)
   const bank=f.child(rx,-67,rz,-angle)
   riversideRoad(bank,r)
@@ -247,20 +267,12 @@ function ridges(world){
     bank.face([-433,y,a],[433,y,a],[433,t,b],[-433,t,b],M.render,0x585e50,.72,[0,0,11.63,2.31])
   }
   f.face([-236,-41.7,233],[226,-41.7,233],[226,-55.2,410],[-236,-55.2,410],M.render,0x534c3f,.54,[0,0,17.4,7.75])
-  // City foundations are kept even after a nearby block leaves its LOD.
-  // The sloping apron overlaps the stone core, the downhill bank and
-  // the outer rows of tenements. No view can reach the back of the sky.
-  for(let z=-156;z<264;z+=14){
-    const level=q=>q>0?-.144*q-6.28:-6.28
-    for(let x=-264;x<240;x+=24){
-      f.face([x,level(z),z],[x+24,level(z),z],[x+24,level(z+14),z+14],[x,level(z+14),z+14],
-        M.block,0x605c4f,.78)
-    }
-  }
   world.faces+=batch.faces
   river(world.root.child(rx,-67,rz,-angle),2010)
 }
 export function distant(w){
-  ridges(w)
-  skyline(w)
+  const lots=cityLots(w)
+  ridges(w,lots)
+  skyline(w,lots)
+  terraces(w,lots)
 }

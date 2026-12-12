@@ -75,7 +75,9 @@ export function ticket(f,r,site,p){
 // The cut edges of a broken carton expose the two paper liners and waves
 // of corrugation. Its slick tape lifts away along the last crease.
 export function carton(f,r,site,p){
-  const a=r(64,93),b=r(34,50),tail=r(3,21),fray=r(1,3)
+  // A ripped flap, often only a small corner of the carton. The tape
+  // resists folding. The wetted fibres on either side of it flatten.
+  const a=r(46,76),b=r(21,39),tail=r(3,18)*(1-.48*site.moisture),fray=r(1,2.8)
   const seam=r(.28,.77),ink=.923-site.moisture*.24,n=10
   const print=site.trade==='supplies'||site.trade==='water'
   const tape=r(.13,.68),fleck=r(.14,.33)
@@ -90,7 +92,7 @@ export function carton(f,r,site,p){
       const rip=(j===0||j===5)?r(-5.8,4.3):r(-1.5,1.8)
       const x=(u-.5)*2*a-(1-v)*lean*8+(i===0?r(-2,6):0)
       const z=b*(v-.5)*2+rip
-      const h=.35+tail*lean*lean+fold*7+r(0,1.17)
+      const h=.32+tail*lean*lean+fold*(6-2*site.moisture)+r(0,.78)
       const edge={top:p(x,z,h+fray+.89),base:p(x,z,h)}
       row.push(edge)
       if(!i)continue

@@ -45,7 +45,7 @@ export function planLots(w,net){
   }
   for(const q of net.edges)if(q.corner||q.mouth){
     const f=w.root.child(q.x,q.y,q.z,q.angle)
-    fronts.push({f,width:q.width,level:()=>q.y,id:q.ref,side:0})
+    fronts.push({f,width:q.width,level:()=>q.y,id:q.ref,side:0,plinth:q.plinth})
   }
   // Build up the exposed wall first. This preserves the street edge where
   // a lot runs out of depth or two houses have to meet at an acute angle.
@@ -55,7 +55,7 @@ export function planLots(w,net){
     const material=key(553+j*437)
     const mouths=['north','middle','south'].includes(id)
     const alleyEnd=['northIn','middleIn','southIn'].includes(id)
-    screens.push({...midpoint,width,id,side,seed:material,level,mouths,alleyEnd})
+    screens.push({...midpoint,width,id,side,seed:material,level,mouths,alleyEnd,plinth:e.plinth})
     if(width<2.41||mouths)continue
     const n=Math.max(1,Math.round(width/r(5.38,7.43)))
     const pieces=Array.from({length:n},()=>r(.78,1.13)),sum=pieces.reduce((a,b)=>a+b)

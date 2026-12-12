@@ -184,7 +184,7 @@ export function inventory(state){
   const edges=seasonalGroups(state,lightGroups)
   fallenLeaves(world,shelf,c)
   dryingLaundry(world,shelf,service)
-  if(world.east)eastRoutine(world.east,shelf,service,state.signs)
+  if(world.east)eastRoutine(world.east,shelf,service,state.signs,steam)
   shelf.finish();inside.finish()
   lightGroups(shelf.groups,world.lamps,.61)
   lightGroups(inside.groups,world.lamps,.11)

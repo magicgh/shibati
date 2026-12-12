@@ -7,6 +7,8 @@ import { World } from '../src/world.js'
 import { basins } from '../src/runoff.js'
 import { M, stride } from '../src/math.js'
 import { eastRoutine } from '../src/east/routine.js'
+import { stoopCuts } from '../src/east/fabric.js'
+import { shanguo35 } from '../src/blocks/shanguoSurvey.js'
 
 const world=district()
 const net=world.east
@@ -17,6 +19,84 @@ const local=(a,x,z)=>[
   a.x+x*Math.cos(a.angle)+z*Math.sin(a.angle),
   a.z-x*Math.sin(a.angle)+z*Math.cos(a.angle)
 ]
+
+test('no. 35 keeps the survey dimensions, recessed wings and the original landing',()=>{
+  const {width,depth,frontOpen,rearOpen,sideOpen,footprint,lip,nose}=shanguo35
+  assert.deepEqual([width,depth,lip,nose],[23.34,14.94,.9,4.77])
+  assert.deepEqual(frontOpen.map(p=>p.w),[.9,1.4,.9,1.4,.9,1.4,.9])
+  assert.deepEqual(frontOpen.map(p=>Math.round(1000*p.x)),[-9780,-5950,-3600,0,3600,5950,9780])
+  assert.deepEqual([rearOpen.length,sideOpen.length],[6,4])
+  const {lot,chords}=s.yard35
+  const {first,last}=chords.find(q=>q.lot)
+  assert.ok(Math.abs(Math.hypot(first[0]-last[0],first[1]-last[1])-17.28)<1e-6)
+  const ring=world.mapBlocks.find(p=>p.perimeter?.length===8&&
+    Math.hypot(p.perimeter[0][0]-lot.x,p.perimeter[0][1]-lot.z)<13)?.perimeter
+  assert.ok(ring,'missing building perimeter on the full map')
+  footprint.forEach(([u,v],i)=>{
+    const [x,z]=local(lot,u,v)
+    assert.ok(Math.hypot(x-ring[i][0],z-ring[i][1])<1e-5)
+  })
+})
+
+test('steps have level stoop stones on both sides and the basement apron follows the same risers',()=>{
+  const sides={'nw-ne':'north','ne-se':'east','sw-se':'south','nw-sw':'west'}
+  const covered=new Set()
+  for(const l of links){
+    const rows=[]
+    for(const p of l.sections){
+      const n=Math.max(1,p.steps)
+      for(let i=0;i<n;i++)rows.push({u:p.lo+(p.hi-p.lo)*i/n,y:l.y+p.top-.163*i})
+    }
+    for(const side of [-1,1]){
+      const cut=stoopCuts(net,{street:l.id,side,width:l.length,u:0})
+      assert.equal(cut.length,rows.length+1)
+      for(const {u} of rows)assert.ok(cut.some(x=>Math.abs(x-side*(l.length/2-u))<1e-6))
+    }
+    const side=sides[l.from+'-'+l.to]
+    if(!side)continue
+    covered.add(side)
+    const stones=net.courses[side]
+    assert.equal(stones.length,rows.length)
+    for(const [i,b] of stones.entries()){
+      assert.ok(b.hi>b.lo)
+      assert.ok(Math.abs(b.y+q.y-rows[i].y)<1e-6)
+      if(i)assert.ok(Math.abs(b.lo-stones[i-1].hi)<1e-6)
+    }
+  }
+  assert.equal(covered.size,4)
+})
+
+test('household routines respond to meals, rain and darkness away from the walk',()=>{
+  const nav=new Walker(world)
+  const goods=net.homeGoods
+  assert.ok(goods.length>0&&net.homeLines.length>0)
+  for(const [i,a] of goods.entries()){
+    const [x,,z]=a.pos
+    assert.ok(!nav.valid(x,z),'belongings on a through route')
+    for(const b of goods.slice(0,i)){
+      const d=Math.hypot(x-b.pos[0],z-b.pos[2])
+      assert.ok(d>=3.97&&(d>=13.7||a.kind!==b.kind))
+    }
+  }
+  function sources(hour,rain=0){
+    const steam=[]
+    eastRoutine(net,new World(),{index:215,month:7,day:4,hour,temp:28,rain,dryHours:4},{labels:[]},steam)
+    return steam
+  }
+  const stoves=goods.filter(a=>a.kind===1)
+  assert.ok(stoves.length>0)
+  const times=Array.from({length:10},(_,i)=>11+i*.25)
+  const cooking=(h,rain)=>sources(h,rain).filter(b=>b.pos!==net.kitchenVent)
+  const active=times.map(h=>cooking(h,0))
+  assert.ok(new Set(active.map(a=>a.length)).size>1)
+  for(const b of active.flat()){
+    assert.ok(stoves.some(a=>Math.hypot(a.pos[0]-b.pos[0],a.pos[2]-b.pos[2])<.35&&
+      Math.abs(b.pos[1]-a.pos[1]-.519)<.0001))
+  }
+  assert.ok(times.every(h=>!cooking(h,.8).length))
+  assert.ok([11,11.5,12,12.5].some(h=>sources(h).some(b=>b.pos===net.kitchenVent)))
+  assert.deepEqual(sources(0),[])
+})
 
 test('the three old landings meet the new lanes at their real outer edges',()=>{
   const nav=new Walker(world)

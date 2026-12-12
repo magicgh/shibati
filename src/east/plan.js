@@ -1,6 +1,7 @@
 // Stations in district metres, looking down the main stair. The two light
 // wells are fitted to surviving roofs in Aug 2009 and on the clear site in
 // 2017–19. The other lot lines and all heights remain reconstructions.
+import { shanguo35 } from '../blocks/shanguoSurvey.js'
 import { angle } from '../geography.js'
 import { PI, sin, cos } from '../math.js'
 
@@ -39,7 +40,7 @@ export function eastPlan(w){
   put('u4',-76.2,84.43,79,2.34,shanguo)
   put('u5',-89.33,92.81,86,2.07,shanguo)
   put('upper',-98.67,95.35,89,2.26,shanguo)
-  put('yard35',-50,60.85,65,9.62,shanguo,{lot:{width:17.28,depth:18.84,angle:-PI+.355}})
+  put('yard35',-50,60.85,65,9.62,shanguo,{lot:{width:shanguo35.width,depth:shanguo35.depth,landingWidth:17.28,angle:-PI+.355}})
   path(shanguo,['northIn','u1','u2','u3','u4','u5','upper'],[2.87,2.64,2.86,2.55,2.92,2.84])
   join('u2','yard35',2.56,shanguo)
 

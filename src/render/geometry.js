@@ -1,6 +1,6 @@
 import {
   BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute,
-  DataUtils, BufferAttribute, Float16BufferAttribute, DynamicDrawUsage, Mesh, Sphere, Vector3
+  DataUtils, BufferAttribute, Float16BufferAttribute, StreamDrawUsage, Mesh, Sphere, Vector3
 } from 'three/webgpu'
 import { stride } from '../math.js'
 
@@ -12,7 +12,9 @@ const layouts = [
 export function geometry(data, dynamic) {
   const geo = new BufferGeometry()
   const verts = new InterleavedBuffer(data, stride)
-  if (dynamic) verts.setUsage(DynamicDrawUsage)
+  // DynamicDrawUsage makes Three re-upload the entire allocation on
+  // every render pass. Only upload the live prefix when upload() changes it.
+  if (dynamic) verts.setUsage(StreamDrawUsage)
   for (const [name, size, offset] of layouts) {
     geo.setAttribute(name, new InterleavedBufferAttribute(verts, size, offset))
   }

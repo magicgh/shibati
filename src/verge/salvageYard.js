@@ -1,3 +1,4 @@
+import {heelFace} from '../remnants/contact.js'
 import {M,TAU,cos,sin,tint} from '../math.js'
 import {body,foot,roundTop} from './salvageShapes.js'
 import {bundle,upright} from './salvagePaper.js'
@@ -80,7 +81,8 @@ function broom(q,r,low){
 }
 export function basket(f,site,r,season){
   const q=foot(f,site,-.046,-.003,.094,r(-.047,.037),12)
-  const brown=0x896536
+  const k=site.household??0
+  const brown=[0x896536,0x946e49,0x80634b,0x7a552f,0x96724a,0x75573a][k%6]
   body(q,12,[
     [0,.094,.47],[.016,.106,.78],[.199,.134,1.01,M.wood,brown,8,2],
     [.202,.139,.86],[.213,.139,1.14],[.215,.125,.98],
@@ -91,19 +93,19 @@ export function basket(f,site,r,season){
     const t=TAU*i/12,s=sin(t),c=-cos(t)
     const pt=(a,h)=>[s*a,h,c*a]
     q.bar(pt(.103,.009),pt(.136,.202),.0039,M.wood,tint(brown,r(.74,1.21)),3)
-    const loose=i===8?.057:0
+    const loose=i===(8+k*5)%12?.057:0
     q.bar(pt(.137,.196),pt(.126+loose*.29,.217+loose),.0045,M.cloth,
       i%4?0xad804c:0x664025,3)
   }
-  broom(q.child(0,.002,0,.015),r,site.low===true)
+  if(k%3!==1)broom(q.child(0,.002,0,.015+k*.68),r,site.low===true)
   // Broken ear and the remaining arched wicker handle.
   const ear=[[.118,.198,-.059],[.151,.221,-.048],[.158,.246,.006],[.15,.226,.066],[.114,.196,.063]]
   splint(q,ear,.0063,0x806337)
   splint(q,[[-.126,.2,.032],[-.151,.227,.027],[-.153,.24,.006]],.0043,brown)
   q.w.detail(3,()=>{
-    const y=.081
+    const y=[.081,.127,.06,.095,.016,.063][k%6]
     roundTop(q,12,y,.109,M.cloth,0x524031,.86)
-    wrappers(q,r,y,.101,.091,11,season)
+    wrappers(q,r,y,.101,.091,11-k%6,season)
   })
 }
 
@@ -164,17 +166,18 @@ export function basin(f,site,r,season){
   // A faded pink pail and a chipped enamel pan, like those left to dry at
   // little cookshops. The bail has come off on one side.
   const b=foot(f,site,-.126,.006,.081,r(.02,.16),12)
-  const rose=0xbe7861
+  const k=(site.household??0)%6
+  const rose=[0xbe7861,0x3c7980,0x9b5744,0x526d63,0x928155,0x67798b][k]
   body(b,12,[[0,.081,.51],[.009,.088,.74],[.176,.108,.88],[.183,.111,1.1],
     [.198,.112,.85],[.201,.117,1.23],[.211,.117,.91],[.212,.104,1.1],
     [.193,.103,.82],[.012,.083,.53]],rose,M.plain,.0015)
   roundTop(b,12,.012,.085,M.plain,rose,.58)
-  for(const s of [-1,1])b.box(.109*s,.19,0,.018,.023,.02,M.plain,0xd6836c)
+  for(const s of [-1,1])b.box(.109*s,.19,0,.018,.023,.02,M.plain,tint(rose,1.12))
   const points=[[-.113,.191,0],[-.111,.115,-.074],[-.064,.086,-.104],[.051,.072,-.112],[.094,.061,-.062]]
   for(let i=1;i<points.length;i++)b.bar(points[i-1],points[i],i===3?.0062:.0027,i===3?M.plain:M.metal,
     i===3?0xb69367:0x5c4c38,5)
   const q=foot(f,site,.136,-.01,.081,-.044,14)
-  const white=0xd0cec0,blue=0x24425f
+  const white=[0xd0cec0,0xe1dbb4,0xb7c1bb][k%3],blue=[0x24425f,0x912e22,0x2b5144][k%3]
   body(q,14,[[0,.081,.55],[.015,.097,.84],[.077,.139,.92],[.078,.144,1.12,M.metal,blue],
     [.084,.144,1.08,M.metal,blue],[.084,.132,1.02,M.metal,blue],
     [.015,.091,.84]],white,M.metal,.0012)
@@ -184,12 +187,12 @@ export function basin(f,site,r,season){
     const pt=(a,d)=>[sin(a)*d,.0852,-cos(a)*d]
     q.face(pt(t,.131),pt(t,.142),pt(t+w,.14),pt(t+w*.85,.132),M.metal,j%2?0x80452a:0xbbad91,.94)
   }
-  wrappers(q,r,.016,.078,.071,5,season)
-  upright(f,site,r,4,-.286,-.073)
+  if(k%3!==2)wrappers(q,r,.016,.078,.071,5-k%3,season)
+  if(k%2===0)upright(f,site,r,(4+k)%6,-.286,-.073)
 }
 
 export function dustpan(f,site,r){
-  bundle(f,site,r,-.143,.002,-.112,.137,true)
+  bundle(f,site,r,-.143,.002,-.112,.108,true)
   const x=.16,z=-.002
   const a=r(-.086,.067)
   const beneath=(u,v)=>site.ground(x+cos(a)*u+sin(a)*v,z-sin(a)*u+cos(a)*v)
@@ -201,10 +204,11 @@ export function dustpan(f,site,r){
   const lipA=[-.134,.003,-.118],lipB=[.134,.003,-.118],l=[-.106,.003,.104],h=[.106,.003,.104]
   q.face(lipA,lipB,h,l,M.metal,0x594c3c,[.92,.83,.78,.84])
   const edge=[lipA,lipB,h,l]
-  const foot=([u,,v])=>[u,beneath(u,v)-height,v]
+  const floor=(u,v)=>beneath(u,v)-height
+  const foot=([u,,v])=>[u,floor(u,v)-.00035,v]
   for(let j=0;j<4;j++){
     const p=edge[j],u=edge[(j+1)%4]
-    q.face(foot(p),foot(u),u,p,M.metal,0x503824,[.46,.49,.92,.85])
+    heelFace(q,foot(p),foot(u),u,p,floor,M.metal,0x503824,[.46,.49,.92,.85],.00035)
   }
   const [m,col,uv]=patch(q,9)
   q.face([-.106,0,.104],[.106,0,.104],[.107,.112,.104],[-.106,.114,.104],m,col,.85,uv)

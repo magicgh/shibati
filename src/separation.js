@@ -182,7 +182,7 @@ function position(a,pose,offset,turn){
 // until both feet leave so a moving viewer never drags a planted foot.
 function turnsFor(p,walker){
   const path=p.path
-  if(!p.circuit||p.streetAngle||path.length%2||abs(path[0][2]-path.at(-1)[2])>1)return []
+  if(!p.circuit||p.streetAngle||p.district||path.length%2||abs(path[0][2]-path.at(-1)[2])>1)return []
   const turns=[]
   for(const sign of [1,-1]){
     const [x,,z]=path[(sign>0?path.length:path.length/2)-2]
@@ -255,6 +255,28 @@ function spawn(scene,time,eye,gait){
   return {people:scene.people,time,agents,edits:scene.walker.w.editedSolids}
 }
 
+// Replacing a distant walker must not re-run collision placement on their
+// neighbours. In particular, someone currently yielding on a narrow tread
+// must retain the same planted foot, offset, clock and turn.
+export function exchangeWalks(scene,next,time,eye,gait){
+  const state=scene.motion
+  if(state&&state.people===scene.people&&time>=state.time&&time-state.time<=.55){
+    for(let i=0;i<next.length;i++){
+      if(next[i]===scene.people[i])continue
+      const p=next[i],a=state.agents[i]
+      const base=gait(p,state.time),disks=footprint(p,base,0,0,0)
+      if(!fits(a,disks,state.agents,eye)||disks.some(d=>hitsEdit(scene.world,d.x,d.z,.316))){
+        next[i]=scene.people[i]
+        continue
+      }
+      state.agents[i]={person:{...p},turns:turnsFor(p,scene.walker),clock:state.time,
+        side:0,velocity:0,speed:1,plant:0,lift:0,land:0,lean:0,offset:0,turn:0,base,disks}
+    }
+    state.people=next
+  }
+  scene.people=next
+}
+
 function passenger(a,walker,agents,eye,gait,dt){
   const ride=carryPedestrian(walker.w,a,dt)
   if(!ride)return false
@@ -322,12 +344,19 @@ function sidePlan(a,agents,walker,eye,gait){
 function step(a,agents,walker,eye,gait,dt){
   if(walker.w.carriers?.length&&passenger(a,walker,agents,eye,gait,dt))return
   const {person,base,offset}=a
+  if(person.district){
+    // The lane normal turns with the route. Unwrap the direction modulo
+    // half a turn to keep the sidestep continuous on the return journey.
+    const d=base.heading-person.streetAngle
+    person.streetAngle+=clamp(.5*Math.atan2(sin(2*d),cos(2*d)),-1.75*dt,1.75*dt)
+  }
   chooseTurn(a,eye,base.center[2])
   const deck=!person.streetAngle&&platformAt(walker.w.platforms,base.center[0]+offset,base.center[2])
   const riding=deck&&onBelt(deck,base.center[2])&&cos(base.heading)*deck.speed>0
   const {goal,tilt,urgent}=person.streetAngle?sidePlan(a,agents,walker,eye,gait):
     passingPlan(a,agents,walker,eye,gait,deck)
-  const speed=approach(a.speed,abs(goal-offset)>.18?1.16:1,dt*2.6)
+  const climb=person.district?max(0,base.slope)*(.105+.135*person.age+(person.gear===4?.073:0)):0
+  const speed=approach(a.speed,abs(goal-offset)>.18?1.16:1-climb,dt*2.6)
   const remaining=max(dt,(1-base.phase%1)/(person.pace*speed))
   let velocity=approach(a.velocity,clamp((goal-offset)*5,-1.16,1.16),4.8*dt)
   // Move the torso only as far as the planted leg can reach before the
@@ -342,7 +371,7 @@ function step(a,agents,walker,eye,gait,dt){
   const elapsed=riding?beltAdvance(deck,base.center[2],person,a.clock,dt,gait):dt*speed
   const next=gait(person,a.clock+elapsed)
   const accept=(pose,d,yaw,canopy=lean)=>{
-    if((abs(d)>.001||person.edited)&&
+    if((abs(d)>.001||person.edited||person.district)&&
       !walker.valid(pose.center[0]+acrossX(person,d),pose.center[2]+acrossZ(person,d),.315))return false
     const disks=footprint(person,pose,d,yaw,canopy)
     if(disks.some(c=>hitsEdit(walker.w,c.x,c.z,c.level?.173:.313)))return false

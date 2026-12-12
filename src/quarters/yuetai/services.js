@@ -54,6 +54,12 @@ function vent(f){
 }
 function rail(f,width,offset){
   const x=width/2
+  if(f.w.east){
+    const rails=f.w.east.homeLines??=[]
+    rails.push({pos:f.at(0,.099,-offset),index:[52,56,59][rails.length],
+      angle:f.a,width:width-.044,depth:offset,balcony:false,guard:false,
+      bamboo:false,radius:.009,slope:-.0078,sag:0})
+  }
   for(const dx of [-x,x]){
     f.bar([dx,.019,.01],[dx,.031,-offset],.014,M.metal,iron,4)
     f.bar([dx,-.263,.005],[dx,.02,-offset+.055],.013,M.metal,rust,4)
@@ -131,6 +137,7 @@ export function household(f,h,n,seed){
   f.w.detail(1,()=>{
     drain(f.child(h-.577,0,0),r)
     vent(f.child(-h*.337+.102,3.326,0))
+    if(f.w.east)f.w.east.kitchenVent=f.at(-h*.337+.102,3.35,-.136)
     for(const [x,y,w,arm] of [[-h*.73,4.32,1.77,.492],[h*.726,6.944,1.526,.475]]){
       rail(f.child(x,y,0),w,arm)
     }
@@ -142,12 +149,12 @@ export function household(f,h,n,seed){
       [-h*.73-.412,4.421,-.492,.49,.687,0x968878],
       [-h*.73+.094,4.419,-.492,.357,.503,0x535d62],
       [h*.726+.101,7.041,-.475,.643,.739,0x795750]
-    ])towel(f.child(x,y,z),w,len,c,r)
+    ])if(!f.w.east)towel(f.child(x,y,z),w,len,c,r)
     tin(f.child(-h*.73,.905,0),.367,r)
     tin(f.child(h*.364,.905,0),-.356,r)
     const g=north.child(-.132*n,6.947,0)
     rail(g,1.768,.429)
-    towel(g.child(.212,.092,-.429),.386,.56,0x897669,r)
+    if(!f.w.east)towel(g.child(.212,.092,-.429),.386,.56,0x897669,r)
     // In the north record the far left second-storey sash is shaded by
     // a cloth pinned just inside the frame.
     north.bar([-.353*n-.745,7.67,.09],[-.353*n+.745,7.649,.09],.018,M.wood,0x644532,5)

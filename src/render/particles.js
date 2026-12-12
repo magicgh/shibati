@@ -1,6 +1,6 @@
 import {
   BufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, BufferAttribute,
-  Mesh, NodeMaterial, DynamicDrawUsage, DoubleSide, CustomBlending,
+  Mesh, NodeMaterial, StreamDrawUsage, DoubleSide, CustomBlending,
   SrcAlphaFactor,OneMinusSrcAlphaFactor,ZeroFactor,OneFactor
 } from 'three/webgpu'
 import {attribute, texture, Fn, If, vec2, vec3, vec4, int, smoothstep, dot, abs, mix, sin, max} from 'three/tsl'
@@ -67,7 +67,7 @@ export function particles(scene,u,maps) {
   const geo=new BufferGeometry()
   const data=new Float32Array(capacity*4*8)
   const buffer=new InterleavedBuffer(data,8)
-  buffer.setUsage(DynamicDrawUsage)
+  buffer.setUsage(StreamDrawUsage)
   geo.setAttribute('position',new InterleavedBufferAttribute(buffer,3,0))
   geo.setAttribute('uv',new InterleavedBufferAttribute(buffer,2,3))
   geo.setAttribute('particle',new InterleavedBufferAttribute(buffer,3,5))

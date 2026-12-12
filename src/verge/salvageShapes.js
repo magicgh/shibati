@@ -1,3 +1,4 @@
+import {heelFace} from '../remnants/contact.js'
 import {M, TAU, sin, cos, tint} from '../math.js'
 import {patch} from './salvageInk.js'
 
@@ -10,12 +11,14 @@ export function foot(f,site,x,z,rad,angle=0,n=10){
     const a=TAU*i/n-angle,u=x+sin(a)*rad,v=z-cos(a)*rad
     const y=site.ground(u,v)
     high=Math.max(high,y)
-    edge.push([u,y,v])
+    edge.push([u,y-.0003,v])
   }
+  // A chipped paving joint sometimes runs through one facet of the base.
+  // Keep the lowest face on the slab instead of filling it with a flat disc.
   const top=([u,,v])=>[u,high+.0008,v]
   for(let i=0;i<n;i++){
     const a=edge[i],b=edge[(i+1)%n]
-    f.face(a,b,top(b),top(a),M.plain,0x211c15,[.49,.47,.78,.81])
+    heelFace(f,a,b,top(b),top(a),site.ground,M.plain,0x211c15,[.49,.47,.78,.81],.0003)
   }
   return f.child(x,high,z,angle)
 }

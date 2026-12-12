@@ -5,7 +5,7 @@ import { outside } from './terrain.js'
 // Draw the branching pattern at planting time, in the district's original
 // random sequence. Cross streets and their corner buildings are built later.
 const nursery=new WeakMap()
-export function fig(f,height=7,broad=1){
+export function fig(f,height=7,broad=1,boleLimit=Infinity){
   const w=f.w,r=w.random
   const wood=w.pick([0x655749,0x6a6254,0x6b6259,0x82715b])
   const lean=r(-.36,.36),bend=r(-.44,.07)
@@ -27,7 +27,7 @@ export function fig(f,height=7,broad=1){
   }))
   let queue=nursery.get(w)
   if(!queue)nursery.set(w,queue=[])
-  queue.push({x:f.x,y:f.y,z:f.z,side:Math.round(f.s),height,broad,wood,lean,bend,roots,limbs})
+  queue.push({x:f.x,y:f.y,z:f.z,side:Math.round(f.s),height,broad,wood,lean,bend,roots,limbs,boleLimit})
   // The two freestanding foot-of-hill planters follow the last crossing.
   // They also finish pending terrace trees in callers using only fig().
   if(!w.runs?.length||Math.abs(f.s)<.001)growTrees(w)
@@ -102,7 +102,7 @@ function grow(w,stairs,seed,id){
       max(outward*a[0],outward*b[0])+r>abs(x)+.28)return false
     return clear(a,b,r)
   }
-  const R=min(height*.046,space*.389)
+  const R=min(height*.046,space*.389,seed.boleLimit)
   const list=w.trees??=[]
   const tree={x,y,z,height,offset:Math.round(rng(1888+7304*id)(-12,12)),tips:[]}
   const treeIndex=list.push(tree)-1

@@ -110,7 +110,10 @@ function district(seed=2012, view){
         const wallStart=Math.max(xmin,behind?behind.x2*(left?0:1):-Infinity)
         const wallEnd=left&&behind?Math.min(xmax,behind.x1):xmax
         const offset=left?xmin:wallStart
-        entrance.panel(dir*((offset+wallEnd)*.5-center),1.83,depth,wallEnd-offset,9,M.peel,0x908271,.7)
+        // These two former boundaries now have a public lane behind them.
+        // Keep the existing building returns visible from the new route.
+        const exposedBack=a===lo&&(lane.name==='善果巷'||lane.name==='清真寺巷')
+        if(!exposedBack)entrance.panel(dir*((offset+wallEnd)*.5-center),1.83,depth,wallEnd-offset,9,M.peel,0x908271,.7)
         const front=wing?bridgeWidth:k>1.43?max(k+.6,2.61):0
         const capWidth=extend?a.x2-a.x1+2.32:0
         crossings.push({a,lane,xmin,xmax,dir,behind,front,capWidth,piers})

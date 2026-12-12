@@ -5,6 +5,7 @@ import { rng, M, floor, min, max, sin, cos, TAU, PI, mix, tint } from '../math.j
 import { addCard, cardUV } from '../inkAtlas.js'
 import { lettering as impression } from '../handwriting.js'
 import { scuff } from '../signWear.js'
+import { wearCard } from '../wallMasks.js'
 import benchNotes from './tailorBench.js'
 import {darningStand, mendingBay, cabinet, cottonSpool} from './darning.js'
 
@@ -19,12 +20,15 @@ function plaque(key,label,bg,fg,w,h,service=false){
  const paint=(g,W,H)=>{
    g.fillStyle=bg;g.fillRect(0,0,W,H)
    if(!service){
-     g.lineWidth=2; g.strokeStyle='#ddb974b5'
-     g.strokeRect(6,5,W-12,H-10)
-     g.strokeRect(10,9,W-20,H-18)
+     // One unevenly ruled line of ochre inside the joinery. The raised
+     // edge casts its own little shadow on the paint underneath.
+     g.lineWidth=2.1; g.strokeStyle='#dbba80b5'
+     g.beginPath();g.moveTo(13,10);g.quadraticCurveTo(W*.46,7,W-12,9)
+     g.lineTo(W-11,H-9);g.quadraticCurveTo(W*.47,H-12,12,H-9)
+     g.closePath();g.stroke()
      // Thin gilding and a painted pair of dressmaking shears rubbed dull.
      g.save()
-     g.translate(71,H*.542);g.rotate(-.29)
+     g.translate(W*.083,H*.527);g.rotate(-.29)
      g.fillStyle='#dcb57b'
      g.fill(new Path2D('M-26 -18 L50 15 Q46 20 35 16 L-23 -11 Z M-27 17 L45 -23 Q46 -18 34 -12 L-22 22 Z'))
      g.lineWidth=5.3;g.strokeStyle='#d9ad70'
@@ -32,20 +36,22 @@ function plaque(key,label,bg,fg,w,h,service=false){
      g.beginPath();g.arc(9,-1,3.11,0,TAU);g.fillStyle='#463b28';g.fill()
      g.restore()
    }
-   const hand=service?'pen':'brush'
+   // A sign painter's regular brush leaves 纟 and the 夂/辶 components
+   // separate even at street distance. The service sheet is written in pen.
+   const hand=service?'pen':'paint'
    const rw=rng(service?654:1874)
    g.fillStyle=fg
    for(let i=0;i<label.length;i++){
      const x=service?W*(i<3?.734:.257):W*(.17+.813*(i+.5)/4)
      const y=service?H*((i%3)+.5)/3:H*.506
-     const width=service?W*.409:W*.176
-     const height=service?H*.264:H*.778
+     const width=service?W*.416:W*.167
+     const height=service?H*.264:H*.799
      g.save()
      g.translate(x+rw(-2,2),y+rw(-2.5,2.5))
      g.rotate(rw(-.028,.033))
      g.globalAlpha=rw(.89,1)
      impression(g,label[i],hand,width*rw(.94,1.04),height*rw(.968,1.031),
-       service?.004:.008,hand,153+132*i)
+       service?.004:.0042,hand,153+132*i)
      g.restore()
    }
    const wash=g.createLinearGradient(0,0,0,H)
@@ -63,12 +69,12 @@ function plaque(key,label,bg,fg,w,h,service=false){
        g.bezierCurveTo(54,159+i,117,155+i,160,156+i);g.stroke()
      }
    }
-   scuff(g,W,H,service?68831:15401,service?'paper':'wood',service?.94:1.12)
+   scuff(g,W,H,service?68831:15401,service?'paper':'wood',service?.94:.96)
  }
  addCard(key,w,h,paint)
  return {key,label,w,h,kind:'shop',widthPx:w,heightPx:h,bg:parseInt(bg.slice(1),16),fg:parseInt(fg.slice(1),16),paint}
 }
-const shop=plaque('tailor:plaque','幺妹裁缝','#34534e','#f1dfb0',704,144)
+const shop=plaque('tailor:plaque','幺妹裁缝','#2c554c','#fbe6b3',816,152)
 const services=plaque('tailor:paper','改裤脚换拉链','#cab591','#2e2b27',160,256,true)
 function lettering(f,x,y,z,w,h,p){
  const uv=f.w.printed?cardUV(f.w.printed,p.key):[f.w.labels.push(p)-1+.001,.001,.998,.998]
@@ -193,13 +199,12 @@ function shell(f,w,d,r){
    g.panel(0,4.86,-.028,d,.106,M.wood,wb)
    const fade=rng(619+floor(h*1193)+s)
    f.w.detail(1,()=>{
-     // A hand-applied lime skirt follows the subsiding course of brick.
-     const at=(i,t)=>[d*(i/14-.5),.433+t*rise[i],-.014]
-     const rise=Array.from({length:15},(_,k)=>fade(.096,.31)+.108*sin(.81*k))
-     for(let i=0;i<14;i++){
-       const x=d*(i/14-.5)
-       g.face(at(i,0),at(i+1,0),at(i+1,1),at(i,1),M.peel,0x85745e,
-         [.59,.74,fade(.82,.98),fade(.83,.96)],[x/3.1,.137,d/(14*3.1),.084])
+     // Mineral deposits spread from the stone foot into the lime joint.
+     const damp=fade(.363,.568)
+     g.panel(0,.434+damp*.5,-.014,d,damp,M.wallSkirt,0x927f63,.89,[fade(0,1),.04,d/1.37,.916])
+     for(let i=0;i<6;i++){
+       const x=d*((i+.5)/6-.5)
+       wearCard(g,x,.525,-.015,d*.14,.29,M.wallLime,0xb09b79,.91,fade(-.013,.014))
      }
      for(const u of [-1,1]){
        g.face([u*.61,3.049,-.024],[u*.815,3.11,-.024],[u*1.224,3.521,-.024],[u*1.126,3.574,-.024],
@@ -614,8 +619,8 @@ function door(f,w,r){
    f.w.detail(2,()=>{
      for(let j=0;j<8;j++){
        const x=u+wide*age(-.382,.382),y=j<4?.314:age(.445,1.06),h=age(.026,.098),z=.161-.0007*j
-       f.face([x-.017,y,z],[x+.012,y-.004,z],[x+.004,y+h,z],[x-.006,y+h*.53,z],M.wood,
-         pick(age,[0x52361f,0x8a6743,0x94795c]),.94)
+       wearCard(f,x,y+h*.5,z,.066,h*1.55,M.wallFlake,
+         pick(age,[0x52361f,0x8a6743,0x94795c]),.94,.003)
      }
    })
    f.panel(u,1.162,.172,wide,2.056,M.plank,paint,[.74,.76,.97,.93])
@@ -648,8 +653,7 @@ export default function tailor(f,width,depth,seed){
    f.w.detail(2,()=>{
      for(let j=0;j<9;j++){
        const u=x+r(-.062,.062),y=r(.577,2),l=r(.009,.045)
-       f.face([u-.003,y,-.055],[u+.007,y+.003,-.055],[u+.002,y+l,-.055],[u-.006,y+l*.65,-.055],
-         M.wood,pick(r,[0x977657,0x37251f]),.91)
+       wearCard(f,u,y,-.053-j*.00019,.023,l*2.43,M.wallFlake,pick(r,[0xb48f66,0x37251f]),.88)
      }
    })
  }

@@ -63,7 +63,7 @@ export function eastNetwork(w){
   for(const q of Object.values(net.stations)){
     if(!q.r)continue
     if(q.lot){
-      const {angle,width}=q.lot,h=width/2
+      const {angle,width,landingWidth=width}=q.lot,h=landingWidth/2
       const offset=Math.sqrt(q.r*q.r-h*h)
       const [x,z]=point(q,offset*sin(angle),offset*cos(angle))
       Object.assign(q.lot,{x,z,y:q.y})

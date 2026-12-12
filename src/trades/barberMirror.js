@@ -40,10 +40,18 @@ export function silverFrame(f,reflection=true){
 export function recess(f,y,z,width,height,m,c,shade){
   const a=width*.5,b=y-height*.5,t=y+height*.5
   const l=-1.034,r=.304,lo=1.034,hi=2.241
-  f.panel((-a+l)*.5,y,z,a+l,height,m,c,shade)
-  f.panel((r+a)*.5,y,z,a-r,height,m,c,shade)
-  if(b<lo)f.panel(-.365,(b+lo)*.5,z,r-l,lo-b,m,c,shade)
-  if(t>hi)f.panel(-.365,(t+hi)*.5,z,r-l,t-hi,m,c,shade)
+  // Interpolate the same coat of plaster across the cut. Repeating the
+  // original four corner values on each strip left dark vertical seams.
+  const value=(x,y)=>{
+    const u=(x+a)/width,v=(y-b)/height
+    return (1-v)*((1-u)*shade[0]+u*shade[1])+v*((1-u)*shade[3]+u*shade[2])
+  }
+  const panel=(x0,x1,y0,y1)=>f.panel((x0+x1)*.5,(y0+y1)*.5,z,x1-x0,y1-y0,m,c,
+    typeof shade==='number'?shade:[value(x0,y0),value(x1,y0),value(x1,y1),value(x0,y1)])
+  panel(-a,l,b,t)
+  panel(r,a,b,t)
+  if(b<lo)panel(l,r,b,lo)
+  if(t>hi)panel(l,r,hi,t)
 }
 
 export function mirror(f){

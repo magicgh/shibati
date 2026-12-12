@@ -1,3 +1,4 @@
+import {heelFace} from '../remnants/contact.js'
 import {M, cos, sin, tint} from '../math.js'
 import {patch} from './salvageInk.js'
 import {foot,bottle,bottles} from './salvageShapes.js'
@@ -11,9 +12,10 @@ export function upright(f,site,r,i,x,z){
 // A tight cord has pulled the corners of a bundle of folded newspapers
 // upward. The individual edges are tucked between its untrimmed covers.
 export function bundle(f,site,r,x,z,yaw,height,wide=false){
-  const rx=wide?.146:.132,rz=wide?.102:.094
+  const rx=wide?.138:.132,rz=wide?.098:.094
   const y=site.support(x,z,rx+.008,rz+.008)
   const q=f.child(x,y,z,yaw)
+  const beneath=(u,v)=>site.ground(x+cos(yaw)*u+sin(yaw)*v,z-sin(yaw)*u+cos(yaw)*v)-y
   const corner=(u,v,j)=>{
     const p=sin(j*53+u*3+v*.64),m=sin(j*12+v*7)
     return [u*(rx+.0031*p)+.004*cos(j*6.7),j*height/6+(j===0?0:.004*p+.003*m),v*(rz+.004*m)]
@@ -24,10 +26,10 @@ export function bundle(f,site,r,x,z,yaw,height,wide=false){
   for(const [a,b] of walls){
     const at=([u,v],j)=>corner(u,v,j)
     const pad=v=>{
-      const [l,,d]=at(v,0),u=x+cos(yaw)*l+sin(yaw)*d,w=z-sin(yaw)*l+cos(yaw)*d
-      return [l,Math.min(site.ground(u,w)-y,0)-.0004,d]
+      const [l,,d]=at(v,0)
+      return [l,Math.min(beneath(l,d),0)-.0004,d]
     }
-    q.face(pad(a),pad(b),at(b,0),at(a,0),M.cloth,0x5e5540,.74)
+    heelFace(q,pad(a),pad(b),at(b,0),at(a,0),beneath,M.cloth,0x5e5540,.74,.0004)
     for(let j=0;j<6;j++){
       const A=at(a,j),B=at(b,j),C=at(b,j+1),D=at(a,j+1)
       q.face(A,B,C,D,M.cloth,tones[j],[.58,.68,.98,.86])
@@ -42,7 +44,14 @@ export function bundle(f,site,r,x,z,yaw,height,wide=false){
       })
     }
   }
-  const pt=(u,v)=>[u*(rx+.007),height+.008+.0045*(u*u+v*v)+.0021*sin(v*6)-.0032*cos(u*3),v*(rz+.008)]
+  // Tape, docket and string follow the same four-by-three creases as
+  // the top sheet. Interpolate the two components of its displacement.
+  const curve=(s,n,fn)=>{
+    const a=(1+s)*.5*n,i=Math.max(0,Math.min(n-1,Math.floor(a)))
+    return fn(2*i/n-1)*(1-a+i)+fn(2*(i+1)/n-1)*(a-i)
+  }
+  const pt=(u,v)=>[u*(rx+.007),height+.008+curve(u,4,t=>.0045*t*t-.0032*cos(t*3))
+    +curve(v,3,t=>.0045*t*t+.0021*sin(t*6)),v*(rz+.008)]
   for(let i=0;i<4;i++)for(let j=0;j<3;j++){
     const at=(a,b)=>pt(a/2-1,b*2/3-1)
     const [m,c,uv]=wide?[M.cloth,0xaf8652]:patch(q,7,i/4,j/3,.25,1/3)
@@ -51,7 +60,7 @@ export function bundle(f,site,r,x,z,yaw,height,wide=false){
   if(wide){
     // The top piece is a flattened carton with two taped flaps and a torn
     // shipping docket. Its exposed nose shows the corrugated centre.
-    const crease=(a,b,y=.0022)=>{
+    const crease=(a,b,y=.00074)=>{
       const p=pt(a,b)
       p[1]+=y
       return p
@@ -59,7 +68,7 @@ export function bundle(f,site,r,x,z,yaw,height,wide=false){
     for(let j=0;j<3;j++){
       const a=j*2/3-1,b=a+2/3
       q.face(crease(-.14,a),crease(.12,a),crease(.122,b),crease(-.135,b),M.cloth,0x79532d,.87)
-      q.face(crease(-.022,a,.003),crease(.013,a,.003),crease(.012,b,.003),crease(-.012,b,.003),M.plain,0x634328,.87)
+      q.face(crease(-.022,a,.0011),crease(.013,a,.0011),crease(.012,b,.0011),crease(-.012,b,.0011),M.plain,0x634328,.87)
     }
     const [m,c,uv]=patch(q,7,.54,0,.381,.417)
     q.face(crease(.24,-.47),crease(.694,-.621),crease(.758,-.061),crease(.312,.056),m,c,[.87,.92,.82,.83],uv)
@@ -79,13 +88,17 @@ export function bundle(f,site,r,x,z,yaw,height,wide=false){
   }
   for(const k of [-1,1]){
     const a=k*.52+r(-.041,.055),color=wide?0x49635a:0x674d33
-    const path=[[a*rx,.001,-rz-.006],[a*rx,height-.005,-rz-.006]]
+    const end=side=>{
+      const d=side*(rz+.0055)
+      return [a*rx,beneath(a*rx,d)+.0008,d]
+    }
+    const path=[end(-1),[a*rx,height-.005,-rz-.005]]
     for(let j=0;j<4;j++){
       const p=pt(a,j*2/3-1)
       p[1]+=.00165
       path.push(p)
     }
-    path.push([a*rx,height-.004,rz+.008],[a*rx,.001,rz+.007])
+    path.push([a*rx,height-.004,rz+.005],end(1))
     for(let i=0;i<path.length-1;i++)q.bar(path[i],path[i+1],.002,M.cloth,color,3)
     const [u,v,w]=path[3]
     q.box(u,v+.001,w,.0075,.005,.011,M.cloth,color,.93,4)
@@ -95,17 +108,19 @@ export function bundle(f,site,r,x,z,yaw,height,wide=false){
 }
 
 export function folded(f,site,r){
-  bundle(f,site,r,-.141,.011,r(-.089,.116),.093)
-  upright(f,site,r,0,.143,.073)
-  upright(f,site,r,1,.218,-.019)
-  upright(f,site,r,2,.066,-.053)
+  const k=site.household??0
+  bundle(f,site,r,-.141,.011,r(-.089,.116),[.076,.116,.054,.091][k%4],k%2===1)
+  upright(f,site,r,k%6,.143,.073)
+  if(k%3!==1)upright(f,site,r,(k+1)%6,.218,-.019)
+  if(k%3!==2)upright(f,site,r,(k+2)%6,.066,-.053)
 }
 
 // Three low slats form an improvised return box. A Tianfu bottle carries
 // kiln-fired white lettering. The squat oil flask has a handwritten scrap.
 export function crate(f,site,r){
   const x=.052,z=.009,angle=r(-.112,.107),y=site.support(x,z,.179,.106)+.009
-  const q=f.child(x,y,z,angle),timber=0x796042
+  const k=site.household??0
+  const q=f.child(x,y,z,angle),timber=[0x796042,0x96785c,0x56645a,0x5e4d38][k%4]
   for(const s of [-1,1]){
     const foot=(u,v)=>{
       const X=x+u*cos(angle)+v*sin(angle),Z=z-u*sin(angle)+v*cos(angle)
@@ -135,8 +150,9 @@ export function crate(f,site,r){
       for(const t of [-1,1])q.bar([t*.166,.024+.053*i,s*.104],[t*.166,.024+.053*i,s*.106],.0033,M.metal,0x48352d,5,.0033,1)
     }
   }
-  bottle(q.child(-.036,.014,.023,-.22),5,r)
-  soda(q.child(.046,.014,-.021,.35),{seed:14553,lite:true,empty:true})
+  bottle(q.child(-.036,.014,.023,-.22+.31*k),(5+k)%6,r)
+  if(k%2===0)soda(q.child(.046,.014,-.021,.35),{seed:14553+k*113,lite:true,empty:true})
+  else if(k%3===0)bottle(q.child(.071,.014,-.027,.52),k%6,r)
   // Folded cardboard plugging the larger gap. Stitched with a pale cord.
   const pad=q.child(-.116,.014,-.007,-.082)
   for(let i=0;i<5;i++){

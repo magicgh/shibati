@@ -465,7 +465,7 @@ function sheet(f,r,kind,x,y,width,base,angle,aged){
 
 // Local origin is at ground level in the centre of a blank area facing -z.
 // No use of World.random, lights, barriers or time-dependent allocations.
-export function billWall(f,width,height,seed=22) {
+export function billWall(f,width,height,seed=22,subject){
   if(width<.27||height<.32)return
   const site=clinicSite(f,width,height)
   // The two plain side walls have no drain or window trim at this height.
@@ -486,7 +486,7 @@ export function billWall(f,width,height,seed=22) {
     ;[titles[j],titles[i]]=[titles[i],titles[j]]
   }
   f.w.detail(2,()=>{
-    const main=r()<.52?0:1
+    const main=subject??(r()<.52?0:1)
     const others=titles.filter(t=>t!==main)
     const newsWidth=min(maxWidth,q*.93)
     const newsX=place(start+r(-.18,.18)*band,newsWidth)

@@ -121,7 +121,8 @@ export function scallion(f,r,site,p,season){
   const green=[0x748446,0x56853b,0x50713c,0x798037][season]
   const n=r()<.56?2:3
   for(let k=0;k<n;k++){
-    const size=r(22,64),base=-42+k*11,cut=(k-1)*19+7
+    // The trimmed white root is shorter than the discarded leaf tips.
+    const size=k===0?r(13,29):r(19,49),base=-36+k*11,cut=(k-1)*16+7
     const phase=r(0,TAU),tilt=r(-.24,.28)
     const bend=t=>cut+sin(phase+3.5*t)*4+t*tilt*size
     let prev

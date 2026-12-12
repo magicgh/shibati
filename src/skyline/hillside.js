@@ -1,6 +1,6 @@
-import { M, PI, min, max, floor, abs, sin, cos, tint } from '../math.js'
+import { M, PI, min, max, floor, abs, sin, cos, tint, rng } from '../math.js'
 import { plan, section, belt, deck, cover } from './section.js'
-import { distantCrown } from './illumination.js'
+import { bulb, distantCrown, windowLight } from './illumination.js'
 
 // On a hillside the entrance level and the foot of a building need not be
 // the same. The side and back walls continue below the shop apron. No floor
@@ -35,6 +35,36 @@ const palettes=[
   [0xaf9b8a,0x958770,0x84857a,0x685c50]
 ]
 
+// A firewall often faces the old streets end-on. One outside stair or a
+// narrow stack of kitchen windows breaks up the tiled wall. Their half-level
+// landings sit below the line of the windows of the surrounding flats.
+function fireStair(p,l,y,h,n,wall,trim){
+  const r=rng(Math.floor(p.x*1327+p.z*4597))
+  const width=min(4.849,l*.294),pitch=h/n
+  const side=r()<.5?-1:1
+  const g=p.child(l*side*.186,y,-.027)
+  const concrete=tint(wall,.921)
+  g.box(0,h*.5,-.302,width,h,.786,M.tile,concrete,[.733,.69,.934,.912],7)
+  g.panel(0,h*.5,-.725,width*.491,h,M.skyline,0x778480,.91,[0,.127,.387,n*.2])
+  g.box(0,h-.259,-.251,width+.249,.512,1.071,M.concrete,trim,.983,5)
+  const gap=-l*.411*side
+  p.panel(gap,y+h*.5,-.088,l*.087,h,M.skyline,0x868e85,.829,[.46,.04,.187,n*.2])
+  p.panel(gap+.811*side,y+h*.5,-.11,.165,h,M.metal,trim)
+  for(let j=0;j<n;j++){
+    const low=j*pitch
+    g.panel(0,low+pitch*.286,-.796,width*.881,.47,M.concrete,concrete)
+    g.floor(0,low+pitch*.286-.24,-.794,width*.808,.327,M.concrete,trim,.688)
+    if(r()<.29)windowLight(g,0,low+pitch*.691,-.825,width*.345,pitch*.339,0xab906b)
+    if(j&&j%5===0)p.panel(0,y+low,-.128,l,.226,M.tile,tint(wall,.853))
+  }
+  for(const s of [-1,1])g.panel(s*width*.358,h*.5,-.868,.109,h,M.metal,trim)
+  // A line of run-off below each of the service channels and top slab.
+  for(const k of [-.49,.012,.48]){
+    const a=abs(k)*.663+.14
+    p.panel(l*k,y+h-h*a*.5,-.103,l*.068,h*a,M.wallLeak,tint(wall,.517),.62,[0,0,1,1])
+  }
+}
+
 // Four-storey ribbons in less exposed sections use the same façade grid as
 // the neighbouring individual casements. Piers, balconies and curved fins
 // change the outline without adding thousands of concealed window frames.
@@ -46,7 +76,9 @@ function skin(e,y,h,n,c,r,model){
   const column=kind==='rib'
   if(column||kind==='blind'){
     p.panel(0,y+h*.5,0,l,h,M.tile,column?wall:pale,[.68,.72,.94,.96])
-    if(visible&&l>2.4){
+    if(!column&&visible&&l>8&&model===3&&p.z> -77&&p.z<185){
+      fireStair(p,l,y,h,n,pale,trim)
+    }else if(visible&&l>2.4){
       const step=max(1,floor(l/2.1))
       for(let j=0;j<step;j++)p.panel(l*((j+.5)/step-.5),y+h*.5,-.131,.168,h,M.metal,trim,.76)
     }
@@ -150,11 +182,56 @@ function top(f,w,d,y,h,form,c,r){
   }
 }
 
-// The construction screen covers the unfinished concrete shell. One small
-// steel lattice jib is silhouetted above it, as in older city panoramas.
+// An old tower crane behind Jiaochangkou. Each cast floor below the safety
+// net is complete. The construction core ends below the slew platform.
+function crane(g,rise){
+  const gold=0xb38d54,iron=0x6b5d47,wire=0x594f3e
+  const level=rise-5.66,root=level-1.17
+  const heel=-10.5,tip=29.66
+  // Mast chords and lattice, with the crane's slewing ring on top.
+  for(let k=0;k<4;k++){
+    const m=g.child(0,0,0,PI*k*.5)
+    m.bar([-.762,-1.66,-.762],[-.762,root,-.762],.138,M.metal,gold,4)
+    for(let i=0;i<6;i++){
+      const y=root*(i-1)/5,x=i%2?.762:-.762
+      m.bar([x,y,-.762],[-x,y+root/5,-.762],.079,M.metal,gold,3)
+      if(!(i%2))m.panel(0,y+root/5,-.762,1.524,.107,M.metal,gold)
+    }
+  }
+  g.box(0,root,0,2.317,.411,2.54,M.metal,iron)
+  g.bar([0,root,0],[0,level,0],.852,M.metal,iron,8)
+  g.box(0,level-.32,0,3.98,.633,2.384,M.metal,gold)
+  const cab=g.child(1.31,level-.83,1.283)
+  cab.box(0,.11,0,1.178,2.057,.968,M.metal,0xa88953)
+  cab.panel(0,.292,.492,.94,1.24,M.glass,0x4a5c61)
+  cab.box(0,1.164,0,1.41,.132,1.153,M.metal,0xc5b484)
+  g.box(-6.68,level+.22,0,8.11,.388,1.672,M.metal,iron)
+  g.box(-9.48,level+.15,0,2.96,2.164,1.82,M.concrete,0x968876)
+  g.box(-5.615,level+.76,0,3.54,.963,1.164,M.metal,gold)
+  for(const s of [-1,1]){
+    g.bar([s*1.029,level,.415],[.127,rise,0],.143,M.metal,gold,4)
+    g.bar([s*1.029,level,-.415],[.127,rise,0],.108,M.metal,gold,4)
+    g.bar([heel,level,.616*s],[tip,level,.616*s],.106,M.metal,gold,4)
+  }
+  g.bar([heel,level+1.146,0],[tip,level+1.146,0],.119,M.metal,gold,4)
+  for(let i=0;i<23;i++){
+    const x=heel+i*(tip-heel)/23,k=(tip-heel)/23
+    const z=i%2?-.616:.616
+    g.bar([x,level,z],[x+k*.491,level+1.146,0],.073,M.metal,gold,3)
+    g.bar([x+k*.491,level+1.146,0],[x+k,level,-z],.073,M.metal,gold,3)
+  }
+  for(const x of [heel+1.67,11.692,23.467])g.bar([.127,rise,0],[x,level+1.147,0],.071,M.metal,wire,3)
+  g.box(.127,rise-.082,0,.629,.462,.546,M.metal,gold)
+  g.box(21.85,level-.259,0,1.23,.51,1.443,M.metal,iron)
+  for(const x of [21.56,22.13])g.bar([x,level-.34,.246],[21.85,level-5.85,.246],.034,M.metal,wire,3)
+  g.box(21.85,level-5.92,.246,.54,.756,.483,M.metal,gold)
+  bulb(g,.129,rise+.273,.215,1.37,0xff5331)
+  bulb(g,tip,level+1.102,.675,.994,0xf57641)
+}
+
 function worksite(f,w,d,y,h,r){
   const concrete=0x8d8a7e,metal=0x7d6b4e,green=0x46685c
-  const rise=13,topY=h-rise,net=topY-14.76
+  const rise=16.82,topY=h-rise,net=topY-14.76
   const n=Math.round((net-y)/3.64)
   f.box(0,(y+net)*.5,0,w*.91,net-y,d*.9,M.concrete,concrete,.84,4)
   for(let i=0;i<4;i++){
@@ -163,28 +240,32 @@ function worksite(f,w,d,y,h,r){
     const col=tint(green,r(.789,1.082))
     g.panel(0,(net+y)*.5,-b,a*2,net-y,M.skyline,0x696e66,.74,[0,0,.2*Math.round(a),.2*n])
     g.panel(0,net+6.418,-b-.12,a*2,12.846,M.cloth,col,.91)
+    for(let j=1;j<4;j++){
+      g.panel(0,net+j*3.421,-b-.264,a*2,.349,M.cloth,tint(green,.719))
+    }
     for(let j=0;j<=8;j++){
       const x=a*(j/4-1)
       g.box(x,net+7.38,-b+.17,.364,14.76,.338,M.concrete,concrete,.86,5)
       g.panel(x,net+6.28,-b-.203,.127,12.56,M.metal,metal,.73)
     }
     for(let j=0;j<n;j++)g.panel(0,y+j*(net-y)/n+.264,-b-.062,a*2,.531,M.concrete,concrete)
+    if(i===1||i===2){
+      const u=a*(i===1?.462:-.619),rise=topY-y-1.532
+      const lift=g.child(u,y,-b-.516)
+      for(const s of [-1,1])lift.panel(.727*s,rise*.5,-.103,.216,rise,M.metal,0x926044)
+      for(let j=0;j<n+4;j++){
+        const low=j*(net-y)/n
+        lift.panel(0,low,-.148,1.674,.098,M.metal,metal)
+        if(j%6===2){
+          lift.box(0,low+.752,-.219,2.169,1.525,1.812,M.cloth,0x765144,.91,1)
+          lift.panel(0,low+1.293,-1.174,1.934,.199,M.metal,0xd19a53)
+        }
+      }
+    }
   }
   for(let j=0;j<5;j++)f.box(0,net+j*3.42-.111,0,w*.963,.222,d*.961,M.concrete,concrete,.87)
   f.box(0,topY-1.07,0,w*.36,2.14,d*.38,M.concrete,concrete)
-  const g=f.child(0,topY,0,.319)
-  const span=min(w,d)*.87
-  for(const s of [-1,1]){
-    g.box(.533*s,rise*.49,0,.139,rise*.975,.183,M.metal,metal)
-    g.box(0,8.2+s*.48,0,span,.142,.4,M.metal,metal)
-    g.bar([0,12.614,0],[s*span*.46,8.619,0],.063,M.metal,metal,3)
-  }
-  g.box(0,12.86,0,1.223,.28,.659,M.metal,metal)
-  g.box(-span*.409,8.17,0,span*.163,1.464,.79,M.concrete,0x968876)
-  for(let i=0;i<11;i++){
-    const x=span*(i/11-.5)
-    g.bar([x,7.81,0],[x+span/11,8.648,0],.059,M.metal,metal,3)
-  }
+  crane(f.child(0,topY,0,.319),rise)
 }
 
 export function hillside(f,w,d,y,h,index,r){

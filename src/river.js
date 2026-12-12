@@ -1,5 +1,7 @@
 import {M, rng, sin, cos, tint, abs, min, floor, unit, sub, cross, smooth, mix} from './math.js'
 import { southBankLights } from './skyline/waterfront.js'
+import { skylineBatch } from './skyline/cells.js'
+import { foothills, nanbin, reaches } from './skyline/nanbin.js'
 
 // Origin on the Yuzhong waterline. x runs along the river, z points to Nan'an.
 // The long UV axis follows the current, the short one crosses it.
@@ -11,6 +13,7 @@ function current(f,r){
   // and shading even at the slight intersecting swell near the moorings.
   const nz=[0,7,15,24,35,47,61,80,109,155,214,290,366,433,505,558,600]
   let last
+  const edge=[[],[]]
   for(const z of nz){
     const row=[]
     for(let i=0;i<=20;i++){
@@ -28,6 +31,8 @@ function current(f,r){
         f.face(b.p,c.p,e.p,a.p,WATER,0x6e7255,[b.s,c.s,e.s,a.s],[u,v,.68*(z-a.z),-44*.019])
       }
     }
+    edge[0].push(row[0])
+    edge[1].push(row.at(-1))
     last=row
   }
   for(let i=0;i<124;i++){
@@ -36,11 +41,12 @@ function current(f,r){
     f.face([x,.16,z],[x+l,.18,z+drift],[x+.82*l,.177,z+drift+w*.78],[x-.03*l,.136,z+w],
       WATER,i%4?0x999978:0xbabcab,.93,[x/17,z/2.3,l/17,w/2.3])
   }
+  return edge
 }
 
 // A broken flood line. Each strip shares the edge above it.
 function shore(f,r,near){
-  let prev
+  let first,prev
   const N=near?60:40
   for(let i=0;i<=N;i++){
     const x=880*i/N-440
@@ -61,9 +67,10 @@ function shore(f,r,near){
         f.face([x-.45,2.48,1.2],[x,2.48,1.2],[x,2.48+h,a+.03],[x-.17,2.48+h,a+.03],M.stone,0x645846,.9)
       }
     }
+    first??=row
     prev=row
   }
-  if(!near)return
+  if(!near)return [first,prev]
   for(let i=0;i<33;i++){
     const x=r(-429,429)
     if(abs(x+13)<12)continue
@@ -74,6 +81,7 @@ function shore(f,r,near){
     f.face(c,b,[x+w,-.35,z+1],[x+.43*w,-.35,z+1.88],M.stone,col,.77)
     f.face(a,c,[x+.43*w,-.35,z+1.88],[x-1.21*w,-.35,z+.31],M.stone,col,.92)
   }
+  return [first,prev]
 }
 
 function nanshan(f,r){
@@ -94,7 +102,7 @@ function nanshan(f,r){
       const shade=[.68,.81+.081*sin(a*.065)+r(-.052,.046),.95+r(-.056,.04)]
       rows.push({row,shade})
     }
-    ends.push([rows[0].row[2],rows[n].row[2]])
+    ends.push([rows[0].row,rows[n].row])
     // A continuous normal field avoids long triangles lighting up like cliffs.
     rows.forEach(({row},i)=>{
       rows[i].normals=row.map((_,k)=>{
@@ -112,23 +120,7 @@ function nanshan(f,r){
       }
     }
   }
-  // Extend both vanishing lines with two narrow, overlapping silhouettes.
-  // From Yuzhong the upstream/downstream reaches recede behind these spurs.
-  for(const side of [-1,1]){
-    for(let j=0;j<2;j++){
-      const [,cap,depth]=ends[2-j][side===1?1:0]
-      let prev
-      for(let k=0;k<=56;k++){
-        const z=k*depth/56, t=smooth(.66,1,k/56)
-        const height=z*mix((j?.091:.143)*(1+.093*sin(z*.018+side+j)+.019*sin(z*.065+j)+r(-.008,.008)),cap/depth,t)
-        const x=side*(440-j*(1-t)*(3.6+3.1*sin(z*.031+side)))
-        const a=[x,-.38,z],b=[x,height,z]
-        if(prev)f.face(prev.a,a,b,prev.b,M.detail,j?0x6b7564:0x81908b,
-          [.8,.8,.95,.95],[z/66,.09,.272,1.3])
-        prev={a,b}
-      }
-    }
-  }
+  foothills(f,ends,r)
   // Riverside road cuts across the slope. Short slabs climb up behind it.
   f.box(0,13.2,623,880,1.1,13,M.concrete,0xa6a293,.89,4)
   f.panel(0,13.82,616.43,880,.4,M.plain,0xbcb8a7)
@@ -360,19 +352,13 @@ function buoy(p){
 }
 
 export default function river(f,seed){
-  // Negatively numbered LOD bypasses street culling. Reuse the world's
-  // buffer machinery at coarser spacing so 880 m of bank does not create
-  // hundreds of tiny meshes. No change to the parent's cell function or LOD.
-  const world=f.w,p=f.child(0,0,0),batch=Object.create(world)
-  batch.lod=-1
-  batch.faces=0
-  batch.cell=(x,z)=>world.cell.call(batch,150*floor(x/150)+75,180*floor(z/180)+90)
+  const world=f.w,p=f.child(0,0,0),batch=skylineBatch(world)
   p.w=batch
   const r=rng((seed|0)^0xbad671)
-  current(p,r)
-  shore(p,r,true)
-  shore(p,r,false)
+  const water=current(p,r),quay=shore(p,r,true),south=shore(p,r,false)
   nanshan(p,r)
+  reaches(p,water,quay,south)
+  nanbin(p)
   landing(p)
   pontoon(p)
   freight(p.child(173,0,97,.043),r,58,false)

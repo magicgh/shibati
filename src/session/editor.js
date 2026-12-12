@@ -204,7 +204,8 @@ export function install({state,walker,settings,snapshot,display}){
       const files=quick?small:await sources()
       const previous=project(files,saved,lang)
       const slot=previous.target(prompt,expect.adding)
-      const from=previous.source(slot)
+      const from=previous.source(slot),focus=previous.focus(slot)
+      const anchor=expect.relocate?view:previous.layers.find(l=>l.slot===slot)?.view??view
       const here=()=>restoring&&!undo?(restoring.eye??view):walker.pose()
       for(let pass=0;pass<(restoring?1:2);pass++){
         signal.throwIfAborted()
@@ -212,7 +213,7 @@ export function install({state,walker,settings,snapshot,display}){
         if(!restoring){
           modelError=true
           count=true
-          const response=await requestEdit({...config(),files:from,lang,view,prompt,signal,repair,
+          const response=await requestEdit({...config(),files:from,lang,view:anchor,focus,prompt,signal,repair,
             onProgress:(phase,value)=>progress(pass?'retry':phase,pass?.8+value*.09:value*.76)})
           modelError=false
           patches=response.patches

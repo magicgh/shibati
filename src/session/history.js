@@ -1,10 +1,27 @@
-import {applyEdits} from './model.js'
+import {applyEdits,references} from './model.js'
 import {recipe} from './layer.js'
+import {targetSubject} from './intent.js'
+import {choose} from './subjects.js'
 
 const entry='src/additions.js'
-// Each independent placement keeps its submitted viewpoint. Revisions see
-// the code of the targeted layer while district edits share a source tree.
-// Replaying a saved edit follows exactly the same policy as a fresh patch.
+const behavior=['animated','living','person','transport','light','collision']
+const compact=text=>text.replace(/\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|[\s;]/g,'')
+
+// Trace literal local imports only. Never load or evaluate submitted code.
+function dependencies(path,code,files,base){
+  const paths=new Set()
+  function visit(owner,text){
+    for(const dep of references(owner,text)){
+      if(Object.hasOwn(files,dep)&&!Object.hasOwn(base,dep))paths.add(dep)
+    }
+  }
+  visit(path,code)
+  for(const dep of paths)visit(dep,files[dep])
+  return paths
+}
+
+// Each placement retains the view used to construct it. Revisions may
+// change a helper without touching the entry file or moving the object.
 export function project(base,changes,lang){
   const slots=new Map(),edits={}
   let files=base
@@ -13,52 +30,63 @@ export function project(base,changes,lang){
     const {patches,view,expect={}}=action
     const slot=action.slot??index
     if(!Number.isInteger(slot)||slot<0||slot>index||!view)throw Error('patch')
-    const before=source(slot)
-    const result=applyEdits(before,patches,lang)
-    const isPlacement=patches.some(p=>p.path===entry)
-    for(const {path} of patches){
-      if(path!==entry){
-        if(result[path]===base[path])delete edits[path]
-        else edits[path]=result[path]
-      }
+    const result=applyEdits(source(slot),patches,lang)
+    const changed=new Set(patches.map(p=>p.path))
+    for(const path of changed){
+      if(path===entry)continue
+      if(result[path]===base[path])delete edits[path]
+      else edits[path]=result[path]
     }
-    if(isPlacement){
-      const code=result[entry]
-      if(code===base[entry])slots.delete(slot)
-      else{
-        const items=recipe(base,result,[{path:entry}])
-        const previous=slots.get(slot)
-        slots.set(slot,{slot,view:previous?.view??view,items,code,
-          expect:{...expect,additions:true},last:index})
+    function revise(previous,code,items){
+      const next={...expect,additions:true}
+      if(!expect.replace&&!expect.removing){
+        for(const k of behavior)if(previous?.expect[k])next[k]=true
       }
+      return {code,items,view:expect.relocate?view:previous?.view??view,
+        expect:next,last:index,paths:dependencies(entry,code,result,base)}
+    }
+    if(changed.has(entry)){
+      const code=result[entry]
+      if(code===base[entry]||expect.removing&&compact(code)===compact(base[entry])){
+        if(!expect.removing&&(expect.replace||expect.animated||expect.collision))throw Error('position')
+        slots.delete(slot)
+      }else slots.set(slot,revise(slots.get(slot),code,recipe(base,result,[{path:entry}])))
+    }
+    // A shared helper can rebuild multiple objects. Only the target may
+    // move or acquire different validation requirements.
+    const affected=[...slots].filter(([,layer])=>layer.last!==index&&patches.some(p=>layer.paths.has(p.path)))
+    for(const [id,layer] of affected){
+      if(id===slot||(!changed.has(entry)&&affected.length===1)){
+        slots.set(id,revise(layer,layer.code,layer.items))
+      }else layer.paths=dependencies(entry,layer.code,result,base)
     }
     files={...result,[entry]:base[entry]}
   }
-  const layers=[]
-  for(const {slot,view,expect,items,code,last} of slots.values()){
+
+  const layers=[],global=Object.keys(edits).filter(path=>Object.hasOwn(base,path))
+  const used=new Set(global)
+  for(const path of global)for(const dep of dependencies(path,files[path],files,base))used.add(dep)
+  for(const [slot,{view,expect,items,code,last,paths}] of slots){
     const path=items?null:'src/__placed_'+slot+'.js'
-    if(path)edits[path]=code
+    if(path){edits[path]=code;used.add(path)}
+    for(const dep of paths)used.add(dep)
     layers.push({slot,path,view,expect,items,last})
   }
-  const global=Object.keys(edits).filter(path=>Object.hasOwn(base,path))
+  // Removing the final import must also detach its helpers from the worker.
+  for(const path of Object.keys(edits))if(!used.has(path))delete edits[path]
+  // A stale, detached helper by itself can no longer change the scene.
+  if(changes.at(-1)?.patches.every(({path})=>path!==entry&&!Object.hasOwn(base,path)&&!used.has(path)))throw Error('unwired')
   function target(prompt,adding){
     if(adding||!layers.length)return changes.length
-    const terms=[
-      [/狗|犬|pug|dog|puppy/i,/pug|dog/], [/猫|cat/i,/cat/],
-      [/灯笼|lantern/i,/lanterns/], [/风扇|fan/i,/fan/],
-      [/椅|凳|bench/i,/bench/], [/花|植物|盆栽|plant/i,/plant/],
-      [/npc|老人|路人|行人|棒棒|婆婆|pedestrian|porter|person/i,/person/],
-      [/扶梯|escalator/i,/escalator/]
-    ]
-    const term=terms.find(([r])=>r.test(prompt))
-    if(term){
-      const match=layers.findLast(layer=>term[1].test(JSON.stringify(layer.items)))
-      if(match)return match.slot
-    }
-    return layers.at(-1).slot
+    const candidates=[...slots].map(([slot,layer])=>({slot,...layer}))
+    return choose(targetSubject(prompt),candidates,base[entry],files)
   }
-  return {source,target,layers,edits,global}
+  function focus(slot){
+    return [...(slots.get(slot)?.paths??[])]
+  }
+  return {source,target,focus,layers,edits,global}
 }
+
 export function restore(snapshot){
   const changes=snapshot?.changes??(snapshot?.patches?[snapshot]:[])
   if(!Array.isArray(changes)||changes.some(v=>!v||!Array.isArray(v.patches)||

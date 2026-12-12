@@ -1,4 +1,5 @@
 import { residentRoster } from './residentWalk.js'
+import { changeShift, hidden, neighbours } from './neighbours.js'
 import { streetTrades, shiftMask, outfit } from "./wardrobe.js"
 import { humanGroup } from "./figure.js"
 import { floor, max, hypot, mix, smooth, abs, sin, PI, TAU, clamp, cos, rng } from "./math.js"
@@ -58,7 +59,13 @@ function gait(person,seconds){
   const {path,pace,at}=person
   const n=path.length-1
   const elapsed=seconds-(person.arrival||0),rhythm=person.rhythm||0
-  const value=at+elapsed*pace+rhythm*(sin(.49*elapsed+at)-sin(at))
+  let value=at+elapsed*pace+rhythm*(sin(.49*elapsed+at)-sin(at)),rest=0
+  if(person.hold){
+    const {stop,hold}=person
+    const d=wrap(value-stop+2,n+1+hold)-2
+    value=stop+(d<0?d:d>hold?d-hold:0)
+    rest=smooth(-1,0,d)*(1-smooth(hold,hold+1,d))
+  }
   const step=floor(value),t=value-step
   const get=person.circuit?
     i=>path[wrap(i,n+1)]:
@@ -79,6 +86,12 @@ function gait(person,seconds){
     ...cycle,center,heading,phase:wrap(value,2),
     footYaw:side?[movingYaw,plantedYaw]:[plantedYaw,movingYaw],
     swing:1-side,seconds
+  }
+  if(rest>0){
+    pose.rest=rest
+    pose.foot=pose.foot.map((point,i)=>point.map((v,k)=>mix(v,center[k],rest*.975)))
+    pose.footYaw=pose.footYaw.map(yaw=>yaw+deltaAngle(yaw,heading)*rest)
+    pose.footPitch=pose.footPitch.map(p=>p*(1-rest))
   }
   if(person.gear===4)pose.loads=loadOffsets(person,pose)
   return pose
@@ -197,8 +210,9 @@ function actors(scene,time,eye,refresh=false){
     // Adding a pet can reserve one of the twenty places. Keep everybody
     // else's route and footfall clock while we adjust that one vacancy.
     const keep=roster&&scene.people&&!refresh&&!changed
-    const people=keep?roster.people:w.runs?.length?spawnPeople(w,V,scene.visit??98641):[]
+    let people=keep?roster.people:w.runs?.length?spawnPeople(w,V,scene.visit??98641):[]
     if(!keep)for(const p of people)p.arrival=time
+    if(refresh&&!changed)people=changeShift(scene,people,time,eye,gait)
     const arrivals=edited??(keep?roster.arrivals:[])
     const count=Math.max(0,limit-arrivals.length)
     scene.roster={visit:scene.visit,people,arrivals,limit}
@@ -206,6 +220,7 @@ function actors(scene,time,eye,refresh=false){
       scene.people=[...arrivals,...people.slice(0,count)]
     }
   }
+  neighbours(scene,time,eye,gait)
   scene.staticCount??=w.groups.length
   w.groups.length=scene.staticCount
   const feet=scene.feet=[],soles=scene.soles=[]
@@ -214,7 +229,7 @@ function actors(scene,time,eye,refresh=false){
     const pose=poses[i]
     const [x,y,z]=pose.center
     const distance=hypot(x-eye.x,y+1-eye.y,z-eye.z)
-    if(distance>35)continue
+    if(distance>35||person.district&&hidden(w,eye,pose.center))continue
     const group=humanGroup(person,pose,distance,w.lamps,scene.gpuSkin)
     w.groups.push(group)
     soles.push(...group.soles)

@@ -1,5 +1,5 @@
 import Delaunator from 'delaunator'
-import {M,TAU,abs,blend,clamp,cos,cross,floor,max,min,mix,plus,rng,scales,sin,sub,unit} from './math.js'
+import {M,TAU,abs,blend,clamp,cos,cross,floor,max,min,mix,plus,rng,scales,sin,smooth,sub,unit} from './math.js'
 
 // The stations of a flaked nosing can be a few millimetres apart. Pick a
 // contiguous strip across them so that a lost piece can be larger than a
@@ -71,48 +71,62 @@ export function cutPocket(f,ring,site,step,y,col,uv,origin,z0){
       quad(prev[2],s[2],s[3],prev[3])
     }
     points.push(s[1],s[2])
-    if(q.scoop[2]>near+.003&&q.scoop[2]<far-.003)points.push(along(q,q.scoop[2]))
+    // Only the two outer stations join an uncut neighbour. A point at
+    // the old surface height inside the excavation would become a spike.
+    if((i===a||i===b)&&q.scoop[2]>near&&q.scoop[2]<far)points.push(along(q,q.scoop[2]))
     prev=s
   }
   // Irregular polar samples give neighbouring layers related fractures.
   // Vary shear, chip size, the side of the collapse and the exposed shelf.
-  const phase=r(0,TAU),skew=r(-.54,.54),tilt=r(-.38,.38),fissure=r()<.31
+  const phase=r(0,TAU),skew=r(-.48,.48),tilt=r(-.32,.32),fissure=r()<.258
   const cx=r(.416,.584),cz=r(.415,.585)
   const rx=width*r(.693,.888)*min(cx,1-cx)
   const rz=depth*(fissure?r(.348,.628):r(.688,.922))*min(cz,1-cz)
   const loss=min(r(step?.023:.031,step?.043:.059),min(rx,rz)*r(.47,.69))
-  const size=step?19:23
-  const lobes=floor(r(2,5)),shift=r(0,TAU),wear=r(.74,1.16)
-  function insert(u,v,cut,shade){
-    const x=x0+width*cx+u,z=near+depth*cz+v
+  const size=step?17:21
+  const lobes=floor(r(2,5)),shift=r(0,TAU),wear=r(.84,1.16)
+  const washed=r()<.41,weather=washed?.43:1,grain=r(.01,.12)
+  const ox=x0+width*cx,oz=near+depth*cz
+  function surface(x,z){
     let i=a
     while(i<b-1&&ring[i+1].rear[0]<x)i++
     const l=along(ring[i],z),h=along(ring[i+1],z)
     const s=(x-l.p[0])/(h.p[0]-l.p[0])
-    const base=mix(l.p[1],h.p[1],s)
-    const p=point(x,max(y-.0615,base-cut),z,mix(l.shade,h.shade,s)*shade)
+    return [mix(l.p[1],h.p[1],s),mix(l.shade,h.shade,s)]
+  }
+  // Loose fines settle to the same datum even where the old slab tilts.
+  const floorY=max(y-.0615,surface(ox,oz)[0]-loss)
+  function insert(u,v,cut,shade){
+    const x=ox+u,z=oz+v,[base,value]=surface(x,z)
+    const bed=min(base-loss*.48,floorY)
+    const level=mix(base-loss*cut,mix(base,bed,cut),smooth(.34,.91,cut))
+    const p=point(x,max(y-.0615,level),z,value*shade)
     p.sum=[0,0,0]
     points.push(p)
     return p
   }
   const inside=points.length
   for(let j=0;j<size;j++){
-    const angle=TAU*(j+r(-.18,.18))/size
+    const angle=TAU*(j+r(-.14,.14))/size
     const m=cos(angle),n=sin(angle)
     const branch=sin(angle*lobes+phase)
-    const fracture=.792+.129*branch+.109*cos(angle*5-shift)+.067*sin(angle*7+phase)+r(-.047,.047)
+    const fracture=.843+.108*branch+weather*(.077*cos(angle*5-shift)+.045*sin(angle*7+phase)+r(-.024,.024))
     const x=rx*clamp((m+skew*n)*fracture,-1.04,1.04)
     const z=rz*clamp((n+tilt*m)*fracture,-1.04,1.04)
-    const shelf=clamp(.72+.115*branch+r(-.089,.087),.55,.893)
-    const flicker=clamp(.58*cos(angle-shift)+.39*branch+r(-.31,.53))
-    const pen=.45+.52*flicker
-    insert(x,z,r(-.0015,.0012),.963+flicker*.29)
-    insert(x*shelf,z*shelf,loss*r(.129,.32),wear*(.774+pen*.187))
-    const inner=shelf*r(.57,.848)
-    insert(x*inner,z*inner,loss*r(.73,.935),wear*(.307+.266*flicker))
-    if(j%2===0)insert(x*inner*.534,z*inner*.578,loss*r(.884,1.037),r(.331,.553)*wear)
+    // The surviving lip is wider on the side that bears the most wear.
+    // Keep the contours correlated, with a broad polished transition on
+    // old cups and an intermittent light mineral seam on recent flaking.
+    const edge=cos(angle-shift)
+    const shelf=.745+.062*edge+.035*branch+r(-.038,.038)*weather
+    const rim=smooth(-.63,1,edge+.51*branch+r(-.35,.39))
+    const chalk=r(-grain,grain)+rim*.196*weather
+    insert(x,z,r(-.018,.015),1.008+chalk*.49)
+    insert(x*shelf,z*shelf,(washed?.294:.202)+.079*edge+r(-.041,.041),.891+chalk)
+    const inner=shelf*(.56+.071*edge+weather*r(-.061,.061))
+    insert(x*inner,z*inner,(washed?.705:.797)+r(-.054,.049),wear*(.49+chalk*.72+rim*.122))
+    if(j%2===0)insert(x*inner*.523,z*inner*.551,r(.924,.991),wear*r(.396,.604))
   }
-  insert(0,0,loss,r(.347,.472)*wear)
+  insert(0,0,1,r(.399,.499)*wear)
   // Tessellate only this bounded patch. Accumulating real area normals
   // softens water-worn stone but retains the broken side of a fresh flake.
   const {triangles:t,halfedges:h}=Delaunator.from(points,p=>p.p[0],p=>p.p[2])

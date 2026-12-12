@@ -64,6 +64,8 @@ export function prepareLayer(state,view,items,expect={},custom){
     if(area)dynamic.push(area)
   }
   if(!scan.finish(layer).seen)throw Error('position')
+  if(expect.collision&&!layer.solids.length&&!dynamic.length&&!layer.carriers.length&&
+    !layer.platforms?.length&&!layer.residents?.length)throw Error('collision')
   const stats=motionProof(layer,state.sky)
   if(expect.person&&!layer.residents?.length)throw Error('walking')
   if(expect.transport&&!layer.platforms?.length&&!layer.carriers.length)throw Error('transport')

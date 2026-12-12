@@ -1,12 +1,13 @@
 import { M, TAU, abs, cos, sin, max, min, clamp, rng, tint, ink, steel } from './math.js'
 import { pane, display } from './frontageDisplay.js'
+import { wearCard } from './wallMasks.js'
 
 // Businesses behind the wide cross-street shutters also had display
 // windows. Retain the shutters only on the narrow and service entrances.
 function selected(f,width,trade,opt,seed){
   if(opt.open||trade<0||width<2.94||width>12.4)return false
   if(opt.frontage!==undefined)return opt.frontage
-  if(opt.number||trade===14||trade===9||trade===10||trade===11)return true
+  if(opt.number||[5,8,9,10,11,14,17].includes(trade))return true
   return abs(f.s)>=.9&&(trade===1||opt.hanging||[12,13,17].includes(trade)||rng(seed)()<.59)
 }
 
@@ -14,7 +15,7 @@ function paint(f,x,y,z,w,h,c){
   const r=f.w.random
   for(let i=0;i<5;i++){
     const u=x+r(-.396,.396)*w,v=y+(i%2?-.433:.442)*h,t=r(.009,.032)
-    f.face([u-t,v,z],[u,v-.039,z],[u+t*.267,v-.007,z],[u+t,v+.018,z],M.wood,c,.84)
+    wearCard(f,u,v,z-i*.0003,t*2.77,t*2.27,M.wallFlake,c,.94,t*.17)
   }
 }
 
@@ -137,9 +138,11 @@ function grille(f,w,trade){
 }
 
 function cabinet(f,width,trade,style,side){
-  const {m,c}=style
-  const barred=[1,4,7,8,9,12,13,15].includes(trade)
-  const n=trade===2||trade===3?3:trade===14?1:Math.ceil(width/(barred?.844:.675))
+  const {m,c,ordinal}=style
+  const barred=[1,7,9,12,13].includes(trade)
+  const bay=trade===10?[.677,1.074,.895,.784,.952,1.167,1.053][ordinal]:
+    trade===5||trade===17?1.17:trade===4||trade===8||trade===15?1.21:trade===11?.944:.815
+  const n=trade===2||trade===3?3:trade===14?1:Math.ceil(width/(bay||.815))
   const plinth=trade===2?0x4c7566:c
   f.panel(0,.465,-.116,width,.717,style.metal?M.metal:M.plank,plinth,[.62,.62,.93,.9])
   f.box(0,.799,-.178,width+.038,.081,.339,M.stone,0x998c72,.867,9)
@@ -153,7 +156,7 @@ function cabinet(f,width,trade,style,side){
       paint(f,u,.414,-.123,w-.124,.273,style.metal?0x80573c:0x8c704e)
     })
   }
-  display(f,width-.038,trade,side)
+  display(f,width-.038,trade,side,ordinal,n)
   for(let i=1;i<n;i++){
     const u=width*(i/n-.5)
     f.box(u,1.438,-.214,barred?.03:.041,1.197,.059,m,c,1,7)
@@ -161,7 +164,7 @@ function cabinet(f,width,trade,style,side){
   }
   f.box(0,1.965,-.201,width,.083,.116,m,tint(c,.85),.87,9)
   if(barred)f.w.detail(1,()=>grille(f,width-.019,trade))
-  else if(trade!==2)f.box(0,1.763,-.238,width,.034,.034,m,tint(c,1.07),1,9)
+  else if([3,6,9,14].includes(trade))f.box(0,1.763,-.238,width,.034,.034,m,tint(c,1.07),1,9)
   if(trade===3)for(let j=0;j<3;j++){
     f.box(width*(j-1)/3,1.84,-.236,.025,.185,.033,M.wood,c,.93,7)
   }
@@ -179,17 +182,23 @@ function fitting(f,x,c){
 
 function build(f,span,trade){
   const w=f.w
-  const metal=[1,4,7,8,10,14,15,17].includes(trade)
-  const c=trade===2?0x4b6858:trade===1?0x546769:metal?w.pick([0x77817d,0x727877,0x627c7c,0x86847d]):w.pick([0x71513d,0x51402e,0x53594e,0x485e50])
+  const tenant=w.directory?.at(-1),ordinal=tenant?.trade===trade?tenant.ordinal:0
+  const metal=[1,4,7,8,14,15,17].includes(trade)||trade===10&&[0,2,4].includes(ordinal)
+  const paint=trade===10?[0x77817d,0x53726a,0x8c5942,0x425464,0x7c4742,0x8b583a,0x647a69][ordinal]:
+    trade===11?[0x804534,0x5e4731,0x466459,0x714e32,0x714434][ordinal]:
+    ({1:0x546769,2:0x4b6858,4:0x67817b,5:0x755339,8:0x4f6468,15:0x826e4c,17:0x5a7885})[trade]
+  const c=paint??(metal?w.pick([0x77817d,0x727877,0x627c7c,0x86847d]):w.pick([0x71513d,0x51402e,0x53594e,0x485e50]))
   const m=metal?M.metal:M.wood
   const glass=w.pick([0x51706e,0x6f736a,0x67716b,0x465e63])
-  const style={metal,m,c,glass}
+  const style={metal,m,c,glass,ordinal}
   const side=trade===2||trade===15?1:trade===1?(f.s<0?-1:1):w.random()<.5?1:-1
   const dw=clamp(.357*span,1.118,1.486),wide=span>4.78||trade===3||trade===14
   const cx=wide?0:side*(span-dw)*.5
   f.barrier(0,-.146,span+.34,.48)
   f.box(0,.045,-.146,span+.34,.13,.48,M.stone,0x7b7970)
-  f.box(0,1.189,-.009,span+.183,2.408,.031,M.wood,0x28231e,.6,1)
+  // Backing is visible around the reveals. Keep it behind the shelves and
+  // inside the posts, including on the thinner side-alley shopfronts.
+  f.box(0,1.191,-.009,span+.103,2.363,.031,m,tint(c,.75),[.62,.67,.95,.88],1)
   f.box(0,2.329,-.111,span+.206,.126,.211,m,tint(c,.74),.87,1)
   f.box(0,2.012,-.123,span+.087,.081,.205,m,c,.8,9)
   for(let t of [-1,1]){
@@ -211,7 +220,7 @@ function build(f,span,trade){
   }
   // Sun-faded fluorescents under the lintel illuminate the shelves, not a
   // flat sheet at the back of the stall. Switch off with the other shops.
-  if([9,10,11,14].includes(trade)){
+  if([5,8,9,10,11,14,17].includes(trade)){
     const x=wide?span*.283:-side*dw*.5
     const tube=min(.86,span*.29)
     f.box(x,2.035,-.277,tube+.09,.068,.092,M.metal,0xa89b80,.84,3)

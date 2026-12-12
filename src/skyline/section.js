@@ -22,6 +22,15 @@ export function plan(w,d,cut,steps,run){
   return points
 }
 
+// All eye positions are on the stepped spine or one of its branches.
+// Only walls facing these ranges need individual casement recesses and
+// exposed mechanical fittings. Rear planes still close the building.
+export function visibleElevation(p){
+  const spine=abs(p.s)*26-min(-15*p.c,266*p.c)
+  const east=p.w.east?max(18*p.s,183*p.s)-min(49*p.c,153*p.c):0
+  return p.s*p.x+p.c*p.z+max(spine,east)>-.25
+}
+
 export function section(f,points){
   const n=points.length
   for(let i=0;i<n;i++){
@@ -40,11 +49,7 @@ export function section(f,points){
   return points.map((a,i)=>{
     const b=points[(i+1)%n]
     const p=f.child((a.x+b.x)*.5,0,(a.z+b.z)*.5,-Math.atan2(b.z-a.z,b.x-a.x))
-    // All eye positions are on the stepped spine or one of its branches.
-    // Rear walls still close the shell. Only walls that can be seen from
-    // there need individual casement recesses and exposed mechanical fittings.
-    const reach=abs(p.s)*26+p.s*p.x+p.c*p.z-min(0,266*p.c)
-    const visible=reach>-.25
+    const visible=visibleElevation(p)
     return {p,f,a,b,visible,length:a.length,kind:a.kind,side:a.side}
   })
 }

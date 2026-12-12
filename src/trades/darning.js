@@ -6,13 +6,8 @@ import { lettering } from '../handwriting.js'
 import { cardUV } from '../inkAtlas.js'
 import { scuff } from '../signWear.js'
 
-// Four stencil glyphs not included in the street's small brush alphabet.
-const stencil={
-  各:'M-22 -43Q-26 -23 -44 -11M-28 -32L25 -33Q12 -7 -44 6M-29 -25Q-13 -5 44 4M-25 9L-23 40M-24 11L25 9L24 39M-21 36L24 34',
-  种:'M-9 -39L-42 -32M-47 -15L-9 -18M-24 -35L-26 43M-25 -14Q-35 12 -43 17M-25 -9L-12 8M-2 -22L-2 14M-2 -20L41 -23L41 14M0 10L40 8M19 -44L18 43',
-  羊:'M-22 -43L-13 -28M23 -43L13 -29M-35 -23L35 -25M-30 -6L30 -8M-41 13L41 10M0 -24L-2 43',
-  衫:'M-29 -43L-19 -33M-42 -22L-9 -25Q-22 -1 -42 13M-25 -2L-26 42M-6 -10L-17 0M-24 0L-6 13M32 -41Q21 -27 2 -19M36 -15Q26 1 3 10M41 9Q30 29 -2 42'
-}
+import { wearCard } from '../wallMasks.js'
+
 function notice(red){
   const widthPx=red?296:344,heightPx=red?206:266
   const key=red?'darning:shingle':'darning:apron'
@@ -29,11 +24,7 @@ function notice(red){
           g.translate(x+(i+.5)*d+r(-.7,.7),y+r(-1.4,1.2))
           g.rotate(r(-.024,.021))
           g.transform(1,.01,-.021,1,0,0)
-          if(stencil[ch]){
-            g.scale(d/100,h/100)
-            g.lineWidth=6.8;g.lineJoin='round';g.lineCap='round'
-            g.stroke(new Path2D(stencil[ch]))
-          }else lettering(g,ch,'paint',d*.96,h,weight,'paint',i*3279+Math.floor(y))
+          lettering(g,ch,'paint',d*.96,h,weight,'paint',i*3279+Math.floor(y))
           g.restore()
         }
       }
@@ -161,11 +152,18 @@ function bundle(f,w,h,c,phase){
 export function mendingBay(f,span){
   const width=span-.011
   const r=rng(81306)
-  const shade=(i,j)=>.63+.43*sin(i*.157)*sin(j*.66)-.11*cos(i*3.46)*sin(j)
+  const shade=(i,j)=>.697+.342*sin(i*.157)*sin(j*.63)-.046*cos(i*3.46)*sin(j)
   for(let i=0;i<20;i++)for(let j=0;j<5;j++){
     const x=width*(i/20-.5),y=.967+j*.246
     f.panel(x+width*.025,y+.123,.905,width/20,.246,M.peel,0xccbd99,
       [shade(i,j),shade(i+1,j),shade(i+1,j+1),shade(i,j+1)])
+  }
+  f.panel(0,1.098,.902,width,.239,M.plank,0x718877,[.61,.70,.97,.93])
+  f.box(0,1.221,.893,width,.025,.027,M.wood,0x87654a,.89,7)
+  for(let i=0;i<5;i++){
+    const x=width*((i+.5)/5-.5)
+    wearCard(f,x,1.614,.903,width*.16,.795,M.wallLeak,0x82744e,.8)
+    wearCard(f,x+.012,1.227,.878,width*.13,.039,M.wallFlake,0xbd955a,.94,.003)
   }
   f.box(0,2.104,.869,width,.072,.066,M.wood,0x896f51,.87,1)
   for(let i=0;i<6;i++){
@@ -208,8 +206,7 @@ export function cabinet(f,span){
     f.w.detail(2,()=>{
       for(let i=0;i<7;i++){
         const x=r(-width*.39,width*.38),y=r(-.279,-.242),l=r(.009,.056)
-        g.face([x,y,-.019],[x+l,y-.007,-.019],[x+l+.008,y+.006,-.02],[x+.016,y+.003,-.019],
-          M.wood,i%2?0x4c392b:0xb89467)
+        wearCard(g,x+.25*l,y,-.018-i*.00017,l*1.84,.027,M.wallFlake,i%2?0x4c392b:0xb89467,.94)
       }
     })
   }

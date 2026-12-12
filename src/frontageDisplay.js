@@ -1,5 +1,7 @@
 import { barber } from './trades/barberWindow.js'
-import { shopSlip } from './shopSlips.js'
+import { lining, ticket, radioShop, alterations } from './trades/windowWork.js'
+import { dryGoods } from './trades/windowGoods.js'
+import { bakery } from './trades/windowFood.js'
 import { registerArt } from './provisionArt.js'
 import { softDrink, carton, jar, parcel } from './provisionStock.js'
 import { quartzClock } from './timepieces.js'
@@ -88,7 +90,7 @@ function hardware(f,w,trade){
   })
 }
 
-function provisions(f,w,trade){
+function provisions(f,w,trade,side){
   const r=f.w.random
   const second=f.w.directory?.at(-1)?.ordinal===1
   const spirits=trade===6&&second
@@ -125,7 +127,7 @@ function provisions(f,w,trade){
     }
   })
   const slip=trade===6?(spirits?'wine':'oil'):trade===7?(second?'cooler':'drink'):'pickles'
-  shopSlip(f,w*(second?.234:-.247),trade===6?1.665:1.681,trade===6?-.2564:-.295,slip,min(.399,w*.478),spirits?323:trade*17)
+  ticket(f,w*(second?.234:-.247),trade===7&&side>0?'deposit':slip,min(.399,w*.478),spirits?323:trade*17+side)
 }
 
 function pharmacy(f,w){
@@ -181,18 +183,40 @@ function photo(f,w,side){
   }
 }
 
-function service(f,w,trade){
+function service(f,w,trade,side){
+  if(trade===4||trade===15){
+    lining(f,w,trade===4?M.peel:M.plank,trade===4?0xc0ab86:0x957355,trade)
+    if(side>0||trade===4)ticket(f,w*.196,trade===4?'distance':'lever',.39,trade*87)
+  }
   f.box(0,1.155,-.123,w-.061,.062,.172,M.wood,0x624c39,.87,1)
   f.w.detail(1,()=>{
     if(trade===4){
-      const q=f.child(-w*.19,1.184,-.119)
-      q.box(0,.126,0,.286,.252,.146,M.plain,0x953524,1,5)
-      q.bar([-.133,.288,-.067],[.133,.288,-.067],.029,M.plain,0xb74329,8)
-      for(let t of [-1,1])q.bar([.126*t,.219,-.067],[.126*t,.301,-.067],.048,M.plain,0xb3422a,8,.042,1)
+      const q=f.child(-w*.19,1.186,-.119,-.031)
+      q.box(0,.112,0,.28,.218,.141,M.plain,0x963625,1,1)
+      q.box(0,.009,0,.288,.018,.147,M.plain,0x472923,.96,1)
+      q.box(0,.201,0,.27,.089,.144,M.plain,0xaf351e,.98,1)
+      q.bar([-.113,.291,-.049],[.113,.291,-.049],.021,M.plain,0xc74829,9)
+      for(const t of [-1,1]){
+        q.bar([.126*t,.219,-.056],[.117*t,.287,-.047],.039,M.plain,0xa52e1b,11,.032,1)
+        q.bar([.12*t,.288,-.047],[.117*t,.298,-.047],.034,M.plain,0xca5132,11,.029,1)
+        q.bar([.126*t,.214,-.057],[.126*t,.223,-.057],.04,M.plain,0x75251c,11,.041)
+      }
       q.panel(0,.22,-.074,.146,.034,M.plain,0x4e3c23)
-      for(let i=0;i<12;i++)q.panel((i%3-1)*.04,.093+Math.floor(i/3)*.033,-.076,.03,.018,M.plain,0xe2d2ab)
-      q.wire([-.139,.26,-.068],[-.112,.03,-.036],.104,.007,ink,8)
-      f.sign(w*.296,1.596,-.091,.388,.219,'电话',0xd2c398,0x344d3c,'number')
+      for(let i=0;i<12;i++){
+        const x=(i%3-1)*.04,y=.144-Math.floor(i/3)*.033
+        const key=i===9||i===11?0xd4a678:0xe2d2ab
+        q.box(x,y,-.077,.031,.021,.015,M.plain,key,.97,1)
+        if(i<9||i===10)q.sign(x,y,-.085,.013,.016,i===10?'0':String(i+1),key,0x3f3529,'number')
+      }
+      // Wire emerging at the side of the receiver, coiled against the
+      // wooden desk. The handset and the register rest on the same shelf.
+      q.panel(0,.219,-.075,.111,.021,M.glass,0x6c8554)
+      for(let i=0;i<30;i++){
+        const at=j=>[-.142-.067*sin(j*.105),.263-.00742*j+.006*sin(j*2.48),-.077+.009*cos(j*2.48)]
+        q.bar(at(i),at(i+1),.0034,M.plain,ink,3)
+      }
+      f.bar([w*.277,1.362,-.16],[w*.167,1.364,-.104],.006,M.plain,0x1c3045,5)
+      f.box(-w*.342,.978,-.086,.204,.231,.068,M.wood,0x917659,1,7)
       for(let i=0;i<3;i++){
         f.box(w*.25-.014*i,1.216+i*.056,-.128,.346,.056,.14,M.cloth,i?0xa39472:0x4e5841,.88,5)
       }
@@ -200,18 +224,31 @@ function service(f,w,trade){
       for(let i=0;i<7;i++)f.panel(-w*.344,.907+i*.023,-.125,.137+.021*sin(i),.006,M.plain,0x5a4835)
     }else if(trade===15){
       for(let i=-1;i<=1;i++){
-        const p=f.child(i*w*.264,1.342,-.113)
-        quartzClock(p,.147-.013*i,i===0?0x784323:i===1?0x5b4935:0x896d4d,'display')
-        p.box(0,.156,0,.052,.027,.04,M.plain,0xa5884c,1,5)
-        for(let j of [-1,1])p.panel(j*.076,-.136,-.018,.031,.044,M.metal,0x86714e)
+        const radius=.138-.017*i+(side>0?.012:-.014)
+        const p=f.child(i*w*.279,1.186+radius+.016,-.113)
+        quartzClock(p,radius,i===0?0x784323:i===1?0x5b4935:0x896d4d,'display')
+        p.box(0,radius+.006,0,.052,.027,.04,M.plain,0xa5884c,1,5)
+        for(let j of [-1,1]){
+          p.box(j*.32*radius,-radius+.011,-.021,.031,.054,.032,M.metal,0x86714e,1,1)
+          p.bar([j*.32*radius,radius*.823,-.018],[j*.43*radius,radius-.007,-.018],.011,M.metal,0xb29461,5)
+          p.bar([j*.46*radius,radius-.007,-.018],[j*.52*radius,radius+.018,-.018],.038,M.metal,0x917047,7,.021,1)
+        }
       }
-    }else if(trade===17){
-      const colors=[0x48685e,0x785536,0x883622,0x343632]
-      f.bar([-w*.451,1.819,-.102],[w*.451,1.819,-.102],.013,M.metal,0x8e7d65,5)
-      for(let i=0;i<5;i++){
-        const u=w*((i+.5)/5-.5)
-        f.wire([u-.142,1.701,-.118],[u+.142,1.701,-.118],-.113,.007,0xb3a47e,5)
-        f.face([u-.127,1.191,-.139],[u+.127,1.191,-.139],[u+.147,1.706,-.103],[u-.147,1.706,-.103],M.cloth,colors[i%4],.835)
+      // Watch straps on the peg rail, parts drawers and the little
+      // card envelopes for returned movements under the clock shelf.
+      f.box(0,1.726,-.077,w-.061,.049,.055,M.wood,0x745132,.89,9)
+      const n=Math.floor(w/.192)
+      for(let j=0;j<n;j++){
+        const x=(w-.061)*((j+.5)/n-.5)
+        const c=[0x614032,0x3c3934,0x986143,0x926e40][(j+(side>0?1:0))%4]
+        f.box(x,.968,-.107,(w-.062)/n-.009,.232,.121,M.wood,tint(c,1.25),.91,1)
+        f.box(x,.973,-.173,.067,.028,.014,M.metal,0xae925b,1,1)
+        f.panel(x,.973,-.181,.038,.014,M.cloth,0xd7c8a3)
+        if(j%4===1)continue
+        f.bar([x,1.711,-.083],[x,1.711,-.139],.004,M.metal,0xb29b6d,5)
+        f.panel(x,1.633,-.125,.031,.162,M.cloth,c)
+        f.panel(x,1.694,-.126,.039,.014,M.metal,0xb29665)
+        for(let k=0;k<4;k++)f.panel(x,1.567+k*.013,-.126,.004,.006,M.plain,ink)
       }
     }else{
       for(let j=-1;j<=1;j++){
@@ -253,42 +290,20 @@ function notions(f,w,side){
   f.sign(0,1.817,-.17,min(w*.84,.7),.137,side>0?'纽扣拉链':'针头线脑',0xb7a477,0x3e3426,'ink')
 }
 
-function bakery(f,w,side){
-  f.box(0,.867,-.113,w,.053,.205,M.wood,0xb39065,.9,5)
-  const r=f.w.random,n=Math.max(1,Math.floor(w/.343))
-  for(let i=0;i<n;i++){
-    const x=(i+.5-n*.5)*(w-.02)/n
-    const high=Math.floor(r(1,5))
-    for(let j=0;j<high;j++){
-      const y=.894+j*.114,c=tint(0xb48953,r(.83,1.14))
-      // Only the front semicircle of each bamboo rim clears the window.
-      for(const [height,radius,col] of [[.11,.151,c],[.014,.156,tint(c,.77)]]){
-        f.bar([x,y,-.035],[x,y+height,-.035],radius,M.wood,col,12,radius,1)
-      }
-      f.w.detail(2,()=>f.panel(x+.024,y+.064,-.189,.061,.086,M.plank,tint(c,1.16)))
-    }
-  }
-  f.bar([-w*.48,1.673,-.095],[w*.48,1.673,-.095],.011,M.metal,0x69604e,5)
-  const tags=side===1?['花卷','白糖','馒头']:['烧饼','椒盐','芝麻']
-  for(let i=0;i<3;i++){
-    const x=(i-1)*w*.246
-    f.sign(x,1.526,-.15,.137,.231,tags[i],0xdbbc7a,0x5d2019,'vertical')
-    f.wire([x-.044,1.64,-.15],[x,1.678,-.094],.003,.004,0x71553d,2)
-    f.wire([x+.044,1.64,-.15],[x,1.678,-.094],.003,.004,0x71553d,2)
-  }
-}
-
-function display(f,w,trade,side){
+function display(f,w,trade,side,ordinal=0,n=3){
   const barberShop=trade===2
   const stock=trade===6||trade===7||trade===9
   const tools=trade===1||trade===8||trade===12
   const glass=barberShop?0x476561:tools?0x3a3b35:stock?0x4b5140:0x4f5957
   pane(f,0,1.437,-.035,w,1.208,glass,false,true)
+  if(trade===5||trade===17)return alterations(f,w,n,trade===17)
+  if(trade===8)return radioShop(f,w,n)
+  if(trade===11)return bakery(f,w,ordinal,side)
+  if(trade===10&&ordinal>0)return dryGoods(f,w,n,ordinal,side)
   if(barberShop)barber(f,w)
   else if(trade===10)notions(f,w,side)
-  else if(trade===11)bakery(f,w,side)
   else if(tools)hardware(f,w,trade)
-  else if(stock)provisions(f,w,trade)
+  else if(stock)provisions(f,w,trade,side)
   else if(trade===13)pharmacy(f,w)
   else if(trade===14)photo(f,w,side)
   else if(trade===3){
@@ -297,7 +312,7 @@ function display(f,w,trade,side){
     for(let j of [-1,1])for(let k of [-1,1]){
       f.box(j*w*.355+k*.062,1.551,-.121,.019,.409,.029,M.wood,0x6b432d,.74,7)
     }
-  }else service(f,w,trade)
+  }else service(f,w,trade,side)
 }
 
 export { pane, display }

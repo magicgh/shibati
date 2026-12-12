@@ -1,5 +1,6 @@
 import { M, PI, max, min, scales, sin, tint } from '../../math.js'
 import { sash } from './sash.js'
+import { basementSill } from '../../east/footing.js'
 
 // One stock of small grey brick, two different firings of red repairs,
 // pale coarse blocks and the narrow levelling courses between them.
@@ -43,8 +44,12 @@ export function elevation(f,l,u,columns,name,r) {
     let start=l
     for(const [i,x] of columns.entries()){
       const w=(j<0?1.18:north?1.447:1.312)+r(-.022,.022),a=x-w/2,b=x+w/2
+      const actual=j<0?basementSill(f,x,w,name,sill):sill
+      if(head-actual<.53)continue
       fill(start,a,sill,head)
-      sash(f.child(x,sill,0),w,head-sill,j,i,name,r)
+      if(actual>sill)fill(a,b,sill,actual)
+      if(head-actual<1.04)airlight(f.child(x,actual,0),w,head-actual,r)
+      else sash(f.child(x,actual,0),w,head-actual,j,i,name,r)
       start=b
     }
     fill(start,u,sill,head)
@@ -60,6 +65,23 @@ export function elevation(f,l,u,columns,name,r) {
         f.panel(x,y,-.0037-i*.00025,w,h,M.brick,tint(fired,r(.77,1.14)),.87)
       }
     })
+  }
+}
+
+function airlight(f,w,h,r){
+  const iron=tint(0x625041,r(.68,1.16))
+  f.panel(0,h/2,.16,w,h,M.glass,0x39403f,[.46,.42,.71,.62])
+  for(const i of [-1,1]){
+    const x=i*w/2
+    f.face([x,0,0],[x,0,.16],[x,h,.16],[x,h,0],M.brick,grey,.61)
+    f.box(x-i*.023,h/2,.105,.046,h,.048,M.wood,0x614e3c)
+  }
+  f.box(0,-.056,.019,w+.176,.112,.295,M.stone,0x857766)
+  f.box(0,h+.061,.066,w+.21,.123,.201,M.block,0x726550)
+  f.box(0,h/2,.093,.047,h,.05,M.wood,0x524136)
+  for(const y of [.052,h-.053])f.box(0,y,.036,w,.035,.034,M.metal,iron)
+  for(let i=-4;i<=4;i++){
+    f.bar([i*w*.11,.052,.031],[i*w*.11,h-.053,.031],.012,M.metal,iron,5)
   }
 }
 

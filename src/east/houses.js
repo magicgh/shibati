@@ -1,4 +1,6 @@
+import { shell, stoopStones, doorLanding } from './fabric.js'
 import { stoop, shade, slip, backWindows } from './doorways.js'
+import { courtWalls, courtRoof } from './courtWindows.js'
 import { rail } from '../laundry/hardware.js'
 import { blessing } from '../fortune.js'
 import { windowCircuit } from '../circuits.js'
@@ -34,7 +36,7 @@ function curtain(f,w,h,r){
 
 // The flat has one circuit. A street window can be barred, a wooden
 // casement can stand open, or a cloth curtain can cover part of the glass.
-function window(f,w,h,tone,r,ground,open){
+function window(g,f,w,h,tone,r,ground,open){
   const x=w*.5,y=h*.5
   const timber=r()<.72
   const m=timber?M.wood:M.metal
@@ -58,21 +60,21 @@ function window(f,w,h,tone,r,ground,open){
   for(let i=1;i<count;i++)f.box(-x+i*w/count,0,-.079,.04,h,.044,m,tint(tone,1.058),1,7)
   const transom=timber?y*.45:y*.27
   f.box(0,transom,-.079,w,.039,.038,m,tone,.93,7)
-  f.box(0,-y-.103,-.063,w+.231,.092,.243,M.concrete,0x807662,.86,1)
+  g.box(0,-y-.103,-.013,w+.231,.092,.324,M.concrete,0x807662,.86,1)
   f.w.detail(1,()=>{
     if(bars){
       const n=Math.max(6,Math.ceil(w/.147))
-      f.box(0,y+.018,-.139,w+.111,.032,.114,M.metal,0x584438,.84,6)
-      f.box(0,-y-.015,-.139,w+.111,.032,.114,M.metal,0x56473a,.88,6)
+      g.box(0,y+.018,-.073,w+.111,.032,.209,M.metal,0x584438,.84,6)
+      g.box(0,-y-.015,-.073,w+.111,.032,.209,M.metal,0x56473a,.88,6)
       for(let j=0;j<n;j++){
         const a=w*((j+.5)/n-.5)
-        f.panel(a,0,-.164,.019,h+.051,M.metal,j%2===1?0x3b3832:0x503e30,.89)
+        g.panel(a,0,-.164,.019,h+.051,M.metal,j%2===1?0x3b3832:0x503e30,.89)
       }
-      f.panel(0,-.02,-.168,w+.068,.027,M.metal,0x39372b)
+      g.panel(0,-.02,-.168,w+.068,.027,M.metal,0x39372b)
     }
     const runs=r(.29,.67)
     for(const u of [-x*.91,x*.91]){
-      wearCard(f,u,-y-.089-runs*.5,-.0038,r(.124,.26),runs,M.wallLeak,0x756958,.72)
+      wearCard(g,u,-y-.089-runs*.5,-.0038,r(.124,.26),runs,M.wallLeak,0x756958,.72)
     }
     if(timber){
       f.panel(0,-y*.33,-.103,w,.027,M.wood,tone,.94)
@@ -139,7 +141,7 @@ function tinRoof(g,w,r){
 
 function bamboo(f,w,r){
   const racks=f.w.east.racks??=[]
-  if(racks.some(a=>Math.hypot(a.pos[0]-f.x,a.pos[2]-f.z)<13.4))return
+  if(racks.some(a=>Math.hypot(a.pos[0]-f.x,a.pos[2]-f.z)<8.7))return
   const width=min(w-1.03,r(1.834,3.174))
   const depth=r(.671,.836),bamboo=r()<.684
   const g=f.child(0,0,-depth)
@@ -203,10 +205,12 @@ function lid(f,w,d,h,r,flat,plain){
   if(flat){
     f.box(0,h,d*.5,w+.085,.217,d+.083,M.concrete,tint(c,1.27))
     f.box(0,h+.203,.011,w+.02,.334,.172,M.brick,tint(c,1.32),.91,4)
-    if(w>3.8&&d>2.44&&r()<.66){
+    const washroom=w>3.8&&d>2.44&&r()<.66
+    if(washroom){
       f.box(-w*.18,h+1.01,d*.66,w*.38,2.04,d*.43,M.peel,tint(c,1.46),.9,4)
       f.box(-w*.18,h+2.031,d*.66,w*.38+.146,.12,d*.43+.187,M.concrete,c,.9,4)
     }
+    if(plain)courtRoof(f.child(0,h+.108,0),w,d,c,plain.seed,washroom)
     return
   }
   const head=h+min(1.267,d*r(.12,.245)),ridge=d*r(.42,.58)
@@ -227,7 +231,11 @@ function lid(f,w,d,h,r,flat,plain){
     const inner=x<0?-w*.5:w*.5
     f.face([x,h-.18,0],[x,h-.18,d],[inner,h-.18,d],[inner,h-.18,0],M.wood,c,.74)
   }
-  if(plain)return
+  if(plain){
+    f.panel(0,head+.026,ridge,w+.089,.132,M.roof,tint(c,1.21),.96)
+    f.floor(0,head+.088,ridge,w+.09,.134,M.roof,tint(c,.94))
+    return
+  }
   f.bar([-a,head,ridge],[a,head,ridge],.099,M.roof,tint(c,1.23),5)
   f.w.detail(1,()=>{
     const n=Math.ceil(w/.471)
@@ -254,29 +262,21 @@ export function dwelling(w,plot,screen){
   const colour=tint(base,r(.89,1.08))
   const level=r(2.69,2.97),height=level*storeys+.15
   plot.level=level
-  const tone=select(r,frames),concrete=0x837e6e
+  const tone=select(r,frames)
   const flat=!timber&&(storeys>2?r()<.55:r()<.29)
   const stoneY=distant?-1.91:min(plot.left,plot.right)-y-.074
   f.box(0,(stoneY-8)*.5,d*.5,width,8+stoneY,d,M.block,0x5b564c,.69,6)
-  f.box(0,(stoneY+height)*.5,d*.5,width,height-stoneY,d,mat,colour,[.59,.64,.94,.78],6)
-  lid(f,width,d,height,r,flat,distant)
+  if(distant){
+    courtWalls(f,plot,height,stoneY,mat,colour,tone,flat)
+    lid(f,width,d,height,r,flat,plot)
+    return
+  }
+  const skin=shell(f,width,d,stoneY,height,mat,colour)
+  lid(f,width,d,height,r,flat)
   for(let i=0;i<storeys;i++){
-    if(distant){
-      for(const s of [0,1,2,3]){
-        const span=s%2?d:width
-        const g=f.child(0,i*level+1.526,d/2,s*PI/2).child(0,0,-(s%2?width:d)/2)
-        const n=Math.max(1,Math.floor(span/2.7))
-        for(let j=0;j<n;j++){
-          const u=span*((j+.5)/n-.5)
-          g.panel(u,0,-.023,min(1.39,.58*span/n),1.31,r()<.25?M.night:M.glass,
-            select(r,panes),.61)
-        }
-      }
-      continue
-    }
     if(i>0&&(!timber||i===1)){
       f.box(0,i*level+.056,-.035,width,.176,.109,timber?M.wood:M.concrete,
-        timber?tone:concrete,.89,1)
+        timber?tone:0x837e6e,.89,1)
     }
     for(const side of [-1,1]){
       const g=f.child(side*b,level*i+1.43,d*.58,side*PI/2+PI)
@@ -287,7 +287,6 @@ export function dwelling(w,plot,screen){
       g.panel(0,.227,-.068,.97,.036,M.metal,tone)
     }
   }
-  if(distant)return
   register(f,width,d,storeys)
   backWindows(f,width,d,storeys,level,seed,mat)
   const relief=max(plot.left,plot.right)-min(plot.left,plot.right)
@@ -296,12 +295,9 @@ export function dwelling(w,plot,screen){
   // the entire row on a roof-like extension of the highest step.
   const floor=u=>screen.level(u+plot.u,true)-y
   const pad=max(2,Math.ceil(width/(steep?.36:.82)))
-  for(let j=0;j<pad;j++){
-    const u=width*((j+.5)/pad-.5),h=floor(u)+.177
-    f.box(u,h-.94,-plot.setback*.5,width/pad+.002,1.88,plot.setback+.046,M.block,0x716957,.82,4)
-    f.floor(u,h+.002,-plot.setback*.49,width/pad-.006,plot.setback,M.stone,tint(concrete,r(.87,1.05)))
-  }
-  const H=x=>floor(width*((Math.floor((x/width+.5)*pad)+.5)/pad-.5))+.177
+  const bedding=Array.from({length:pad},()=>r(.87,1.05))
+  const H=x=>floor(min(b-.0001,max(.0001-b,x)))+.177
+  stoopStones(f,plot,H,bedding)
   const bays=max(1,Math.round(width/r(2.27,2.92)))
   const door=!steep||r()<.31
   const gate=plot.left>plot.right?0:plot.left<plot.right?bays-1:Math.floor(r(0,bays))
@@ -316,18 +312,14 @@ export function dwelling(w,plot,screen){
     for(let j=0;j<n;j++){
       const u=(j+.5-n/2)*pitch
       if(!i&&door&&gate===j){
-        const base=H(u)+.002
         const span=min(1.514,pitch-.453)
+        const base=doorLanding(f,u,span,H)+.002
         const g=f.child(u,base,0)
         const faded=r()<.067
         const code=(seed>>>12)%7
         woodenGate(g,span,2.193,r,faded)
         if(!faded&&(seed>>>17)%4===1)w.detail(2,()=>slip(g.child(span>1.245?-.25*span:.023,1.391,-.112),code,.269))
         stoop(f,u,span,plot.setback,H,seed^1319,true)
-        const drop=base-Math.min(H(u-span*.48),H(u),H(u+span*.48))
-        if(drop>.113){
-          g.box(0,-drop/2,-.197,span+.139,drop+.016,.19,M.block,0x675d4b,.79,6)
-        }
         if(r()<.63){
           const depth=tinRoof(g.child(0,2.439,0),min(width-.17,span+.642),r)
           if(r()<.31)lamp(g,0,2.501-.251*(.354+.012)/(depth+.012),-.354,.09,.94)
@@ -339,7 +331,7 @@ export function dwelling(w,plot,screen){
       }else{
         const h=timber?r(1.43,1.66):r(1.17,1.46),span=min(pitch-.415,r(1.11,1.84))
         const g=f.child(u,level*i+1.56,0)
-        window(g,span,h,tone,r,!i,open&&i>0&&!balcony)
+        window(g,skin.opening(u,level*i+1.56,span,h),span,h,tone,r,!i,open&&i>0&&!balcony)
         if(!i)stoop(f,u,span,plot.setback,H,seed+j*7293,false)
         if(!i||!open&&!rack)w.detail(1,()=>shade(g,span,h,Math.imul(seed+i*3789+j*1471,42863)))
         if(i===1&&!balcony&&!rack&&r()<.13)tinRoof(g.child(0,h*.5+.213,0),span+.36,r)
@@ -350,6 +342,7 @@ export function dwelling(w,plot,screen){
     else if(rack)bamboo(f.child(0,i*level+2.386,0),width,r)
     if(i>0&&width>4&&r()<.22)air(f,(r()<.5?1:-1)*width*.22,i*level+.351)
   }
+  skin.close()
   const left=H(-b+.125),right=H(b-.125)
   if(r()<.87)services(f,width,height,r,left,right)
   f.w.detail(1,()=>{

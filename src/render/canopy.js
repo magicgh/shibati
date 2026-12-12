@@ -1,7 +1,7 @@
 import { gustAt, extinction } from './atmosphere.js'
 import {
-  InstancedBufferGeometry, BufferAttribute, InstancedBufferAttribute, DynamicDrawUsage,
-  Mesh, DoubleSide, NodeMaterial
+  InstancedBufferGeometry, BufferAttribute, InstancedBufferAttribute, StreamDrawUsage,
+  Mesh, DoubleSide, NodeMaterial, Frustum, Matrix4, Sphere
 } from 'three/webgpu'
 import {
   attribute, varying, vec2, vec3, vec4, float, int, Fn, If, Discard, sin, cos,
@@ -124,7 +124,7 @@ function branchBatch(model,material,sprays){
   geo.setIndex(new BufferAttribute(model.index,1))
   const attr=key=>{
     const a=new InstancedBufferAttribute(new Float32Array(sprays.length*4),4)
-    a.setUsage(DynamicDrawUsage);geo.setAttribute(key,a)
+    a.setUsage(StreamDrawUsage);geo.setAttribute(key,a)
     return a
   }
   const seed=attr('cluster'),rotation=attr('rotationCS'),info=attr('calendarTint')
@@ -133,16 +133,43 @@ function branchBatch(model,material,sprays){
   mesh.scale.z=-1
   mesh.layers.enable(2)
   mesh.frustumCulled=false
+  // Keep the complete nearby set for the sun. Main and reflected views
+  // look in different directions and need independent instance selections.
+  const near=[],sent=[],frustum=new Frustum(),matrix=new Matrix4(),sphere=new Sphere()
+  let radius=0
+  for(const b of [model.positions,model.roots]){
+    for(let i=0;i<b.length;i+=3)radius=Math.max(radius,Math.hypot(b[i],b[i+1],b[i+2]))
+  }
+  // The blade stays between its petiole and its full extent. Bound the
+  // shader's wind displacement (gust <= 2.6 * 1.31) plus flutter and droop.
+  const margin=(radius*.049+.007)*3.41*2.11+.16
   function cull(eye){
-    let n=0
+    near.length=0
     for(const e of sprays){
       const d=(e.x-eye.x)**2+(e.y-eye.y)**2+(e.z-eye.z)**2
-      if(d>23*23)continue
-      seed.array.set(e.origin,n*4);rotation.array.set(e.rotation,n*4);info.array.set(e.info,n*4)
+      if(d<=23*23)near.push(e)
+    }
+    mesh.visible=near.length>0
+  }
+  mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+    const clip=camera.isPerspectiveCamera
+    if(clip)frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem)
+    let n=0,changed=false
+    for(const e of near){
+      if(clip){
+        sphere.center.set(e.x,e.y,-e.z)
+        sphere.radius=radius*e.origin[3]+margin
+        if(!frustum.intersectsSphere(sphere))continue
+      }
+      if(sent[n]!==e){
+        sent[n]=e
+        seed.array.set(e.origin,n*4);rotation.array.set(e.rotation,n*4);info.array.set(e.info,n*4)
+        changed=true
+      }
       n++
     }
-    geo.instanceCount=n;mesh.visible=n>0
-    if(n>0)for(const a of [seed,rotation,info]){
+    geo.instanceCount=n
+    if(changed)for(const a of [seed,rotation,info]){
       a.clearUpdateRanges()
       a.addUpdateRange(0,n*4)
       a.needsUpdate=true

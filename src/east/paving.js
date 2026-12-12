@@ -1,5 +1,7 @@
 import { M, PI, sin, cos, rng, mix, clamp, tint, scales } from '../math.js'
 import { wornStone } from '../erosion.js'
+import { atFooting } from './footing.js'
+import { carve } from '../stoneCarving.js'
 
 const floorScale=scales[M.stone], rise=.163
 const colours=[0x847e71,0x7c8078,0x766e5f,0x86857a,0x767368,0x918e80,0x89867a]
@@ -32,8 +34,29 @@ function flag(f,points,y,r,shade){
   let x=0,z=0
   for(const p of points){x+=p[0];z+=p[1]}
   x/=points.length;z/=points.length
+  // Station landings are cut against a convex boundary. Only rectangular
+  // pieces have room for a complete eroded joint and a deep silt pocket.
+  // An independent stream preserves all later wall and step coordinates.
+  function wear(u,v){
+    if(points.length!==4)return false
+    const [[l,a],[m,b],[s,d],[t,e]]=points
+    if(l!==t||a!==b||s!==m||d!==e||s-l<.47||d-a<.29)return false
+    const [px,,pz]=f.at(x,h,z)
+    const q=rng(Math.floor(px*731321)^Math.floor(pz*9353737))
+    const surface=q()
+    if(surface>.286)return false
+    const uv=[u,v,(s-l)/floorScale,(d-a)/floorScale]
+    if(surface<.123){
+      wornStone(f,l,s,a,d,h,h+q(-.002,.002),h+q(-.002,.002),
+        .076,false,c,shade,shade,q(.007,.016),q(.005,.011),uv,l-.61,s+.61,d+.004)
+    }else{
+      const patch=points.map(([x,z])=>[x,h+q(-.002,.002),z])
+      carve(f,patch,c,[shade*.96,shade*.94,shade,shade*.97],uv,q,q()<.57,false,q()<.12)
+    }
+    return true
+  }
   if(points.length===4&&r()<.31){
-    plane(f,points,h,M.stone,c,shade)
+    if(!wear(x/floorScale,z/floorScale))plane(f,points,h,M.stone,c,shade)
     return
   }
   const low=h-r(.004,.018),u=r(0,1),v=r(0,1)
@@ -41,6 +64,7 @@ function flag(f,points,y,r,shade){
   const bowl=[x,low,z]
   let previous
   const top=points.map(([x,z])=>[x,h+r(-.002,.002),z])
+  if(wear(u,v))return
   previous=top.at(-1)
   for(const a of top){
     if(Math.abs((a[0]-x)*(previous[2]-z)-(a[2]-z)*(previous[0]-x))>1e-7){
@@ -53,7 +77,7 @@ function flag(f,points,y,r,shade){
 function landing(f,q,r){
   const {outline,y}=q
   const patch=f.w.paving(outline,y,0,null,q.name)
-  plane(f,outline,y-.031,M.block,0x38362d,.79)
+  plane(f,outline,y-.067,M.block,0x4d493d,.81)
   const rows=Math.ceil((patch.z2-patch.z1)/r(.52,.79))
   const depth=(patch.z2-patch.z1)/rows
   for(let j=0;j<rows;j++){
@@ -117,7 +141,7 @@ function road(w,link,r){
     for(let i=0;i<n;i++){
       const h=top-(steps?i*rise:0),v=lo+i*d
       const wd=half-r(.079,.12)
-      f.floor(0,h-(steps?.047:.032),v+d*.5,half*2+.006,d+.0005,M.block,0x4e4b42,.73)
+      f.floor(0,h-.067,v+d*.5,half*2+.006,d+.0005,M.block,0x575045,.78)
       let u=-wd
       const m=Math.max(1,Math.round(2*wd/r(steps?1.39:.94,steps?2.1:1.42)))
       for(let j=0;j<m;j++){
@@ -172,7 +196,8 @@ function bounds(w,net,r){
   const edges=[]
   function edge(f,width,fall,ref,side,options={}){
     if(width<.001)return
-    if(!options.flush)returnWall(f,width,fall,r,options.kerb)
+    if(atFooting(net,f,ref,side))options.plinth=true
+    if(!options.flush&&!options.plinth)returnWall(f,width,fall,r,options.kerb)
     edges.push({x:f.x,y:f.y,z:f.z,angle:f.a,width,fall,ref,side,...options})
   }
   for(const q of Object.values(net.stations)){

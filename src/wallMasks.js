@@ -191,11 +191,14 @@ export function paintWallWear(pixels,N,heights,fields) {
 // Reflect or rotate individual losses without inverting gravity on runoff
 // or rotating the brick courses. Margins stay inside their mip gutters.
 export function wearCard(f,x,y,z,w,h,material,color,shade=1,lean=0,lift=0) {
-  const hash=sin(53.89*x+13.611*y+134.112*z+11.79*f.x+17.314*f.z)*1479.531
+  const hash=sin(53.89*x+13.611*y+134.112*z+11.79*(f.x??0)+17.314*(f.z??0))*1479.531
   const n=floor(abs(hash)),flip=(n&1)===1
   const drip=material===M.wallLeak,chip=material===M.wallFlake
-  const turn=!drip&&material!==M.wallBrick&&(n&2)===2
-  const invert=!drip&&(n&4)===4
+  // Rising damp is opaque against the plinth and fades towards the
+  // crest. Turning it sideways exposes a hard edge in the open wall.
+  const vertical=drip||material===M.wallSkirt
+  const turn=!vertical&&material!==M.wallBrick&&(n&2)===2
+  const invert=!vertical&&(n&4)===4
   const span=drip||chip?.5:1,rise=chip?.5:1
   const u=span===1?0:((n>>3)&1)*.5,v=chip?((n>>4)&1)*.5:0
   const a=u+span*(flip?.992:.008),b=v+rise*(invert?.992:.008)

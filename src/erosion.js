@@ -1,5 +1,6 @@
 import { carve, scars } from './stoneCarving.js'
 import { pocketSite, cutPocket } from './stoneHollows.js'
+import { joints } from './stoneJoint.js'
 import { dripBasin, dripLocation, stoneNormals, wearField } from './stoneAbrasion.js'
 import { M, scales, cross, dot, sub, blend, smooth, clamp, min, max, abs, floor, sin, exp, mix, rng, tint } from './math.js'
 
@@ -11,6 +12,7 @@ const slab=['rear','scoop','level','lip']
 export function wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,right,edgeZ=v) {
   const seed=floor((l+35)*91711) ^ floor((u+68)*8745671)
   const rand=rng(seed),water=rng(seed^0x8725d)
+  const grain=rng(seed^0x7436ab),crumble=grain(.003,.017)
   const span=r-l,depth=v-u,scale=scales[M.stone],worldSpace=f===f.w.root
   const n=step?max(5,Math.ceil(span/.194)):max(2,Math.ceil(span/.42))
   const damage=rand(.61,1.43),chip=rand(0,n)
@@ -48,7 +50,8 @@ export function wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,righ
     const inlet=min(rand(0,.005)+corner*.26,side?abs(x-samples[i+side])*.38:.025)
     const px=x+side*inlet
     const color=mix(a,b,t)*rand(.967,1.029)
-    const rear=[px,back,u+inlet],level=[px,high,lip-radius]
+    const wear=step?0:crumble*(.54+.32*sin(phase+px*11.5)+grain(-.15,.23))
+    const rear=[px,back,u+inlet+wear],level=[px,high,lip-radius]
     const arch=step?.617+.045*sin(3.29*x+u):.558
     const scoop=blend(rear,level,arch)
     const room=smooth(.075,.182,level[2]-rear[2])
@@ -78,6 +81,7 @@ export function wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,righ
     q.scoop[1]-=q.dish
   }
   stoneNormals(ring,step?nosing:slab)
+  joints(f,ring,step,seed,l,r,u,v,y,c)
   const pocket=pocketSite(ring,step,seed)
   if(pocket)cutPocket(f,ring,pocket,step,y,c,uv,origin,u)
   for(let i=0;i<last;i++){

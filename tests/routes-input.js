@@ -6,9 +6,15 @@ import { chromium } from 'playwright'
 
 const url = new URL(process.argv[2] || 'http://127.0.0.1:5173/')
 url.searchParams.set('inspect','')
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.SHIBATI_VULKAN ? {args:[
+  '--use-gl=angle','--use-angle=vulkan','--ignore-gpu-blocklist',
+  '--enable-unsafe-webgpu','--enable-features=Vulkan','--disable-vulkan-surface'
+]} : {})
 try {
   const page = await browser.newPage({ viewport:{width:640,height:400}, hasTouch:true })
+  // The app stays on one build during a held frame, even if a parallel
+  // development edit prompts Vite to broadcast a full reload.
+  await page.routeWebSocket(/.*/,()=>{})
   await page.addInitScript(() => {
     const raf = requestAnimationFrame.bind(window)
     const gate = window.gate = {hold:false, frame:null}

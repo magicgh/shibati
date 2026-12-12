@@ -1,3 +1,4 @@
+import { housework } from './housework.js'
 import { M, rng, tint } from '../math.js'
 import { registerArt } from '../provisionArt.js'
 import { softDrink, parcel, carton, tin } from '../provisionStock.js'
@@ -46,7 +47,22 @@ function wares(f,c){
     f.box(x,y+.176,.018,.016,.029,.029,M.metal,0x988469)
   }
 }
-export function eastRoutine(net,shelf,c,signs){
+export function eastRoutine(net,shelf,c,signs,steam=[]){
+  housework(net,shelf,c,steam)
+  if(net.homeLines?.length)dryingLaundry({laundryRacks:net.homeLines},shelf,c)
+  // Use the existing small opening beside No. 24's stairwell. Brief
+  // household cooking periods are a simulation, not shop opening hours.
+  if(net.kitchenVent){
+    const r=rng(4099+(c.index??0)*7171)
+    for(const meal of [6.5,11.5,18]){
+      const start=meal+r(-.48,.47),elapsed=c.hour-start
+      const duration=r(.57,1.02)
+      if(elapsed>=0&&elapsed<duration){
+        const weight=(c.temp>24?.34:.51)*(.73+.27*elapsed/duration)
+        steam.push({pos:net.kitchenVent,radius:.086,weight,heat:'kettle'})
+      }
+    }
+  }
   if(net.racks?.length)dryingLaundry({laundryRacks:net.racks},shelf,c)
   if(!net.kiosk)return
   const {pos,angle}=net.kiosk

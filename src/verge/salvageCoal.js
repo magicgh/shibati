@@ -9,12 +9,12 @@ export function clinker(f,site,r,x,z,count){
     const a=r(0,TAU),d=i===0?0:r(.021,.069)
     const u=x+cos(a)*d,v=z+sin(a)*d*.64
     const col=tint(ash[Math.floor(r(0,ash.length))],r(.86,1.13))
-    const size=i===0?r(.021,.034):r(.004,.018)
+    const size=i===0?r(.013,.021):r(.0026,.012)
     const ring=[]
     for(let k=0;k<4;k++){
       const t=k*TAU/4+r(.01,.6)+a
       const dx=cos(t)*size*r(.78,1.37),dz=sin(t)*size*r(.56,1.02)
-      ring.push([site.project(u+dx,v+dz,.00065),site.project(u+dx*.65,v+dz*.58,size*r(.25,.87)+.001)])
+      ring.push([site.project(u+dx,v+dz,.00029),site.project(u+dx*.65,v+dz*.58,size*r(.25,.87)+.001)])
     }
     for(let k=0;k<4;k++){
       const [p,t]=ring[k],[q,h]=ring[(k+1)%4]
@@ -99,9 +99,12 @@ function ashLid(q,r){
   })
 }
 export function coalPile(f,site,r){
-  const q=foot(f,site,.246,.047,.073,r(-.42,.21),12)
-  ashLid(q,r)
-  for(const [x,z,h] of [[-.187,.057,2],[-.047,.062,1],[-.126,-.059,1]]){
+  const k=site.household??0
+  if(k%3!==2)ashLid(foot(f,site,.246,.047,.073,r(-.42,.21),12),r)
+  const heights=[[2,1,1],[1,2,3],[1,1,0],[3,3,2],[1,0,1],[2,1,3],[3,1,0]][k%7]
+  for(const [i,[x,z]] of [[-.187,.057],[-.047,.062],[-.126,-.059]].entries()){
+    const h=heights[i]
+    if(!h)continue
     const q=foot(f,site,x,z,.053,r(0,TAU),12)
     for(let j=0;j<h;j++)cake(q.child(j*.004,j*.073,-j*.002,r(-.16,.16)),r,.057,.073,r(.79,1.14))
   }

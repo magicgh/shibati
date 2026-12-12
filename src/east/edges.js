@@ -3,7 +3,8 @@ import { streetEnamel } from '../streetEnamel.js'
 import { wearCard } from '../wallMasks.js'
 import { billWall } from '../handbills.js'
 import { littleStore } from './kiosk.js'
-import { creeper } from '../plants.js'
+import { creeper, vine } from '../plants.js'
+import { joins, stairFork } from './corners.js'
 
 const materials=[
   [M.block,0x756950],[M.brick,0x796250],[M.peel,0x928369],[M.brick,0x70665b],
@@ -50,13 +51,27 @@ function railing(g,width,r,base){
   })
 }
 
-function runs(f,width,bottom,top,r,mat,c){
+function runs(f,width,bottom,top,r,mat,c,coping){
   const w=width-.064,h=top-bottom
   const n=max(1,Math.round(w/r(1.52,2.84)))
+  // Run one damp course along the full wall. The stain has a single
+  // wicking line at each joint, including where its height changes.
+  const damp=rng(floor(f.x*13213)^floor(f.z*17871))
+  const hue=damp()<.48?0x737452:0x796a55
+  const factor=damp(1.49,2.64),offset=damp()
+  let left=min(h*.74,damp(.56,1.17))
   for(let i=0;i<n;i++){
     const u=w*((i+.5)/n-.5)
     const a=w/n,b=min(h*.751,r(.57,1.61))
-    wearCard(f,u,bottom+b*.49,-.0029,a+.013,b,M.wallSkirt,r()<.48?0x5e5c41:0x6a5e4f,.71)
+    const l=i===0?-width*.5+.003:u-a*.5,edge=i===n-1?width*.5-.003:u+a*.5
+    const right=left*.33+b*.67
+    f.face([l,bottom,-.0029],[edge,bottom,-.0029],[edge,bottom+right,-.0029],[l,bottom+left,-.0029],
+      M.wallSkirt,hue,[.6,.63,.91,.88],[offset+l/factor,.036,(edge-l)/factor,.934])
+    left=right
+    // Hairline tufts from the open bed joint under a coping stone.
+    if(r()<.21&&a>1.13&&top<2.42){
+      f.w.seeded(floor(3716*f.x-13*f.z)+i,()=>vine(f,u,coping,damp(.051,.155),damp(.109,.228),6))
+    }
     if(r()<.67){
       const t=a*r(.21,.46),v=r(.59,.87)*h
       wearCard(f,u+r(-.22,.22)*a,top-v*.5,-.0033,t,v,M.wallLeak,tint(c,.725),.78)
@@ -81,7 +96,7 @@ function section(g,size,top,base,depth,r,mat,c,cap,tall){
   g.box(0,top+.018,z-.003,size+.018,head,depth+.079,M.concrete,cap,.92,4)
   if(size<.4)return
   g.w.detail(1,()=>{
-    runs(g,size,base+.124,top-.043,r,mat,c)
+    runs(g,size,base+.124,top-.043,r,mat,c,top+.018+head*.5)
     const n=Math.ceil(size/r(.73,1.61))
     for(let i=0;i<n;i++){
       const u=size*((i+.5)/n-.5)
@@ -91,7 +106,7 @@ function section(g,size,top,base,depth,r,mat,c,cap,tall){
   })
 }
 
-function wall(g,s,u,width,posts,party){
+function wall(g,s,u,width,posts,party,joints){
   const r=rng(s.seed^floor(28113*(u+.197)))
   const dawn=s.id===0||s.mouths
   const parapet=s.id==='yard35'||s.id==='yard44'
@@ -101,6 +116,7 @@ function wall(g,s,u,width,posts,party){
   const q=g.w.east.house24,dx=g.x-q.x,dz=g.z-q.z
   const along=dx*cos(q.angle)-dz*sin(q.angle),across=dx*sin(q.angle)+dz*cos(q.angle)
   const shoulder=near24&&abs(along)<9.22&&across>-.42&&across<21.9
+  if(shoulder)return
   const plate=s.id==='moon'&&s.angle< -2?'月台坝':s.id==='oak'&&s.angle< -1.44&&s.angle> -2.26?'大巷子':''
   if(s.id==='moon'&&s.angle>.71&&s.angle<1.26)return littleStore(g,width)
   const notices=s.id==='northIn'&&s.angle< -2||s.id==='c1'&&s.angle>1.62&&s.angle<2.41||
@@ -122,6 +138,8 @@ function wall(g,s,u,width,posts,party){
     const top=max(v,t)+height,base=min(v,t)-.13
     const f=g.child(x,0,0)
     section(f,size,top,base,depth,r,mat,c,cap,tall)
+    if(i===0&&u-width/2<.001-s.width/2)joints.put(s,-1,top+(railingTop?.731:.105))
+    if(i===n-1&&u+width/2>s.width/2-.001)joints.put(s,1,top+(railingTop?.731:.105))
     if(tall&&size>1.024&&s.side&&height>2.81){
       const end=i===n-1?1:-1
       const x=end*(size*.5-.146)
@@ -157,9 +175,13 @@ function wall(g,s,u,width,posts,party){
 // A frontage ends at the last supported point on a tread. Close the
 // uncovered intervals, including setbacks at the three old street mouths.
 export function enclosures(w,screens,houses){
-  const posts=[]
+  const posts=[],joints=joins(screens),forks=[]
   for(const [i,s] of screens.entries()){
     const f=w.root.child(s.x,s.y,s.z,s.angle)
+    if(joints.pier(s)){
+      forks.push([f,s])
+      continue
+    }
     const lots=houses.filter(h=>h.front===i).sort((a,b)=>a.u-b.u)
     let end=-s.width*.5
     const fill=x=>{
@@ -167,7 +189,7 @@ export function enclosures(w,screens,houses){
       const u=(x+end)*.5
       const party=x-end<1.16&&end>-.5*s.width+.02&&x<.5*s.width-.02
       const g=f.child(u,0,party?.184:.039)
-      wall(g,s,u,x-end,posts,party)
+      wall(g,s,u,x-end,posts,party,joints)
     }
     for(const h of lots){
       fill(h.u-h.width*.5)
@@ -175,5 +197,6 @@ export function enclosures(w,screens,houses){
     }
     fill(s.width*.5)
   }
+  for(const [f,s] of forks)stairFork(f,s,joints.height(s))
   return posts
 }

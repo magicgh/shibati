@@ -1,4 +1,4 @@
-import { M, TAU, sin, tint } from '../../math.js'
+import { M, TAU, sin, cos, tint, rng } from '../../math.js'
 
 // The wild plants do not radiate from one centre. A larger middle clump
 // leans over an old low border, with new shoots at the wetter corners.
@@ -15,9 +15,9 @@ function flower(a,r,h,i) {
   a.bar([0,h,0],[0,h+.021,0],.005,M.plain,0xb58d4c,4,.009,1)
 }
 
-function stem(q,r,i) {
+function stem(q,r,i,root=null) {
   const x=(i-4)*.112+r(-.054,.054),z=r(-.113,.058)
-  const a=q.child(x,.342,z,r(0,TAU))
+  const a=root??q.child(x,.342,z,r(0,TAU))
   const h=r(.237,.592)+(i===4?.197:0),off=r(-.047,.061)
   const pos=t=>[off*t*t,h*t,0]
   a.bar(pos(0),pos(.54),.007,M.wood,0x5e6a3e,4,.005)
@@ -103,6 +103,35 @@ export function garden(f,r,X) {
     for(let i=0;i<7;i++){
       const a=r(-.021,.022),t=r(.018,.082),u=r(.004,.019),z=-.349-i*.00043
       q.face([x+a,t,z],[x+a+.007,t+.018,z],[x+a+u,.112,z],[x+a-u,.117,z],M.peel,0x4e5238,.67)
+    }
+  })
+}
+
+// No. 44-1. Family recollections record the planted figs, wildflowers and
+// grasses together. This is seasonal vegetation, not a species inventory.
+// https://epaper.cqrb.cn/cqrb/2021-01/01/016/content_rb_276830.htm
+export function wildflowers(f,size,seed){
+  const r=rng(seed^0x4311)
+  f.w.detail(1,()=>{
+    const start=r(0,TAU)
+    for(let i=0;i<13;i++){
+      const t=start+(i+r(-.23,.21))*TAU/13
+      // The highest part of the 13-sided fill is at y = .028 and the
+      // inner face of the kerb is at size - .111.
+      const offset=size*r(.67,.757)
+      const x=offset*cos(t),z=offset*sin(t)
+      const root=f.child(x,.024,z,Math.PI/2-t)
+      if(i%3===0||r()<.27)stem(f,r,(i+seed)%8,root)
+      f.w.detail(2,()=>{
+        const bed=root.child(0,-.322,0)
+        blades(bed,r,0,0,8,i%2?0x6f8635:0x58753b)
+        for(let j=0;j<5;j++){
+          const fragment=root.child(r(-.09,.091),.006,r(-.054,.046),r(0,TAU))
+          const d=r(.013,.032),rise=r(.004,.021)
+          fragment.face([-d,0,-d],[d,-.003,-d],[d*.83,rise,.012],[-d*.67,rise*.78,.006],
+            M.block,tint(0x574632,r(.68,1.58)),[.62,.55,.98,.89])
+        }
+      })
     }
   })
 }

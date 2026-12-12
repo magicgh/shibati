@@ -48,7 +48,7 @@ function bank(w,net,e,r){
 export function slope(w,net){
   const r=rng(157796)
   for(const e of net.edges){
-    if(e.flush||e.mouth||e.width<.01)continue
+    if(e.plinth||e.flush||e.mouth||e.width<.01)continue
     bank(w,net,e,r)
   }
 }

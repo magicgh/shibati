@@ -1,4 +1,5 @@
 import { M, TAU, PI, cos, sin, tint, min, max, rng, floor } from '../math.js'
+import { atHome } from './housework.js'
 import { jot } from '../handwriting.js'
 import { wearCard } from '../wallMasks.js'
 import { pot } from '../plants.js'
@@ -138,7 +139,10 @@ function mat(f,r){
 
 export function stoop(f,u,span,setback,H,seed,door){
   const r=rng(Math.imul(seed,0x6c97eab7))
-  if(r()<(door?.834:.613))return
+  if(r()<(door?.834:.613)){
+    if(!door)atHome(f,u,setback,span,H,seed)
+    return
+  }
   const w=door?.611:.491
   if(span<w||setback<(door?.769:.691))return
   const x=u+r(-.191,.211)*(span-w)
