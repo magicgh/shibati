@@ -47,6 +47,7 @@ export function recess(f,y,z,width,height,m,c,shade){
 }
 
 export function mirror(f){
+  f.mirror(0,0,-.036,1.039,.977)
   const r=rng(86413)
   // The broad backing overlaps the four pieces of the tiled wall.
   for(const s of [-1,1]){

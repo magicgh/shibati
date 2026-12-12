@@ -166,7 +166,7 @@ function materials(N=256){
   paintWallWear(pixels,N,elevation,{low,mid,cloud,dust,sand,fine,run,streak,fiber,horiz,noise})
   // The software renderer samples these layers directly. The accelerated
   // paths apply their own water and broth lighting on top of this base.
-  for(const mat of [M.broth,M.river])pixels.copyWithin(mat*4*D,M.glass*4*D,(M.glass+1)*4*D)
+  for(const mat of [M.broth,M.river,M.chiliOil])pixels.copyWithin(mat*4*D,M.glass*4*D,(M.glass+1)*4*D)
   return {N,D,count,pixels}
 }
 

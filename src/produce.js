@@ -1,5 +1,10 @@
+import { board, bunches, slices } from './marketCut.js'
+import { teaStock } from './marketTea.js'
+import { roastStock } from './marketRoast.js'
+import { yokeStock } from './marketYoke.js'
+import { pickleStock } from './marketPickles.js'
 import { counterDrinks } from './provisionService.js'
-import { M, TAU, PI, clamp, sin, cos, floor, tint, rust, mix, rng, unit, sub } from './math.js'
+import { M, TAU, PI, clamp, sin, cos, floor, tint, rust, mix, rng, unit, sub, abs, sqrt } from './math.js'
 import { fruitLoad } from './fruitTree.js'
 import { greensLoad } from './fruitGreens.js'
 import { woodenCrate, lining } from './fruitBasket.js'
@@ -8,16 +13,14 @@ import { colorMix } from './humanMesh.js'
 import { cylinder, turned } from './interiorProps.js'
 
 export function assortment({month,day,hour,temp,index}) {
-  const spring=month===3||month===4
   const summer=month>=5&&month<8
   const fruit=month===3?'cherry':month===4?'loquat':summer?(month===5?'plum':'melon'):month===8?'pear':'orange'
-  const second=summer?(month===7?'pear':'peach'):spring?(month===3?'orange':'plum'):month===8||month===9?'plum':'pear'
   const vegetables=temp<14?['shoots','chili']:index%2?['aubergine','cucumber']:['tomato','chili']
   const breakfast=hour<10
-  const snack=breakfast?'buns':temp>=22?'jelly':(hour<17&&temp>=14?'noodles':'potato')
+  const snack=month>=5&&month<=8?'maize':'tubers'
   const meal=breakfast?'buns':temp>25&&hour>=14&&hour<18?'jelly':'noodles'
   const remaining=clamp(1.1-(hour-7)*.049+(day%4)*.044,.35,1)
-  return {fruit,second,vegetables,snack,meal,remaining,cane:month>=9||month<4}
+  return {fruit,vegetables,snack,meal,remaining,cane:month>=9||month<4,slot:floor(hour*2)}
 }
 
 function tray(f,width,depth,tall=.1){
@@ -27,7 +30,7 @@ function tray(f,width,depth,tall=.1){
     f.box(t*width*.5,tall*.5,0,.018,tall,depth+.012,M.wood,c)
     f.box(0,tall*.45,t*depth*.5,width,.87*tall,.017,M.wood,0xac7b4c)
     for(let side of [-1,1]){
-      f.box(t*(width*.5-.028),tall*.55,side*(depth*.5-.026),.036,tall+.028,.036,M.wood,0xbe935b)
+      f.box(t*(width*.5-.028),tall*.5+.009,side*(depth*.5-.026),.036,tall+.018,.036,M.wood,0xbe935b)
       f.box(t*(width*.5-.028),tall*.65,side*(depth*.5+.009),.009,.01,.004,M.metal,rust)
     }
   }
@@ -49,7 +52,8 @@ function cane(f) {
   const r=f.w.random
   for(let i=0;i<14;i++){
     const a=i*2.4,x=cos(a)*.035*Math.sqrt(i),z=sin(a)*.035*Math.sqrt(i)
-    const top=r(.67,1.01),dx=x*.44,dz=z*.52
+    // The rear canes lean away from the telescopic parasol tube.
+    const top=r(.67,1.01),dx=x*.44,dz=z*.397-.026
     const p=t=>[x+dx*t,mix(.263,top,t),z+dz*t]
     const peeled=i%4!==0
     f.bar(p(0),p(1),.024,M.wood,peeled?0xd9c675:0x735143,7)
@@ -58,30 +62,23 @@ function cane(f) {
   }
 }
 
-export function fruitStand(f,a,stock){
+export function fruitStand(f,a,stock,c,open=true){
+  if(a.landing===9)return yokeStock(f,c,stock.remaining,open)
   const w=a.width
-  if(stock.cane)cane(f.child(-w*.29,0,.075))
-  else {
-    // Ice and glass bottles in the same bucket in warm weather.
-    for(let i=0;i<6;i++){
-      const x=cos(i*1.047)*.111-w*.29,z=sin(i*1.047)*.111+.075
-      cylinder(f,x,.24,z,.036,.151,0x356453,M.glass,9,.036,false)
-      cylinder(f,x,.39,z,.036,.039,0x26483b,M.glass,9,.015,false)
-      cylinder(f,x,.427,z,.015,.047,0x517965,M.glass,9,.015,false)
-      cylinder(f,x,.472,z,.018,.011,0xb64a23,M.metal,9)
-    }
-  }
+  const bucket=f.child(-w*.29,0,.075)
+  if(stock.cane)cane(bucket)
+  else slices(bucket,stock.remaining,c.index)
   const small=stock.fruit==='melon'
   const main=small?.61:.443
   crate(f.child((.486-main/2)*w,0,-.019,-.029),stock.fruit,w*main-.034,.624,stock.remaining)
-  if(!small)crate(f.child(-.055*w,0,-.011,.023),stock.second,w*.216-.026,.642,stock.remaining*.94)
+  if(!small)board(f.child(-.104,0,-.021,.018),stock.cane,c.index)
 }
 
-export function vegetables(f,a,stock){
-  for(let i=0;i<2;i++){
-    const g=f.child((i-.5)*a.width*.49,0,0,i?.019:-.014)
-    crate(g,stock.vegetables[i],a.width*.46,a.depth*.937,stock.remaining)
-  }
+export function vegetables(f,a,stock,c,open=true){
+  if(a.landing===16)return pickleStock(f,c,stock.remaining,open)
+  crate(f.child(-.515,0,.003,-.02),stock.vegetables[0],.638,.669,stock.remaining)
+  crate(f.child(.144,0,-.003,.017),stock.vegetables[1],.602,.673,stock.remaining)
+  bunches(f,stock.remaining,c.index)
 }
 
 const folds=[[0,.61],[.21,.91],[.66,1],[1.13,.866],[1.456,.553],[1.59,.17],[1.33,.006]]
@@ -96,46 +93,6 @@ export function baozi(f,x,y,z,r=.055){
     return [radius*cos(a),height,radius*sin(a),
       j===6?.33:(.53+v*.85)*(1-.38*crease),j<2?0xdbbe91:0xf7e6c9]
   },true)
-}
-
-// A short steamed tuber, with a dry wrinkled skin and a little exposed
-// yellow flesh at the broken tip. The widest ring rests on the bamboo.
-function tuber(g,phase){
-  const skin=phase<0?0xa84e36:0x803239
-  const radius=.037+.002*phase
-  const center=radius*(1+.072*sin(PI*1.5+2+phase))-.0018*sin(20)
-  grid(g,8,4,M.skin,skin,(u,v,i,j)=>{
-    const a=TAU*u,dx=cos(a),dy=-sin(a)
-    const ring=[.002,.86,1,.778,.002][j]*(1+.072*sin(a*3+j+phase))
-    const x=radius*ring*dx+.006*sin(PI*v+phase)
-    const y=center+radius*ring*dy+.009*(2*v-1)**2+(j>0&&j<4?.0018*sin(j*3+i*7):0)
-    const blemish=clamp(.26+.25*sin(a*2+phase+j*3)+.18*cos(i*11-j))
-    const c=j===0&&phase>.25?0xf6ae54:colorMix(skin,0x48211c,blemish)
-    return [x,y,(v-.5)*(.129+.011*phase),.78+.33*dy,c]
-  },true)
-}
-
-function steamer(g){
-  const n=16
-  for(let i=0;i<n;i++){
-    const a=i*TAU/n,b=(i+1)*TAU/n
-    const point=(t,y,r)=>[r*cos(t),y,r*sin(t)]
-    for(let j=0;j<3;j++){
-      const y=.096*j
-      const c=tint(0xc79862,.94+.08*cos(j*2.3+i*.23))
-      // Split bamboo follows the circumference, held by a darker hoop.
-      g.face(point(a,y,.178),point(a,y+.082,.18),point(b,y+.082,.18),point(b,y,.178),
-        M.wood,c,[.64,.97,.97,.64],[.16*j,.063*i,.068,.063])
-      g.face(point(a,y+.082,.18),point(a,y+.096,.178),point(b,y+.096,.178),point(b,y+.082,.18),
-        M.wood,0x8b5330,[1.1,.72,.72,1.1],[.063*j,.063*i,.012,.063])
-    }
-    g.face(point(a,.288,.178),point(b,.288,.178),point(b,.288,.169),point(a,.288,.169),
-      M.plain,0xd1ae78)
-    g.face(point(a,.261,.169),point(b,.261,.169),point(b,.288,.169),point(a,.288,.169),
-      M.wood,0xb88753,[.44,.44,.93,.93])
-    g.face([0,.261,0],point(a,.261,.169),point(b,.261,.169),point(b,.261,.169),
-      M.cloth,0x876340,[.8,.48,.48,.48])
-  }
 }
 
 function bowl(f,kind){
@@ -179,23 +136,9 @@ export function meal(f,stock){
   cylinder(f,-.221,.094,.111,.038,.004,0x965733,M.glass,10)
 }
 
-export function snackCart(f,stock){
-  for(let i=0;i<3;i++) {
-    const g=f.child((i-1)*.39,0,.042,(i-1)*.183)
-    if(['buns','potato'].includes(stock.snack)){
-      steamer(g)
-      if(stock.snack==='buns'){
-        for(let k=0;k<5;k++){
-          const a=TAU*k/5+.49*i
-          baozi(g,.099*cos(a),.261,.099*sin(a),.054+.002*sin(k*3+i*7))
-        }
-      }else for(let k=0;k<6;k++){
-        const phase=sin(k*4+i*7)
-        const x=(k%3-1)*.083,z=(floor(k/3)-.5)*.137+.006*phase
-        tuber(g.child(x,.261,z,(k%2)*PI+.16*phase),phase)
-      }
-    }else bowl(g,stock.snack)
-  }
+export function snackCart(f,a,stock,c,steam,open){
+  const display=a.landing===18?roastStock:teaStock
+  display(f,c,stock.remaining,open,steam)
 }
 
 // A blistered crust with a paler folded edge. The upper rings are also
@@ -206,15 +149,16 @@ const crust=[
   [.374,.036,1,0xe9a543],[.001,.035,1,0xe5a045]
 ]
 function shaobing(f,r,covered){
-  const n=14,points=[],base=0xe4a249
-  const radius=r(.067,.076),phase=r(0,TAU),heat=r(.091,.43)
+  const n=18,points=[],base=0xe4a249
+  const radius=r(.065,.075),phase=r(0,TAU),heat=r(.127,.61)
+  const oval=r(.923,1.149),salted=phase>3.234
   grid(f,n,6,M.skin,base,(u,v,i,j)=>{
     const [fraction,level,light,c]=crust[j]
     const a=u*TAU,t=fraction*radius
     const size=t*(1+.037*cos(a*3+phase)+.025*sin(a*5-phase))
-    const x=size*cos(a),z=size*sin(a)*1.04
+    const x=size*cos(a),z=size*sin(a)*oval
     const bubble=.43*sin(4*a+j+phase)+r(-.44,.57)
-    const y=level+(j===0||j===6?0:bubble*.0032)
+    const y=level+(j===0||j===6?0:bubble*.0046)
     const brown=j===6?heat:j>=3?clamp(heat+bubble*.56+(r()<.1?.41:0),0,.94):r(0,.11)
     const shade=light*(j===6?1:r(.91,1.065))*(covered&&j>=3?(j===3?.73:.26):1)
     const col=colorMix(c,0x783317,brown)
@@ -226,7 +170,7 @@ function shaobing(f,r,covered){
   // Each grain lies on a crust triangle. A thin diamond picks up the
   // light from either side, with no boxes floating above the bread.
   f.w.detail(2,()=>{
-    for(let k=0;k<36;k++){
+    for(let k=0;k<(salted?67:43);k++){
       const j=r()<.51?3:r()<.7?4:5
       const i=floor(r(0,n)),m=(i+1)%n
       const a=points[j*n+i],b=points[j*n+m],c=points[(j+1)*n+m]
@@ -234,17 +178,46 @@ function shaobing(f,r,covered){
       const h=r(.12,.58),t=r(.14,.83-h)
       const p=[0,1,2].map(axis=>a[axis]+h*(b[axis]-a[axis])+t*(c[axis]-a[axis]))
       const angle=r(0,PI),x=cos(angle),z=sin(angle)
-      const seed=(u,v)=>[0,1,2].map(axis=>p[axis]+(axis===1?.00068:0)+
+      const seed=(u,v)=>[0,1,2].map(axis=>p[axis]+(axis===1?.00108:0)+
         along[axis]*(x*u+z*v)+across[axis]*(z*u-x*v))
-      const char=r()<.18,length=char?r(.002,.004):r(.0018,.0028)
+      const char=r()<(salted?.41:.08),length=char?r(.002,.004):r(.0018,.0036)
       const width=length*r(.34,.62)
       f.face(seed(-length,0),seed(-.24*length,-width),seed(length,0),seed(0,.92*width),
-        M.plain,char?0x78411c:0xffe7b1,[.72,1.03,.95,1.17])
+        M.plain,char?0x392711:0xffe7b1,[.72,1.03,.95,1.17])
+    }
+  })
+}
+
+// In a cylindrical oven, the pale rounds cling to the inside wall above
+// a bed of embers. Their charring follows the current half-hour batch.
+function oven(g,slot){
+  const r=rng(74123+slot)
+  cylinder(g,0,.155,0,.134,.008,0x963314,M.night,21)
+  g.w.detail(1,()=>{
+    for(let i=0;i<26;i++){
+      const a=i*2.4,d=.025*sqrt(i)
+      const f=g.child(d*cos(a),.164,d*sin(a),a)
+      f.box(0,.009,0,r(.022,.045),r(.011,.039),r(.021,.042),M.stone,
+        i%4===3?0x77452f:0x39251b,.826)
+    }
+    for(let j=0;j<5;j++){
+      const a=TAU*j/5+.067*sin(j*4.971)
+      const q=g.child(.173*sin(a),.261+r(-.007,.014),.173*cos(a),a)
+      const phase=r(0,TAU)
+      grid(q,18,5,M.skin,0xf7c181,(u,v,i,k)=>{
+        const t=TAU*u,rad=.062*[.904,1,.976,.875,.484,.007][k]
+        const d=rad*(1+.039*sin(3*t+phase)+.042*cos(6*t))
+        const x=d*cos(t),y=d*sin(t)*1.04
+        const z=[.005,-.009,-.021,-.028,-.031,-.032][k]-.008*abs(x/.064)+(k===5?0:r(-.002,.002))
+        const brown=j===(slot%5)?0xd49044:0xefc680
+        return [x,y,z,.622+.214*v,k===5?brown:tint(k<3?0xb26535:brown,r(.614,1.119)),k===5?[0,0,-1]:null]
+      },true)
     }
   })
 }
 
 export function flatbread(f,stock) {
+  oven(f.child(.655,0,.044),stock.slot)
   const r=f.w.random,count=Math.ceil(stock.remaining*10),footprints=[]
   tray(f,.548,.509,.059)
   for(let k=0;k<count;k++){

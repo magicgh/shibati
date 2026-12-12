@@ -27,7 +27,7 @@ function imprint(g,canvas,c){
 function folded(g,n,color,r){
   // Narrow at the canvas tie, with gathered folds, a split at each gore and
   // an uneven skirt at the bottom. Keep it above the winter cane bucket.
-  const radius=[.022,.077,.094,.095,.076,.08,.127,.134]
+  const radius=[.022,.077,.094,.095,.076,.08,.106,.114]
   const y=[-.011,-.328,-.545,-.594,-.63,-.677,-1.008,-1.087]
   const ring=[]
   const shift=r(0,TAU)
@@ -54,7 +54,7 @@ function folded(g,n,color,r){
 }
 
 function gore(g,i,config){
-  const {n,R,phase,shade,inkColor,r}=config
+  const {n,R,phase,shade,inkColor,r,landing}=config
   const m=5
   const th=(i-.5)*TAU/n-PI/2,arc=TAU/n
   const a=[R*cos(th),R*sin(th)],b=[R*cos(th+arc),R*sin(th+arc)]
@@ -69,7 +69,8 @@ function gore(g,i,config){
     const y=h*(lip-.11-.296*h)-fall*h*(.031+.046*skew)+crease-drop
     return [k*dx+.074*h*h*sin(phase),y,k*dz+.063*h*h*cos(phase)]
   }
-  const length=t=>.112+.053*sin(t*PI)+.009*cos(6*t)+.009*sin(phase)
+  const length=t=>landing===7?.068+.029*sin(t*PI):landing===18?.087+.011*cos(t*PI):
+    .112+.053*sin(t*PI)+.009*cos(6*t)+.009*sin(phase)
   const tuck=(t,h,bias=0)=>hub(t,1,length(t)*h,(.006*sin(t*3*PI+i)*h+skew*h*.14+bias)/R)
   const clip=(t,h,bias=0)=>{
     const j=min(m-1,floor(t*m)),q=t*m-j
@@ -96,7 +97,17 @@ function gore(g,i,config){
     g.face(tuck(t,y+.04),tuck(v,1.04),tuck(v,1),tuck(t,y),M.cloth,seam)
     if(loose)g.wire(tuck(t,1.1),tuck(.061,1.25),.044,.0018,seam,4)
   }
-  if(i%3===0)imprint(g,clip,inkColor)
+  // Only one salvaged promotional umbrella. Other sellers kept their
+  // striped binding, narrow tied edge or a plain replacement valance.
+  if(landing===12&&(i===0||i===4))imprint(g,clip,inkColor)
+  if(landing===2||landing===7){
+    for(let j=0;j<m;j++){
+      const t=j/m,v=(j+1)/m
+      const band=(k,d,c)=>g.face(clip(t,k,.0014),clip(v,k,.0014),clip(v,d,.0014),clip(t,d,.0014),M.cloth,c)
+      band(.68,.737,landing===2?0xc0b898:0x604431)
+      if(landing===2)band(.81,.837,0xc8c098)
+    }
+  }
   if(i%5===1){
     // Patches laid across the outer fabric, with three failed tacks.
     const p=(t,h)=>hub(t,h,-.013)
@@ -119,18 +130,17 @@ export function parasol(f,stand,open){
   const {width,canopy:color,height,landing}=stand
   if(!color)return
   const g=f.child(-width*.24,2.46-height,.273)
-  const n=landing===2?10:8,r=rng(540193+landing*7415)
+  const n=landing===2?10:landing===7?6:8,r=rng(540193+landing*7415)
   const phase=r(0,TAU),R=1.072*width**.51
   g.bar([0,-.027,0],[0,.031,0],.064,M.metal,0x675f50,10,.037,true)
   g.bar([0,.031,0],[0,.077,0],.033,M.metal,0x493d2d,8,.027,true)
   if(!open)return folded(g,n,color,r)
-  const cream=landing===9?0xe7d8ac:0xd6c9a3
+  const cream=landing===18?0x836449:landing===7?0x866a35:0xd6c9a3
   for(let i=0;i<n;i++){
-    const alternate=landing===0||landing===9
-    const faded=alternate?i%2===1:i%5===2
+    const faded=landing===0?i%2===1:landing===18?i%4===3:i%5===2
     const shade=tint(faded?cream:color,r(.873,1.106))
     const inkColor=faded?tint(color,.75):0xf6dfad
-    gore(g,i,{n,R,phase,shade,inkColor,r})
+    gore(g,i,{n,R,phase,shade,inkColor,r,landing})
   }
   g.bar([0,-.543,0],[0,-.478,0],.031,M.metal,0x534d40,9,.057,1)
   g.bar([0,-.49,0],[0,-.468,0],.057,M.metal,0x756a57,10,.045)

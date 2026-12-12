@@ -3,6 +3,7 @@
 import { M, PI, TAU, sin, cos, abs, floor, min, max, mix, clamp, tint, rng,
   plus, sub, times, dot, cross, unit, blend } from '../math.js'
 import bed from './shadeBed.js'
+import { flex, fold } from './leafFlex.js'
 
 const palette=[
   // mature fern, first growth, litter, grass, moss, size, spent fraction
@@ -14,9 +15,16 @@ const palette=[
 
 // The whole leaf shares a wind coordinate with its supporting stem at the
 // joint. Central vein follows the same off-centre curve as the leaf shader.
-function section(a,b,v,w,light){
+const curl=([x,y,z])=>[fold(x,.198),y,fold(z,.113)]
+function section(left,right,lever,w,light,crease){
+  const a=curl(left),b=curl(right)
+  const center=crease&&curl(crease)
+  const v=flex(lever,.2,.115,center?[a,b,center]:[a,b])
   const mid=.5-.019*sin(TAU*v)
-  return {a,b,v,l:mid-w,r:mid+w,light}
+  // Re-centre around the same vein in the alpha mask when the frond is
+  // sheltered. A narrow crop keeps the stalk connected to the rachis.
+  const u=min(w,.008+.44*Math.max(0,sin(PI*v**.886))**.71)
+  return {a,b,v,l:mid-u,r:mid+u,light,crease:center,mid}
 }
 function strip(f,p,q,col){
   f.face(p.a,p.b,q.b,q.a,M.leaf,col,
@@ -73,14 +81,12 @@ function pinna(f,site,r,col,origin,wind,dir,across,length,width,spent,long,folde
   // A narrow UV crop at the base leaves the vein attached while it bends.
   const rib=.972+.021*cos(nip*19)
   const row=(u,left,right,span,shade)=>{
-    const node=section(point(u,left),point(u,right),mix(wind,rib,u),span,shade)
-    if(folded){
-      // A shallow V along the midrib breaks the flat specular response.
-      const height=sin(PI*u)*width*(.17+.18*nip)
-      node.crease=plus(point(u,0),times(normal,normal[1]>0?height:-height))
-      node.mid=(node.l+node.r)*.5
-    }
-    return node
+    const height=sin(PI*u)*width*(.17+.18*nip)
+    const center=folded?plus(point(u,0),times(normal,normal[1]>0?height:-height)):null
+    // In a still pocket the texture no longer reaches its terminal V, so
+    // the folded geometry itself must narrow to a point.
+    const taper=u===1?.24:1
+    return section(point(u,left*taper),point(u,right*taper),mix(wind,rib,u),span,shade,center)
   }
   const draw=(a,b,color)=>{
     if(!folded)return strip(f,a,b,color)
@@ -100,7 +106,7 @@ function pinna(f,site,r,col,origin,wind,dir,across,length,width,spent,long,folde
     draw(mid,notch,col)
     lower=notch
   }
-  const tip=row(1,-.38,nip<.064?.83:.46,.44,spent?.83:1.16)
+  const tip=row(1,-.38,nip<.064?.83:.46,.109,spent?.83:1.16)
   draw(lower,tip,nip<.059&&!spent?0xad873b:col)
 }
 

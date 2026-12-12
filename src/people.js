@@ -1,3 +1,4 @@
+import { streetTrades, shiftMask, outfit } from "./wardrobe.js"
 import { humanGroup } from "./figure.js"
 import { floor, max, hypot, mix, smooth, abs, sin, PI, TAU, clamp, cos, rng } from "./math.js"
 import { umbrella } from "./humanGear.js"
@@ -81,57 +82,86 @@ function gait(person,seconds){
   if(person.gear===4)pose.loads=loadOffsets(person,pose)
   return pose
 }
-const summer=[0xd6cab4,0x7d9db2,0xb6a18f,0xae5548,0x88a6a0,0xc68e56,0xd7b9a0,0x497382,0xd1c2b8,0xb87574,0x374f78]
-const winter=[0x36465a,0x716457,0x753428,0x424a42,0x544b41,0x293e5f,0x6c654a,0x60394d,0x345649,0x854c3a,0x764855]
-const accessories=[0x89301e,0xb39b55,0x58706a,0x35474b,0x984d2f,0x69442b,0x314566,0x57333f]
 const skinTones=[0xc68a67,0xae7854,0xc18b6d,0xdca685,0xce9674,0xb98565,0xd0a27f]
+// Visitors enter between the first market deliveries and the evening
+// meal. Fractional overnight values allow an entire quiet street, including
+// stretches of time when the only motion is a cat, the trees or the rain.
+const footfall=[.594,.238,.071,.147,.812,3.61,7.77,11.48,13.84,14.62,12.79,13.98,
+  15.41,14.28,11.46,10.94,11.79,12.38,10.68,8.24,6.21,4.12,2.13,1.28]
+function headcount(hour,rain,r){
+  const key=floor(hour)%24
+  const target=mix(footfall[key],footfall[(key+1)%24],hour-floor(hour))
+  const wet=1-.287*smooth(.026,.69,rain)
+  const jitter=(Math.imul(floor(r()*4294967296),0x9e3779b1)>>>0)/2147483648-1
+  const spread=target<1?0:target<4?.97:2.11
+  const shift=hour>=6&&hour<19?3:0
+  return clamp(floor((target+spread*jitter)*wet+.5+.5*jitter),shift,MAX_PEOPLE)
+}
+
+// Partition the route into stretches and shuffle them separately from the
+// clothing draw. On a quiet night a lone passer-by can start well below
+// the entrance. Porters get the same choice of direction as their neighbours.
+function starts(main,hour,seed){
+  const random=rng(seed^0x7874b689)
+  const quiet=hour<5.5||hour>=22
+  const approach=!quiet&&main>3&&random()<.73
+  const lower=quiet?.164:approach?.106:.072
+  const phases=[]
+  if(approach)phases.push(random(.021,.079))
+  const rest=main-phases.length
+  for(let j=0;j<rest;j++){
+    phases.push(mix(lower,.978,(j+random(.097,.917))/rest))
+  }
+  for(let j=phases.length-1;j>0;j--){
+    const k=floor(random(0,j+1)),t=phases[j]
+    phases[j]=phases[k];phases[k]=t
+  }
+  return phases.map(q=>random()<.5?q:-q)
+}
+
 function spawnPeople(w,conditions,seed){
   const {hour,temp,index,rain,period}=conditions
-  const r=rng((seed^Math.imul(index,7919)^(floor(hour)*141417))>>>0)
+  const visit=(seed^Math.imul(index,7919)^(floor(hour)*141417))>>>0
+  const r=rng(visit)
   const pick=arr=>arr[floor(r(0,arr.length))]
-  const target=period==='late'?(hour<4?3:5):period==='morning'?14:period==='lunch'?16:period==='afternoon'?12:10
-  const count=clamp(target+floor(r(-2,3))-(rain>.34?3:0),2,MAX_PEOPLE)
+  const count=headcount(hour,rain,r)
   const secondaries=floor(count*.27),main=count-secondaries
   const pace=r(1.57,1.81)
   const people=[]
-  const market=hour>=5.5&&hour<18.5&&rain<.18
-  const fruit=market&&r()<.74?2:-1
-  // The carrying trade has its own daytime shift. Reserve one of the
-  // existing walkers, independent of the seasonal produce baskets.
+  const roles=streetTrades(count,main,conditions,visit)
+  const entry=starts(main,hour,visit)
   const dayShift=hour>=6&&hour<19
   for(let i=0;i<count;i++){
     const side=i>=main?w.loops[(i+index)%w.loops.length]:null
-    const porter=dayShift&&i===1,loaded=porter||i===fruit
-    const age=porter?r(.484,.884):r(),style=loaded?3:floor(r(0,6)),chill=temp+r(-2.7,2.7)
+    const role=roles[i],porter=role==='porter',loaded=porter||role==='produce'
+    const elder=!role&&dayShift&&(i===main-1||i===0&&r()<.56)
+    const age=porter?r(.484,.884):elder?r(.836,.993):role==='clerk'?r(.08,.61):
+      role==='repair'||role==='produce'?r(.34,.799):role==='post'?r(.18,.75):role==='tailor'?r(.38,.914):r()
+    const style=porter||role==='repair'?3:role==='produce'?pick([1,3,4,5]):
+      role==='clerk'?pick([1,2,4,0]):role==='post'?pick([2,3,4]):floor(r(0,6))
+    const chill=temp+r(-2.7,2.7)
     const feminine=style===1||style===4||style===5
     const coat=chill<12.8,jacket=chill<18.4||(rain>.29&&chill<22.5)
     const warm=chill>23.4
     const old=smooth(.57,.944,age)
     const stride=.536-.051*old-(loaded?.018:0)
     const path=circuit(w,side,side?r(.313,.396):r(.527,.63),stride)
-    let at=(i+r(.29,.65))/main*(path.length/2)
-    if(i===0)at=path.findIndex(p=>p[2]>=w.landings[1].z)+r(-1.4,1.6)
-    if(porter){
-      const lower=w.landings[1],arrival=mix(lower.z1,lower.z,r(.217,.628))
-      at=path.findIndex(p=>p[2]>=arrival)+r(-.31,.31)
-    }else if(i===1||dayShift&&i===2){
-      at=path.findIndex(p=>p[2]>=w.landings[2].z)+r(-.9,4.3)
-    }
-    if(side)at=r(.09,.91)*(path.length/2)
-    if(i%2===1)at=path.length-1-at
+    const phase=side?r(.09,.91)*(i%2?-1:1):entry[i]
+    const slot=abs(phase)*(path.length/2-3)
+    const at=phase<0?path.length-1-slot:slot
     // Shopping bags in the morning, shoulder bags after work, umbrellas in rain.
-    const gear=loaded?4:rain>.045&&r()<(rain>.35?.984:.85)?3:
+    const gear=loaded?4:role==='post'?5:role==='clerk'||role==='repair'||role==='tailor'?1:
+      rain>.045&&r()<(rain>.35?.984:.85)?3:
       r()<(period==='morning'?.49:.21)?1:r()<.43?2:r()<.45?5:0
     people.push({
-      path,circuit:true,age,at,style,feminine,jacket,coat,warm,gear,porter,
+      path,circuit:true,age,at,style,feminine,jacket,coat,warm,gear,porter,role,
       alley:!!side,eaves:gear===3?w.shelters:null,
       pace:(side?r(1.45,1.86):pace)-.188*old-(loaded?.127:0),rhythm:r(.098,.321),
       scale:r(.953,1.075)*(feminine?.954:1)*(1-.027*age),
       build:r(.875,1.13)+(coat?.065:0),hair:age>.82?pick([0x625b54,0x737169,0x3d3731]):pick([0x231e1b,0x191817,0x2a201c,0x181716]),
-      shirt:pick(jacket?winter:summer),pants:pick([0x393b42,0x334555,0x292823,0x665741,0x424638,0x41444c,0x38475b]),
-      bag:pick(accessories),skin:pick(skinTones),trim:pick(accessories),
+      skin:pick(skinTones),
       cap:style===3||style===0&&r()<.48,glasses:r()<(age>.67?.42:.16),
-      hairStyle:floor(r(0,4)),motif:floor(r(0,5)),variant:r(),
+      hairStyle:floor(r(0,4)),variant:r(),
       sling:r()<.5?-1:1,produce:conditions.month??floor(index/30.5),
     })
     if(porter){
@@ -140,19 +170,26 @@ function spawnPeople(w,conditions,seed){
       p.glasses=false
       p.build=r(.891,1.036)+(coat?.055:0)
       p.scale=r(.947,1.031)
-      p.motif=pick([0,0,1,4])
       p.skin=pick([0xac7250,0xb87950,0xad7658,0xb88363])
-      p.shirt=pick(jacket?[0x425568,0x5b5d47,0x53534a]:[0xb9a26d,0x7b9293,0xb0a690,0x4a586b,0x8b8e82])
-      p.trim=pick([0x256b5f,0x377365,0x39566e,0x93362a])
       p.wet=rain>.042
     }
   }
-  return people
+  return outfit(people,conditions,visit)
 }
 function actors(scene,time,eye,refresh=false){
   const w=scene.world,V=scene.sky.climate
+  // Half-hour shifts and the fruit seller's rain cutoff can also change
+  // while the viewer is within a single hour of the calendar.
+  const interval=floor(V.hour*2)+(V.rain>=.18?48:0)
+  if(scene.tradeInterval!==interval){
+    const active=shiftMask(V.hour,V.rain)
+    if(scene.activeTrades!==undefined&&scene.activeTrades!==active)refresh=true
+    scene.tradeInterval=interval
+    scene.activeTrades=active
+  }
   if(!scene.people||refresh){
     scene.people=spawnPeople(w,V,scene.visit??98641)
+    scene.people.length=Math.min(scene.people.length,Math.max(0,19-(w.animals?.length??2)-(scene.extra?.animals?.length??0)))
     for(const p of scene.people)p.arrival=time
   }
   scene.staticCount??=w.groups.length

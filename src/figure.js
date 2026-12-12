@@ -19,6 +19,16 @@ function retireWhenIdle(){
   clearTimeout(timer)
   timer=setTimeout(retire,18000)
 }
+// Paths and eaves belong only to animation. Copy the scalar wardrobe,
+// including the role, so a worker-prepared mesh matches a synchronous one.
+export function meshProfile(person){
+  const profile={}
+  for(const key in person){
+    const v=person[key]
+    if(typeof v==='number'||typeof v==='boolean'||typeof v==='string')profile[key]=v
+  }
+  return profile
+}
 function prewarm(person,levels,lod,distance){
   if(unavailable||typeof window==='undefined'||typeof Worker==='undefined')return
   const previous=levels.distance
@@ -50,13 +60,7 @@ function prewarm(person,levels,lod,distance){
       }
       worker.onerror=()=>{unavailable=true;retire()}
     }
-    // Paths and eaves belong only to animation. Profile fields consumed by
-    // the deterministic mesh builder are numbers and flags.
-    const profile={}
-    for(const key in person){
-      const v=person[key]
-      if(typeof v==='number'||typeof v==='boolean')profile[key]=v
-    }
+    const profile=meshProfile(person)
     const id=++ticket
     worker.postMessage({id,profile,lod:next})
     levels.busy=true

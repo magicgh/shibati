@@ -1,7 +1,8 @@
 import { M, rng, PI, sin, cos } from './math.js'
+import { northUp } from './geography.js'
 
-// Street plates on the old road had three registers. The two lines in
-// Roman type served different purposes: pronunciation, then the road name.
+// The three registers follow the blue enamel signs photographed on the
+// steps. The two Roman lines are pronunciation and a road abbreviation.
 const names = {
   十八梯:'SHIBATI', 轿铺巷:'JIAOPU', 清真寺巷:'QINGZHENSI', 善果巷:'SHANGUO',
   水沟巷:'SHUIGOU', 月台坝:'YUETAIBA', 永兴巷:'YONGXING', 瞿家沟:'QUJIAGOU',
@@ -11,12 +12,18 @@ const names = {
   响水桥街:'XIANGSHUIQIAO', 凤凰台街:'FENGHUANGTAI',
 }
 
-// Worn lettering on the pale strip. Reconstruct the destinations only for
-// known junctions, listed uphill to downhill or west to east.
-const ends={
-  十八梯:['较场口','厚慈街'], 月台坝:['较场口','守备街'],
-  响水桥:['守备街','解放西路'], 凤凰台:['厚慈街','解放西路'],
-  善果巷:['十八梯','月台坝'], 厚慈街:['凤凰台','守备街'], 守备街:['厚慈街','花街子'],
+// Project the right edge into the same north-up plan used by the map.
+// +z descends south-southwest. A sign on the opposite wall must have its
+// arrows reversed. Use compass points where lane endpoints are uncertain.
+function directions(f,name){
+  const [x,z]=northUp(0,0),[u,v]=northUp(f.c,-f.s)
+  const east=u-x,north=z-v
+  const vertical=Math.abs(north)>Math.abs(east)
+  const pair=name==='十八梯'?['较场口','厚慈街']:
+    name==='厚慈街'?['守备街','中兴路']:
+    name==='善果巷'?['月台坝','十八梯']:
+    vertical?['北','南']:['东','西']
+  return (vertical?north:east)>0?pair.reverse():pair
 }
 
 // A single set of square-cut stencils for the enamel plates. Each drawing
@@ -68,6 +75,9 @@ const stencils={
   解:[7,'M24 4L4 32 M18 13H40L30 31 M12 30V59Q12 83 4 94 M12 31H45V87Q45 93 35 92 M12 50H45 M12 68H45 M28 32V88 M51 10H92Q91 36 84 36H77 M67 11Q64 30 50 38 M60 43L50 68 M56 56H94 M48 75H97 M75 42V96'],
   放:[8,'M15 4L25 19 M3 23H48 M19 23Q18 77 4 92 M18 42H40Q40 80 35 88Q33 93 21 91 M65 5Q60 30 44 48 M58 26H96 M85 27Q77 78 42 93 M56 33Q62 76 96 92'],
   西:[8.5,'M5 13H95 M12 96V34H88V96 M12 87H88 M38 13V38Q38 59 18 71 M61 13V60Q61 65 68 65H88'],
+  东:[9,'M4 22H96 M43 4L20 52H92 M56 34V85Q56 91 50 91H37 M30 66Q21 80 7 89 M73 65L94 88'],
+  北:[9,'M7 36H35 M35 6V94 M4 82L35 70 M60 6V81Q60 91 69 91H83Q93 91 93 71 M93 26Q76 42 60 48'],
+  南:[8,'M4 16H96 M50 4V34 M13 96V34H87V85Q87 92 81 92H72 M32 39L41 53 M67 39L59 53 M26 54H74 M24 70H76 M50 55V92'],
 }
 
 function chinese(ctx,name,cx,cy,step,size) {
@@ -97,30 +107,28 @@ function chinese(ctx,name,cx,cy,step,size) {
   ctx.restore()
 }
 
-function print(ctx,name,reverse) {
-  const roman=names[name],step=Math.min(171,548/Array.from(name).length)
+function print(ctx,name,pair) {
+  const roman=names[name],step=Math.min(144,513/Array.from(name).length)
   ctx.fillStyle='#d7d3bc'
   ctx.fillRect(0,219,640,37)
   ctx.fillStyle='#453f36'
-  ctx.fill(new Path2D('M74 237L95 227V247Z M566 237L545 227V247Z'))
-  const pair=ends[name]
-  if(pair){
-    ctx.fillStyle='#302e2b7a'
-    chinese(ctx,pair[reverse?1:0],180,237,44,22)
-    chinese(ctx,pair[reverse?0:1],460,237,44,22)
-  }
+  ctx.fill(new Path2D('M61 237L80 225V249Z M579 237L560 225V249Z'))
+  ctx.fillStyle='#373736ed'
+  chinese(ctx,pair[0],pair[0].length===1?116:156,237,45,25)
+  chinese(ctx,pair[1],pair[1].length===1?524:484,237,45,25)
   ctx.fillStyle='#ebe8d7'
   if(!roman){
     chinese(ctx,name,320,108,step,Math.min(115,step*.86))
     return
   }
-  chinese(ctx,name,320,65,step,Math.min(94,step*.85))
-  const [suffix,short]=({巷:[' XIANG','Ln.'],路:[' LU','Rd.'],街:[' JIE','St.']})[name.at(-1)]||['','Rd.']
+  chinese(ctx,name,320,71,step,Math.min(91,step*.85))
+  const [suffix,short]=({巷:[' XIANG','Ln'],路:[' LU','Rd'],街:[' JIE','St']})[name.at(-1)]||['','Rd']
   ctx.font='700 34px Arial,"Liberation Sans",sans-serif'
   ctx.textAlign='center'
+  ctx.textBaseline='alphabetic'
   ctx.fillText(roman+suffix,320,153,498)
   ctx.fillStyle='#e4e3d4ac'
-  ctx.fillRect(3,176,634,1.65)
+  ctx.fillRect(3,166,634,3.1)
   ctx.fillStyle='#e4e2d2'
   ctx.fillText(roman+'     '+short,320,209,516)
 }
@@ -138,19 +146,37 @@ function flake(ctx,r,x,y,a,b,ink) {
   ctx.fill()
 }
 
+// Water creeps under a chip in the enamel. A darker steel core, pale
+// fractured rim and a thin tail of oxide all share the same point of origin.
+function corrosion(ctx,r,x,y,size,len) {
+  const plume=ctx.createRadialGradient(x,y,0,x,y,size*2.25)
+  plume.addColorStop(0,'#5e2d18ba')
+  plume.addColorStop(.5,'#a0602e5a')
+  plume.addColorStop(1,'#9b622f00')
+  ctx.fillStyle=plume
+  ctx.fillRect(x-size*2.3,y-size*2.3,size*4.6,size*4.6)
+  const stain=ctx.createLinearGradient(0,y,0,y+len)
+  stain.addColorStop(0,'#60341ec0')
+  stain.addColorStop(.35,'#8e492564')
+  stain.addColorStop(1,'#a9683900')
+  for(let i=0;i<4;i++){
+    const w=size*r(.09,.56),h=len*r(.4,1),dx=x+r(-w,w),k=r(-2.45,2.45)
+    ctx.fillStyle=stain
+    ctx.beginPath()
+    ctx.moveTo(dx-w,y)
+    ctx.bezierCurveTo(dx-w+k,y+h*.46,dx-k,y+h*.67,dx+k,y+h)
+    ctx.quadraticCurveTo(dx+w-k,y+h*.47,dx+w,y)
+    ctx.fill()
+  }
+  flake(ctx,r,x,y,size*1.07,size,'#c5ab80be')
+  flake(ctx,r,x,y,size,size*.93,'#864423e0')
+  flake(ctx,r,x,y,size*.76,size*.75,'#2e2926dd')
+  for(let j=0;j<7;j++)flake(ctx,r,x+r(-size,size),y+r(-size,size),r(.3,2),r(.5,2),'#b16a32ab')
+}
+
 function weather(ctx,r,wear,blue) {
   for(const x of [12,628])for(const y of [12,244]){
-    const len=r(15,82)*wear
-    const stain=ctx.createLinearGradient(0,y,0,y+len)
-    stain.addColorStop(0,'#402215c9')
-    stain.addColorStop(.34,'#753c1e79')
-    stain.addColorStop(1,'#85512900')
-    for(let j=0;j<6;j++){
-      ctx.fillStyle=stain
-      ctx.fillRect(x+r(-4.6,4.5),y,r(.5,1.8),len*r(.32,1))
-    }
-    flake(ctx,r,x,y,5.4,5.7,'#72371bba')
-    flake(ctx,r,x,y,4.2,4.4,'#362d2acb')
+    corrosion(ctx,r,x,y,r(5.5,9.7),r(42,136)*wear)
     ctx.fillStyle='#91826c'
     ctx.beginPath()
     ctx.arc(x,y,2.85,0,2*PI)
@@ -158,10 +184,18 @@ function weather(ctx,r,wear,blue) {
   }
   // Water discolours the white direction strip first. Long streaks start
   // under the rolled upper edge and over the two steel mounting straps.
-  for(let i=0;i<184;i++){
-    const x=r(0,640),y=i<51?r(196,250):r(-21,218)
-    ctx.fillStyle=i%3?'#3829110c':'#fcf1c409'
-    ctx.fillRect(x,y,r(.35,5),r(5,114))
+  for(let i=0;i<10*wear;i++){
+    const top=i%4===0
+    corrosion(ctx,r,top?r(10,630):i%2?638:2,top?2:r(24,221),r(2,7),r(12,101))
+  }
+  for(let i=0;i<84;i++){
+    const x=r(0,640),y=i<28?r(196,249):r(-9,14),h=r(9,117)
+    ctx.strokeStyle=i%3?'#38291119':'#fcf1c410'
+    ctx.lineWidth=r(.35,3.3)
+    ctx.beginPath()
+    ctx.moveTo(x,y)
+    ctx.quadraticCurveTo(x+r(-3,3),y+h*.46,x+r(-2,2),y+h)
+    ctx.stroke()
   }
   for(let i=0;i<101;i++){
     const x=r(0,640),y=r(219,257)
@@ -206,7 +240,7 @@ function weather(ctx,r,wear,blue) {
   }
 }
 
-function enamel(ctx,w,h,name,seed,reverse) {
+function enamel(ctx,w,h,name,seed,pair) {
   const r=rng(seed),wear=name==='厚慈街'?.99:name==='十八梯'?.47:r(.31,.79)
   ctx.save()
   ctx.scale(w/640,h/256)
@@ -229,7 +263,7 @@ function enamel(ctx,w,h,name,seed,reverse) {
     ctx.fillStyle=cloud
     ctx.fillRect(x-rad,y-rad,2*rad,2*rad)
   }
-  print(ctx,name,reverse)
+  print(ctx,name,pair)
   ctx.strokeStyle='#d9d5bfa1'
   ctx.lineWidth=1.75
   ctx.strokeRect(2,2,636,252)
@@ -297,22 +331,22 @@ function foldedPlate(f,w,h,id,side,cut){
   }
 }
 
-// The post is centred under the sign. A wall frame is at the foot of the
-// wall, while a low frame sits at the plate centre on the stepped stonework.
+// A post starts on the paving or parapet cap. A wall mount starts on the
+// actual masonry at the centre of the panel, above the adjoining landing.
 export function streetEnamel(f,name='十八梯',style='post') {
   const parapet=style==='parapet',alley=style==='alley',low=style==='low'
   const standing=parapet||alley||style==='post'
-  const w=alley?1.016:standing?1.36:low?1.05:1.2,h=w*.4
+  const w=alley?1.016:standing?1.36:low?(name==='水沟巷'?.885:1.05):1.2,h=w*.4
   const y=parapet?2.229:standing?2.08+h/2:low?0:2.27
   const plate=f.child(0,y,standing?-.073:-.036)
   let seed=32768
   for(const ch of name)seed=Math.imul(seed,31)+ch.codePointAt(0)|0
   const id=f.w.labels.length
   const widthPx=name==='十八梯'||name==='厚慈街'?840:600
-  const reverse=ends[name]&&(name.endsWith('街')||name==='善果巷'?f.c>.5:f.s>.5)
-  f.w.labels.push({label:name,kind:'street',key:'enamel:'+name+(reverse?':reverse':''),
+  const pair=directions(f,name)
+  f.w.labels.push({label:name,kind:'street',key:'enamel:'+name+':'+pair.join('/'),
     w,h,widthPx,heightPx:widthPx*.4,bg:0x21517c,fg:0xebe8d7,
-    paint:(ctx,W,H)=>enamel(ctx,W,H,name,seed,reverse)})
+    paint:(ctx,W,H)=>enamel(ctx,W,H,name,seed,pair)})
   if(standing)post(f,y,h,name==='厚慈街'||name!=='十八梯'&&(seed&1),seed,parapet)
   const x=w/2,v=h/2
   const side=seed&2?1:-1,cut=.008+((seed>>>5)&7)*.0016
@@ -337,34 +371,48 @@ export function streetEnamel(f,name='十八梯',style='post') {
       else
         plate.face(corner(0,0,-.001),corner(.023,0,-.0007),
           corner(.012,.009,-.0017),corner(0,.017,-.0007),M.metal,0x81725a)
-      plate.bar([u,t,0],[u,t,-.004],.007,M.metal,0x8e806a,7,.0054,1)
-      plate.panel(u,t,-.0045,.007,.0015,M.plain,0x393127)
+      if(!standing){
+        // The two folded rails back onto the wall. Independent steel
+        // spacers behind all four screws span the gap to the masonry.
+        plate.bar([u,t,.0135],[u,t,.039],.0095,M.metal,0x51463a,6,.011,false)
+      }
+      plate.bar([u,t,0],[u,t,-.002],.0093,M.metal,0x625649,8,.0089,1)
+      plate.bar([u,t,-.0018],[u,t,-.005],.0068,M.metal,sy===sx?0x917e64:0xaca18d,6,.0057,1)
+      const a=(seed%29)*.11+sx*1.68+sy*.78,du=.004*cos(a),dv=.004*sin(a)
+      plate.bar([u-du,t-dv,-.0051],[u+du,t+dv,-.0051],.00069,M.plain,0x393127,4)
     }
   })
 }
 
-// Set out from the actual branch opening, inside the edge of the paved
-// passage. Each offset clears the door swings, food carts and open parasols.
-// Entries give the cross-passage edge, inset, clearance and facing angle.
+// The timber fronts here offer no broad uninterrupted pier at eye level.
+// Keep their two posts at the edges of the passage, clear of the doors.
 const junctions={
-  善果巷:[-1,.946,1.091,1.644],
-  水沟巷:[-1,.219,.702,1.472],
-  轿铺巷:[-1,.334,.709,1.428],
   永兴巷:[1,.527,.705,1.356],
   瞿家沟:[1,.577,.719,1.439],
-  下回水沟:[-1,.331,.714,1.475],
+}
+
+// Local offsets on each wall, measured from the mouth of the lane. The
+// offsets are reconstructed from the available surfaces in this district.
+// These are not surveyed locations of the lost plates.
+const mounts={
+  // The exposed brick pier stands 160 mm back from the landing.
+  善果巷:[-1.012,1.971,-.16,PI],
+  // Retaining-wall returns behind the upper flights. The 6 mm reveal is
+  // shared with the end caps of the stone walls. Keep 清真寺巷 just clear
+  // of the telephone stand's open parasol and the overhead service drop.
+  清真寺巷:[-.19,1.917,-.006,PI],
+  轿铺巷:[.488,1.858,-.006,PI],
+  下回水沟:[-.486,1.938,-.006,PI],
+  // Rendered gable of the upper corner house, between window and quoin.
+  水沟巷:[-.006,2.067,-.863,-PI/2],
 }
 
 export function alleyPlate(f,name,c,y,left){
-  // The telephone kiosk and breakfast cart share this threshold. Fasten
-  // its smaller plate directly into the plain return of the uphill flight.
-  if(name==='清真寺巷'){
-    const approach=f.w.runs.find(a=>Math.abs(a.z2-c.z1)<.01)
-    if(approach){
-      const wall=f.child(approach.x2+.042,y+1.716,c.z1-.741,PI/2)
-      streetEnamel(wall,name,'low')
-      return
-    }
+  if(mounts[name]){
+    const [dx,dy,dz,angle]=mounts[name]
+    const wall=f.child((left?c.x2:c.x1)+dx,y+dy,c.z1+dz,angle)
+    streetEnamel(wall,name,'low')
+    return
   }
   const [edge,inset,offset,angle]=junctions[name]??[1,.485,.7,1.47]
   const x=left?c.x2-inset:c.x1+inset

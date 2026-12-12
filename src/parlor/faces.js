@@ -114,7 +114,7 @@ function bamboos(c,n){
 }
 
 // Engraved numerals, with a small amount of rounded wear on the corners.
-// The old mould uses the full form 萬 even on a simplified Chinese sign.
+// The old mould uses the traditional form of wan even on a simplified Chinese sign.
 const numbers=[
   'M17 36Q53 34 84 31',
   'M27 21L73 17M14 51L86 47',

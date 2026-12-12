@@ -1,4 +1,7 @@
 import { M, PI, TAU, rng, tint, mix, min, max, floor, cos, sin } from './math.js'
+import { apartments } from './skyline/apartments.js'
+import { archedHall, offices } from './skyline/commercial.js'
+import { hillside, substructure } from './skyline/hillside.js'
 
 // View uphill from the steps. The old inner-city skyline includes small-tile
 // offices, deep residential galleries, and first-generation curtain walls.
@@ -345,7 +348,19 @@ export default function tower(plot,width,depth,height,seed){
     const step=t===4?max(2,Math.round(floors*.135)):t===2?2:t===1?2:1
     const w=width-r(1.08,1.85),d=depth-r(1.08,1.85)
     const cut=min(w,d)*spec[4]
+    const index=floor(key/6)-231
+    if(plot.w.lod===-1)substructure(f,width,depth)
     base(f,width,depth,plinth,cut,t,r)
+    if([0,1,3,5,6,9,10,11,16,18].includes(index)){
+      const paired=index<2
+      apartments(f,paired?width-1.384:min(w,width-1.346),paired?depth-1.362:min(d,depth-1.346),
+        plinth,height,index,r)
+      return
+    }
+    if(index===2)return archedHall(f,w,d,plinth,height,r)
+    if(index===4||index===8||key===512)return offices(f,w,d,plinth,height,key===512?512:index,r)
+    if(index>=12&&index<=19||index>=20&&index<68&&index%3!==2)
+      return hillside(f,w,d,plinth,height,index,r)
     let y=plinth
     for(const k of [0,1]){
       const start=k?floors-step:0,n=k?step:floors-step

@@ -111,18 +111,19 @@ export function poleStencil(p, y, angle) {
 }
 
 // A small oxidised enamel plate, mounted with four rivets on the door.
-export function utilityWarning(f) {
+export function utilityWarning(f,market=false) {
+  const line = market ? '厚慈街支线' : '十八梯支线'
   const w = f.w, id = w.labels.length
   w.labels.push({
-    kind:'paper', key:'pole:warning', label:'十八梯支线 高压危险 严禁攀登',
+    kind:'paper', key:market ? 'pole:marketwarning' : 'pole:warning', label:line+' 高压危险 严禁攀登',
     w:.214, h:.143, bg:0xe0ddcf, fg:0x942f25, widthPx:252, heightPx:168,
     paint(ctx, W, H) {
       ctx.fillStyle = '#a4362b'
       ctx.fillRect(4, 84, W - 8, H - 89)
-      jot(ctx, '十八梯支线', 24, 14, 204, 53, '#8e261f', 'pen', 107, .013, 'pen')
+      jot(ctx, line, 24, 14, 204, 53, '#8e261f', 'pen', 107, .013, 'pen')
       jot(ctx, '高压危险', 41, 86, 170, 40, '#eadbc5', 'pen', 814, .017, 'pen')
       jot(ctx, '严禁攀登', 47, 128, 158, 32, '#efdab6', 'pen', 831, .013, 'pen')
-      weather(ctx, W, H, 2923)
+      weather(ctx, W, H, market ? 749 : 2923)
     },
   })
   const m = f.child(-.026, .032, -.301)

@@ -1,4 +1,6 @@
+import { birds } from './birds.js'
 import { streetAudio } from './audio.js'
+import { updateDetails, motionProof } from './live/details.js'
 import { animals } from './animals.js'
 import { Walker } from './nav.js'
 import { actors } from './people.js'
@@ -52,6 +54,8 @@ async function boot() {
     inventory(state)
     household(state,time,eye)
     animals(state,time,eye)
+    birds(state,time,eye)
+    updateDetails(state,time,eye)
     refresh=false
     map(eye)
     audio.update(eye)
@@ -106,7 +110,7 @@ async function boot() {
   progress(1)
   const stop=(value=true)=>{paused=value}
   if(import.meta.env.WALK_PREVIEW){
-    frameHost.ready({state,walker,settings,graphics,stop,draw:()=>graphics.draw(pose(),time)})
+    frameHost.ready({state,walker,settings,graphics,stop,proof:()=>motionProof(state.world,state.sky),draw:()=>graphics.draw(pose(),time)})
   }else{
     import('./session/editor.js').then(({install})=>install({state,walker,settings,ui,stop,audio})).catch(console.error)
   }

@@ -1,3 +1,4 @@
+import {marketLitter,supportsLitter} from './litterSites.js'
 import {M,PI,min,max,abs,floor,rng,stride,clamp} from '../math.js'
 import {blocked,inside} from '../terrain.js'
 
@@ -194,23 +195,27 @@ function onSteps(world,lanes,mesh,chosen,tradeAt){
   }
   let main=0,side=0
   for(const p of candidates.sort((a,b)=>b.rank-a.rank)){
-    if(p.main?main>=5:side>=3)continue
+    if(p.main?main>=16:side>=11)continue
     const {x,z,datum}=p
     if(blocked(world,x,z,.17)||mesh.busy(x,z,.17,.105,datum+.009,datum+.081))continue
     if(chosen.some(q=>abs(q.x-x)<.52&&abs(q.z-z)<.61))continue
     const y=mesh.level(x,z,datum)
     if(abs(y-datum)>.013)continue
-    let flat=true
-    for(let i=-6;i<=6&&flat;i++)for(let j=-4;j<=4;j++)
-      if(abs(y-mesh.level(x+.0284*i,z+.0263*j,datum))>.013)flat=false
-    if(!flat)continue
+    if(!supportsLitter(mesh,x,z,.17,.105,y,datum,.013))continue
     chosen.push({...p,y,ordinal:sizes.litter[3]+main+side})
     if(p.main)main++;else side++
   }
 }
 function choose(world){
   const lanes=[{flats:world.landings??[],stairs:world.runs??[],main:true},...world.loops??[]]
-  const mesh=scan(world,lanes)
+  // Include transverse market streets and the platforms on both sides
+  // of alley junctions in the support index, without changing the normal
+  // selection pass for pots, weeds, drain covers or stored property.
+  const cross=(world.patches??[]).filter(a=>a.meta==='厚慈街')
+  for(const lane of world.loops??[])for(const a of lane.flats){
+    if(a.crossing)cross.push({...a.crossing,y:a.y})
+  }
+  const mesh=scan(world,[...lanes,{flats:cross,stairs:[]}])
   const chosen=[],tradeAt=neighbours(world)
   // Window guards project beyond their walls at head height. Their walking
   // exclusion rectangles also cover the recess where residents tuck a pot.
@@ -316,11 +321,8 @@ function choose(world){
         for(const dx of [-rx,rx])for(const dz of [-rz,0,rz]){
           if(blocked(blockers,x+dx,z+dz,.009)||abs(mesh.level(x+dx,z+dz,datum)-y)>.025)acceptable=false
         }
-        if(kind==='litter')for(let i=-18;i<=18&&acceptable;i++){
-          if(abs(mesh.level(x,z+rz*i/18,datum)-y)>.012||
-              abs(mesh.level(x+rx*i/18,z,datum)-y)>.012)acceptable=false
-        }
         if(!acceptable)continue
+        if(kind==='litter'&&!supportsLitter(mesh,x,z,rx,rz,y,datum,.012))continue
       }
       if(kind==='salvage')remaining.splice(remaining.indexOf(id),1)
       chosen.push({...p,y,ordinal:id,trade:tradeAt(x,z)})
@@ -328,6 +330,7 @@ function choose(world){
     }
   }
   onSteps(world,lanes,mesh,chosen,tradeAt)
+  marketLitter(world,mesh,chosen,hash)
   mesh.prune(chosen)
   return {chosen,mesh}
 }

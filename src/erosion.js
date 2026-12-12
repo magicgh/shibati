@@ -1,95 +1,139 @@
 import { carve, scars } from './stoneCarving.js'
-import { M, scales, smooth, clamp, min, max, abs, floor, sin, cos, exp, mix, rng, tint } from './math.js'
+import { dripBasin, dripLocation, stoneNormals, wearField } from './stoneAbrasion.js'
+import { M, scales, cross, dot, sub, blend, smooth, clamp, min, max, abs, floor, sin, exp, mix, rng, tint } from './math.js'
 
-// Limestone blocks are worn independently. Foot traffic dishes the tread near
-// its lip and rounds off the top edge, while the outer gutter stays rough.
+const nosing=['rear','scoop','level','roll','corner','lip','shoulder']
+const slab=['rear','scoop','level','lip']
+
+// Years of walking abrade the centre of a flight more than its margins.
+// Fractures, traffic and rain wear have separate scales and separate seeds.
 export function wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,right,edgeZ=v) {
   const seed=floor((l+35)*91711) ^ floor((u+68)*8745671)
-  const rand=rng(seed)
-  const span=r-l,depth=v-u,scale=scales[M.stone]
+  const rand=rng(seed),water=rng(seed^0x8725d)
+  const span=r-l,depth=v-u,scale=scales[M.stone],worldSpace=f===f.w.root
   const n=step?max(5,Math.ceil(span/.194)):max(2,Math.ceil(span/.42))
   const damage=rand(.61,1.43),chip=rand(0,n)
   const breakage=rand()<.39
   const phase=rand(0,6.28)
-  const walk=(x)=>{
-    const center=.5*(left+right)
-    const lane=abs(x-center)+.085*sin(u*2.1+x*.87)
-    const hollow=exp(-((lane-.51)**2)*2.3)
-    return clamp(.82*hollow+.22*exp(-lane*lane*1.4))
-  }
+  const {lane,edges}=wearField(left,right,edgeZ)
   const X=i=>l+span*i/n
   const ring=[],cut=scars(l,r,depth,rand,step)
-  const stations=[l,...cut.stations,r]
+  const stations=[l,...cut.stations,r],origin=l
   for(let i=1;i<n;i++)stations.push(X(i)+span*rand(-.256,.251)/n)
   stations.sort((a,b)=>a-b)
   const samples=stations.filter((v,i)=>i===0||v===r||v-l>.012&&r-v>.012&&v-stations[i-1]>.012)
   const last=samples.length-1
   for(let i=0;i<=last;i++){
-    const x=samples[i],recess=cut.depth(x),scar=clamp(recess*9.87)
+    const x=samples[i],traffic=lane(x)
+    const recess=cut.depth(x)*(1-traffic*.22),scar=clamp(recess*9.87)
     const t=(x-l)/span
-    const traffic=walk(x)
     const broken=breakage?max(0,1-abs(t*n-chip)*1.31):0
     const corner=i===0||i===last?rand(.004,.029):0
-    const dip=traffic*damage
-    const strike=step?dip*.019:dip*.006
-    const top=mix(y1,y2,t)+rand(-.004,.005)
-    const scallop=sin(x*4.26+phase)*.006
-    const back=top-(step?.003:0)+rand(-.005,.004)
-    const high=max(y-.039,top-strike+scallop*.67-scar*rand(.004,.019))
-    const rolled=step?clamp(edge+.038*dip+.032*broken+corner+scallop,.017,.105)
+    const dip=traffic*(.56+.44*damage)
+    const strike=step?dip*.021:dip*.004
+    const top=mix(y1,y2,t)+rand(-.003,.004)*(1-traffic*.56)
+    const scallop=sin(x*4.26+phase)*.004
+    const back=top-(step?.002:0)+rand(-.004,.003)-traffic*.001
+    const high=max(y-.038,top-strike+scallop*.67-scar*rand(.004,.018))
+    const rolled=step?clamp(edge+.043*dip+.032*broken+corner+scallop,.017,.105)
       :clamp(edge+.012*broken+.41*corner,.005,.045)
-    const loss=step?(.011+.012*damage+.022*broken+.012*traffic):(.004+.008*broken)
+    const loss=step?(.009+.011*damage+.02*broken+.009*traffic):(.004+.008*broken)
     const radius=min(depth*.329,rolled+recess*.59)
-    const lip=max(u+radius+.047,v-(step?.012*dip+broken*.022+rand(.006,.012):rand(.001,.005))-recess*.57)
-    const front=clamp(high-loss-recess*.36,y-(step?.064:.057),y+.003)
-    const inlet=rand(0,.006)+corner*.31
+    const lip=max(u+radius+.047,v-(step?.018*dip+broken*.022+rand(.005,.011):rand(.001,.005))-recess*.57)
+    const front=clamp(high-loss-recess*.36,y-(step?.059:.057),y+.003)
     const side=i===0?1:i===last?-1:0
+    // A corner adjacent to a very narrow spall must not fold back through
+    // the next station. This also keeps the open joints under a shoe narrow.
+    const inlet=min(rand(0,.005)+corner*.26,side?abs(x-samples[i+side])*.38:.025)
     const px=x+side*inlet
-    const color=mix(a,b,t)*rand(.961,1.034)
+    const color=mix(a,b,t)*rand(.967,1.029)
+    const rear=[px,back,u+inlet],level=[px,high,lip-radius]
+    const arch=step?.617+.045*sin(3.29*x+u):.558
+    const scoop=blend(rear,level,arch)
+    const room=smooth(.075,.182,level[2]-rear[2])
+    // The foot dishes a little basin behind the polished front edge.
+    // Keep the same vertices for the physical runoff map and for rendering.
+    if(step)scoop[1]-=(.0152+bevel*.385)*dip*room*(1-.61*scar)
+    const wash=max(...edges.map(e=>e.wet*exp(-(((e.x-x)/.118)**2))))
     ring.push({
-      t, shade:color,scar,
-      polished:1+.074*traffic-.054*broken-scar*.17,
+      t,shade:color,scar,traffic,wash,
+      polished:1+.152*traffic-.043*broken-scar*.15-.097*wash,
       joint:side!==0?.83:1,
-      rear:[px,back,u+inlet],
-      level:[x,high,lip-radius],
-      roll:[x+side*inlet*.55,mix(high,front,.187+scar*rand(-.08,.19)),lip-radius*(.398+scar*rand(-.072,.197))],
-      corner:[px,mix(high,front,.562+scar*rand(-.103,.12)),lip-radius*(.12+scar*rand(-.083,.14))],
-      lip:[px+side*inlet*.6,front,lip],
-      shoulder:[px,y-.0668+rand(0,.015)-scar*.0018,edgeZ+rand(0,.002)],
+      rear,scoop,level,
+      roll:[px,mix(high,front,.164+scar*rand(-.06,.15)),lip-radius*(.394+scar*rand(-.067,.151))],
+      corner:[px,mix(high,front,.548+scar*rand(-.085,.09)),lip-radius*(.112+scar*rand(-.051,.088))],
+      lip:[px,front,lip],
+      // Keep the lower shoulder continuous through even the finest chip.
+      shoulder:[px,min(front-.004,y-.061+scallop+rand(-.001,.001)-scar*.0014),edgeZ+rand(0,.0007)],
       base:[px,y-h,v-.005+rand(-.005,.004)-recess*rand(.038,.32)]
     })
   }
+  const drips=dripLocation(ring,edges,water,step)
+  // A landing collects shallower, wider wear than a stair. Sink only
+  // inside the slab so adjacent stone joints stay at their original height.
+  if(!step)for(const q of ring){
+    const hollow=smooth(0,.39,min(q.t,1-q.t))*smooth(.22,.77,q.traffic)
+    q.dish=hollow*(.0012+q.traffic*.0043)*(.9+.1*sin(phase+q.t*4.7))
+    q.scoop[1]-=q.dish
+  }
+  stoneNormals(ring,step?nosing:slab)
   for(let i=0;i<last;i++){
     const l=ring[i],r=ring[i+1]
     const a=l.shade*l.joint,b=r.shade*r.joint
-    const cut=max(l.scar,r.scar),legacy=rand(.971,1.027)-cut*rand(-.089,.195)
+    const cut=max(l.scar,r.scar),legacy=rand(.977,1.021)-cut*rand(-.071,.148)
     const u0=uv[0]+uv[2]*l.t,w=uv[2]*(r.t-l.t)
     const t=(l.level[2]+r.level[2])*.5
     const sa=a*l.polished,sb=b*r.polished
-    const draw=(start,end,tone,corners)=>{
-      const z0=l[start][2],z1=l[end][2]
-      f.face(l[start],r[start],r[end],l[end],M.stone,tint(c,tone*legacy),corners,
-        [u0,uv[1]+(z0-u)/scale,w,max(.002,(z1-z0)/scale)])
+    const A=a*(step?.749:.86),B=b*(step?.752:.87)
+    const ca=step?a*(.921+.175*l.traffic-.118*l.wash):mix(A,sa,.558)
+    const cb=step?b*(.921+.175*r.traffic-.118*r.wash):mix(B,sb,.558)
+    const draw=(start,end,tone,corners,drip)=>{
+      const points=[l[start],r[start],r[end],l[end]]
+      const normals=[l.normal[start],r.normal[start],r.normal[end],l.normal[end]]
+      const col=tint(c,tone*legacy)
+      // On a broken lip choose the internal diagonal of a steep spall.
+      if(end==='shoulder'){
+        const [p,q,s,t]=points,v=sub(s,p)
+        if(dot(cross(v,sub(q,p)),cross(sub(t,p),v))<0){
+          points.push(points.shift())
+          normals.push(normals.shift())
+          corners.push(corners.shift())
+        }
+      }
+      const tex=[]
+      for(const p of points)tex.push(uv[0]+(p[0]-origin)/scale,uv[1]+(p[2]-u)/scale)
+      if(drip)dripBasin(f,points,corners,tex,normals,col,drip.s,water,drip.worn)
+      else if(worldSpace)f.w.emit(...points,M.stone,col,corners,tex,normals)
+      else f.w.emit(...points.map(p=>f.at(...p)),M.stone,col,corners,tex,normals.map(n=>f.dir(n)))
     }
-    const topShade=[a*(step?.733:.86),b*(step?.741:.87),sb,sa]
-    if(w*scale>.078&&t-u>.117&&rand()<(step?.214:.189)){
-      carve(f,[l.rear,r.rear,r.level,l.level],tint(c,legacy),topShade,
-        [u0,uv[1],w,(t-u)/scale],rand,rand()<.353,false,rand()<.142)
-    }else draw('rear','level',1,topShade)
+    const drip=drips.find(d=>d.i===i)
+    const press=(l.traffic+r.traffic)*.5
+    const split=step||l.dish>0||r.dish>0||drip
+    const end=split?'scoop':'level'
+    const topShade=[A,B,split?cb:sb,split?ca:sa]
+    const front=(l[end][2]+r[end][2])*.5
+    if(drip)draw('rear',end,1,topShade,drip)
+    else if(w*scale>.078&&front-u>.116&&rand()<(step?.171-.089*press:.167-.037*press)){
+      const fault=rand()<.311
+      if(!fault&&press>.51&&step&&rand()<.5)draw('rear',end,1,topShade,{s:rand(.32,.68),worn:true})
+      else carve(f,[l.rear,r.rear,r[end],l[end]],tint(c,legacy),topShade,
+        [u0,uv[1],w,(front-u)/scale],rand,fault,false,rand()<.142)
+    }else draw('rear',end,1,topShade)
+    if(split)draw('scoop','level',1.013,[ca,cb,sb,sa])
     if(step){
-      draw('level','roll',1.087,[sa,sb,sb,sa])
-      draw('roll','corner',1.12,[sa,sb,b,a])
-      draw('corner','lip',.975,[a,b,.83*b,.82*a])
+      draw('level','roll',1.056,[sa,sb,sb,sa])
+      draw('roll','corner',1.079,[sa,sb,b,a])
+      draw('corner','lip',.965,[a,b,.83*b,.82*a])
     }else{
       draw('level','lip',1.02,[sa,sb,.79*b,.78*a])
     }
     if(step)draw('lip','shoulder',.884-cut*.138,[a*.83,b*.86,b*.76,a*.84])
     const start=step?'shoulder':'lip'
-    const streak=rand(.818,1.01)
-    const faceShade=[a*.397,b*.426,b*streak,a*streak]
+    const streak=rand(.842,1.005)
+    const faceShade=[a*(.415-.081*l.wash),b*(.426-.074*r.wash),b*(streak-.195*r.wash),a*(streak-.185*l.wash)]
     const tex=[u0,uv[1]+(t-u)/scale,w,h/scale]
     const col=tint(c,.855*legacy)
-    if(step&&w*scale>.081&&rand()<.223){
+    if(step&&w*scale>.081&&rand()<.163){
       carve(f,[l.base,r.base,r[start],l[start]],col,faceShade,tex,rand,rand()<.294,true,rand()<.088)
     }else f.face(l.base,r.base,r[start],l[start],M.stone,col,faceShade,tex)
   }

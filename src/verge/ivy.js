@@ -1,6 +1,7 @@
 import { M, sin, PI, floor, mix, min, max, hypot, rng, clamp, tint } from '../math.js'
 import { joint, seep } from './ivyWall.js'
 import { blades } from './ivyLeaf.js'
+import { wallFern } from './wallFern.js'
 
 // Centre of a continuous vertical masonry panel, with y=0 at its lower edge.
 // The root, shoots, suction discs and damp joints stay put as the seasons turn.
@@ -22,6 +23,7 @@ export default function ivy(f,seed,c,site){
   const buds=[]
 
   seep(f,seed,site,x0,y0,water,wood)
+  wallFern(f,site,seed,c.season,x0,y0,water)
 
   // The paired faces of each stout root share both a raised ridge and side
   // vertices. A common tangent at the elbow keeps the join closed at a bend.
@@ -33,8 +35,11 @@ export default function ivy(f,seed,c,site){
       const dx=b[0]-a[0],dy=b[1]-a[1]
       const R=mix(width,tip,(i/n)**.826)
       const u=R/(hypot(dx,dy)||1)
-      const row=[[p[0]-u*dy,p[1]+u*dx,p[2]],[p[0],p[1],p[2]-R*1.11],
-        [p[0]+u*dy,p[1]-u*dx,p[2]]]
+      // Heavy roots flatten against the masonry. Never leave the back of
+      // the first arch open a few millimetres in front of the seam.
+      const depth=width>.00322&&p[2]>-.009?0:p[2]
+      const row=[[p[0]-u*dy,p[1]+u*dx,depth],[p[0],p[1],p[2]-R*1.11],
+        [p[0]+u*dy,p[1]-u*dx,depth]]
       if(last){
         if(width>.00322){
           f.face(last[0],last[1],row[1],row[0],M.bark,col,[.53,.99,1,.56])
@@ -84,7 +89,7 @@ export default function ivy(f,seed,c,site){
       const x=joint[0]+d*r(.007,.013),y=joint[1]+t*r(.006,.014)
       const z=-.00214,a=r(.00151,.0031)
       cord([joint,[x,y,z]],.00065,.00037,0x84663a)
-      f.face([x-a,y-a*.6,z],[x+a*.47,y-a,z],[x+a,y+a*.48,z],[x-a*.46,y+a,z],M.bark,0x51392b,.81)
+      f.face([x-a,y-a*.6,0],[x+a*.47,y-a,0],[x+a,y+a*.48,z],[x-a*.46,y+a,z],M.bark,0x51392b,.81)
     }
   }
 

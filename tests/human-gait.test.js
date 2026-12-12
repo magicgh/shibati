@@ -120,7 +120,7 @@ test('ascent leans into the hill, descent lands toe first, joints remain continu
 })
 
 test('one removal porter walks the main street by day within the original headcount',()=>{
-  const wardrobes=new Set()
+  const wardrobes=new Set(),locations=new Set()
   for(const hour of [2,7,11,16,18,22])for(const rain of [0,.39])for(const seed of [8,32,481]){
     const crowd=spawnPeople(street,{...day,hour,rain},seed)
     assert.ok(crowd.length<=MAX_PEOPLE)
@@ -128,11 +128,14 @@ test('one removal porter walks the main street by day within the original headco
     assert.equal(carriers.length,hour>=6&&hour<19?1:0)
     for(const p of carriers){
       assert.ok(!p.alley&&p.gear===4)
-      assert.ok(gait(p,0).center[2]<street.landings[1].z2)
+      const z=gait(p,0).center[2]
+      assert.ok(z>=street.landings[0].z&&z<=street.landings.at(-1).z)
+      locations.add(Math.floor(z/10))
       wardrobes.add(p.shirt)
     }
   }
   assert.ok(wardrobes.size>=3)
+  assert.ok(locations.size>=4,'Porters always arrived at the same landing')
 })
 
 test('a loaded pole keeps shoulder and hand contact and reserves both swinging loads',()=>{

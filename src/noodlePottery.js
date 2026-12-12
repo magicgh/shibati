@@ -1,3 +1,4 @@
+import { heap, settledOil } from './noodleMise.js'
 import { M, TAU, cos, sin, tint, rng, min } from './math.js'
 import { cylinder, turned } from './interiorProps.js'
 
@@ -71,16 +72,40 @@ export function bowlStack(f,x,y,z,n=5,r=.103,kind='blue',phase=0){
   }
 }
 
-export function spoon(f,x,y,z,yaw=0,length=.176){
+export function spoon(f,x,y,z,yaw=0,length=.176,rest){
   const g=f.child(x,y,z,yaw)
-  const p=(side,v)=>[side*(.0052+.0047*v**4),length*(.729*v+.093*v**2),length*.742*v]
-  for(let i=0;i<3;i++){
-    const a=i/3,b=(i+1)/3
-    g.face(p(-1,a),p(1,a),p(1,b),p(-1,b),M.glass,0xc5c4b6,[.74,.83,1.04,.981])
-    g.bar(p(-1,a),p(-1,b),.00149,M.glass,0xd1d1bf,3)
+  // The concave scoop disappears into the condiment. A folded handle
+  // has two brighter rolled edges and a dark worn-through hanging hole.
+  const edge=(i,d)=>{
+    const t=TAU*i/12
+    return [.0183*cos(t)*d,-.008+.0103*d*d+.006*d*sin(t),-.022+.026*d*sin(t)]
   }
-  const top=p(0,1)
-  g.bar([0,top[1]-.008,top[2]-.004],[0,top[1]-.004,top[2]-.009],.0037,M.plain,0x36322a,7,.0035,1)
+  for(let j=0;j<12;j++){
+    g.face(edge(j,0),edge(j,.67),edge(j+1,.67),edge(j+1,.67),M.glass,0x827f6c)
+    g.face(edge(j,.67),edge(j,1),edge(j+1,1),edge(j+1,.67),M.glass,0xc9c5b4,[.689,1.18,1.04,.69])
+  }
+  // Join the stem to the raised inside edge. On shallow condiment dishes
+  // the underside of the stem comes to rest on the rolled porcelain lip.
+  const slope=rest===undefined?.758:Math.max(0,(rest.rise-.0069)/rest.run)
+  const across=length/Math.hypot(1,slope)
+  const p=(side,v)=>[side*(.00478+.0052*v**4),.00823+across*slope*v-.0013*side*side,
+    .00383+across*v]
+  g.face(edge(2,1),p(1,0),p(0,0),edge(3,1),M.glass,0xc8c5b4)
+  g.face(edge(3,1),p(0,0),p(-1,0),edge(4,1),M.glass,0xc8c5b4)
+  for(let i=0;i<4;i++){
+    const a=i/4,b=(i+1)/4
+    for(const k of [-1,1])g.face(p(0,a),p(k,a),p(k,b),p(0,b),M.glass,
+      k===1?0xb1aa91:0xd3d2ba,[1.042,.681,.832,1.083])
+    g.bar(p(-1,a),p(-1,b),.00112,M.glass,0xd1d1bf,3)
+  }
+  const end=p(0,1)
+  for(let i=0;i<6;i++){
+    const q=j=>[.00998*cos(j*TAU/12),end[1]+.00998*across/length*slope*sin(j*TAU/12),
+      end[2]+.00998*across/length*sin(j*TAU/12)]
+    g.face(end,q(i),q(i+1),q(i+1),M.glass,0xd2d3c1)
+  }
+  g.bar([0,end[1]-.00164,end[2]+.00164*slope],[0,end[1]+.00026,end[2]-.00026*slope],
+    .00263,M.plain,0x373225,7,.0027,1)
 }
 
 export function steelCan(f,x,y,z,r,h,col=0xa1a6a1,n=20){
@@ -176,6 +201,9 @@ function onion(p,x,y,z,r,t,c){
 }
 
 export function garnish(f,x,y,z,r,kind,phase=1,n=47){
+  // The deep condiment pans receive their own scooped mound. The much
+  // smaller garnishes on a finished bowl stay close to its noodles.
+  if(r>.032&&n>=80&&heap(f,x,y,z,r,kind,phase,n))return
   const colors=spices[kind],rand=rng(phase*5911+Math.floor((r+x+y+z)*21423))
   const textured=!['oil','soy'].includes(kind)
   const wet=kind==='oil'
@@ -193,26 +221,8 @@ export function garnish(f,x,y,z,r,kind,phase=1,n=47){
   }
 }
 
-// The red oil reuses the moving broth shader with a small, continuous UV
-// domain. The pale blanching water in the cauldron stays separate.
 export function chiliOil(f,y,r,c=0xa82c0c){
-  const steps=r>.1?18:8,cell=2*r/steps
-  const reach=z=>Math.sqrt(Math.max(.0000001,r*r-z*z))
-  for(let i=0;i<steps;i++){
-    const z=i*cell-r,v=z+cell
-    const a=reach(z),b=reach(v),m=Math.min(a,b)
-    // The centre uses an undistorted rectangular grid. Only the two very
-    // short ends of each strip are tapered to meet the porcelain.
-    const dx=Math.max(.0002,m*.76)
-    const band=(l,u,s,t)=>{
-      const left=.5*(l+s),w=.5*(u+t)-left
-      f.face([l,y,z],[u,y,z],[t,y,v],[s,y,v],M.broth,c,[.91,.863,.923,.882],
-        [.5+.5*left/r,i/steps,.5*w/r,1/steps])
-    }
-    band(-a,-dx,-b,-dx)
-    band(-dx,dx,-dx,dx)
-    band(dx,a,dx,b)
-  }
+  settledOil(f,y,r,c)
 }
 
 // An underside in contact with the worktop casts a soft short shadow even

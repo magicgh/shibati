@@ -50,15 +50,17 @@ function posture(person,pose) {
   const porter=gear===4,haul=porter&&person.porter
   const old=smooth(.52,.953,age)
   const up=max(0,slope),down=max(0,-slope),stairs=abs(slope)
-  const sway=-(.019+.009*stairs+.007*old+(porter?.006:0))*wave
+  const attitude=person.stance??0
+  const weight=gear===1&&person.role==='repair'?.022:gear===1?.009:0
+  const sway=-(.019+.009*stairs+.007*old+(porter?.006:.003*attitude))*wave
   const shift=cos(2*angle)
   const spinePitch=.034+.073*old+.15*up+.041*down+(porter?.112:0)
-    +(.009+.016*stairs)*cos(2*angle-.41)+(haul?.049:0)
-  const twist=porter?.021:(.064-.019*stairs)*(1-.157*old)
+    +(.009+.016*stairs)*cos(2*angle-.41)+(haul?.049:porter?0:attitude*(.022+.014*old))
+  const twist=porter?.021:(.064-.019*stairs+.014*attitude)*(1-.157*old)
   const back=pose.shoeBack?.5*(pose.shoeBack[0]+pose.shoeBack[1])/person.scale:0
   const pelvisZ=-.042-.01*shift-.019*up+down*(.027+.027*shift)-(porter?.016:0)-back
   const hip=basis([sway,0,pelvisZ],(.069-.024*stairs)*swing,0,.036*wave)
-  const body=basis(hip.p,-twist*swing,spinePitch,-.028*wave+(haul?-.023:0))
+  const body=basis(hip.p,-twist*swing,spinePitch,-.028*wave+(haul?-.023:weight+.014*attitude))
   return {hip,body,angle,wave,swing,porter,haul,old,up,down,stairs,slope,spinePitch,twist}
 }
 function suspendedLoads({body,angle,wave,swing,slope,haul}){
@@ -127,10 +129,14 @@ function frameFor(person,pose) {
     const top=at(hip,[sign*hips,0,-.007]),ankle=ankles[side]
     const knee=solve(top,ankle,thigh,shin,[sign*.093,0,1])
     bones['thigh'+side]=bone(top,knee,thigh)
+    if(person.role==='clerk'){
+      bones['apron'+side]=bones['thigh'+side]
+      bones['waist'+side]={...hip,p:top}
+    }
     bones['shin'+side]=bone(knee,ankle,shin,thigh)
 
     const shoulderJoint=at(body,[shoulder*sign,.382,-.003])
-    const lift=(porter?.113:.172-.052*stairs)*(.959-.091*old)*cos(angle-.17)*sign
+    const lift=(porter?.113:.172-.052*stairs+.021*(person.stance??0))*(.959-.091*old)*cos(angle-.17)*sign
     const wrist=at(body,[sign*(shoulder+.054+.018*stairs+.006*old+.025*layers+(person.feminine?.007+.008*layers:0)),
       -.132+.036*swing*swing+.017*swing*sign+.012*stairs+.012*layers,
       .051+lift+.072*up+.025*down])
@@ -140,7 +146,7 @@ function frameFor(person,pose) {
     if(gear===1&&!side){
       wrist[0]=shoulderJoint[0]-.11
       wrist[1]=shoulderJoint[1]-.513+.008*layers
-      wrist[2]=top[2]+.044+lift*.32
+      wrist[2]=top[2]+.044+lift*(person.role==='repair'?.166:.32)
       bend=[-.51-.32*layers,-.36,-1]
       hand=basis(wrist,-.067,-.075*swing)
       bones.shopping=basis(at(hand,grasp.center),-.067,-.075*swing)
@@ -193,7 +199,7 @@ function frameFor(person,pose) {
     bones['hand'+side]=hand||basis(wrist,.093*sign,pitch,.035*wave)
     // Use the forearm's frame at the wrist for the root of an open palm.
     // This keeps the moving seam under the skin as the elbow swings past.
-    if(!grasp)bones['wrist'+side]={...bones['lower'+side],p:wrist}
+    if(!grasp||gear===1||gear===4)bones['wrist'+side]={...bones['lower'+side],p:wrist}
   }
   for(const k in bones)bones[k]=compose(turn,{
     p:times(bones[k].p,scale),

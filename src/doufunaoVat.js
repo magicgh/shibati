@@ -82,13 +82,13 @@ export function vatShell(f){
   f.w.detail(1,()=>lugs(f))
   // The top crosspiece and the rolled edge of the deck retain the lid
   // behind the urn while bowls are being filled.
-  bentPipe(f,[[-.127,0,.327],[-.127,.03,.325],[-.127,.328,.312],[.127,.328,.312],
-    [.127,.03,.325],[.127,0,.327]],.0062,loop,M.metal,6)
-  f.box(0,.014,.348,.348,.028,.009,M.metal,0x777269)
+  bentPipe(f,[[-.127,0,.307],[-.127,.03,.305],[-.127,.328,.308],[.127,.328,.308],
+    [.127,.03,.305],[.127,0,.307]],.0062,loop,M.metal,6)
+  f.box(0,.00895,.348,.348,.0179,.009,M.metal,0x777269)
   f.w.detail(2,()=>{
     for(const t of [-.121,.121]){
-      f.box(t,.004,.326,.032,.008,.048,M.metal,steel)
-      cylinder(f,t,.007,.309,.0047,.005,loop,M.metal,6)
+      f.box(t,.004,.314,.032,.008,.048,M.metal,steel)
+      cylinder(f,t,.007,.328,.0047,.005,loop,M.metal,6)
     }
     const r=rng(841)
     for(let i=0;i<53;i++){
@@ -110,7 +110,7 @@ export function vatShell(f){
 
 function lid(f,open){
   // The same spun lid lies on the gasket or stands tipped in the rear rack.
-  const a=open?1.417:0,c=cos(a),s=sin(a),rise=open?.241*s-.003*c:rim,shift=open?.301:0
+  const a=open?1.417:0,c=cos(a),s=sin(a),rise=open?.241*s-.003*c:rim,shift=open?.2971:0
   const point=([x,y,z])=>[x,rise+y*c-z*s,shift+z*c+y*s]
   const g={
     face:(a,b,c,d,...rest)=>f.face(point(a),point(b),point(c),point(d),...rest),
@@ -131,14 +131,41 @@ function lid(f,open){
   cylinder(g,0,.079,0,.039,.009,0x3b3028,M.plain,18,.034)
   cylinder(g,0,.088,0,.006,.0018,loop,M.metal,6)
   f.w.detail(3,()=>{
-    const r=rng(3347)
-    for(let i=0;i<32;i++){
-      const t=r(-PI,PI),d=r(.127,.173)
-      const x=d*cos(t),z=d*sin(t)
-      const y=open?.041-(d-.118)*.265:.043-(d-.112)*.269
-      const dot=r(.0008,.0027)
-      g.bar([x,y-.0015,z],[x,y+.0008,z],dot,M.plain,
-        i%4?0xafa78b:0x6e6653,4,dot*.62,1)
+    // Keep stains and condensate on the facets of the actual pressed lid.
+    // Their terminal drops collect towards +Z when the lid is upright.
+    const r=rng(3347),step=TAU/(open?24:32)
+    const skin=(d,t,depth=0)=>{
+      const q=Math.abs(t-Math.round(t/step)*step)
+      const rad=d*cos(step*.5)/cos(step*.5-q)
+      const h=open?.041-(d-.118)*.017/.064:
+        d<.151?.043-(d-.112)*.008/.039:.035-(d-.151)*.01/.029
+      return [rad*cos(t),h+(open?-1:1)*(.00022+depth),rad*sin(t)]
+    }
+    for(let i=0;i<35;i++){
+      const t=r(-PI,PI),d=r(.122,.174),width=r(.003,.019)
+      const height=r(.00084,.00296)
+      const p=skin(d,t+width,.00017),q=skin(d,t-width,.00017)
+      const tip=skin(d+height*1.64,t)
+      const wet=open&&i%5
+      g.face(p,skin(d-height,t),q,tip,wet?M.glass:M.plain,
+        wet?0xc0bca8:i%3?0x908676:0x645e4d,[.85,1.23,.72,.86])
+    }
+    if(open)for(let i=0;i<13;i++){
+      const t=r(.28,PI-.28),x=r(.038,.125)*cos(t),z=r(.044,.089)*sin(t)
+      const len=r(.01,.037),radius=r(.00054,.00161)
+      const at=(u,k)=>{
+        const xx=x+radius*k+.00123*sin(5*u+2*i),zz=z+u*len
+        const angle=Math.atan2(zz,xx),q=Math.abs(angle-Math.round(angle/step)*step)
+        const d=hypot(xx,zz)*cos(step*.5-q)/cos(step*.5)
+        const h=d>.118?.041-(d-.118)*.017/.064:.044-(d-.019)*.003/.099
+        return [xx,h-.00021,zz]
+      }
+      for(let j=0;j<5;j++){
+        const a=j/5,b=a+.2
+        g.face(at(a,-.31),at(a,.31),at(b,.31),at(b,-.31),M.glass,0xaba58c,[.86,1.2,1.16,.9])
+      }
+      const p=at(1,0)
+      g.bar([p[0],p[1]+.00051,p[2]],[p[0],p[1]-.001,p[2]],radius,M.glass,0xcac8b2,5,radius*.72,1)
     }
   })
 }
@@ -168,11 +195,37 @@ function skimmer(f,y,ink){
   scoopful(p,ink)
   const at=(d,z=0)=>[.061+d,lip+slope*d,z]
   const m=1/hypot(1,slope)
-  p.bar(at(-.014),at(.295*m),.009,M.glass,steel,6,.006,1)
+  // Riveted neck. The flattened strap lies against the inside of the
+  // spoon instead of clipping through the well when the handle steepens.
+  p.bar(at(-.004*m),at(.295*m),.009,M.glass,steel,8,.006,1)
+  const tongue=(x,y,z)=>[x,y+z*z*2.68,z]
+  for(let j=0;j<2;j++){
+    const a=j?-1:1
+    p.face(tongue(.033,.0067,0),tongue(.033,.0067,a*.0075),
+      tongue(.061,.0131,a*.005),tongue(.062,.0132,0),M.glass,0x9b9585)
+    const q=.039+j*.012,h=.0081+j*.0027
+    p.bar([q,h-.001,0],[q,h+.00134,0],.0028,M.glass,0x756955,7,.0024,1)
+  }
   p.bar(at(.284*m),at(.299*m),.012,M.metal,0x665a45,10,.012,1)
   p.bar(at(.296*m),at(.395*m),.012,M.wood,0x714727,9,.016,true)
   p.bar(at(.387*m),at(.403*m),.016,M.wood,0x52341f,9,.013,1)
   for(const d of [.305,.374,.382])p.bar(at(d*m),at((d+.003)*m),.0155,M.metal,0x665642,9)
+  p.w.detail(3,()=>{
+    const r=rng(28771)
+    const atGrain=(d,t)=>{
+      const [x,h]=at(d*m)
+      const radius=.012+(.016-.012)*(d-.296)/.099
+      const angle=TAU/9,s=t-angle*Math.floor(t/angle)-angle*.5
+      const u=radius*cos(angle*.5)/cos(s)+.00029
+      return [x-u*sin(t)*slope*m,h+u*sin(t)*m,u*cos(t)]
+    }
+    for(let i=0;i<17;i++){
+      const a=r(.31,.345),b=a+r(.007,.031),t=r(0,TAU)
+      const width=r(.026,.115)
+      p.face(atGrain(a,t),atGrain(a,t+width),atGrain(b,t+width*.7),atGrain(b,t+.016),
+        M.wood,i%2?0x4e321f:0x9a6c3a,[.77,.83,.91,.68])
+    }
+  })
 }
 
 export function serveVat(f,open,remaining,seed,steam,ink){

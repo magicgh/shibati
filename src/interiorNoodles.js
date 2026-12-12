@@ -1,3 +1,5 @@
+import { vinegar } from './noodleVinegar.js'
+import huanghuayuan from './brands/huanghuayuan.js'
 import { M, PI, TAU, sin, cos, rng, tint, steel, ink } from './math.js'
 import { anchor, pipe, cylinder, turned, drape, fluorescent, enamel, blue, basin } from './interiorProps.js'
 import { bowl, steelCan } from './noodlePottery.js'
@@ -69,9 +71,9 @@ function block(f,x,y,z){
 
 function flavorings(f,x,y,z){
   const p=f.child(x,y,z)
+  vinegar(p.child(-.342,0,.043,.094),323,.917)
+  huanghuayuan(p.child(-.227,0,.016,-.095),{seed:313,fill:.85})
   for(const [u,v,r,h,c,b,name] of [
-    [-.352,.043,.044,.259,0x36231b,0xb08943,'醋'],
-    [-.235,.016,.054,.321,0x4c281a,0xa43721,'酱油'],
     [-.112,.047,.046,.278,0x8d4e22,0xc19e5d,'辣油'],
     [.196,.05,.04,.217,0x43331f,0xa97b2e,'椒油']
   ])condimentBottle(p,u,0,v,r,h,c,b,name)

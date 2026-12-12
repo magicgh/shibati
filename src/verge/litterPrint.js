@@ -2,10 +2,11 @@ import { addCard, cardUV } from '../inkAtlas.js'
 import { jot } from '../handwriting.js'
 import { M, cos, rng, sin, TAU } from '../math.js'
 
-// One six-up sheet. The old writing survives in the folds. Never allocate
+// One sheet. The old writing survives in the folds. Never allocate
 // a new tile when scraps change with the market season.
 const key='cq5/litter'
-const grounds=[0xd8d0ad,0xc8945c,0x932b22,0xbcb39d,0xc9ae7c,0xa62e1d]
+const grounds=[0xd8d0ad,0xc8945c,0x932b22,0xbcb39d,0xc9ae7c,0xa62e1d,
+  0xdfd6be,0xbfcfc8,0xdbceb2,0xde9977,0xc9c1ac,0x9f7c52]
 const colour=n=>'#'+n.toString(16)
 function proof(g){
   const r=rng(7881456)
@@ -94,9 +95,85 @@ function proof(g){
     pen('麦芽糖',18,42,53,20,rust,4639)
     for(let i=0;i<18;i++)box(i*5.6,0,2,15,'#8a191d55')
   }
-  for(const [k,paint] of [ruled,wrapper,pack,news,spice,sweet].entries()){
+  // Street food, the former bus terminus, the cassette hall and the
+  // neighbourhood alteration shops leave quite different pieces of paper.
+  function cup(){
+    const ink='#285c6d'
+    box(0,4,96,2,ink);box(0,91,96,8,ink)
+    for(let i=-1;i<=5;i++){
+      g.save();g.translate(i*21,77)
+      draw('M-14 2Q-12 -12 9 -15Q0 -8 3 2Q16 17 26 4L23 13L-14 13Z','#54838b')
+      draw('M-13 11Q1 4 5 8L16 10',ink,1.2)
+      spot(9,-7,3,4,'#54838b')
+      g.restore()
+    }
+    for(let j=0;j<2;j++){
+      type('清凉一夏',24+48*j,36,24,18,ink)
+      draw('M'+(10+j*48)+' 49h28',ink,.74)
+    }
+    for(let k=0;k<17;k++)spot(r(0,96),r(0,29),r(.21,1.83),r(.7,6.3),'#96662d57')
+  }
+  function bus(){
+    const col='#165358'
+    for(let i=0;i<9;i++)for(let j=0;j<7;j++){
+      spot(i*12+6,j*16+8,8,5,'#50797418',.5)
+    }
+    box(0,23,96,2,col)
+    box(0,90,96,1.3,col)
+    for(let i=0;i<5;i++)box(13+i*18,28,.65,55,col)
+    type('重庆公交  客票',48,13,72,16,col)
+    type('普通车',49,40,32,18,col)
+    box(17,49,64,28,'#b2c7b7')
+    type('壹 元',49,63,32,23,col)
+    type('B 068472',48,99,72,13,rust)
+    draw('M6 4L7 104H91V5Z',col,.88)
+  }
+  function sleeve(){
+    const fresh='#346942'
+    // Three consecutive sections of one long sleeve. The green
+    // pinstripes continue through each junction.
+    for(const y of [4,39,74]){
+      for(const edge of [3.3,28.7])box(0,y+edge,96,1.44,fresh)
+      box(0,y+6,96,.78,'#809259')
+    }
+    draw('M8 28Q36 16 88 13M19 25Q44 8 61 11',fresh,1.4)
+    draw('M29 21Q49 20 58 29Q39 29 29 21ZM47 17Q58 8 70 12Q63 16 47 17ZM60 16Q77 16 84 26Q73 26 60 16Z',fresh)
+    type('卫生筷',48,56,49,19,rust)
+    type('请勿重复使用',48,91,74,14,fresh)
+  }
+  function cinema(){
+    box(0,16,96,2,rust);box(7,92,83,.85,rust)
+    for(let i=0;i<8;i++)box(81,3+i*15,.6,9,black)
+    type('录像放映',41,9,55,10,rust)
+    type('入场券',41,40,67,29,rust)
+    type('当日有效',42,67,44,12,rust)
+    type('No.15627',39,100,60,13,blue)
+    for(let i=0;i<3;i++)type('存根联'[i],88,29+i*18,12,13,black)
+    g.beginPath();g.arc(16,89,21,0,TAU);g.strokeStyle='#a41b197a';g.lineWidth=2;g.stroke()
+  }
+  function claim(){
+    type('取 件 凭 单',49,13,78,14,blue)
+    for(let j=0;j<4;j++)box(5,26+j*21,86,.8,'#596a75')
+    box(31,25,.75,63,blue)
+    for(const [i,s] of ['姓名','数量','单价'].entries())type(s,18,36+i*21,19,9,blue)
+    pen('王',44,24,17,19,blue,355)
+    pen('二',52,47,22,14,blue,987)
+    pen('五角',39,68,37,20,blue,914)
+    type('NO. 02731',48,100,49,9,rust)
+  }
+  function carton(){
+    const ink='#6f3b23'
+    draw('M8 32H43V86H8ZM28 21H76V60H50ZM13 31V16H19V32ZM32 16V30H37V16Z',ink,1.7)
+    draw('M20 42v31h4V42h8L22 31L11 42ZM32 80H12V75H32Z',ink)
+    type('小心轻放',65,69,51,14,ink)
+    type('玻璃制品',65,83,44,8,ink)
+    type('12 瓶装',40,99,48,9,ink)
+    for(let i=0;i<18;i++)spot(r(0,96),r(2,107),r(.8,8),r(.9,3),'#59332136')
+    box(0,12,96,2,ink)
+  }
+  for(const [k,paint] of [ruled,wrapper,pack,news,spice,sweet,cup,bus,sleeve,cinema,claim,carton].entries()){
     g.save()
-    g.translate(k%3*96,k<3?0:112)
+    g.translate(k%3*96,Math.floor(k/3)*112)
     g.beginPath();g.rect(0,0,96,112);g.clip()
     box(0,0,96,112,colour(grounds[k]))
     paint()
@@ -110,13 +187,13 @@ function proof(g){
     g.restore()
   }
 }
-addCard(key,288,224,proof)
+addCard(key,288,448,proof)
 
 export function printFragment(f,site,index,points,shade,u,v,s,t){
   const sheet=cardUV(site.signs??f.w.printed,key)
   if(!sheet){f.face(...points,M.cloth,grounds[index],shade);return}
   const [x,y,w,h]=sheet
-  const uv=[x+w*(index%3*96+3+u*89)/287,y+h*((index<3?112:0)+3+v*105)/223,
-    w*(s-u)*89/287,h*(t-v)*105/223]
+  const uv=[x+w*(index%3*96+3+u*89)/287,y+h*((3-Math.floor(index/3))*112+3+v*105)/447,
+    w*(s-u)*89/287,h*(t-v)*105/447]
   f.face(...points,M.sign,0xffffff,shade,uv)
 }

@@ -2,6 +2,9 @@ import { M, PI, TAU, abs, blend, clamp, cos, cross, dot, hypot, max, min, plus, 
 
 const jacket = 0x272625
 const iron = 0x625442
+// Weather jackets in descending order on the two channels. At a glancing
+// angle the lighter upper conductors still need a continuous silhouette.
+const gauges = [.0114,.0125,.0106,.019,.0142,.013]
 
 // Each site lists side, inset from the shop line, distance back from the next
 // stair nosing and optional height adjustment to pass between tree branches.
@@ -73,7 +76,7 @@ export function connectPoles(f, a, b) {
   for (let n = 0; n < a.pins.length; n++) {
     const slack = [.033, .04, .036, .049, .044, .053][n]
     const sag = min(1.23, length * (slack + .004 * sin(a.z + n * 2.24)))
-    span(f.w.root, a.pins[n], b.pins[n], sag, n === 3 ? .019 : n < 3 ? .009 : .012, 15)
+    span(f.w.root, a.pins[n], b.pins[n], sag, gauges[n], 15)
   }
 }
 

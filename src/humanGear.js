@@ -1,3 +1,5 @@
+import { toolbox, carrier, tote, basket as marketBasket, newspaper } from "./carryGoods.js"
+import { print, textile } from './wardrobe.js'
 import { PI, TAU, cos, sin, tint, ink, M, steel, max, min, abs, plus, times, unit, cross, sub } from './math.js'
 import { carryBag, line, oval, rings } from './model.js'
 import { lamp } from './props.js'
@@ -6,7 +8,7 @@ import { porterGear, polePoint } from './humanPorter.js'
 import { chestGrip } from './humanHands.js'
 
 // Double-curved fabric panels, scalloped edges, ribs and runner.
-function umbrella(f,x,y,z,R,color,light=false,lod=1){
+function umbrella(f,x,y,z,R,color,light=false,lod=1,wearer=null){
   const n=10,k=lod<=1?3:1
   const p=(a,t,s=0,lift=0)=>{
     const r=R*t*(1-.047*s*t)
@@ -14,14 +16,20 @@ function umbrella(f,x,y,z,R,color,light=false,lod=1){
   }
   for(let i=0;i<n;i++){
     const a=TAU*i/n,b=TAU*(i+1)/n
-    const c=tint(color,1-.049*(i%2))
+    const panel=wearer&&wearer.variant>.864&&i%2?colorMix(color,0xd8c7a8,.617):color
+    const c=tint(panel,1-.049*(i%2))
     for(let m=0;m<k;m++){
       const u=a+(b-a)*m/k,v=a+(b-a)*(m+1)/k
       const h=sin(PI*m/k),g=sin(PI*(m+1)/k)
       const rows=lod<=1?4:2
       for(let j=0;j<rows;j++){
         const t=j===0?.009:j/rows,t1=(j+1)/rows
-        f.face(p(u,t,h),p(v,t,g),p(v,t1,g),p(u,t1,h),M.cloth,c,.97+.03*g)
+        const uv=wearer?[u/TAU,textile(wearer.canopy??print.plain,t*.53),(v-u)/TAU,(t1-t)*.848]:undefined
+        f.face(p(u,t,h),p(v,t,g),p(v,t1,g),p(u,t1,h),M.cloth,c,.97+.03*g,uv)
+        if(wearer&&lod<=1&&j===rows-1&&wearer.variant<.45){
+          const trim=colorMix(c,0xe7d5b0,.568)
+          f.face(p(u,.936,h,.001),p(v,.936,g,.001),p(v,.949,g,.001),p(u,.949,h,.001),M.cloth,trim)
+        }
       }
       if(lod===0)f.bar(p(u,1,h),p(v,1,g),.003,M.cloth,tint(c,.77),4)
     }
@@ -124,32 +132,34 @@ function shoulderBag(f,p,lod){
       }
     }
   }
+  if(p.role==="post")newspaper(g,p,lod)
   const {point:[x,y,z],axis}=chestGrip(p,side)
   const mass=.58+.42*p.build
   const fill=p.coat?.018:p.jacket?.01:0
-  const w=(p.feminine?.173:.18)*mass+fill
+  const belly=max(0,p.belly??0)
+  const w=(p.feminine?.173:.18)*mass+fill+max(0,p.loose??0)*.009
   const first=g.at(side*.137,.109,-.013),last=g.at(-side*.137,.109,-.013)
   const path=[
     [...first,0,.28,-1,.022],[-.045*side,.168,-.182,0,.33,-1,.028],
     [.021*side,.26,-.137*mass-fill,0,.07,-1,.03],
     [.091*side,.375,-.118*mass-fill,.17*side,.35,-1,.031],
     [.113*side,.421,-.093*mass-fill,.11*side,.61,-1,.032],
-    [.123*side,.446,-.052-fill,.08*side,.9,-.61,.033],
-    [.124*side,.454,-.008,.067*side,1,0,.033],
-    [.127*side,.444,.051+fill,.096*side,.82,.51,.033],
-    [.123*side,.404,.091+fill,.11*side,.53,1,.032],
+    [.118*side,.433,-.051-fill*.39,.08*side,.9,-.61,.033],
+    [.119*side,.448,-.008,.067*side,1,0,.033],
+    [.121*side,.432,.048+fill*.36,.096*side,.82,.51,.033],
+    [.119*side,.392,.087+fill,.11*side,.53,1,.032],
     [x+axis[0]*.064,y+axis[1]*.064,z-.015,.06*side,.3,1,.031],
     [x,y,z,0,.064,1,.021],
     [x-axis[0]*.065,y-axis[1]*.065,z-.002,0,.04,1,.031],
-    [-.058*side,.203,.123*mass+fill,-.23*side,.05,1,.031],
-    [-w*.73*side,.161,.093*mass+fill,-.68*side,.01,1,.031],
-    [-w*side,.131,.047,-.96*side,.01,.37,.031],
+    [-.058*side,.203,.128*mass+fill+belly,-.23*side,.05,1,.031],
+    [-w*.73*side,.161,.098*mass+fill+.896*belly,-.68*side,.01,1,.031],
+    [-w*side,.131,.047+.58*belly,-.96*side,.01,.37,.031],
     [-(w+.022)*side,.108,-.011,-side,.17,.22,.028],
     [...last,-side,.23,.16,.023]
   ]
   webbing(f,path,strap,lod,.0042)
   if(lod===0){
-    const t=f.child(-.052*side,.21,.13*mass+fill,-.25*side)
+    const t=f.child(-.052*side,.21,.134*mass+fill+belly,-.25*side)
     t.bar([-.018*side,.002,.001],[.006*side,-.024,.001],.0029,M.metal,0xa78e65,6)
   }
 }
@@ -189,27 +199,28 @@ function backpack(f,p,lod){
   for(const sign of [-1,1]){
     const {point:[x,y,z],axis}=chestGrip(p,sign)
     const fill=p.coat?.018:p.jacket?.01:0
-    const w=(p.feminine?.174:.183)*(.64+.36*p.build)+fill
+    const belly=max(0,p.belly??0)
+    const w=(p.feminine?.174:.183)*(.64+.36*p.build)+fill+.007*max(0,p.loose??0)
     const path=[
       [.084*sign,.39,-.167,0,.21,-1,.038],
       [.111*sign,.425,-.116-fill,0,.63,-.861,.046],
       [.12*sign,.447,-.063-fill,.13*sign,.88,-.51,.047],
-      [.119*sign,.456,-.017,.13*sign,1,-.08,.049],
-      [.118*sign,.451,.027+fill,.14*sign,.96,.29,.049],
-      [.119*sign,.43,.062+fill,.143*sign,.68,.63,.048],
+      [.119*sign,.449,-.017,.13*sign,1,-.08,.049],
+      [.118*sign,.444,.026+fill*.46,.14*sign,.96,.29,.049],
+      [.119*sign,.419,.061+fill*.7,.143*sign,.68,.63,.048],
       [.119*sign,.378,.096+fill,.23*sign,.34,1,.046],
       [x+axis[0]*.047,y+.047,z-.008,.21*sign,.24,1,.042],
       [x,y,z,.22*sign,.09,1,sign===1?.023:.043],
       [x-axis[0]*.048,y-.048,z-.006,.29*sign,.016,1,.036],
-      [w*.773*sign,.188,.09+fill,.62*sign,0,1,.033],
-      [w*.924*sign,.143,.048,.78*sign,0,.67,.024],
+      [w*.773*sign,.188,.092+fill+belly*.923,.62*sign,0,1,.033],
+      [w*.924*sign,.143,.048+.673*belly,.78*sign,0,.67,.024],
       [w*sign,.115,-.017,sign,0,.103,.024],
       [w*.919*sign,.108,-.074-fill,.93*sign,0,-.43,.024],
       [.127*sign,.098,-.158,.73*sign,0,-.74,.025]
     ]
     webbing(f,path,strap,lod,.005)
     if(lod===0){
-      const k=f.child(w*.763*sign,.192,.098+fill,.464*sign)
+      const k=f.child(w*.763*sign,.192,.1+fill+.923*belly,.464*sign)
       k.box(0,.009,0,.036,.008,.018,M.plain,ink)
       k.box(0,-.006,0,.036,.006,.016,M.plain,ink)
       for(const s of [-1,1])k.box(.016*s,.001,0,.005,.02,.017,M.plain,ink)
@@ -346,7 +357,12 @@ function luggage(part,p,lod){
   switch(p.gear){
     case 1:
       part('shopping',f=>{
-        carryBag(f,0,-.153,0,p.bag,lod)
+        if(p.role==="repair")return toolbox(f,p,lod)
+        if(p.role==="clerk")return carrier(f,p,lod)
+        if(p.role==="tailor")return tote(f,p,lod,true)
+        if(p.parcel==="basket")marketBasket(f,p,lod)
+        else if(p.parcel==="canvas")tote(f,p,lod)
+        else carryBag(f,0,-.153,0,p.bag,lod)
         if(lod<2&&(p.produce<4||p.produce>9)){
           for(const sign of [-1,1])greens(f.child(.009*sign,-.195,.075*sign,1.4*sign),lod,p.variant+sign)
         }
@@ -360,7 +376,7 @@ function luggage(part,p,lod){
         f.bar([0,-.113,0],[0,.017,0],.014,M.plain,ink,6,.013,true)
         f.bar([0,.721,0],[0,.786,0],.014,M.plain,ink,6)
       })
-      part('canopy',f=>umbrella(f,0,0,0,(p.alley?.462:.508)+(p.alley?.043:.084)*p.variant,p.bag,false,lod))
+      part('canopy',f=>umbrella(f,0,0,0,(p.alley?.462:.508)+(p.alley?.043:.084)*p.variant,p.bag,false,lod,p))
       break
     case 4:
       if(p.porter)porterGear(part,p,lod)

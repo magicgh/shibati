@@ -36,20 +36,27 @@ html,body { overflow: hidden; margin: 0; width: 100%; height: 100%; user-select:
   backdrop-filter: blur(11px);
 }
 #clock {
-  left: var(--left); border-radius: 100px; height: var(--unit); padding: 0 17px;
-  gap: .85em; font-size: clamp(13px, 1.65vmin, 16px); font-weight: 500;
+  left: var(--left); border-radius: 100px; height: calc(var(--unit) * .84); top: calc(var(--top) + var(--unit) * .08); padding: 0 12px;
+  gap: .58em; font-size: clamp(13px, 1.65vmin, 16px); font-weight: 500;
   line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: .02em;
 }
 #date, #hour { font: inherit; font-variant-numeric: tabular-nums; }
-#hour { border-left: 1px solid #fff5; padding-left: .84em; }
-#tools { right: var(--right); gap: 10px; pointer-events: auto; }
+#hour { border-left: 1px solid #fff5; padding-left: .58em; }
+#tools {
+  --tool-size: calc(var(--unit) * .89);
+  --tool-gap: 9px;
+  top: calc(var(--top) + (var(--unit) - var(--tool-size)) * .5);
+  right: var(--right); gap: var(--tool-gap); pointer-events: auto;
+}
 button, select, input { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 button { border: 0; background: transparent; padding: 0; display: grid; place-items: center; }
 button svg { width: 55%; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 button:active { transform: scale(.97); }
-.round { width: var(--unit); height: var(--unit); border-radius: 100%; transition: background .2s; }
-#info svg { width: 76%; stroke-width: 2.05; }
+.round { position: relative; width: var(--tool-size); height: var(--tool-size); border-radius: 100%; transition: background .2s; }
+.round::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; }
+#info svg { width: 73%; stroke-width: 2.05; }
+#settings svg { width: 52%; }
 @media (hover:hover) {button:hover { background-color: #35433fc9; }}
 #map, #stick { position: absolute; bottom: var(--bottom); width: var(--pad); height: var(--pad); overflow: hidden; border-radius: 50%; }
 #map { left: var(--left); background: rgba(13,27,26,.64); }
@@ -101,21 +108,21 @@ small { font-size: 12px; opacity: .63; margin-left: auto; }
 @keyframes hud-in { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 650px), (max-height: 525px) {
   :root { --pad: clamp(102px, 29vmin, 126px); --gutter: 16px; --unit: 44px; }
-  #clock { padding: 0 13px; gap: .62em; }
-  #hour { padding-left: .62em; }
-  #tools { gap: 8px; }
+  #clock { padding: 0 9px; gap: .47em; }
+  #hour { padding-left: .47em; }
+  #tools { --tool-gap: 8px; }
 }
 @media (max-width: 350px) {
   :root { --gutter: 10px; --unit: 41px; }
-  #tools { gap: 5px; }
-  #clock { padding: 0 10px; }
+  #tools { --tool-gap: 5px; }
+  #clock { padding: 0 7px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::after { animation: none !important; transition: none !important; }
 }
 
 #about {
-  width: min(clamp(406px, 28vw, 540px), calc(100% - var(--left) - var(--right)));
+  width: min(clamp(545px, 39vw, 660px), calc(100% - var(--left) - var(--right)));
   padding: clamp(19px, 2.05vmin, 32px) clamp(17px, 5vw, 28px);
   font-size: clamp(16px, 1.64vmin, 20px);
 }
@@ -128,7 +135,10 @@ small { font-size: 12px; opacity: .63; margin-left: auto; }
 #repository svg { width: 1.1em; }
 #repository:hover { text-decoration: underline; text-underline-offset: .2em; }
 
-#clock { pointer-events: auto; }
+#clock { pointer-events: auto; white-space: nowrap; }
+#clock::after { content: ""; position: absolute; inset: -4px 0; border-radius: inherit; }
+#meridiem { width: 43px; height: 33px; border: 1px solid #ffffff35; border-radius: 8px; background: #ffffff14; font-size: 14px; }
+#meridiem:hover { background: #ffffff27; }
 #preferences header { position: sticky; top: -18px; z-index: 1; padding: 9px 0; margin: -18px 0 0; background: #172421; }
 #preferences { overflow-y: auto; overscroll-behavior: contain; }
 #preferences .row { min-height: 46px; }
@@ -170,16 +180,16 @@ small { font-size: 12px; opacity: .63; margin-left: auto; }
 #metres { position: absolute; bottom: 20px; left: 20px; text-align: center; color: #f3ead3; font-size: 11px; font-variant-numeric: tabular-nums; line-height: 18px; white-space: nowrap; pointer-events: none; }
 #metres::after { display: block; content: ''; border: solid currentColor; border-width: 0 1px 1px; height: 4px; }
 
-/* The editor, preferences and about panel share one quiet, centred surface. */
-:is(#about,#preferences,#editPanel,#apiOptions) {
+/* Centre the information and preferences panels. */
+:is(#about,#preferences,#apiOptions) {
   background: #212121; color: #f7f7f7; border: 1px solid #ffffff17;
   border-radius: 24px; box-shadow: 0 15px 60px #0005; backdrop-filter: none;
   margin: auto; inset: 0; padding: clamp(18px, 4vw, 25px); overscroll-behavior: contain;
 }
-:is(#about,#preferences,#editPanel,#apiOptions)::backdrop { background: #0006; }
-:is(#about,#preferences,#editPanel,#apiOptions) .close { width: 36px; height: 36px; }
-:is(#about,#preferences,#editPanel,#apiOptions) h1 { font-size: clamp(18px,2.2vmin,22px); font-weight: 550; }
-:is(#about,#preferences,#editPanel,#apiOptions) .close:hover { background: #ffffff12; }
+:is(#about,#preferences,#apiOptions)::backdrop { background: #0006; }
+:is(#about,#preferences,#apiOptions) .close { width: 36px; height: 36px; }
+:is(#about,#preferences,#apiOptions) h1 { font-size: clamp(18px,2.2vmin,22px); font-weight: 550; }
+:is(#about,#preferences,#apiOptions) .close:hover { background: #ffffff12; }
 #preferences { width: min(445px,calc(100% - var(--right) - var(--left))); font-size: 15px; }
 #preferences header { margin-top: 0; padding: 4px 0 10px; background: #212121; top: 0; }
 #preferences[open] { padding-block: 14px; }
@@ -190,8 +200,8 @@ small { font-size: 12px; opacity: .63; margin-left: auto; }
 #preferences input[role=switch] { background: #575757; }
 #preferences input[role=switch]:checked { background: #159971; }
 #preferences input[type=range] { accent-color: #f5f5f5; }
-#openApi { width: 100%; align-items: center; background: transparent; }
-#openApi svg { width: 20px; opacity: .7; }
+#openApi, #resetEdit { width: 100%; align-items: center; background: transparent; }
+#openApi svg, #resetEdit svg { width: 20px; opacity: .7; }
 #about p { color: #f1f1f1; line-height: 1.65; }
 #about .disclosure, #credits { color: #c3c3c3; }
 #repository { color: #f6f6f6; }

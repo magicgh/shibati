@@ -1,3 +1,4 @@
+import {shortContext} from './intent.js'
 import { providers, apiHeaders, apiBody, nativeText } from './providers.js'
 // Only the scene sources cross this boundary. The host editor, the API
 // credential and earlier prompts are never part of the scene's context.
@@ -269,6 +270,7 @@ function observation(view){
     items.filter(p=>xyz.every(k=>Number.isFinite(p?.[k]))).slice(0,7):[]
   return {
     ...pick(view,[...xyz,'yaw','pitch']),
+    spans:points(view.spans).map(p=>pick(p,[...xyz,'feet','yaw','width'])),
     spots:points(view.spots).map(p=>pick(p,[...xyz,'yaw','width'])),
     nearby:points(view.nearby).map(p=>({
       ...pick(p,[...xyz,'angle','width','depth']),
@@ -398,6 +400,8 @@ function instructions(lang){
     'For a new file use before:"" and the complete source in after. Only .js, .wgsl, .css and .svg under src/ may be created. Use simple ASCII filenames. Import each new file from an edited existing module, directly or indirectly. Use relative paths with explicit extensions. For inline SVG use import art from "./art.svg?raw". Never delete files.',
     'Edit only project code, never the editor (src/session.js or src/session/), host, storage, credentials, networking or sandbox. Use existing dependencies and procedural geometry or inline SVG. No remote assets, model calls or external side effects. If no change is possible return an empty patches array.',
     'For requested new scenery prefer src/additions.js, already called before w.finish(). Replace its placement comment or import and invoke a new local module there. Build visible geometry in the existing street. Do not make a separate page or world.',
+    'When the whole task can be realized with the integrated assets, return one patch for src/additions.js with before exactly place(w, view, []) and after exactly place(w, view, [JSON objects]). Use double quoted JSON keys and strings. Pick from kind pug, dog, cat, fan, bench, plant, lanterns. Reuse the jointed pug for a 哈巴狗 or 巴哥犬. Do not rebuild these assets from boxes. Each item has an integer spot index. Optional angle in radians and #rrggbb color for objects, speed for fan and lanterns, count for lanterns. For lanterns choose an index into view.spans, a cable across a flight of stairs. For multiple animals use separate items on different spots.',
+    'For other subjects, write custom geometry and behavior. For new moving parts call motion(f,[x,y,z],build,animate) for each pivot. Build only once, in pivot-local metres. Animate returns rotations, translation and light in response to t (seconds), wind, rain, hour and daylight. Independent skeletal joints must actually move over time. A static stand-in for a living animal fails verification. Build rigid supports separately.',
     'In additions(w, view), view.spots are safe ground positions in front of the player, y is ground elevation, yaw points local -Z toward the viewer. Use the available width. Check that a spot exists. Ground every contact point, preserve doors and walking space, and align cast shadows with the existing scene.',
     'Use physically plausible, film-scale forms. Reuse project geometry, existing rig and material builders when possible. Construct recognizable silhouettes, fitted joints, curved profiles, fine features, surface wear, roughness and varied local colours appropriate to the real subject. Do not substitute a toy, sign, extruded icon, static sprite or a pile of primitives unless explicitly requested.',
     'Design animation around function. Animate living subjects with independent joint motion, weight and contact. Animate machinery around its real pivots. Respond to elapsed time, light, wind or weather where relevant. Reuse the existing frame loop. Keep rigid scenery still. Work economically and return the smallest complete change.',
@@ -508,8 +512,9 @@ export async function requestEdit({base,key,model,prompt,files,view,signal,onPro
   }
   progress('search',.02)
   const scene=observation(view)
-  const ranked=await rank(files,prompt,scene,signal,progress,lang)
-  const selected=selectSources(ranked,prompt)
+  const kit=files['src/additions.js']
+  const selected=shortContext(prompt)&&kit?.includes('place(w, view, [])')?
+    [{path:'src/additions.js',source:kit}]:selectSources(await rank(files,prompt,scene,signal,progress,lang),prompt)
   const containsKey=value=>typeof value==='string'&&(value===key||key.length>=6&&value.includes(key))
   if([url,model,prompt].some(containsKey)||scene?.nearby.some(item=>containsKey(item.kind))||
       selected.some(item=>containsKey(item.path)||containsKey(item.source)))fail(lang,'private')

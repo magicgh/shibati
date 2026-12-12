@@ -10,8 +10,8 @@ export function shadePortrait(u,maps,a,dir,normal,result,ac,lit,range){
   If(abs(a.z.sub(M.hair)).lessThan(.3).and(a.y.greaterThan(2.78)),()=>{
     const grain=sin(a.x.mul(891).sub(a.y.mul(3.72))).mul(.021)
       .add(sin(a.x.mul(2146).add(a.y.mul(4.6))).mul(.014))
-    const edge=sin(a.x.mul(164).sub(a.y.mul(2.9))).mul(.018)
-      .add(sin(a.x.mul(67)).mul(.021)).add(grain).add(2.911)
+    const edge=sin(a.x.mul(164).sub(a.y.mul(2.9))).mul(.023)
+      .add(sin(a.x.mul(67)).mul(.021)).add(grain).add(2.896)
     If(a.y.greaterThan(edge),()=>{Discard()})
   })
   If(abs(a.z.sub(M.hair)).lessThan(.3).and(a.y.lessThan(-.99)),()=>{
@@ -20,14 +20,18 @@ export function shadePortrait(u,maps,a,dir,normal,result,ac,lit,range){
     const clipped=a.y.lessThan(-2.9)
     const noise=texture(maps.surfaces,a.xy.mul(vec2(.91,1.27))).depth(int(M.hair)).level(0)
     const buzz=a.y.lessThan(-4.91)
+    const root=a.y.add(select(buzz,6,select(clipped,4,2)))
+    const hairs=sin(a.x.mul(1721).sub(root.mul(11.36))).mul(.014)
+      .add(sin(a.x.mul(3449).add(root.mul(3.17))).mul(.017))
+    If(root.lessThan(hairs.add(.019)),()=>{Discard()})
     const crop=texture(maps.surfaces,a.xy.mul(vec2(.91,2.33))).depth(int(M.detail)).level(0)
     const grain=crop.r.sub(.565)
     const flow=select(buzz,grain.mul(2.21),noise.r.sub(.66))
     const lay=normal.y.mul(1.12).add(dir.y.mul(.36)).sub(.55).add(flow.mul(.46))
     const sheen=smoothstep(.019,.29,abs(lay)).oneMinus()
-    const gloss=sheen.mul(.0137).mul(u.dayMix).mul(ac.y).mul(select(clipped,.59,1))
+    const gloss=sheen.mul(.0193).mul(u.dayMix).mul(ac.y).mul(select(clipped,.49,1))
     result.addAssign(vec3(.92,.95,1).mul(gloss))
-    result.mulAssign(max(.33,float(1).add(flow.mul(select(clipped,1.23,.52)))))
+    result.mulAssign(max(.41,float(1).add(flow.mul(select(clipped,.967,.51)))))
   })
   If(a.z.lessThan(.3).and(abs(a.x.add(64)).lessThan(3.92)).and(a.y.greaterThan(4)),()=>{
     // Each pair of eyes shares a phase, independent of the viewer. A
@@ -40,12 +44,13 @@ export function shadePortrait(u,maps,a,dir,normal,result,ac,lit,range){
     const offset=vec2(a.x.add(64),a.y.sub(group.mul(8))).sub(shift.mul(move))
     const radius=length(offset)
     const streaks=sin(offset.x.mul(67).add(offset.y.mul(31)).div(radius.add(.01)))
-    const iris=smoothstep(.89,1.045,radius).oneMinus()
-    const dilation=u.dayMix.oneMinus().mul(.17)
-    const pupil=smoothstep(.314,.425,radius.sub(dilation)).oneMinus()
-    const limbus=smoothstep(.74,.97,radius).mul(iris)
-    const silk=streaks.mul(.306).sub(offset.y.mul(.71)).add(1.32)
-    const pigment=mix(vec3(.067,.032,.013).mul(silk),vec3(.0049,.0031,.0029),pupil)
+    const iris=smoothstep(.871,1.084,radius).oneMinus()
+    const dilation=u.dayMix.oneMinus().mul(.18)
+    const pupil=smoothstep(.329,.439,radius.sub(dilation)).oneMinus()
+    const limbus=smoothstep(.709,.947,radius).mul(iris)
+    const lightIris=cos(group.mul(14.73)).mul(.289).add(1)
+    const silk=streaks.mul(.289).sub(offset.y.mul(.84)).add(1.28).mul(lightIris)
+    const pigment=mix(vec3(.087,.042,.018).mul(silk),vec3(.0058,.0039,.0031),pupil)
     const ambient=u.ambient.mul(.386).add(u.sunPower.mul(lit).mul(max(0,dot(normal,u.sun))))
       .add(vec3(.91,.59,.32).mul(u.lampGain).mul(ac.z.add(ac.w).add(.051)))
     const shade=ac.x.mul(ac.x)
@@ -56,18 +61,21 @@ export function shadePortrait(u,maps,a,dir,normal,result,ac,lit,range){
     // the curved eye as the head and camera move relative to one another.
     const ray=dir.sub(normal.mul(dot(dir,normal).mul(2)))
     const right=normalize(cross(vec3(0,1,0),dir))
-    const sky=vec2(dot(ray,right).add(.164),ray.y.sub(.124)).sub(shift.mul(move).mul(.366))
-    const hot=smoothstep(.021,.103,length(sky.mul(vec2(.95,1.61)))).oneMinus()
+    const sky=vec2(dot(ray,right).add(.249),ray.y.sub(.189)).sub(shift.mul(move).mul(.366))
+    const hot=smoothstep(.027,.118,length(sky.mul(vec2(.95,1.61)))).oneMinus()
     const soft=smoothstep(.02,.32,length(sky.mul(vec2(.82,1.32)))).oneMinus()
     const skyLight=u.dayMix.mul(ac.y).add(u.lampGain.mul(.227))
     const sun=pow(max(0,dot(ray,u.sun)),761).mul(lit).mul(u.flux)
     const clear=clamp(ac.x.mul(2.2).sub(.62),0,1)
-    const glass=hot.mul(.91).add(soft.mul(.063)).add(.0039)
+    const eaves=sky.y.sub(sky.x.mul(.096)).add(sin(sky.x.mul(12)).mul(.071))
+    const opening=smoothstep(-.196,-.139,eaves).mul(smoothstep(.187,.346,eaves).oneMinus())
+      .mul(smoothstep(.142,.486,abs(sky.x)).oneMinus())
+    const glass=hot.mul(.936).add(soft.mul(.069)).add(opening.mul(.038)).add(.0029)
     result.addAssign(vec3(.89,.97,1).mul(glass.mul(skyLight).add(sun)).mul(clear))
   })
   If(abs(a.z.sub(M.skin)).lessThan(.3),()=>{
     If(a.y.greaterThan(4).and(range.lessThan(5.7)),()=>{
-      complexion(u,maps,a,normal,result,range)
+      complexion(u,maps,a,normal,result,range,dir,ac,lit)
     })
     // Broad, oily reflection of the open sky, even on a cloudy day.
     const glancing=clamp(dot(dir,normal).negate(),0,1).oneMinus()
@@ -76,10 +84,10 @@ export function shadePortrait(u,maps,a,dir,normal,result,ac,lit,range){
     const fresnel=pow(glancing,3).mul(.024).add(.029)
     const lowerLip=a.x.greaterThan(2).and(a.x.lessThan(3))
     const face=a.y.greaterThan(4)
-    const brightness=select(face.and(lowerLip.not()),.89,1)
+    const brightness=select(face.and(lowerLip.not()),.69,1)
     const light=sky.mul(fresnel).mul(ac.x).mul(ac.y).mul(u.dayMix).mul(brightness)
     const overhead=normal.y.mul(.39).add(normal.z.mul(-.15)).add(.922)
-    result.mulAssign(mix(1,overhead,u.dayMix.mul(.92)))
+    result.mulAssign(mix(1,overhead,u.dayMix.mul(select(face,.416,.92))))
     result.addAssign(vec3(1,.922,.849).mul(light))
   })
 }
@@ -132,7 +140,7 @@ function ageLines(x,y,age,grain,seed) {
   return upperFace.mul(age).add(lowerFace.mul(.198).add(lip.mul(.278)).add(folds.mul(.21)).mul(weight))
 }
 
-function complexion(u,maps,a,normal,result,range){
+function complexion(u,maps,a,normal,result,range,dir,ac,lit){
   const male=mod(floor(a.y).sub(4),32).greaterThan(15)
   const group=floor(a.y.sub(4).div(32))
   const age=mod(floor(a.y).sub(4),16).div(15)
@@ -147,9 +155,33 @@ function complexion(u,maps,a,normal,result,range){
   const lines=ageLines(p.x,p.y,age,grain,group).mul(fade)
   const textureColor=vec3(1).add(vec3(1.17,1.36,1.41).mul(uneven))
     .add(vec3(-.039,.071,.112).mul(grain))
-  const pores=smoothstep(.011,.031,abs(fine.a.sub(.5))).mul(fade)
-  const relief=pores.mul(age.mul(.086).add(.127)).oneMinus()
+  const pores=smoothstep(.011,.032,abs(fine.a.sub(.5))).mul(fade)
+  const relief=pores.mul(age.mul(.071).add(.086)).oneMinus()
   result.mulAssign(textureColor.mul(lines.oneMinus()).mul(relief))
+
+  // Diffuse skylight wraps around the cheek and jaw. Compress its
+  // strength in direct sunlight and fade at the neck and far LOD.
+  const face=smoothstep(-109,-58,p.y).mul(smoothstep(3.54,5.59,range).oneMinus())
+  const sheltered=clamp(u.flux.mul(lit).mul(max(0,dot(normal,u.sun))),0,1).oneMinus()
+  const highlights=smoothstep(.247,.737,max(result.r,result.g))
+  const fill=face.mul(sheltered).mul(ac.x).mul(u.dayMix.mul(.784).add(.216))
+    .mul(highlights.mul(.89).oneMinus())
+  result.mulAssign(highlights.mul(face).mul(-.167).add(1))
+  result.mulAssign(vec3(1).add(vec3(.573,.629,.653).mul(fill)))
+
+  // In overcast weather a wide band of sky between the roofs is the
+  // principal specular source. Break the reflection up at pore scale.
+  const ray=dir.sub(normal.mul(dot(dir,normal).mul(2)))
+  const broad=pow(max(0,dot(ray,normalize(vec3(.286,.881,-.366)))),3.1)
+  const skylight=smoothstep(.114,.924,ray.y).mul(.68).add(broad.mul(.49))
+  const bridge=length(vec2(p.x.mul(.063),p.y.add(13).mul(.032)))
+  const oil=smoothstep(.496,1.368,bridge).oneMinus().mul(.031).add(.031)
+  const spec=oil.mul(skylight).mul(ac.x).mul(ac.y).mul(face).mul(u.dayMix)
+    .mul(highlights.mul(.29).oneMinus())
+    .mul(pores.mul(-.51).add(1)).mul(age.mul(-.279).add(1))
+  const grazing=pow(clamp(dot(dir,normal).add(1),0,1),2)
+  const scatter=grazing.mul(softLight(u,ac)).mul(fill)
+  result.addAssign(vec3(.933,.961,1).mul(spec).add(vec3(1,.39,.19).mul(scatter)))
 
   // Sun spots on exposed cheeks and temples have different centres,
   // radii and pigmentation. Keep the lower eyelids and vermilion clear.
@@ -174,8 +206,12 @@ function complexion(u,maps,a,normal,result,range){
   })
   If(a.x.greaterThan(2),()=>{
     const lines=sin(p.x.mul(6.15).add(p.y.mul(.32)).add(grain.mul(1.96)))
-    const wet=pow(max(0,normal.y),2).mul(select(a.x.lessThan(3),.019,.001)).mul(u.dayMix)
+    const wet=pow(max(0,normal.y),2).mul(select(a.x.lessThan(3),.037,.003)).mul(u.dayMix)
     result.mulAssign(lines.mul(fade).mul(.056).add(1))
     result.addAssign(vec3(1,.788,.674).mul(wet))
   })
+}
+
+function softLight(u,ac){
+  return ac.y.mul(.029).mul(u.dayMix).add(ac.z.add(ac.w).mul(.009).mul(u.lampGain))
 }

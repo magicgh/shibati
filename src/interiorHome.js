@@ -4,40 +4,18 @@ import { lamp } from './props.js'
 import { anchor, pipe, cylinder, turned, trim, table, seat, cupboard, ceilingFan, thermos, mug, enamel, drape } from './interiorProps.js'
 import { condiment, doorMarks, meterPlate, televisionMarks } from './homeMarks.js'
 import { soyOnShelf, snackDistance, snackOnTable, milkFootprint, rinsedCarton } from './brands/homeGoods.js'
-import { receipt, cupRing } from './interiorWear.js'
+import { receipt, cupRing, plasterEdge } from './interiorWear.js'
 import { television, taskLight } from './interiorAppliances.js'
 import { peg } from './routines/homeClothes.js'
 import { radioBody } from './routines/homeRadio.js'
-import { homeRoutine } from './routines/home.js'
+import { homeRoutine as living } from './routines/home.js'
 import { addCard } from './inkAtlas.js'
 
-// A spider plant propagated from a cutting. Each blade has a pale rib, two
-// folded margins and its own droop. Both pots sit in water-catching saucers.
-function spiderPlant(f,x,y,z,r,window=false){
-  const p=f.child(x,y,z), clay=window?0x995637:0x8f4e2b
-  turned(p,0,0,0,[[0,.83*r,.49],[.009,.96*r],[.024,r],[.024,.92*r],[.011,.78*r]],clay,M.render,14)
-  cylinder(p,0,.011,0,r*.813,.003,0x513523,M.plain,14)
-  turned(p,0,.012,0,[[0,.68*r,.64],[.023,.72*r],[r*.89,.923*r],[r*.90,r],[r*1.034,r],[r*1.034,.885*r]],clay,M.render,14)
-  cylinder(p,0,.012+r*.916,0,r*.893,.005,0x3d2a1a,M.plain,14)
-  const root=.012+.94*r
-  const rnd=rng(window?7324:4121)
-  for(let i=0;i<20;i++){
-    const a=i*2.4, reach=r*rnd(1.09,1.83), h=r*rnd(1.13,1.7)
-    const c=[0x4a6d33,0x6a823a,0x43653b,0x819747,0x456629][i%5]
-    const outer=i<15, bend=rnd(-.74,.72),drop=outer?rnd(1.55,2.7):rnd(.37,.81)
-    // Keep the blades on the room side of a closed window sash.
-    const point=(j,side)=>{
-      const t=j/5, l=reach*(outer?1:.47)*(.101+.899*t**1.47)
-      const b=a+bend*t, w=(.003+.011*sin(PI*t))*(j===5?.05:1)
-      const dx=l*cos(b)-w*side*sin(b),dz=l*sin(b)+w*side*cos(b)
-      return [dx,root+h*(2*t-drop*t*t)-abs(side)*w*.42,window&&dz<0?dz*.38:dz]
-    }
-    for(let j=0;j<5;j++)for(let s of [-1,1]){
-      const v=.73+.28*sin((j+1)*.51)
-      p.face(point(j,0),point(j,s),point(j+1,s),point(j+1,0),M.plain,c,[v*1.45,v*.87,v,v*1.51])
-    }
-  }
-}
+import { basin, washWater, soapAndPaste, dipper, brushCup } from './homeDetail/wash.js'
+import { fanPeg, restFan } from './homeDetail/cooling.js'
+import { vinegar } from './homeDetail/bottle.js'
+import { reading, newsprint } from './homeDetail/paper.js'
+import { spiderPlant } from './homeDetail/planter.js'
 
 function sillPlanter(f,a){
   // Centre between the mullions. An inside extension rests on the sill
@@ -86,7 +64,7 @@ function kitchenShelf(f){
   cylinder(pot,0,.197,0,.017,.024,ink,M.plain,8,.033)
   for(const s of [-1,1])pipe(pot,[[s*.126,.129,-.045],[s*.169,.145,-.041],[s*.169,.145,.042],[s*.126,.129,.045]],.01,0x524a3d,M.plain)
   soyOnShelf(f)
-  condiment(f,1,.59,-.218,.046,.272,0x394929)
+  vinegar(f)
   condiment(f,2,.706,-.145,.053,.206,0x493522)
   // A bunch of wrinkled peppers hung by their stems to air-dry.
   const r=rng(625),k=f.child(-.75,-.022,-.273)
@@ -105,26 +83,34 @@ function kitchenShelf(f){
 // Isolated damp patches follow the ceiling joists and the damp wall by
 // the basin. Small breaks and hairlines are only visible at room range.
 function plasterWear(f,width,seed){
-  const r=rng(seed),n=Math.ceil(width/.052)
-  const at=(i,t)=>{
-    const x=(i/n-.5)*width
-    const drop=.09+.044*sin(x*9+seed)+.075*cos(x*4)+.176*(2*x/width)**6
-    return [x,2.955-(drop+.036*sin(i*3.16)+.026*cos(i*1.26))*t,-.002]
-  }
-  for(let i=0;i<n;i++)f.face(at(i,1),at(i+1,1),at(i+1,0),at(i,0),M.render,0xb5a98f,[.79,.79,.47,.47])
-  for(let j=0;j<9;j++){
-    const x=r(-width*.44,width*.44),y=r(1.136,2.809)
-    let prev=[x,y,-.004]
-    for(let i=0;i<8;i++){
-      const next=[prev[0]+r(-.029,.042),prev[1]-r(.009,.033),-.004]
-      if(next[1]<1.062)break
-      const a=r(.001,.004)
-      f.face(prev,[prev[0]+a,prev[1],-.004],[next[0]+a,next[1],-.004],next,M.plain,0x786b59,.91)
-      prev=next
+  const r=rng(seed)
+  plasterEdge(f,width,2.955,0xb5a98f,seed)
+  // The same fracture narrows as it descends. A shallower branch starts
+  // inside it and stops short of the wainscot. Flakes take irregular bites
+  // out of the edges, showing bits of the lighter lime undercoat.
+  const hairline=(x,y,slope,n,w,branch=false)=>{
+    let v=[x,y,-.0036]
+    for(let i=0;i<n;i++){
+      const step=r(.008,.029),h=w*(1-(i+.78)/n)
+      const p=[v[0]+step*slope+r(-.01,.009),v[1]-step,-.0036]
+      if(p[1]<1.071||abs(p[0])>=width/2-.021)break
+      f.face(v,[v[0]+h+w/n,v[1],v[2]],[p[0]+h,p[1],p[2]],p,M.plain,0x827566,.93)
+      if(!branch&&i===3&&r()<.69)hairline(...p.slice(0,2),slope>0?-1:1,4,.0018,true)
+      v=p
+      slope=.91*slope+r(-.28,.263)
     }
-    for(let i=0;i<9;i++){
-      const u=x+r(-.054,.067),v=y+r(-.052,.058),a=r(.003,.023),b=r(.003,.014)
-      f.face([u-a,v,-.005],[u-.32*a,v-b,-.005],[u+a,v+.5*b,-.005],[u,v+b,-.005],M.concrete,i%3?0xa1947c:0xd4c19a)
+  }
+  for(let j=0;j<8;j++){
+    const x=r(-width*.439,width*.439),y=r(1.155,2.793)
+    hairline(x,y,r(-.76,.65),5+Math.floor(r(0,8)),r(.0011,.0029))
+    for(let i=0;i<3;i++){
+      const u=x+r(-.016,.027),v=y+r(-.034,.032),a=r(.004,.017),b=r(.003,.012)
+      const rim=Array.from({length:8},(_,k)=>{
+        const t=(k+r(-.24,.19))*PI*.25,w=r(.52,1.32)
+        return [u+a*w*cos(t)+b*.38*sin(t),v+b*w*sin(t),-.0041-.0003*i]
+      })
+      for(let k=0;k<8;k+=2)f.face([u,v,rim[0][2]],rim[k],rim[k+1],rim[(k+2)%8],
+        M.concrete,i===1?0xb9ab94:0xa89e87,[.77,.86,.89,k===2?1.1:.91])
     }
   }
 }
@@ -328,6 +314,7 @@ function wardrobe(f,x,z){
     q.box(t*.229,1.141,-.336,.441,1.571,.044,M.wood,0x875632)
     trim(q,t*.229,1.141,-.357,.385,1.46,.023,0x643c2b)
     if(t>0){
+      q.mirror(t*.229,1.23,-.36055,.328,1.181)
       q.panel(t*.229,1.23,-.36,.328,1.181,M.glass,0x788287)
       trim(q,t*.229,1.23,-.369,.337,1.194,.017,0x503724)
       receipt(q,.302,1.661,-.362,.101,.142)
@@ -392,72 +379,32 @@ function backBasket(f,x,z){
   oval(p,-.041,.513,.016,.117,.073,.153,M.cloth,0xc6b496,10)
 }
 
-function newsprint(f,x,y,z){
-  // Faded newspaper lining protects the plaster next to the bed.
-  const p=f.child(x,y,z,-PI/2)
-  for(let s of [-1,1]){
-    const q=p.child(.197*s,.008*s,.003*s)
-    const paper=s>0?0xb5a788:0xc2b598
-    q.panel(0,0,0,.392,.539,M.cloth,paper,.852)
-    q.panel(0,.167,-.003,.343,.008,M.plain,0x715c49)
-    if(s<0)q.sign(-.089,.212,-.003,.131,.062,'重庆',0xb7a87d,0x893428,'number')
-    else q.panel(-.019,.214,-.003,.246,.021,M.plain,0x746350)
-    for(let k=-1;k<=1;k++){
-      const u=k*.116
-      q.panel(u,.136,-.004,.091,.016,M.plain,0x564438,.92)
-      for(let j=0;j<17;j++){
-        const v=.101-.019*j
-        if(k===0&&s===1&&j<6)continue
-        q.panel(u,v,-.004,.094+.009*sin(j*3.1+k*15),.008,M.cloth,j%7?0x8a795f:0x73604f,.89)
-      }
-    }
-    if(s>0)q.panel(0,.056,-.004,.106,.112,M.concrete,0x6e6457,.86)
-    q.panel(s*.149,.255,-.006,.063,.044,M.cloth,0xb19a78)
-    q.face([-.196,-.282,-.023],[.196,-.268,-.009],[.196,-.25,-.003],[-.196,-.246,-.003],M.cloth,paper,.8)
-  }
-}
-
 function washstand(q){
-  table(q,0,0,.746,.582,.567,0x67452f,M.wood,[[0,0,.187],milkFootprint])
+  table(q,0,0,.746,.582,.567,0x67452f,M.wood,[[0,0,.187],milkFootprint,[.263,.161,.04],[-.279,-.166,.051,.035],[.305,-.04,.018,.069]])
   q.w.detail(2,()=>rinsedCarton(q.child(0,.567,0)))
-  // The scuffed rolled rim, enamel band and water share the exact same
-  // ring vertices. No overlapping cylinders or seams through the water.
-  const cream=0xe4d4b5,red=0x95372a
-  const profile=[[.163,.567],[.187,.593,cream],[.239,.692,cream],[.251,.696,red],
-    [.251,.702,red],[.23,.702,red],[.226,.687,cream],[.223,.681,red],[.206,.646,cream]]
-  const pt=(i,r,h)=>[r*cos(i*TAU/20),h,r*sin(i*TAU/20)]
-  for(let i=0;i<20;i++){
-    for(let j=1;j<profile.length;j++){
-      const [a,h]=profile[j-1],[b,k,col]=profile[j]
-      q.face(pt(i,a,h),pt(i+1,a,h),pt(i+1,b,k),pt(i,b,k),M.plain,col,j===1?.76:.97)
-    }
-    const u=pt(i,.206,.646),v=pt(i+1,.206,.646)
-    q.face([0,.646,0],u,v,v,M.glass,0x7e8279,[.87,.81,.81,.81],[0,0,.001,.001])
-    if(i%7===0)q.face(pt(i,.248,.703),pt(i+.18,.248,.703),pt(i+.21,.236,.703),pt(i-.035,.243,.703),M.plain,0x38342f)
-  }
-  mug(q,.263,.567,.161,0xd5c49f,0x39664e)
-  for(let t of [-1,1]){
-    q.bar([.263,.636,.161],[.263+t*.041,.776,.161],.005,M.plain,t>0?0x537461:0xb65338,5)
-    q.box(.263+t*.041,.776,.161,.015,.033,.012,M.plain,0xe2daba)
-    for(let j=0;j<4;j++)q.box(.263+t*.041,.764+j*.007,.171,.012,.005,.012,M.plain,j%3?0xd7d4af:0x76a696)
-  }
-  q.box(-.266,.5775,-.159,.126,.021,.094,M.plain,0x86a09b)
-  q.box(-.263,.6055,-.162,.091,.035,.069,M.cloth,0xe3c48b)
+  basin(q)
+  brushCup(q)
+  q.w.detail(2,()=>soapAndPaste(q))
   // Exposed pipework, tap, old water pail and a ladle.
-  pipe(q,[[-.423,.009,.057],[-.423,.94,.057],[-.154,.94,.057],[-.154,.878,.057]],.015,0x848473,M.metal,7)
-  cylinder(q,-.307,.917,.057,.021,.083,0x84775b,M.metal,7)
-  q.bar([-.361,1.008,.057],[-.253,1.008,.057],.013,M.plain,0x7e3a27,6)
+  pipe(q,[[-.423,.009,.057],[-.423,.92,.057],[-.418,.934,.057],[-.406,.94,.057],
+    [-.18,.94,.057],[-.162,.934,.057],[-.154,.919,.057],[-.154,.878,.057]],.015,0x848473,M.metal,8)
+  turned(q,-.307,0,.057,[[.917,.013],[.926,.026],[.947,.026],[.961,.021],
+    [.968,.014],[1,.01]],0x84775b,M.metal,8)
+  cylinder(q,-.307,.968,.057,.019,.013,0x97754e,M.metal,6)
+  q.bar([-.361,1.008,.057],[-.253,1.008,.057],.013,M.plain,0x7e3a27,8,.013,true)
+  cylinder(q,-.307,1.017,.057,.008,.006,0x896749,M.metal,6)
+  for(const x of [-.391,-.35])q.bar([x,.94,.057],[x+.013,.94,.057],.0187,M.metal,0x625e4f,8)
   cylinder(q,-.154,.86,.057,.019,.027,0x686253,M.metal,9)
   cylinder(q,-.154,.857,.057,.013,.004,ink,M.plain,9,.013,true)
   for(const h of [.235,.822]){
     cylinder(q,-.423,h,.057,.022,.026,0x775939,M.metal,8)
-    q.bar([-.456,h+.013,.057],[-.424,h+.013,.057],.009,M.metal,0x79695b,5)
+    q.bar([-.465,h+.013,.057],[-.424,h+.013,.057],.009,M.metal,0x79695b,5)
   }
   cylinder(q,0,.009,.043,.124,.304,0x56716f,M.plain,12,.169,false)
   cylinder(q,0,.304,.043,.173,.025,0x385753,M.plain,12,.173,false)
   cylinder(q,0,.264,.043,.158,.006,0x475453,M.glass,12)
   q.wire([-.166,.281,.043],[.166,.281,.043],-.149,.006,0x816543,9)
-  q.bar([.052,.269,.103],[.215,.438,.156],.015,M.wood,0xb37d44,6)
+  q.w.detail(2,()=>dipper(q))
 }
 
 function oilcloth(p){
@@ -564,13 +511,64 @@ function accountBook(f){
   f.bar([.013,.044,.106],[.029,.044,.105],.005,M.metal,0xb2a57a,6,.001,1)
 }
 
+// A sun-faded, embroidered strip lies along the edge of the television
+// cabinet. Short loops of cotton hang below the narrow bound selvedge.
+const strip='home-cabinet-linen'
+addCard(strip,432,60,`<svg xmlns="http://www.w3.org/2000/svg" width="432" height="60" viewBox="0 0 432 60">
+  <defs>
+    <pattern id="flax" width="6" height="5" patternUnits="userSpaceOnUse">
+      <rect width="6" height="5" fill="#cebf9e"/>
+      <path d="M1 0V5M4 0V5M0 1H6M0 4H6" stroke="#f0deb8" stroke-width=".7"/>
+    </pattern>
+    <g id="posy">
+      <path d="M0 30Q30 40 50 30T100 30M50 30Q69 19 83 25M9 34Q28 42 42 38" stroke="#717b59" stroke-width="1.3" fill="none"/>
+      <path fill="#6d785d" d="M5 31Q4 25 17 22L12 29ZM31 35L21 28Q33 24 36 33M59 26Q68 35 81 31L72 26M65 22L69 17L81 19M37 38Q29 45 23 41L30 38M83 29L92 37L97 35L91 29"/>
+      <path fill="#9f4b40" d="M38 30L33 23L43 24L42 18L50 20L56 17L57 24L64 26L59 32L56 31L53 38L48 34L42 37L42 31ZM12 29L17 25L22 31L19 35ZM76 34L81 30L84 33L88 30L91 35L86 40L79 39Z"/>
+      <path fill="#d29162" d="M41 27L48 28L51 22L53 28L56 29L49 32ZM80 34L87 35L84 38Z"/>
+    </g>
+  </defs>
+  <rect width="432" height="60" fill="url(#flax)"/>
+  <path d="M4 6H428V55H4Z" stroke="#924434" stroke-width="1.5" fill="none"/>
+  <path d="M8 10H424V51H8Z" stroke="#9d5546" stroke-width="2" stroke-dasharray="4 3" fill="none"/>
+  <use href="#posy" transform="translate(16 1)"/>
+  <use href="#posy" transform="translate(116 0)"/>
+  <use href="#posy" transform="translate(316 0) scale(-1 1)"/>
+  <use href="#posy" transform="translate(416 -1) scale(-1 1)"/>
+  <path d="M28 8L43 27L68 58H45ZM331 14L354 32L366 60H353Z" opacity=".25" fill="#e5d1b7"/>
+</svg>`)
+
 function runner(f){
-  f.box(0,.646,-.321,.931,.004,.127,M.cloth,0xd4c39f)
-  for(let i=0;i<31;i++){
-    const x=(i-15)*.03,h=.04+.014*cos(i*1.91)
-    f.face([x-.012,.643-h,-.383],[x+.013,.643-h,-.383],[x+.015,.646,-.383],[x-.015,.646,-.383],M.cloth,0xd1be9b,.89+.087*sin(i*2.99))
+  const id=f.w.labels.push({key:strip,label:'绣花巾',bg:0xceb995,fg:0x9f4b40,kind:'vector',
+    widthPx:432,heightPx:60,w:.921,h:.128})-1
+  const edge=(i,j)=>{
+    const u=i/32,x=.917*(u-.5)-.003
+    const wav=.0018*sin(i*.88)+.0013*sin(i*2.18)
+    if(j===0)return [x+.003,.6468+.0009*sin(i*.82),-.254+.003*cos(i*.738)]
+    if(j===1)return [x,.6472+wav*.56,-.373+wav*.38]
+    const drop=[0,0,.004,.02,.026][j]
+    return [x+.0007*sin(i*2),.645-drop+.004*(u-.5)+wav*.54,-.379-.001*j+wav*.53*j]
   }
-  f.panel(0,.624,-.386,.912,.006,M.plain,0x955844)
+  const ivory=0xd2c19e
+  for(let i=0;i<32;i++){
+    const shade=.88+.085*sin(i*1.58)
+    f.face(edge(i,1),edge(i+1,1),edge(i+1,0),edge(i,0),M.sign,0xffffff,[.96,.96,.85,.84],
+      [id+.002+.996*i/32,.008,.996/32,.984])
+    for(let j=1;j<4;j++)f.face(edge(i,j),edge(i+1,j),edge(i+1,j+1),edge(i,j+1),M.cloth,j===3?0x97523d:ivory,shade)
+    f.w.detail(3,()=>{
+      const a=edge(i,4),b=edge(i+1,4)
+      const point=(u,t)=>{
+        const x=a[0]+(b[0]-a[0])*u+.002*t*sin(i*3.1)
+        const y=a[1]+(b[1]-a[1])*u-t*(.023+.005*sin(i*3.82))
+        return [x,y,a[2]+(b[2]-a[2])*u-.003*t]
+      }
+      const row=[[0,0],[.19,.73],[.5,1],[.81,.73],[1,0]]
+      for(let j=1;j<row.length;j++){
+        const [u,t]=row[j-1],[v,s]=row[j]
+        const inner=(r,h)=>point(.5+(r-.5)*.63,h*.67)
+        f.face(point(u,t),point(v,s),inner(v,s),inner(u,t),M.cloth,ivory,shade)
+      }
+    })
+  }
 }
 
 // A little offset print behind glass. The paper, dry-brush strokes, blossom
@@ -638,6 +636,7 @@ function home(f,a,d){
     for(const s of [-1,1])plasterWear(f.child(s*a,0,d/2,s*PI/2),d,351+s*14)
   })
   bed(f,-a+.926,d-1.328)
+  f.w.detail(2,()=>fanPeg(f,a,d))
   f.w.detail(2,()=>newsprint(f,-a+.008,1.39,d-1.196))
   const night=f.child(-a+2.008,0,d-.414)
   cupboard(night,0,0,.509,.523,.544,0x70442a,M.wood,2,[[-.116,.089,.094],[.103,-.086,.041],[-.094,-.149,.112,.048]])
@@ -653,8 +652,7 @@ function home(f,a,d){
   television(screen,-.11,.646,.026,.783,0x595d5c,true)
   f.w.detail(2,()=>televisionMarks(screen.child(-.11,.646,.026),.783))
   runner(screen)
-  screen.box(.509,.6745,-.103,.191,.061,.29,M.cloth,0xb0a478)
-  screen.box(.524,.717,-.12,.167,.024,.225,M.cloth,0x764236)
+  reading(screen)
   screen.wire([.119,.817,.253],[.622,1.409,.379],.391,.007,ink)
   screen.box(.628,1.408,.416,.081,.113,.026,M.plain,0xdfd4b9)
   screen.box(.622,1.409,.391,.032,.027,.026,M.plain,0x342e28)
@@ -665,7 +663,7 @@ function home(f,a,d){
   f.w.detail(2,()=>peg(f.child(a,1.97,d-1.164,PI/2)))
   f.w.detail(2,()=>backBasket(f,a-.339,2.524))
   const x=a-.887,z=1.488
-  table(f,x,z,1.139,.776,.75,0x835333)
+  table(f,x,z,1.139,.776,.7595,0x835333)
   seat(f,x+.113,z+.627,.205,false,.319)
   seat(f,x-.629,z-.198,-.173,false,.281)
   // Faded check oilcloth, an enamel drinking mug and old glass-lined flask.
@@ -689,6 +687,14 @@ function home(f,a,d){
   ceilingFan(f,'home',.233,1.981,.532)
   lamp(f,x,2.949,z,.672)
   f.lamp(-.456,2.335,1.373,.602,1.646,3.721)
+}
+
+function homeRoutine(f,a,c,open,steam,signs){
+  living(f,a,c,open,steam,signs)
+  f.w.detail(2,()=>{
+    restFan(f,a.width/2,a.depth,c)
+    washWater(f.child(-a.width/2+.473,0,.687),c,open,signs)
+  })
 }
 
 export { home, homeRoutine }

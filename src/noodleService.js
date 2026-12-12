@@ -1,3 +1,5 @@
+import { chargeBoiler } from './noodleBoil.js'
+export { boilingWater } from './noodleBoil.js'
 import { noodles, greens, yellowPeas, oilEdge } from './routines/noodleBowl.js'
 import { ticketRail } from './routines/noodleTickets.js'
 import { servicePlan, potHeat, bowlHeat } from './routines/noodleRhythm.js'
@@ -5,7 +7,7 @@ import { friedEgg } from './routines/noodleEgg.js'
 import { dryingBowls, spentBowl, splash, spiceJar, tableTraces } from './routines/noodlePass.js'
 import { freshBundle, rinsedGreens, choppedShallots } from './routines/noodlePrep.js'
 import { art, pen } from './noodleInk.js'
-import { M, TAU, PI, sin, cos, max, rng, ink, floor } from './math.js'
+import { M, TAU, PI, sin, cos, rng, ink, floor, tint } from './math.js'
 import { cylinder, pipe, turned } from './interiorProps.js'
 import { bowl, bowlStack, chiliOil, contact, garnish, spoon } from './noodlePottery.js'
 
@@ -47,32 +49,10 @@ function wireBasket(p){
   g.bar([0,.155,.496],[.003,.168,.495],.003,M.plain,ink,6,.0029,1)
 }
 
-function broth(p,c,plan){
-  // A round pot with a welded baffle separates blanching water from stock.
-  const r=rng(1011+c.index)
-  for(let side of [-1,1]){
-    const y=side<0?.901+.026*plan.level:.861+.046*plan.stock
-    for(let i=0;i<24;i++){
-      const a=i*PI/24-PI/2,b=a+PI/24
-      const x=.288*max(.0001,cos(a)),u=.288*max(.0001,cos(b))
-      const z=.288*sin(a),v=.288*sin(b)
-      const l=side<0?-x:0,h=side<0?-u:0
-      const shade=side<0?[.784,.971,.973,.782]:[.989,.739,.753,.972]
-      p.face([l,y,z],[l+x,y,z],[h+u,y,v],[h,y,v],M.glass,
-        side<0?0xc2b99a:0x93643c,shade,[(l+h)*.5,z,(x+u)*.5,v-z])
-    }
-    for(let k=0;k<17+28*plan.cook;k++){
-      const a=r(-1.33,1.33),d=r(.092,.276)
-      const x=side*d*cos(a),z=d*sin(a),s=r(.001,.008)
-      // Two wet facets catch the work lamp without a cylinder for each fleck.
-      const h=y+.00048
-      const point=(u,v)=>[x+s*(cos(a)*u-.73*sin(a)*v),h,z+s*(sin(a)*u+.73*cos(a)*v)]
-      p.face(point(-1,0),point(-.64,-.74),point(.47,-.9),point(1,0),
-        M.glass,side<0?0xc2b493:0xc8984b,[.748,.929,1.08,1])
-      p.face(point(-1,0),point(1,0),point(.43,.93),point(-.41,.74),
-        M.glass,side<0?0xd4cba2:0xd7973a,[.844,1.1,.91,.867])
-    }
-  }
+function broth(p,plan,steam){
+  const first=steam.length
+  potHeat(p,plan,steam)
+  chargeBoiler(p,plan,steam,first)
   wireBasket(p)
   // Pick-up chopsticks touch the cooker floor and lean on the centre
   // bridge. The long gripping ends stay within the cooker footprint.
@@ -111,17 +91,39 @@ function toppings(f,c,plan){
 
 function beef(f,seed){
   const random=rng(821+seed)
-  for(let i=0;i<5;i++){
-    const theta=TAU*i/5
-    const g=f.child(.017+.032*cos(theta),.074,.005+.021*sin(theta),random(0,TAU))
-    const at=(k,h,r)=>{
-      const a=k*TAU/6
-      return [r*(.016+.003*cos(k))*cos(a),h+.0022*cos(k*7+i*3),r*(.012+.002*sin(k))*sin(a)]
+  // Cut faces have a grain and a thin, lighter seam of tendon. Round the
+  // edges softened by stewing and bury each piece in the bed of noodles.
+  const cuts=[[-.014,.011],[.012,.034],[.048,.029],[.055,-.002],[.006,-.017]]
+  for(const [i,[x,z]] of cuts.entries()){
+    const g=f.child(x,.068,z,random(0,TAU))
+    const w=random(.0134,.0192),d=random(.0103,.0139),h=random(.025,.037)
+    const lean=[0x703119,0x854124,0x873819,0x702c19,0x9d4520][i]
+    const bend=random(-.0023,.0022),tilt=random(-.003,.003)
+    const at=(u,v,t)=>[w*u+t*bend,t*h+u*tilt+.0017*sin(4*v+i)*t*t,d*v+.0013*t*sin(i)]
+    const edge=q=>Math.sign(q)*Math.abs(q)**.59
+    const ring=[],mid=[],crown=[]
+    for(let k=0;k<10;k++){
+      const a=k*TAU/10,u=edge(cos(a))*random(.93,1.04),v=edge(sin(a))*random(.94,1.05)
+      ring.push(at(.92*u,.96*v,0))
+      mid.push(at(u,v,random(.721,.874)))
+      crown.push(at(.837*u,.803*v,random(.91,1)))
     }
-    for(let k=0;k<6;k++){
-      const a=at(k,.022,.91),b=at(k+1,.022,.91)
-      g.face(at(k,0,1),at(k+1,0,1),b,a,M.plain,0x683021,[.56,.62,1.09,.99])
-      g.face([0,.024,0],a,b,b,M.metal,(k+i)%4===2?0x9f5830:0x873919)
+    const center=at(.046,-.04,1.048)
+    for(let j=0;j<10;j++){
+      const k=(j+1)%10,vein=i%2===0&&j>=6&&j<=7
+      g.face(ring[j],ring[k],mid[k],mid[j],M.plain,lean,[.49,.62,.984,.821])
+      g.face(mid[j],mid[k],crown[k],crown[j],M.glass,vein?0xbf773d:lean,[.94,.873,1.25,1.151])
+      g.face(center,crown[j],crown[k],crown[k],M.plain,tint(lean,random(.98,1.31)),[1.121,.984,1.18,1.18])
+      // Interpolate between the actual corners so the fibres stay on
+      // the cooked surface at any viewing angle.
+      const strip=(s,t)=>mid[j].map((v,axis)=>
+        (1-s)*((1-t)*v+t*ring[j][axis])+s*((1-t)*mid[k][axis]+t*ring[k][axis]))
+      for(const u of [.31,.74]){
+        const a=random(.023,.35),b=random(.44,.77)
+        const out=(s,t)=>strip(s,t).map((v,index)=>index===1?v:v*1.024)
+        g.face(out(u,a),out(u+.092,a),out(u+.143,b),out(u+.082,b),M.plain,
+          vein?0xc28a50:tint(lean,random(.63,1.68)),[1.19,1.17,.72,.68])
+      }
     }
   }
 }
@@ -201,7 +203,7 @@ function prepFood(f,a,c,plan){
   const dish=q.child(.588,.002,-.139)
   const level=.026+.03*plan.level
   chiliOil(dish,level,.045+.036*plan.level,0x80270f)
-  spoon(dish,0,level-.004,-.003,.39,.184)
+  spoon(dish,0,level-.004,-.003,.39,.184,{run:.087,rise:.06975-level})
   splash(q,.588,.00052,-.139,.077,16+c.index,0x754229)
   splash(q,.968,.00051,-.246,.056,61+c.index,0x614632)
 }
@@ -226,8 +228,7 @@ export function refreshNoodleShop(f,a,c,open,steam,signs){
     })
     return
   }
-  broth(pot,c,plan)
-  potHeat(pot,plan,steam)
+  broth(pot,plan,steam)
   f.w.detail(2,()=>{
     prepFood(f,a,c,plan)
     toppings(cart,c,plan)

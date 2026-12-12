@@ -3,6 +3,7 @@ import { aluminium, cylinder, turned } from './interiorProps.js'
 import { bowl, contact, steelCan } from './noodlePottery.js'
 import { grid } from './humanMesh.js'
 import { fillDressing } from './doufunaoFood.js'
+import { cruet } from './doufunaoBottles.js'
 
 const cream=0xe1dbbc,glaze=0xeadfc6,blue=0x2e3d50
 const steel=0xb3b1a8
@@ -18,39 +19,6 @@ function wrap(f,ink,name,y,h,r0,r1,span,n=12){
     f.face(point(u,r0,y),point(v,r0,y),point(v,r1,y+h),point(u,r1,y+h),
       M.sticker,cream,[.843,.881,.991,.982],ink(name,u,0,v-u,1))
   }
-}
-
-function bottle(f,ink,name){
-  const vinegar=name==='vinegar'
-  const r=vinegar?.045:.039,h=vinegar?.249:.274
-  const glass=M.bottle??M.glass,col=vinegar?0x341a0c:0x322312
-  const seal=vinegar?0xa4321e:0x222e28
-  const profile=[[0,.8,.47],[.007,.983,.83],[.014,1,.65],[.028,1,.92],
-    [h*.561,1,.91],[h*.606,.979,1.04],[h*.635,.882,1.08],
-    [h*.686,.588,1.06],[h*.713,.45,.95],[h*.761,.414,.9],[h-.031,.312,.95],
-    [h-.026,.373,1.14],[h-.021,.374,.94]]
-  contact(f,0,.00078,0,r*1.036,0x897f6a)
-  const n=20
-  for(let j=1;j<profile.length;j++){
-    const [ay,a,shade]=profile[j-1],[by,b,light]=profile[j]
-    const at=(i,d,y)=>[r*d*sin(TAU*i/n),y,-r*d*cos(TAU*i/n)]
-    for(let i=0;i<n;i++){
-      f.face(at(i,a,ay),at(i+1,a,ay),at(i+1,b,by),at(i,b,by),glass,j>8?0x5c4e38:col,
-        [shade,shade,light,light],[i/n,ay/h,1/n,(by-ay)/h])
-    }
-  }
-  wrap(f,ink,name,.061,.049,r+.00054,r+.00054,.8*PI,8)
-  cylinder(f,0,h-.023,0,.017,.023,seal,M.plain,16,.016)
-  cylinder(f,0,h-.027,0,.016,.003,tint(seal,.77),M.plain,14,.017,false)
-  cylinder(f,0,h,0,.011,.003,0x765a2e,M.plain,14,.009)
-  cylinder(f,0,h+.003,0,.004,.001,0x231b0e,M.plain,9)
-  f.w.detail(3,()=>{
-    for(let i=0;i<17;i++){
-      const x=.0166*cos(i*TAU/17),z=.0166*sin(i*TAU/17)
-      f.bar([x,h-.021,z],[x,h-.002,z],.00084,M.plain,tint(seal,1.21),3)
-    }
-    f.bar([-.01,h-.023,-.012],[-.008,h-.048,-.012],.0028,M.plain,0x312009,4,.0018,1)
-  })
 }
 
 function shaker(f,ink,name){
@@ -99,8 +67,17 @@ function basin(f,ink,r,kind){
   const profile=[[0,.527*r,.53],[.006,.552*r,.65],[.024,.797*r,.85],
     [height*.91,r,.959],[height,.993*r,1.045],[height,.95*r,.95],
     [.017,.65*r,.57],[.017,.01,.48]]
-  if(!q)aluminium(f,profile,steel,20)
-  else{
+  if(!q){
+    aluminium(f,profile,steel,20)
+    // Spun stock pots have a folded lip and a shallow tooling rib. The
+    // darker line underneath is also visible against the white tabletop.
+    const d=height*.91
+    const y=d-.011,rad=r*(1-.203*.011/(d-.024))
+    turned(f,0,0,0,[[y-.002,rad-.0009,.61],[y,rad+.001,.88],
+      [y+.0015,rad+.0016,1.12],[y+.0027,rad+.001,.84]],0x999781,M.glass,20)
+    turned(f,0,0,0,[[height-.005,r-.00039,.53],[height-.003,r+.0012,.88],
+      [height-.001,r+.0015,1.16],[height+.00061,r,1.11],[height+.00045,r*.949,.86]],0xc5c1ae,M.glass,20)
+  }else{
     turned(f,0,0,0,profile,0xe7e3ce,M.plain,24)
     for(let j=0;j<4;j++){
       const g=f.child(0,0,0,PI*j/2)
@@ -112,59 +89,111 @@ function basin(f,ink,r,kind){
   return height
 }
 
-// Slotted, hammered steel handles for the sauce pots. The neck of each
-// spoon rests on the rim of its own bowl, even on the last serving.
-function dipper(f,rise,r,red){
-  const z=red?r*.36+.024:r*.42,start=red?.009:0
-  const over=(rise+.00094-start)/.58
-  const at=(u,v)=>{
-    const bend=Math.max(0,v-.58)
-    const y=start+over*v+(.178-over)*bend*bend/(.037+bend)
-    const width=(.005+.0045*v**5)*(1-11*Math.max(0,v-.946))
-    return [u*width,y,z+(r-z)*v/.58]
+// The shallow, pressed scoop sits in a trough in the pile. Its back edge
+// forms the throat of the handle. Keep that throat and the bearing on the
+// inner lip fixed even as a bowl empties and the handle tilts more steeply.
+function dipper(f,rise,r,kind,sample,phase){
+  const oil=kind==='oil',wood=kind==='beans',small=kind==='ginger'
+  const enamel=kind==='garlic'||small
+  const material=wood?M.wood:enamel?M.plain:M.glass
+  const colour=wood?0x87603a:small?0xbba275:enamel?0xd8d2b8:steel
+  const edge=wood?0xb88c59:enamel?0xf2eccf:0xdfddce
+  const bowl=oil?0x913911:wood?0x8d6238:enamel?0xd6c699:0xa4a390
+  const n=oil?16:12
+  const long=r*.243,wide=r*.174,centre=r*.348
+  const lift=sample(0,centre)+.0007
+  const rolled=wood?.00156:small?.00078:.00115
+  const dish=(t,v)=>[wide*v*cos(t),lift+long*(-.162+.299*v*v+.161*v*sin(t)),centre+long*v*sin(t)]
+  for(let i=0;i<n;i++){
+    const a=TAU*i/n,b=TAU*(i+1)/n
+    f.face(dish(a,0),dish(a,.64),dish(b,.64),dish(b,.64),material,bowl,[.782,.87,.96,.94])
+    f.face(dish(a,.64),dish(a,1),dish(b,1),dish(b,.64),material,bowl,[.914,1.12,1.028,.78])
+    f.bar(dish(a,1),dish(b,1),rolled,material,edge,4)
+    if(oil&&i<8)f.bar(dish(a,.866),dish(b,.866),.00054,M.plain,0x9c4317,3)
   }
-  const stops=[0,.22,.41,.51,.58,.643,.805,.946,1]
+  const nose=centre+long,neck=dish(PI*.5,1)[1]
+  // At the seam the edge of a rotated 20-sided bowl can be more than
+  // a millimetre inside its nominal radius. Find the actual chord so the
+  // small return under the spoon lands on the glaze, not in the air.
+  const china=kind==='garlic'||kind==='pickle'
+  const lip=china?.962:small?.963:oil?.947:.949
+  const radial=china?cos(PI/20)/cos(phase%(TAU/20)-PI/20):1
+  const bearing=lip*r*radial
+  const high=rise+(china?0:small?.00022:oil?.001:.00045)
+  // Fold the stamped blank back under itself at the bearing.
+  const crease=(x,h)=>[x,high+h,bearing]
+  f.face(crease(-.002,0),crease(.002,0),crease(.002,rolled),crease(-.002,rolled),material,colour,.64)
+  const width=small?.00315:wood?.0067:.0048
+  const length=small?.041:wood?.051:oil?.078:.06
+  const back=small?.029:wood?.041:oil?.061:enamel?.046:.049
+  const bottom=(k)=>{
+    const eased=Math.max(0,k-1)
+    const tilt=eased*(.86+.14*eased)
+    return [neck+(high+rolled-neck)*Math.min(k,1)+back*tilt,
+      nose+(bearing-nose)*Math.min(k,1)+eased*length]
+  }
+  const point=(u,k)=>{
+    const [y,z]=bottom(k)
+    const w=width*(.946+.614*Math.max(0,k-1)**2)*(1-9.7*Math.max(0,k-1.92))
+    return [u*w,y-.00024*(1-u*u),z]
+  }
+  const stops=[0,.24,.86,1,1.124,1.407,1.63,1.708,1.791,1.851,1.92,2]
+  const gap=k=>wood||enamel?0:k===1.708?.433:k===1.791?.41:0
   for(let j=1;j<stops.length;j++){
     const a=stops[j-1],b=stops[j]
-    f.face(at(-1,a),at(1,a),at(1,b),at(-1,b),M.glass,steel,[.72,1.05,1.11,.911])
-    f.bar(at(-1,a),at(-1,b),.0014,M.glass,0xe1e1d3,4)
-  }
-  const tip=at(0,.91)
-  f.bar([tip[0],tip[1],tip[2]-.001],[tip[0],tip[1],tip[2]+.001],.0035,M.plain,0x423828,7,.003,true)
-  if(red){
-    const at=(t,v)=>[.0195*v*cos(t),-.0028+.0071*v*v+.0049*v*sin(t),r*.36+.026*v*sin(t)]
-    for(let i=0;i<18;i++){
-      const a=TAU*i/18,b=TAU*(i+1)/18
-      f.face(at(a,0),at(a,1),at(b,1),at(b,1),M.glass,0x96471d)
-      f.bar(at(a,1),at(b,1),.00135,M.glass,0xd7c8ac,4)
-      if(i<9)f.bar(at(a,.83),at(b,.83),.00063,M.plain,0x91451e,3)
-    }
+    if(gap(a)||gap(b)){
+      // Punch through the metal instead of painting a dark dot. Thin
+      // return edges around each slot pick up the light at a grazing view.
+      for(const side of [-1,1]){
+        const p=point(gap(a)*side,a),q=point(gap(b)*side,b)
+        f.face(point(side,a),point(side,b),q,p,material,colour,[.961,1.02,.93,.84])
+        f.bar(p,q,.0004,M.glass,0x605b4d,3)
+      }
+    }else f.face(point(-1,a),point(1,a),point(1,b),point(-1,b),material,colour,[.733,.936,1.127,.861])
+    for(const s of [-1,1])f.bar(point(s,a),point(s,b),rolled,material,s>0?edge:colour,3)
   }
 }
 
-export function dressing(f,ink,remaining,seed){
-  bottle(f.child(.01,0,.283,-.146),ink,'vinegar')
-  bottle(f.child(.134,0,.292,.206),ink,'soy')
+// At this size a tea bowl doubles as the small pot for 姜米. The narrow
+// brown foot and the pair of hand-dipped celadon rings are visible in use.
+function gingerDish(g,r){
+  const h=.037
+  turned(g,0,0,0,[[0,.018,.523],[.004,.018,.661],[.008,.025,.84],
+    [.019,.037,.98],[h-.002,r,1.054],[h,r,1.06],[h,.964*r,1],
+    [.01,.019,.631],[.009,.001,.573]],0xabc0ae,M.plain,20)
+  turned(g,0,0,0,[[0,.0184,.641],[.003,.01835,.834]],0x675134,M.plain,16)
+  turned(g,0,0,0,[[h-.0035,r-.00041],[h-.002,r+.00034],[h,r+.00026],[h+.00022,.963*r]],0x335750,M.plain,20)
+  return h
+}
+export function dressing(f,ink,remaining,seed,greens){
+  cruet(f.child(.025,0,.283,-.187),ink,'vinegar',remaining)
+  cruet(f.child(.134,0,.302,.123),ink,'soy',remaining)
   shaker(f.child(.236,0,-.106,.286),ink,'pepper')
   shaker(f.child(.329,0,-.122,-.084),ink,'salt')
   const bowls=[
-    ['oil',.067,.011,.116,.31],['pickle',.303,.052,.085,-.664],
-    ['garlic',.302,.248,.078,.54],['beans',.526,.073,.107,-.266],
-    ['onion',.534,-.144,.092,.833]
+    ['oil',.067,.011,.116,-.325],['pickle',.303,.052,.085,.386],
+    ['garlic',.302,.248,.078,.54],['beans',.526,.073,.107,1.087],
+    ['onion',.534,-.144,.092,1.83],['ginger',.158,.159,.047,-.466]
   ]
   for(const [i,[kind,x,z,r,angle]] of bowls.entries()){
     const g=f.child(x,0,z,angle),china=kind==='garlic'||kind==='pickle'
     contact(g,0,.00063,0,r*(china?.468:.602),0x918677)
-    const h=china?bowl(g,0,0,0,r,'blue',.19,i*.21,20):basin(g,ink,r,kind)
-    const level=.64+remaining*.211+.021*sin(seed+i),y=h*level
+    const ginger=kind==='ginger'
+    const phase=china?i*.21:0
+    const h=ginger?gingerDish(g,r):china?bowl(g,0,0,0,r,'blue',.19,phase,20):basin(g,ink,r,kind)
+    // Refill the chopped greens and ginger in small batches. The oil and
+    // garlic pots are set out once and run visibly lower towards closing.
+    const refilled=(kind==='onion'||ginger)&&remaining<.481
+    const level=.632+remaining*.203+.022*sin(seed+i*3.85)+(refilled?.111:0),y=h*level
     // Intersect each bowl profile at the actual liquid line. The enamel
     // basin flares continuously. Porcelain changes slope at 60 percent.
     const shoulder=.6*r*.737
-    const radius=china?r*(.78036+.18164*(y-shoulder)/(h-shoulder)):
+    const radius=ginger?.019+(.964*r-.019)*(y-.01)/(h-.01):
+      china?r*(.78036+.18164*(y-shoulder)/(h-shoulder)):
       r*(.65+.3*(y-.017)/(h-.017))
     const c=g.child(0,y,0)
-    fillDressing(c,radius,kind,ink,seed+61*i)
-    if(i<3)dipper(c,h-y,r,kind==='oil')
+    const sample=fillDressing(c,radius,kind,ink,seed+61*i,refilled?remaining+.481:remaining,greens,phase)
+    dipper(c,h-y,r,kind,sample,phase)
   }
 }
 

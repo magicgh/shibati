@@ -1,4 +1,5 @@
 import { M, TAU, cos, sin, tint, rng, PI, mix, blend, plus, clamp, unit, sub, cross } from '../math.js'
+import { flex } from './leafFlex.js'
 
 const tones=[
   [0x547040,0x63843a,0x75934b,0x527337],
@@ -30,7 +31,7 @@ function spider(f,r,g){
     const end=Math.max(-h*.71,height*(1-outer*1.82))
     const stripe=(r()<.83&&!dry)?ivory:tint(color,1.147)
     const seg=5
-    let prev
+    let prev,previousV
     for(let j=0;j<=seg;j++){
       const t=j/seg,b=a+bend*t
       const k=.073+.924*t**1.37
@@ -44,6 +45,7 @@ function spider(f,r,g){
       const curl=sin(t*4.28+phase)*(.15+.39*t)
       const width=w*(.59+.45*sin(t*PI))*(j===seg?.039:1)
       const row=[-1,-.15,.15,1].map(s=>[x-width*sin(b)*s,y+width*(s*curl-Math.abs(s)*.29),z+width*cos(b)*s])
+      const v=flex(.48*t,dx,dz,row)
       if(prev)for(let side=0;side<3;side++){
         const shade=.58+.49*Math.sqrt(t)
         const col=side===1?stripe:side?tint(color,1.074):color
@@ -51,9 +53,9 @@ function spider(f,r,g){
         const u=[.342,.48,.52,.658]
         f.face(prev[side],prev[side+1],row[side+1],row[side],M.leaf,
           col,side===0?[lo*.91,hi*.92,hi,lo]:[hi*.97,lo*.96,lo,hi],
-          [u[side],.094+.761*(t-1/seg),u[side+1]-u[side],.761/seg])
+          [u[side],previousV,u[side+1]-u[side],v-previousV])
       }
-      prev=row
+      prev=row;previousV=v
     }
   }
   // A young rosette hangs by a pale runner late in the growing season.
@@ -76,12 +78,24 @@ function spider(f,r,g){
   }
 }
 
+// Pale lenticular spots are most conspicuous on young aloe leaves. Draw
+// each one in barycentric coordinates inside one real leaf triangle so it
+// follows the curl. The tiny normal offset prevents flicker on close views.
+function aloeSpeckles(f,r,a,b,c,older){
+  const normal=unit(cross(sub(b,a),sub(c,a)))
+  const mid=r(.27,.57),height=r(.16,.76-mid)
+  const w=r(.047,.133),h=r(.013,.047)
+  const on=(u,v)=>a.map((x,i)=>x+(b[i]-x)*u+(c[i]-x)*v+normal[i]*.00031)
+  f.face(on(mid-w,height),on(mid,height-h),on(mid+w,height+.2*h),on(mid+.018,height+h),
+    M.ficus,older?0x98ac64:0xc5d994,[.81,1.01,.93,.84])
+}
+
 // Cross section of a fleshy leaf. A shallow groove on its upper face
 // opposes a much deeper rounded keel. The free margins carry small teeth.
 function aloe(f,r,g){
   const {R,dx,dz,h,up,season}=g
   const a0=r(-PI,PI),young=season===1||season===2
-  const n=11
+  const n=11,spots=rng(Math.floor(a0*1e8)^0x16ac25)
   for(let i=0;i<n;i++){
     const a=a0+i*2.399+r(-.13,.13),outer=i/n
     const k=r(.87,1.08)*(i<3&&!young?.83:1)
@@ -114,6 +128,12 @@ function aloe(f,r,g){
             [scale[a]*lower,scale[b]*lower,scale[b]*1.129,scale[a]*1.09],
             [.09+.199*a,steps[j-1],.19,t-steps[j-1]])
         }
+        if(!dry&&j<5&&j>1)f.w.detail(3,()=>{
+          for(let k=0;k<2;k++){
+            if(spots()<(young?.86:.56))aloeSpeckles(f,spots,prev[k],prev[k+1],row[k+1],i>6)
+            if(spots()<(young?.63:.38))aloeSpeckles(f,spots,row[k+1],row[k],prev[k],i>6)
+          }
+        })
         if(i>3&&j>1&&j<5)f.w.detail(3,()=>{
           for(const side of [0,2]){
             const mid=blend(prev[side],row[side],.61)

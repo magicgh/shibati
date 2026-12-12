@@ -1,5 +1,6 @@
 import { M, TAU, cos, sin, tint, floor } from './math.js'
 import { bough } from './plants.js'
+import { bulb, tube } from './skyline/illumination.js'
 
 // A distant stand of ficus trees. Silhouette branches and leaf clusters
 // contribute to the normal depth buffer, including between the roof ridges.
@@ -72,5 +73,7 @@ export function riversideRoad(bank,r){
     g.bar([3.12,.63,-7.61],p,.118,M.metal,steel,4,.08)
     g.bar(p,[3.13,5.83,-5.74],.112,M.metal,steel,4)
     g.box(3.14,5.83,-5.36,.41,.203,.941,M.night,0xcca468)
+    bulb(g,3.14,5.83,-5.876,i%5===0?1.46:1.97,i%4===0?0xe8ad67:0xf8ba68)
+    if(i%4!==1)tube(g,3.14,.617,-8.477,9.9+.98*cos(x),.362,0xa67951)
   }
 }

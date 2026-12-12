@@ -1,4 +1,4 @@
-import './crtArt.js'
+import { cableHeight } from './crtArt.js'
 import { cabinet } from './crtCase.js'
 import { cardUV } from './inkAtlas.js'
 import { M, clamp, floor, sin, smooth } from './math.js'
@@ -10,8 +10,8 @@ const frac = t => t - floor(t)
 // weather and a view of the river after dark. Nothing is streamed or fetched.
 export function programme(sky) {
   const { hour } = sky.climate
-  if (hour >= 18 && hour < 19.5) return 'news'
-  return hour >= 19.5 || (hour >= 17.5 && sky.dayMix < .24) ? 'night' : 'weather'
+  if (hour >= 18.5 && hour < 20) return 'news'
+  return hour >= 20 || (hour >= 17.5 && sky.dayMix < .24) ? 'night' : 'weather'
 }
 
 function digitIndex(char) {
@@ -22,13 +22,17 @@ export function television(moving, screen, t, state, on, lightGroups) {
   const { signs, sky, world } = state
   const { housing, standby, glass } = cabinet(screen, world, lightGroups, signs)
   world.groups.push(...housing)
+  const { width: w, height: h, pos, angle } = screen
+  const f = moving.root.child(...pos, angle)
+  const frame = w / .748
+  f.panel(.428 * frame, -.217 * frame, .0175, .0124, .0054, M.night, on ? 0x90bb51 : 0xbb351e)
   if (!on) {
     world.groups.push(...standby)
     return
   }
-  const { width: w, height: h, pos, angle } = screen
-  const f = moving.root.child(...pos, angle)
-  const channel = programme(sky)
+  const slot = programme(sky)
+  const cycle = frac(t / 28)
+  const channel = slot === 'news' && cycle >= .24 && cycle < .93 ? 'field' : slot
   const main = cardUV(signs, 'crt-' + channel)
   if (!main) {
     // Headless layout checks without a canvas have no illustration atlas.
@@ -49,27 +53,38 @@ export function television(moving, screen, t, state, on, lightGroups) {
     return 1 + gain * (1 - .257 * falloff + .165 * band + .22 * sheen - clouds)
   }
 
-  // An optical push-in on the clock face, followed by the title holding.
-  const cycle = frac(t / 17.8)
-  const pulse = title ? smooth(0, .085, cycle) * (1 - smooth(.6, 1, cycle)) : 0
-  const crop = .009 + .022 * pulse
-  const span = 1 - 2 * crop
+  // Lock the station flag to the tube while the title pushes in. The row
+  // displacement is shared across adjacent faces so the image never tears.
+  const pulse = title ? smooth(0, .085, cycle) * (1 - smooth(.16, .24, cycle)) : 0
+  const crop = .009
   const [u0, v0, du, dv] = main
   const cols = 12, rows = 16
+  function sweep(j) {
+    const trim = crop + .022 * pulse * smooth(2, 5, j)
+    const span = 1 - 2 * trim
+    const ripple = slot === 'news' ? 0 : smooth(315, 429, j * 30) * .0046 * sin(3.4 * j + 2.21 * t)
+    const jitter = .00066 * sin(1.2 * j + 20 * t) + .0004 * sin(7.5 * j - 34 * t)
+    return {
+      u: u0 + du * (trim + ripple + jitter),
+      v: v0 + (trim + (1 - j / rows) * span) * dv,
+      dx: du * span / cols
+    }
+  }
+  let high = sweep(0)
   for (let j = 0; j < rows; j++) {
     const top = j * 480 / rows, bottom = (j + 1) * 480 / rows
-    const waves = title ? 0 : smooth(315, 429, top) * .0062 * sin(3.4 * j + 2.21 * t)
-    const v = v0 + (crop + (1 - (j + 1) / rows) * span) * dv
+    const low = sweep(j + 1)
     for (let i = 0; i < cols; i++) {
       const left = i * 640 / cols, right = (i + 1) * 640 / cols
-      const u = u0 + (crop + waves + i * span / cols) * du
+      const ub = low.u + i * low.dx, ut = high.u + i * high.dx
       f.face(
         glass(left, bottom), glass(right, bottom), glass(right, top), glass(left, top),
         M.sign, 0xffffff,
         [brightness(left, bottom), brightness(right, bottom), brightness(right, top), brightness(left, top)],
-        [u, v, du * span / cols, dv * span / rows]
+        [ub, low.v, ub + low.dx, low.v, ut + high.dx, high.v, ut, high.v]
       )
     }
+    high = low
   }
 
   function sprite(uv, count, index, x, y, width, height) {
@@ -91,6 +106,10 @@ export function television(moving, screen, t, state, on, lightGroups) {
   const minutes = Math.round(c.hour * 60)
   const pad = value => String(value).padStart(2, '0')
   line(pad(floor(minutes / 60) % 24) + ':' + pad(minutes % 60), 502, 32, 19, 31)
+  if (channel === 'field') {
+    line(pad(c.month + 1) + '-' + pad(c.day), 481, 399, 18, 28)
+    tram(glass, f, t, (cycle - .24) / .69, cardUV(signs,'crt-cabin'), crop)
+  }
   if (channel === 'weather') {
     const icon = c.rain > .025 ? 2 : c.mist > 1.59 ? 3 : c.cloud > .38 ? 1 : 0
     sprite(cardUV(signs, 'crt-sky'), 4, icon, 38, 145, 83, 83)
@@ -99,6 +118,28 @@ export function television(moving, screen, t, state, on, lightGroups) {
   }
 
   if (!title) ferry(glass, f, t, channel === 'night')
+}
+
+function tram(glass, f, t, phase, art, crop) {
+  if (!art) return
+  // Start and end on a hard broadcast cut with the car entirely in shot.
+  const span = 1 - 2 * crop
+  const x = 573 - 480 * phase, y = cableHeight(x)
+  const s = .54 + .58 * phase
+  const sway = 2.4 * sin(t * 1.37)
+  const at = (u, v, lift = .0012) => glass((u - 640 * crop) / span, (v - 480 * crop) / span, lift)
+  const ink = 0x26303a
+  const cx = x + sway, cy = y + 36 * s
+  for (const side of [-1, 1]) {
+    const a = x + side * 13 * s, b = cx + side * 29 * s
+    const l = a - 6 * s, r = a + 6 * s
+    const yl = cableHeight(l), yr = cableHeight(r)
+    f.face(at(l, yl + 4 * s), at(r, yr + 4 * s), at(r, yr - 4 * s), at(l, yl - 4 * s), M.night, ink)
+    f.face(at(b - 2 * s, cy), at(b + 2 * s, cy), at(a + 2 * s, cableHeight(a)),
+      at(a - 2 * s, cableHeight(a)), M.night, ink)
+  }
+  const body = (u, v) => at(cx + u * s, cy + v * s + u * sway * .012, .0016)
+  f.face(body(-56, 56), body(56, 56), body(56, 0), body(-56, 0), M.sign, 0xffffff, 1.62, art)
 }
 
 function ferry(glass, f, t, night) {

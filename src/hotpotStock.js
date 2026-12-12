@@ -1,54 +1,66 @@
-import { M, PI, TAU, cos, sin, tint, rng, sqrt, max, smooth } from './math.js'
+import { M, PI, TAU, cos, sin, tint, rng, sqrt, smooth } from './math.js'
 import { aluminium, cylinder } from './interiorProps.js'
 
 const R=.276
 const surface=.056
 const red=[0x801d09,0x9e2009,0x9e1807,0xa6230a,0x771907,0x9a210e]
-const iron=0x543629
+const iron=0x543629,gridYaw=.071
 
-// Each row runs a few millimetres under the iron lip. Rectangular UVs are
-// continuous from one row to the next so a moving bubble never shears across
-// a seam. Spacing tightens at the ends, where the bowl narrows quickly.
+// The oil meets the iron in a circle. UVs stay continuous from one row
+// to the next, including at the curved edges where the bowl narrows.
 function oil(f){
-  const rows=36,columns=10,span=R*2
+  const rows=34,columns=6,span=R*2
   const depth=j=>R*sin(PI*(j/rows-.5))
-  for(let j=0;j<rows;j++){
-    const z=depth(j),z1=depth(j+1)
-    const edge=sqrt(R*R-Math.min(z*z,z1*z1))
-    const step=2*edge/columns
+  const point=(x,z)=>.81+.22*smooth(.213,.044,Math.hypot(x,z))+.044*sin(x*27+z*13)
+  const row=j=>{
+    const z=depth(j),d=sqrt(Math.max(0,R*R-z*z))
+    return Array.from({length:columns+1},(_,i)=>[d*(i*2/columns-1),surface,z])
+  }
+  let prev=row(0)
+  for(let j=1;j<=rows;j++){
+    const next=row(j)
     for(let i=0;i<columns;i++){
-      const x=-edge+i*step
-      const point=(u,v)=>{
-        const centre=smooth(.213,.044,Math.hypot(u,v))
-        return (.81+.22*centre+.044*sin(u*27+v*13))
-      }
-      f.floor(x+step*.5,surface,(z+z1)*.5,step,z1-z,M.broth,0x9d2407,
-        [point(x,z),point(x+step,z),point(x+step,z1),point(x,z1)],
-        [(x+R)/span,(z+R)/span,step/span,(z1-z)/span])
+      // At each pole put the nondegenerate edge first. Both triangles
+      // otherwise share their UVs, so the moving film remains continuous.
+      const quad=j===1?[next[i+1],next[i],prev[i],prev[i+1]]:
+        [prev[i],prev[i+1],next[i+1],next[i]]
+      f.face(...quad,M.broth,0x9d2407,quad.map(([x,,z])=>point(x,z)),
+        quad.flatMap(([x,,z])=>[(x+R)/span,(z+R)/span]))
     }
+    prev=next
   }
 }
 
 function skimmer(f){
-  const q=f.child(.179,surface+.015,-.143,.196)
+  // The head sits in the doorway-side corner of the nine-cell divider.
+  // A dog-leg in the shank bears on the rolled lip, rather than cutting
+  // through it. Both the bowl and the perforations touch the broth.
+  const q=f.child(.159,surface+.005,-.152,.196)
   const silver=0xb6afa0
   aluminium(q,[[-.009,.031,.47],[-.006,.042,.76],[.011,.052,.83],[.016,.052,.98],
     [.019,.05,1.18],[.018,.048,.94],[.003,.041,.89],[-.003,.036,1],[-.004,.001,.82]],silver,22)
   // Small punched holes have a bright lip and a dark, slightly oily bore.
   for(const [n,r] of [[1,0],[7,.013],[13,.028]])for(let j=0;j<n;j++){
     const a=TAU*j/n,x=r*cos(a),z=r*sin(a)
-    cylinder(q,x,-.003,z,.0038,.0005,0xc2b491,M.glass,5)
-    cylinder(q,x,-.0025,z,.0034,.0006,0x351d11,M.plain,5)
+    const bore=(j,d,h)=>[x+d*cos(j*TAU/6),h,z+d*sin(j*TAU/6)]
+    const y=-.0039+.001*Math.max(0,(r-.001)/.035)
+    for(let t=0;t<6;t++){
+      q.face(bore(t,.0036,y),bore(t+1,.0036,y),bore(t+1,.0028,y+.00046),
+        bore(t,.0028,y+.00046),M.glass,0xb3ab95,[1.08,.69,.92,1.22])
+      if(t%2===0)q.face([x,y+.00026,z],bore(t,.0028,y+.00046),bore(t+1,.0028,y+.00046),
+        bore(t+2,.0028,y+.00046),M.plain,0x381d0b)
+    }
   }
-  q.bar([0,.007,-.044],[.016,.059,-.198],.013,M.glass,silver,6,.009)
-  q.bar([.016,.059,-.198],[.021,.118,-.351],.013,M.wood,0x653b22,8,.016,true)
+  q.bar([0,.007,-.044],[0,.0435,-.097],.0115,M.glass,silver,7,.0105)
+  q.bar([0,.0435,-.097],[.016,.074,-.198],.0105,M.glass,silver,7,.009)
+  q.bar([.016,.074,-.198],[.021,.118,-.351],.013,M.wood,0x653b22,8,.016,true)
   q.bar([.021,.115,-.349],[.021,.122,-.357],.016,M.glass,silver,7,.014,1)
-  const top=y=>[.021+.004*sin(y),.122+.007*cos(y),-.369+.007*sin(y)]
+  const top=y=>[.021+.004*sin(y),.122+.007*cos(y),-.3635+.007*sin(y)]
   for(let i=0;i<8;i++)q.bar(top(TAU*i/8),top(TAU*(i+1)/8),.0016,M.glass,silver,3)
 }
 
 function divider(f){
-  const q=f.child(0,surface+.011,0,.071)
+  const q=f.child(0,surface+.011,0,gridYaw)
   for(const angle of [0,PI*.5])for(const s of [-1,1]){
     const g=q.child(0,0,0,angle)
     const v=.083*s,w=sqrt(R*R-v*v)
@@ -63,9 +75,23 @@ function divider(f){
 }
 
 function chili(f,x,z,len,angle,r){
-  const q=f.child(x,surface+.001,z,angle),c=red[Math.floor(r(0,red.length))]
+  const q=f.child(x,surface+.00036,z,angle),c=red[Math.floor(r(0,red.length))]
   const bend=r(-.015,.017),radius=r(.0036,.0071),cut=r()<.31
   const phase=r(0,TAU)
+  // A curled chilli may cross the rails even when its centre is clear.
+  // Test its actual envelope in the frame of the stamped iron grid.
+  const track=i=>{
+    const u=i/4
+    const x0=len*(u-.44),z0=bend*(sin(PI*u)-.449)
+    return [x+x0*cos(angle)+z0*sin(angle),z-x0*sin(angle)+z0*cos(angle)]
+  }
+  for(let i=0;i<=4;i++){
+    const [u,v]=track(i)
+    const slack=radius*1.36+.0041
+    if(Math.hypot(u,v)>.269-slack||
+      Math.abs(Math.abs(u)-.083)<slack||Math.abs(Math.abs(v)-.083)<slack||
+      Math.hypot(u-.1694,v+.1403)<.052+slack)return
+  }
   const node=(i,j)=>{
     const u=i/4
     const a=j*PI/3
@@ -89,10 +115,10 @@ function chili(f,x,z,len,angle,r){
 
 function spices(f,r){
   const side=()=>r(-.256,.256)
-  for(let i=0;i<305;i++){
+  for(let i=0;i<348;i++){
     const x=side(),z=side(),v=Math.hypot(x,z)
-    if(v>.254||Math.abs(Math.abs(x)-.083)<.011||Math.abs(Math.abs(z)-.083)<.011)continue
-    if(i<99&&v>.061)chili(f,x,z,r(.016,.054),r(0,TAU),r)
+    if(v>.254||Math.hypot(x-.1694,z+.1403)<.056||Math.abs(Math.abs(x)-.083)<.011||Math.abs(Math.abs(z)-.083)<.011)continue
+    if(i<159&&v>.061)chili(f,x,z,r(.016,.054),r(0,TAU),r)
     else{
       const size=r(.0016,.005),a=r(0,TAU)
       const c=i%5===0?0xf2ba4e:i%7===0?0x726325:0x481707
@@ -103,7 +129,7 @@ function spices(f,r){
     }
   }
   for(let k=0;k<3;k++){
-    const p=f.child([.017,-.161,.147][k],surface+.004,[-.181,.046,.141][k],r(-1,1))
+    const p=f.child([.017,-.161,.147][k],surface+.00095,[-.181,.046,.141][k],r(-1,1))
     for(let i=0;i<8;i++){
       const q=p.child(0,0,0,TAU*i/8)
       q.face([-.004,0,.006],[0,-.002,-.002],[.004,0,.008],[.002,.005,.018],M.plain,0x603015)
@@ -116,7 +142,7 @@ export function stockpot(f,seed){
   const r=rng(seed)
   oil(f)
   divider(f)
-  spices(f,r)
+  spices(f.child(0,0,0,gridYaw),r)
   skimmer(f)
 }
 

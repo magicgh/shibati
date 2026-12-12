@@ -1,8 +1,9 @@
-import { pantryDetails } from './brands/pantry.js'
+import { cases, backs } from './pantryArt/cartons.js'
+import { pantryArt } from './brands/pantry.js'
 import dougan from './brands/dougan.js'
 import guoba from './brands/guoba.js'
 import plum from './brands/plum.js'
-import { M, PI, TAU, min, max, cos, sin, rng } from './math.js'
+import { M, TAU, max, cos, sin, rng } from './math.js'
 import { bindPrint } from './brands/print.js'
 import { write, grocerNotes } from './provisionHand.js'
 
@@ -128,20 +129,6 @@ function fruit(a,x,y,r,c){
   curve('M2 -35L34 -46',0x8bab4c,2.3)
   ctx.restore()
 }
-function chili(a,x,y,s) {
-  a.rotate(x,y,-.28,()=>{
-    a.ctx.scale(s,s)
-    a.curve('M-34 -15C-17 -29 20 -17 38 15Q25 9 -4 7Q-34 7 -34 -15',0xa7140c)
-    a.curve('M-28 -13Q-8 -24 16 -4Q-2 -12 -28 -9Z',0xf88023)
-    a.curve('M-48 -31L-35 -19Q-25 -17 -23 -22L-19 -18L-26 -6L-34 -13L-43 -23Z',0x396832)
-  })
-}
-function seal(a,x,y,c,w=17){
-  a.oval(x,y,w,w,0xf5dfa1)
-  a.oval(x,y,w*.87,w*.87,c)
-  a.curve('M'+(x-w*.58)+' '+(y+w*.39)+'l'+w*.46+' '+(-w*.91)+' '+w*.66+' '+w*.84+'Z',0xf4cd78)
-}
-
 // Individually lettered fronts on the three short runs of hanging bags.
 // Keep the original stock IDs and pack these with the rest of the groceries.
 const snacks=[
@@ -158,100 +145,8 @@ for(const [id,name,bg,fg,draw] of snacks){
   })
 }
 
-// Printing styles are shared across related products, but the labels have
-// different silhouettes, emblems, drawings and paper colours.
-const goods={
-  pickles:['涪陵榨菜',0x28633c,0xefe6b6,'pepper'],
-  sugar:['白砂糖',0xe7dcc0,0xab2622,'cane'],
-  biscuits:['牛奶饼干',0xc9422a,0xfde5b8,'cookie'],
-  sesame:['黑芝麻糊',0x493631,0xcfa960,'seeds'],
-  jasmine:['茉莉花茶',0x456839,0xecdb8b,'leaf'],
-  tea:['重庆沱茶',0xb6a262,0x294a2a,'hill'],
-  vinegar:['保宁醋',0xa1351e,0xf7dc90,'hill'],
-  broad:['郫县豆瓣',0xdfc283,0xa41e1a,'pepper'],
-  chilli:['油辣子',0x9c2714,0xffdc85,'pepper'],
-  orange:['橙味汽水',0xf6d66a,0xbd3715,'orange'],
-  lemonade:['柠檬水',0x40806b,0xf4e7a5,'orange'],
-  beer:['山城啤酒',0xd2c477,0x176141,'hill'],
-  clear:['白汽水',0x31748d,0xf1f1cc,'hill'],
-  lightSpirit:['江津白酒',0xdcd6c0,0x23496f,'hill'],
-  riceWine:['甜米酒',0xe8c989,0x78372b,'cane'],
-  sesameOil:['小磨香油',0xbd7418,0xf7dfad,'cane'],
-  chiliOil:['红油',0x9e311b,0xf3d493,'pepper'],
-  spirit:['太白酒',0xeee1bc,0x9e281f,'cane'],
-  water:['矿物质水',0x4372a4,0xfff4d7,'hill'],
-  powder:['麦乳精',0x3a817c,0xffeda8,'hill'],
-  malt:['橘子罐头',0xd26326,0xffe089,'orange'],
-  soap:['透明皂',0xe4cc6d,0x155961,'cane'],
-  herb:['中草药牙膏',0x37695c,0xebdfaf,'leaf'],
-  tooth:['冷酸灵',0xdbc499,0xaa3127,'leaf'],
-  shampoo:['洗发香波',0x275750,0xfad983,'leaf'],
-  suds:['洗衣粉',0x8cc5ce,0xb82f28,'hill'],
-  coil:['盘香',0x156051,0xf3d17d,'spiral'],
-  cooling:['花露水',0xadd3a3,0x2c5d43,'leaf'],
-  haw:['山楂片',0xcc4b3a,0xf5dcb6,'bean'],
-  moon:['月饼',0xa02217,0xffca6f,'moon'],
-}
-for(const [id,[label,bg,fg,graphic]] of Object.entries(goods)){
-  const wrap=['riceWine','lightSpirit','sesameOil','chiliOil','lemonade','chilli','broad','beer','vinegar','orange','spirit','clear','water','shampoo','cooling'].includes(id)
-  const long=['herb','tooth','soap','haw'].includes(id)
-  art(id,label,wrap?139:long?147:116,wrap?85:long?62:137,bg,fg,(a,name,bg,fg)=>{
-    const {rect,oval,text,ctx,curve,rand}=a
-    const loud=['pepper','bean','cookie','seeds','orange'].includes(graphic)
-    if(loud){
-      curve('M0 132Q78 102 200 37L200 183Q119 194 0 162Z',0xe4a13d)
-      curve('M0 105Q119 140 200 65L200 197L0 183Z',0xf3ca6c)
-      for(let j=0;j<7;j++)curve('M96 140L'+(j*43-30)+' 158L'+(j*43-11)+' 178Z',0xefbb42)
-    }else {
-      rect(7,14,186,172,fg);rect(10,17,180,166,bg)
-      rect(13,21,174,3,fg);rect(13,176,174,3,fg)
-    }
-    if(long){
-      rect(10,32,183,3,fg)
-      rect(10,159,183,3,fg)
-    }else if(graphic==='pepper'||graphic==='bean'||graphic==='seeds'||graphic==='cookie'){
-      oval(100,132,68,27,0x9c562e)
-      oval(100,129,68,26,0xf7e8c5)
-      for(let i=0;i<17;i++){
-        const x=rand(59,142),y=rand(114,142)
-        const seed=graphic==='seeds',cookie=graphic==='cookie'
-        const c=seed?0x312a21:cookie?0xe8a338:rand()>.45?0xbd5a19:0xa04417
-        const w=seed?12:cookie?16:11,h=seed?3.6:cookie?11:7
-        const angle=rand(-1.2,1.2)
-        oval(x,y,w,h,c,angle)
-        oval(x+1,y-1,7,1.73,seed?0x807865:0xf6bd57,angle)
-      }
-      if(graphic==='pepper')chili(a,128,148,.96)
-    }else if(graphic==='orange'){
-      fruit(a,115,132,37,0xf48922);fruit(a,76,142,24,0xf2a42d)
-    }else if(graphic==='leaf'||graphic==='cane'){
-      for(let i=0;i<5;i++){
-        const x=50+i*21,y=118+13*sin(i*1.2)
-        oval(x,y,9,28,i%2?0x2b5c2c:0x6d9e3f,.9)
-        curve('M'+(x-18)+' '+(y+18)+'l36 -36',0xafd080,2)
-      }
-    }else if(graphic==='spiral'){
-      for(let i=0;i<6;i++)oval(101,131,37-i*5,33-i*4,i%2?bg:0x273328)
-    }else if(graphic==='moon'){
-      oval(98,126,37,35,fg)
-      cloud(a,99,146,bg)
-    }else{
-      river(a,146,fg,0xad914f)
-    }
-    pantryDetails(a,id,bg,fg,loud,long)
-    rect(0,0,200,5,fg);rect(0,194,200,6,fg)
-    const border=loud?(fg>0xd5d4a0?0x78351b:paper):undefined
-    text(name,101,long?97:69,wrap?152:166,long?89:48,fg,loud?.137:.01,!loud,border)
-    for(let i=0;i<28;i++){
-      const h=rand(2,21)
-      rect(i*7.2,198-h,.6,h,fg)
-    }
-  })
-}
-
-function cloud(a,x,y,c){
-  a.oval(x,y,41,7,c);a.oval(x-27,y-4,15,9,c);a.oval(x+9,y-3,18,12,c)
-}
+// Separate press artwork for each kind of jar, bottle and folded carton.
+pantryArt(art)
 
 art('back','说明',101,136,0xe4cda3,dark,({rect,text,rand})=>{
   text('产品说明',100,20,125,16,dark)
@@ -262,16 +157,9 @@ art('back','说明',101,136,0xe4cda3,dark,({rect,text,rand})=>{
   rect(21,111,161,42,0xe9dfc3)
   for(let j=0;j<36;j++)rect(26+j*4.1,114,rand(.8,3.2),29,dark)
   text('6  923581  537741',100,150,148,12,dark)
-  text('重庆市食品厂',100,179,153,11,red)
+  text('置于阴凉干燥处',100,179,153,11,red)
 })
-for(const [i,title] of ['玻璃瓶','副食品','小百货'].entries())art('carton'+i,title,148,94,0xaf895c,0x643e2b,({rect,text},str)=>{
-  const c=i%2?0x873a29:0x634932
-  rect(11,11,178,178,c);rect(13,15,174,170,0xbc9865)
-  text(str,100,82,126,45,c)
-  text('重 庆',100,35,65,16,c)
-  text('向 上   轻 放',97,148,131,19,c)
-  for(let j=0;j<4;j++)rect(64+14*j,172,11,4,c)
-})
+cases(art)
 art('soda','冰镇汽水',310,92,0xb62c21,0xfaedca,(a,name,b,c)=>{
   const {curve,rect,text}=a
   curve('M0 133Q112 202 200 67V145Q86 228 0 164Z',0xf3b75b)
@@ -381,7 +269,7 @@ for(const type of ['candyGlass','biscuitGlass']){
 art('reverse','说明',94,117,0xceb886,0x694833,a=>{
   const {rect,text}=a
   for(const x of [6,174])rect(x,4,16,195,0xb59d67)
-  text('配料说明',100,22,123,15,0x58352a)
+  text('注意事项',100,22,123,15,0x58352a)
   for(let j=0;j<9;j++)rect(39,41+j*8,j%3?123:102,3.14,0x82604b)
   rect(43,127,113,47,0xeae0b8)
   for(let k=0;k<28;k++)rect(49+k*3.64,133,k%3===1?2.62:1.05,29,0x513727)
@@ -467,30 +355,7 @@ art('colaPoster','天府可乐',244,312,0xb64932,0xffdda0,a=>{
   }
   ctx.globalAlpha=1
 })
-// The counter and cooler can be seen from both sides. A narrow information
-// panel and a matching foil capsule go round the reverse and the neck.
-for(const [id,title,bg,fg] of [
-  ['beerMark','山城',0x19503a,0xead49c],['spiritMark','高粱',0x91261a,0xf9d795],
-  ['lightMark','小曲',0x2d4862,0xe0ddc5],['riceMark','米酒',0x934934,0xe9d295],
-  ['drinkMark','白汽水',0x255d71,0xf0deb2],['orangeMark','桔子',0xc3521b,0xefd19d],['lemonMark','柠檬',0x415e26,0xf2d783],
-  ['sauceMark','酿造',0x77291d,0xd5b572]
-]){
-  art(id,title,98,63,bg,fg,({rect,text,oval})=>{
-    rect(0,10,200,8,fg);rect(0,181,200,6,fg)
-    oval(100,100,82,71,fg);oval(100,100,78,67,bg)
-    text(title,99,97,121,88,fg,.081,true)
-  })
-}
-for(const [tag,title] of [['wineInfo','酒精度'],['drinkInfo','碳酸饮料'],['oilInfo','调味品']]){
-  art(tag,title,105,107,0xe2d9b7,0x473b2e,({text,rect,rand})=>{
-    rect(12,13,173,173,0x544734);rect(15,16,167,167,0xe8dbaa)
-    text(title,100,32,97,19,0x72331f)
-    text('生产日期见瓶盖',100,62,137,15,0x443225)
-    for(let i=0;i<6;i++)rect(32,77+7*i,rand(93,138),3.3,0x534536)
-    for(let i=0;i<29;i++)rect(33+i*4.65,131,rand(1.2,3.7),32,0x483623)
-    rect(34,168,121,3,0x9f7e42)
-  })
-}
+backs(art)
 // Chips are built up from an exposed edge, an iron-coloured core and a weak
 // wash of rust underneath. Weathering is strongest around the bottom seam.
 for(const [id,W,H,bg] of [['compressor',372,192,0xb6b899],['enamel',171,528,0x9e2c23]]){

@@ -3,7 +3,7 @@ import { pipe, cylinder, aluminium, anchor, trim } from './interiorProps.js'
 import { wornEdge, cupRing } from './interiorWear.js'
 import { receipt } from './brands/receipts.js'
 import { panel, ink as art } from './provisionArt.js'
-import { price, carton, tin, jar, candyJar, shippingBox, sticker, residue } from './provisionStock.js'
+import { price, carton, tin, jar, softDrink, candyJar, shippingBox, sticker, residue } from './provisionStock.js'
 import { shelvesAt, stations } from './provisionService.js'
 import { doorstep, coolerMarks, freezerMarks, cashier } from './brands/entry.js'
 import pastry from './brands/pastry.js'
@@ -13,7 +13,7 @@ const cream=0xd5cfb0, brass=0xb49b67, rubber=0x282722
 function phone(q){
   const p=q.child(-.563,0,.049,-.117)
   const red=0xaa2618
-  p.box(0,.023,0,.24,.041,.213,M.plain,0x781d16)
+  p.box(0,.022,0,.24,.044,.213,M.plain,0x781d16)
   p.box(0,.052,0,.247,.052,.214,M.plain,red)
   p.box(0,.079,.036,.219,.042,.118,M.plain,0x971d14)
   p.box(0,.084,-.05,.149,.022,.093,M.plain,0x691f14)
@@ -48,7 +48,7 @@ function phone(q){
   p.wire([-.137,.116,.058],[-.147,.021,.212],.013,.003,0x612419,6)
   p.wire([-.147,.021,.212],[-.249,.231,.274],.097,.003,ink,6)
   const pad=q.child(-.539,0,-.221,.128)
-  pad.box(0,.012,0,.166,.022,.201,M.cloth,0xd6be8d)
+  pad.box(0,.012,0,.166,.024,.201,M.cloth,0xd6be8d)
   pad.box(-.078,.013,0,.018,.028,.208,M.cloth,0x684239)
   const [mat,col,uv]=art(pad,'passbook')
   pad.floor(.004,.024,0,.145,.194,mat,col,1,uv)
@@ -84,15 +84,21 @@ function tillGoods(q){
     }else if(i<7){
       tin(q,x,y,[-.211,-.097,-.234,-.192][i-3],i===6?'powder':'malt',.058,.139,[.14,1.192,-.361,.196][i-3])
     }else {
-      jar(q,x,y,[-.159,-.246,-.181][i-7],i===7?'chilli':'broad',[.23,-.087,-.932][i-7],.054,.137)
+      // The jar at the return end shows the gold diamonds on the reverse.
+      jar(q,x,y,[-.232,-.246,-.209][i-7],i===7?'chilli':'broad',[.23,-.087,PI-.286][i-7],.054,.137)
+      if(i===7)jar(q,x+.023,y,-.126,'chilli',-.41,.049,.134)
     }
   }
-  for(let i=0;i<6;i++){
+  // The upper display is deep enough for one spare row. Only the front
+  // bottles face the street. Keep the worn sliding-door catch unobstructed.
+  tin(q,-.608,.658,-.171,'powder',.067,.196,.12)
+  softDrink(q,-.481,.658,-.218,'vinegar',-.057,.241,.037)
+  softDrink(q,-.453,.658,-.114,'vinegar',2.864,.241,.037,.77)
+  softDrink(q,-.379,.658,-.237,'sesameOil',.157,.239,.04)
+  softDrink(q,-.289,.658,-.209,'chiliOil',-.237,.217,.041)
+  for(let i=3;i<6;i++){
     const x=(i-4)*.152,z=-.17+.017*sin(i*3.7)
-    if(i<3){
-      const depth=[-.171,-.119,-.224][i]
-      tin(q,x,.658,depth,'powder',.067,.196,[.12,.964,-.316][i])
-    }else carton(q,x,.658,i===4?.065:z,.137,.19,.182,'tea',i===4?-.46:.074*cos(i))
+    carton(q,x,.658,i===4?.065:z,.137,.19,.182,'tea',i===4?-.46:.074*cos(i))
   }
   // Equal care for the return face, seen from inside the door.
   const side=q.child(.574,0,.089,-PI/2)
@@ -107,14 +113,15 @@ function tillGoods(q){
   }
   cashier(q)
   // The slips overlap the 9 mm glass channel, with a submillimetre inset.
-  for(const [x,y,k] of [[-.376,.212,6],[.466,.429,8],[-.287,.644,10],[.337,.644,'rice']])price(q,x,y,-.3373,k,y===.212?.084:.104)
+  for(const [x,y,k] of [[-.376,.212,6],[.466,.429,8],[-.463,.644,'vinegar'],[-.316,.644,10],[.337,.644,'rice']])price(q,x,y,-.3373,k,y===.212?.084:.104)
 }
 
 function register(f,a){
   const q=f.child(-a+.846,0,.79)
   const wood=0x775437
   q.barrier(0,0,1.547,.72)
-  q.box(0,.101,0,1.47,.162,.674,M.plank,0x60402a)
+  // Worn runners bear on the actual 9 mm tiled surface.
+  q.box(0,.0955,0,1.47,.173,.674,M.plank,0x60402a)
   q.box(0,.058,0,1.496,.063,.692,M.wood,0x453424)
   q.box(0,.572,.317,1.457,.706,.041,M.plank,0x5a3f2b)
   q.box(0,.943,0,1.547,.056,.72,M.plain,0x99a383,1,6)
@@ -199,7 +206,7 @@ function fridge(q){
     q.box(side*.291,.985,-.3,.041,1.451,.015,M.glass,0xb3b9a6)
     q.box(0,.987+side*.71,-.286,.591,.041,.031,M.plain,rubber)
     q.box(0,.986+side*.712,-.302,.581,.026,.018,M.glass,0x959888)
-    q.box(side*.247,.041,0,.099,.057,.527,M.plain,0x2a211e)
+    q.box(side*.247,.0375,0,.099,.057,.527,M.plain,0x2a211e)
   }
   for(const y of shelvesAt){
     q.box(0,y-.013,.006,.56,.026,.46,M.plain,0xd1d6bf)
@@ -229,7 +236,7 @@ function fridge(q){
     for(let k=0;k<11;k++)rear.box(0,.27+.123*k,-.017,.492,.007,.011,M.metal,0x32332d)
     rear.box(0,.201,-.016,.513,.192,.026,M.metal,0x534638)
     rear.wire([-.175,.191,-.022],[-.714,.167,-.038],.126,.007,ink,8)
-    shippingBox(q,.031,1.964,0,.53,.28,.377,0,.038)
+    shippingBox(q,.031,1.9615,0,.53,.28,.377,0,.038)
     // Brittle red paint has come off in patches around the push bar.
     for(let k=0;k<17;k++){
       side.panel(.258+.008*sin(41*k),.668+.04*k,-.001,.008+.014*cos(k)**2,.002+.004*sin(k)**2,M.metal,0x6b4937)
@@ -239,6 +246,9 @@ function fridge(q){
 
 function freezer(q){
   q.barrier(0,0,1.179,.722)
+  for(const x of [-.457,.457])for(const z of [-.254,.254]){
+    q.bar([x,.009,z],[x,.0305,z],.039,M.plain,rubber,8,.033)
+  }
   q.box(0,.109,0,1.109,.157,.659,M.plain,0x51584f)
   q.box(0,.431,0,1.151,.701,.694,M.plain,0xb8bda1)
   q.box(0,.766,0,1.169,.089,.718,M.plain,0x255866)

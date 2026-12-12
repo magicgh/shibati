@@ -1,4 +1,5 @@
 import roofFittings from './quarters/roof.js'
+import { tradeLights, ringLights, bulb } from './skyline/illumination.js'
 import { riverside, riversideRoad } from './riverside.js'
 import { ridgeBay } from './ridgeWindows.js'
 import tower from './tower.js'
@@ -33,6 +34,7 @@ function tradeCentre(g) {
     f.box(0,242,-.52,w,17,1.63,M.concrete,concrete)
     f.panel(0,241.5,-1.37,w*.72,10.63,M.glass,0x3e6172)
     for(const x of [-.25,0,.25])f.panel(x*w,242,-1.44,.53,13.2,M.metal,clad)
+    tradeLights(f,w,i)
   }
   g.box(0,248.5,0,39.5,6.8,29.5,M.metal,clad)
   g.box(-13,251,-9,9,10.2,11.65,M.concrete,concrete)
@@ -40,6 +42,7 @@ function tradeCentre(g) {
     g.bar([x,17,-15.94],[x,262,-15.94],1.49,M.metal,clad,8,.94)
     g.bar([x,261,-15.94],[x,282.9,-15.94],.46,M.metal,steel,6,.21)
     g.box(x,282.97,-15.94,.56,.53,.56,M.night,0xdf462d)
+    bulb(g,x,282.97,-16.27,1.87,0xff5a39)
   }
 }
 
@@ -50,7 +53,7 @@ function roofCage(g,height,r){
   const pt=(i,j)=>{
     const a=PI*i/16
     const ratio=1-.53*j
-    return [12.2*ratio*sin(a),height+.22+5.1*(1-(j-1)**2),9.3*ratio*cos(a)]
+    return [12.2*ratio*sin(a),height-.015+5.1*(1-(j-1)**2),9.3*ratio*cos(a)]
   }
   for(let i=0;i<32;i++){
     for(const t of [.37,.76,1]){
@@ -110,7 +113,10 @@ function skyline(w){
     const level=3.7+min(0,-z*.155)+r(-5.3,2.9)
     const g=at(x,z,level-6.83,yaw)
     tower(g,width,depth,height,6*(231+i)+type)
-    if(i<2)roofCage(g,height,r)
+    if(i<2){
+      roofCage(g,height,r)
+      ringLights(g,height,i)
+    }
     w.faces+=g.w.faces;i++
   }
 }

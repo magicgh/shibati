@@ -10,6 +10,7 @@ class World {
     this.patches=[]
     this.solids=[]
     this.lamps=[]
+    this.mirrors=[]
     this.labels=[]
     this.landings=[]
     this.runs=[]
@@ -112,6 +113,9 @@ class Frame {
     const dx=(abs(this.c*w)+abs(this.s*d))*.5
     const dz=(abs(this.s*w)+abs(this.c*d))*.5
     this.w.block(cx-dx,cz-dz,cx+dx,cz+dz)
+  }
+  mirror(x,y,z,width,height){
+    this.w.mirrors.push({center:this.at(x,y,z),normal:this.dir([0,0,-1]),width,height})
   }
   lamp(x,y,z,warm=1,strength=1,r=3.2){
     this.w.lamps.push({p:this.at(x,y,z),warm,strength,r})

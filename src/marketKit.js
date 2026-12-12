@@ -1,5 +1,8 @@
 import { M, TAU, PI, sin, cos, tint, rng, ink, rust } from './math.js'
 import { aluminium, cylinder, pipe, turned } from './interiorProps.js'
+import { ticket } from './marketInk.js'
+import { ricePot } from './marketTea.js'
+import { pickleFrame } from './marketPickles.js'
 
 // Hinges, hand-tightened screws and lashings on the telescopic canopy poles.
 // The vegetables nearly fill their trays, so their pole is dog-legged behind
@@ -133,7 +136,8 @@ export function brazier(f,s){
   }
   aluminium(g,[[.294,.213,.58],[.302,.227,.65],[.32,.231,.89],[.333,.228,.86],
     [.343,.211,.74],[.347,.181,.64],[.351,.174,.59],[.329,.171,.58]],0x9b8570,28)
-  cylinder(g,0,.336,0,.178,.014,0x311f13,M.plain,26,.172,1)
+  turned(g,0,0,0,[[.342,.173,.61],[.33,.167,.73],[.302,.169,.9],[.221,.18,.8],
+    [.177,.171,.648],[.154,.118,.71],[.152,.009,.53]],0x624633,M.plain,28)
   f.w.detail(2,()=>{
     for(const t of [-1,1]){
       const x=t*.22
@@ -169,6 +173,11 @@ function breadPaper(f,s){
     q.floor(0,0,0,.117,.218,M.cloth,tint(0xc7aa76,r(.85,1.11)))
     q.face([-.058,0,-.109],[.058,0,-.109],[.056,.006,-.132],[-.059,.003,-.131],M.cloth,0xc8ac81)
     q.face([.007,.002,.096],[.056,.019,.053],[.059,.005,.106],[.033,.004,.102],M.cloth,0xd4bb90)
+    if(j===7){
+      const id=q.w.labels.push({label:'椒盐',kind:'number',bg:0xd7b685,fg:0x902512,w:.087,h:.044})-1
+      q.floor(0,.0014,-.023,.087,.044,M.sticker,0xffffff,.961,[id+.001,.001,.998,.998])
+      for(const s of [-1,1])q.floor(0,.0017,-.023+s*.027,.092,.0018,M.plain,0x892d1d)
+    }
   }
   // Long-handled tongs and loose sesame seeds on the apron.
   const q=f.child(.071,s.height+.01,-.162,-.047)
@@ -218,17 +227,36 @@ function tag(f,s,word,x){
 }
 
 export function tools(f,s){
-  const {trade,width:w}=s
-  if(trade==='bread'||trade==='phone')tag(f,s,trade==='bread'?'烧饼':'手机贴膜',-.23)
+  const {trade,width:w,height:h,landing}=s
+  const slip=(x,y)=>{
+    const g=f.child(x,h+y,-s.depth*.5-.016)
+    // The visible board projects past the rolled edge. Its two narrow
+    // wooden clips actually run back into the front beam of the table.
+    for(const side of [-1,1]){
+      const x=side*(landing===12?.128:.143)
+      g.box(x,-y-.052,.029,.029,.087,.064,M.wood,0x715134)
+      g.bar([x,-y-.048,-.003],[x,-y-.048,.041],.0054,M.metal,0x69594c,6)
+    }
+    return g
+  }
+  if(trade==='phone')tag(f,s,'手机贴膜',-.23)
+  if(landing===0)ticket(slip(.129,-.092),'fruit',.531,.168,.037,.108,10030)
+  if(landing===1)ticket(slip(-.204,-.143),'bread',.477,.251,-.044,.101,32342)
+  if(landing===7)ticket(slip(-.307,-.032),'greens',.388,.124,-.071,.112,962)
+  if(landing===16)pickleFrame(f,s)
+  if(landing===12){
+    ricePot(f.child(0,h,0))
+    ticket(slip(.072,-.198),'tea',.383,.348,.022,.071,2740)
+  }
   if(trade==='bread')brazier(f,s)
-  if(trade==='fruit')bucket(f,s)
+  if(landing===0)bucket(f,s)
   f.w.detail(1,()=>{
     if(trade==='bread'){
       linen(f,s,.456,0x968366)
       breadPaper(f,s)
     }
-    if(trade==='fruit')steelyard(f,s)
+    if(landing===0)steelyard(f,s)
     if(trade==='greens'&&s.canopy)steelyard(f,s)
-    if(trade==='snacks')linen(f,s,-w*.333,0xb2ac92)
+    if(landing===12)linen(f,s,-w*.333,0xb2ac92)
   })
 }

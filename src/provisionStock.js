@@ -1,3 +1,7 @@
+import { bathroomStock } from './stockShapes/household.js'
+import { bottle } from './stockShapes/bottles.js'
+import { sauceJar, foodCan } from './stockShapes/jars.js'
+import { vessel } from './stockShapes/vessel.js'
 import kraft from './brands/kraft.js'
 import { M, TAU, cos, sin, tint, min, max, sub, unit, cross, smooth } from './math.js'
 import { panel, colorOf, ink } from './provisionArt.js'
@@ -12,6 +16,7 @@ function skin(f,corners,id,brightness=1,u=0,v=0,w=1,h=1){
 }
 
 export function carton(f,x,y,z,w,h,d,id,angle=0){
+  if(id==='tooth'||id==='herb'||id==='soap')return bathroomStock(f,x,y,z,w,h,d,id,angle)
   if(id==='milk'||id==='cake'||id==='gift'){
     const group=f.child(x,y,z,angle)
     const pitch=id==='milk'?.076:.056
@@ -144,64 +149,6 @@ export function parcel(f,x,y,z,w,h,d,id,angle=0,back=false){
   q.panel(0,h*.992,d*(.108*f0-.057),w*.968,.008*h,M.plain,tint(c,1.4))
 }
 
-// Vary the radial profile, keeping the printed band on the actual vessel
-// surface. Label facets and glass meet on the same vertex rings, so the print
-// does not clip as the player turns or walks up to a bottle.
-function profile(q,r,h,levels,m,c,n,band){
-  const w=q.w
-  let prev
-  for(const [j,[rise,spread,value=1]] of levels.entries()){
-    const ring=[],y=h*rise
-    const lower=levels[max(0,j-1)],upper=levels[min(levels.length-1,j+1)]
-    const slope=r*(upper[1]-lower[1])/(h*(upper[0]-lower[0]))
-    const normalScale=1/Math.sqrt(1+slope*slope)
-    const label=band?.neck&&j===9?{id:band.neck,start:8,end:9,brightness:band.brightness}:band
-    const paper=label&&j>label.start&&j<=label.end
-    const sides=label?.all?n:Math.round(n*.2)*2
-    const left=(n-sides)*.5
-    for(let i=0;i<=n;i++){
-      const a=(i/n-.5)*TAU
-      const glow=m===M.glass?.65*max(0,cos(a*4-1.44))**4+.32*max(0,cos(a*2+.83))**12:0
-      const p=q.at(r*spread*sin(a),y,-r*spread*cos(a))
-      const normal=q.dir([sin(a)*normalScale,-slope*normalScale,-cos(a)*normalScale])
-      const light=value*(.88+.071*cos(a)+glow)
-      ring.push({p,normal,light})
-      if(!i||!prev)continue
-      const quad=[prev[i-1],prev[i],ring[i],ring[i-1]]
-      let mat=m,col=c,shades=quad.map(t=>t.light)
-      let uv=[(i-1)/n,levels[j-1][0],1/n,rise-levels[j-1][0]]
-      if(paper){
-        const front=i>left&&i<=left+sides
-        const back=(i-1+sides*.5)%n
-        if(front||label.back&&back<sides){
-          const y0=levels[label.start][0],height=levels[label.end][0]-y0
-          const u=front?i-1-left:back
-          const tile=ink(q,front?label.id:label.back,u/sides,(levels[j-1][0]-y0)/height,1/sides,(rise-levels[j-1][0])/height)
-          mat=tile[0];col=tile[1];uv=tile[2]
-        }else {
-          mat=M.cloth
-          col=tint(colorOf(label.id),.89)
-        }
-        const shine=(.88+.113*cos(a))*(label.brightness||1)
-        shades=[shine*.9,shine*.91,shine,shine*.99]
-      }
-      w.emit(...quad.map(t=>t.p),mat,col,shades,uv,quad.map(t=>t.normal))
-    }
-    prev=ring
-  }
-}
-
-const bottles={
-  lemonade:[0x517931,0xebcf82],orange:[0xc8640e,0xb72b13],clear:[0x568684,0xb7c5a9],beer:[0x133d26,0xc59e56],
-  lightSpirit:[0x678688,0xd5ccae],riceWine:[0xae8450,0xafa05d],
-  sesameOil:[0x9e511b,0xaa2412],chiliOil:[0x7d2d15,0xcd9c3e],vinegar:[0x301e12,0xbb9229],spirit:[0x728e8a,0xb42c1e],water:[0x59949e,0x22669a],
-  cooling:[0x106031,0xdec58f],shampoo:[0x3e7562,0xe5e7bb]
-}
-const foil={
-  beer:'beerMark',spirit:'spiritMark',lightSpirit:'lightMark',riceWine:'riceMark',
-  clear:'drinkMark',orange:'orangeMark',lemonade:'lemonMark',
-  vinegar:'sauceMark',sesameOil:'sauceMark',chiliOil:'sauceMark'
-}
 // Crimped bottle crowns catch the light in individual folds. Only the front
 // row receives these small facets and the stamped enamel inset.
 function crown(q,h,r,c,id){
@@ -237,70 +184,18 @@ export function softDrink(f,x,y,z,id,angle=0,h=.285,r=.037,shade=1,close=false){
     item(f,id==='soy'?'huanghuayuan':id==='milk'?'tianyou':'soda',x,y,z,angle,f.w.lod<2||shade<.9,{maxHeight:h,maxWidth:r*2})
     return
   }
-  const q=f.child(x,y,z,angle)
-  const [glass,cap]=bottles[id]
-  const n=close?16:12,high=id==='water'||id==='shampoo'
-  const neck=high?.621:id==='vinegar'?.514:.412
-  const drink=id==='spirit'||id==='lightSpirit'||id==='beer'||id==='riceWine'
-  const back=drink?'wineInfo':foil[id]==='sauceMark'?'oilInfo':high||id==='cooling'?'back':'drinkInfo'
-  const shoulder=high?.807:({beer:.654,riceWine:.681,lightSpirit:.73,spirit:.73}[id]||.706)
-  const tone=tint(glass,shade)
-  const levels=[
-    [0,.89,.43],[.038,1,.76],[.179,1,.93],[.463,1],
-    [shoulder-.128,1],[shoulder-.076,.927,1.21],[shoulder,.662,1.28],
-    [shoulder+.077,neck,.99]
-  ]
-  if(foil[id])levels.push([.818,neck],[.921,neck])
-  levels.push([.954,neck,1.07])
-  profile(q,r,h,levels,M.glass,tone,n,{id,start:2,end:3,back,neck:foil[id],brightness:shade})
-  const crimped=shade>.91&&r>=.037&&['orange','lemonade','clear','beer'].includes(id)
-  q.bar([0,.936*h,0],[0,.967*h,0],r*(neck+.061),M.glass,tint(glass,1.31),n)
-  if(crimped)crown(q,h,r*(neck+.089),cap,id)
-  else q.bar([0,.954*h,0],[0,h,0],r*(neck+.097),M.plain,tint(cap,shade),n,r*(neck+.071),1)
-  if(shade>.92){
-    // Narrow reflections run around the shoulder before the neck foil.
-    const point=(a,v,y)=>[(v+.007)*r*sin(a),y*h,-(v+.007)*r*cos(a)]
-    const line=(a,w,from,to,brightness)=>{
-      const [v,p]=from,[u,b]=to
-      q.face(point(a,p,v),point(a+w,p,v),point(a+.77*w,b,u),point(a+.21*w,b,u),
-        M.plain,0xc4d9c4,brightness)
-    }
-    const t=.479+.073*sin(x*137+z*28)
-    line(t,.036,[.483,1],levels[4],[.386,.537,.716,.74])
-    line(t,.062,levels[4],levels[5],[.72,.85,.903,.697])
-    line(t,.046,levels[5],levels[6],[.721,.69,.43,.389])
-    line(-1.01,.031,[.062,1],[.174,1],[.28,.27,.54,.41])
-    if(!foil[id])line(-.592,.077,levels[7],[.939,neck],[.615,.64,.75,.75])
-    if(high){
-      for(let j=0;j<17;j++){
-        const a=j*TAU/17
-        q.face(point(a,neck+.098,.957),point(a+.065,neck+.098,.957),
-          point(a+.065,neck+.081,.997),point(a,neck+.081,.997),M.plain,tint(cap,1.36))
-      }
-    }
-    if(id==='water')for(let i=0;i<3;i++){
-      const start=.508+.061*i
-      q.bar([0,start*h,0],[0,(start+.011)*h,0],r*1.013,M.glass,0x72a3a1,12,r*1.018)
-    }
-  }
+  // Keep the pairs of wheat conditioner and shampoo together. The caller
+  // supplies four slots in one run, spaced at 104 mm.
+  if(id==='shampoo'&&(Math.abs(x-.634)<.0001||Math.abs(x-.842)<.0001))id='conditioner'
+  bottle(f.child(x,y,z,angle),id,h,r,shade,close||f.w.lod>=2&&shade>.92,crown)
 }
 
-export function tin(f,x,y,z,id,r,h,angle=.027){
-  const q=f.child(x,y,z,angle)
-  const c=colorOf(id)
-  profile(q,r,h,[[0,.986,.49],[.051,1,.82],[.931,1],[.973,.998]],M.plain,c,16,{id,start:1,end:2})
-  q.bar([0,0,0],[0,.043*h,0],1.028*r,M.glass,0x90816b,16,1.013*r)
-  q.bar([0,.931*h,0],[0,h,0],1.026*r,M.glass,0xc8b587,16,1.03*r,1)
-  q.bar([0,.981*h,0],[0,h+.001,0],.886*r,M.glass,0xa19277,16,.886*r,1)
+export function tin(f,x,y,z,id,r=.058,h=.157,angle=.027){
+  foodCan(f.child(x,y,z,angle),id,r,h)
 }
 
 export function jar(f,x,y,z,id,angle=0,r=.067,h=.168){
-  const q=f.child(x,y,z,angle)
-  const chili=id==='chilli',c=chili?0x8f3011:0x773114
-  profile(q,r,h,[[0,.84,.42],[.072,1,.96],[.182,1],[.648,1],[.733,.988],[.86,.792,1.21],
-    [.924,.819,.86]],M.glass,c,14,{id,start:2,end:3})
-  q.bar([0,.914*h,0],[0,h,0],r*.896,M.plain,chili?0x85231a:0xc98c27,14,r*.872,1)
-  q.bar([0,.985*h,0],[0,h+.001,0],r*.704,M.plain,0xb88135,14,r*.692,1)
+  sauceJar(f,x,y,z,id,angle,r,h)
 }
 
 export function wrappedCandy(f,x,y,z,r,c,angle){
@@ -320,18 +215,17 @@ export function candyJar(f,x,y,z,type=0){
   const q=f.child(x,y,z,type*.211-.092)
   const r=.106,h=.284
   const base=type?0x6e5632:0x50462a
-  profile(q,r,h,[[0,.825,.39],[.042,1,.92],[.173,.994],[.701,.993],[.759,.952,1.28],
-    [.824,.836,1.07],[.867,.798,.82],[.89,.826]],M.glass,base,22,{
-      id:type?'biscuitGlass':'candyGlass',start:1,end:5,all:true
-  })
+  vessel(q,{h,r,n:22,glass:base,rows:[[0,.825,.39],[.018,.957,.86,M.glass,0x758273],
+    [.023,1.009,1.14,M.glass,0x859077],[.042,1,.92,M.glass,0x859077],[.173,.994],
+    [.701,.993],[.759,.952,1.28],[.824,.836,1.07],[.833,.858,1.15,M.glass,0x929666],
+    [.841,.849,.83,M.glass,0x829366],[.849,.825]],
+    bands:[[.042,.824,type?'biscuitGlass':'candyGlass',null,1]]})
   const lid=type?0x206157:0x9f2517
   q.bar([0,.241,0],[0,.262,0],.094,M.plain,lid,22,.094,1)
   q.bar([0,.261,0],[0,.267,0],.093,M.plain,tint(lid,1.29),22,.089,1)
   q.bar([0,.267,0],[0,.27,0],.081,M.plain,tint(lid,.971),22,.079,1)
   q.bar([0,.269,0],[0,.283,0],.02,M.glass,0xb69c69,11,.013,1)
   q.bar([0,.28,0],[0,.287,0],.016,M.plain,0xbd9d69,11,.018,1)
-  q.bar([0,.006,0],[0,.013,0],.107,M.glass,0x859077,22,.107)
-  q.bar([0,.233,0],[0,.239,0],.091,M.glass,0x929666,22,.09)
   for(let k=0;k<14;k++){
     const u=k*TAU/14,v=u+.025+.084*sin(k*73)**2
     const at=(u,y)=>[.0946*sin(u),y,-.0946*cos(u)]
@@ -341,19 +235,61 @@ export function candyJar(f,x,y,z,type=0){
   }
 }
 
+function casePrint(id,x,y){
+  // Only the permanent shelf strips draw from the stacks of re-used
+  // outers. The incoming deliveries retain their seasonal assortment.
+  if(id>=3||y>.2&&y<2)return id
+  if(id===2&&(Math.abs(x)<.001||Math.abs(Math.abs(x)-.594)<.002)){
+    const slot=x<-.3?0:x>.3?2:1
+    return (y>2?[5,4,2]:[2,3,5])[slot]
+  }
+  if(Math.abs(x)>.8)return x>0&&y<.2?3:id
+  if(Math.abs(x)>.35)return y>2||id===2?1:4
+  return y>2?3:4
+}
+
 export function shippingBox(f,x,y,z,w,h,d,id=1,angle=.04){
+  const design=casePrint(id,x,y)
+  // Reused cases on the left wall. The shelf's central post crosses the
+  // nominal middle slot, so set a narrow carton just to its left.
+  if(id===2&&Math.abs(x)<.001&&y<.2){
+    x=-.106
+    w=.372
+    h=.268
+  }
   const q=f.child(x,y,z,angle)
-  const color=tint(0xb78b55,.869+.127*cos(x*21+y*18+z*29))
-  q.box(0,h/2,0,w,h,d,M.cloth,color,[.6,.71,.99,.97],4)
-  const at=sin(x*9.3+y*38)*.096*w
-  q.floor(at,h+.0013,0,.059,d,M.plain,tint(color,1.25),.84)
-  q.floor(at+.004,h+.0018,0,.002,d,M.plain,tint(color,.65))
-  q.panel(at*.94,h*.83,-d*.5-.001,.06,h*.34,M.plain,tint(color,1.12))
-  q.panel(at*1.03,h*.087,-d*.5-.001,.061,h*.164,M.plain,tint(color,1.1))
-  panel(q,'carton'+id,-.161*w,h*.505,-d*.5-.0012,w*.584,h*.73,.856)
-  panel(q,'back',.32*w,h*.492,-d*.5-.0012,w*.154,h*.39,.827)
-  q.panel(.389*w,h*.796,-d*.5-.002,.082*w,h*.063,M.cloth,0xb33724)
-  for(let i=0;i<2;i++)q.panel((i-.5)*w*.961,h*.491,-d*.5-.001,.003,h*.931,M.plain,tint(color,.71))
+  const wear=cos(x*21+y*18+z*29)
+  const color=tint(0xb38958,.938+.074*wear)
+  const front=-d*.5,mark=front-.0011
+  // Print on the corrugated face, below the tape. A darker bevel at
+  // either end and dog-eared lid corners are part of the same shell.
+  const bevel=.0031+.0016*wear
+  const half=w/2-bevel
+  const tone=.879+.063*wear
+  panel(q,'carton'+design,0,h/2,front,2*half,h,[tone*.79,tone*.88,tone,tone*1.056])
+  q.panel(0,h/2,-front,w,h,M.cloth,color,.662)
+  q.floor(0,h,0,w,d,M.cloth,color,.985)
+  for(const sign of [-1,1]){
+    const l=half*sign,r=w*.5*sign
+    q.face([l,0,front],[r,0,front+bevel],[r,h,front+bevel],[l,h,front],
+      M.cloth,color,[.62,.71,1.03,.947])
+    const side=q.child(r,0,0,-sign*Math.PI/2)
+    side.panel(bevel*.5*sign,h*.5,0,d-bevel,h,M.cloth,color,[.63,.7,.94,1])
+    panel(side,'carton'+design,0,h*.55,-.00042,.86*d,min(h*.789,d*.565),tone*.9)
+    side.panel(.307*d,.123*h,-.00047,.057,.008,M.plain,0x533b1e,.81)
+    side.panel(.279*d,.154*h,-.00051,.086,.004,M.plain,0x725534,.76)
+  }
+  const at=sin(x*9.3+y*38)*.036*w,off=.012*wear
+  const t=.023+.002*cos(y*41+x*18)
+  const tape=tint(color,1.18)
+  const a=at+off,b=at-off
+  q.face([a-t,h+.0009,front],[a+t,h+.0009,front],[b+t,h+.0009,-front],[b-t,h+.0009,-front],
+    M.plain,tape,[.89,.84,.95,.98])
+  q.floor(at,h+.0013,0,.0019,d,M.plain,tint(color,.66))
+  const low=min(h*.25,.046+.019*wear)
+  q.face([a-t+off,h-low,mark],[a+t+off,h-low*1.18,mark],[a+t,h,mark],[a-t,h,mark],M.plain,tape,.89)
+  q.panel(a-off,h*.061,mark,t*2,h*.122,M.plain,tape,.885)
+  if(wear>.52)q.panel(.417*w,h*.84,mark,.064*w,h*.028,M.cloth,0x913223)
 }
 
 // Recipe scraps, deposit reminders and yellowed masking tape. The lower paper

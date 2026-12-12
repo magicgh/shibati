@@ -16,7 +16,7 @@ public = Path('public')
 families = {'LongCang': 'pen', 'MaShanZheng': 'paint', 'ZhiMangXing': 'brush'}
 # Keep only glyphs used by the Chinese world. Include numerals for dated
 # notes, price boards, house numbers and ledgers.
-chars = set('0123456789.:/-+%（）、，。￥元角毛四六两三斤半今明下上日期周月价钱本房东新东方学校麻辣豆腐脑油条纸杯高压危险严禁攀登电力设施十八梯支线')
+chars = set('0123456789.:/-+%（）、，。￥元角毛四六两三斤半今明下上日期周月价钱本房东新东方学校麻辣豆腐脑油条纸杯高压危险严禁攀登电力设施十八梯支线甘蔗削馓苕谷玉坛豇萝卜种')
 for source in Path('src').rglob('*.js'):
     chars.update(re.findall('[一-龥]', source.read_text()))
 notices = []
@@ -47,8 +47,8 @@ for fontname, family in families.items():
         center = f'{round((l+r)/2)} {round((t+b)/2)} {round(r-l)} {round(t-b)}'
         lines.append(f'    <path id="u{ord(c):x}" data-box="{center}" d="{pen.getCommands()}"/>')
     lines.extend(['  </defs>', '</svg>'])
-    # 嬢 only occurs in a typeset newspaper. The 樂 soda logo is hand traced.
-    missing = ''.join(c for c in sorted(chars) if ord(c) not in cmap and '一' <= c <= '龥' and c not in '嬢樂')
+    # 嬢 only occurs in a typeset newspaper. The 樂 soda logo and 囍 washbasin are drawn as vectors.
+    missing = ''.join(c for c in sorted(chars) if ord(c) not in cmap and '一' <= c <= '龥' and c not in '嬢樂囍')
     if missing and family == 'pen':
         raise ValueError(f'Missing handwritten characters {missing}')
     print(family, len(lines)-6, 'glyphs')

@@ -3,6 +3,8 @@ import { World } from './world.js'
 import { bell, spot } from './animalMesh.js'
 import { buildAnimalHead } from './animalHead.js'
 import { buildAnimalBody } from './animalBody.js'
+import { buildPugBody } from './pugBody.js'
+import { buildPugHead } from './pugHead.js'
 
 // Local axes form an orthonormal frame. Gaze and tail movements follow their
 // own irregular schedule, never the viewer's direction or input.
@@ -22,24 +24,79 @@ function pivot(frame,axis){
   return frame
 }
 const span=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t))
+// Each paw travels forward on its plant, stays still while supporting
+// the body, then returns in an arc. A short sniffing step alternates with
+// long pauses. The footprint never leaves the reserved patch of ground.
+function pugPose(home,t,c){
+  t+=home.phase||0
+  const rest=clamp(smooth(21,23,c.hour)+smooth(5.6,3.3,c.hour))
+  const alert=1-.87*rest
+  const r=(t+3.2)%27.8
+  const stride=(delay)=>alert*(
+    smooth(5+delay,5.41+delay,r)-smooth(14.2+delay,14.73+delay,r))
+  const z=stride(.37)*43
+  const balance=alert*(span(r,4.7,5.23,5.56,6.37)-span(r,14,14.4,14.8,15.67))
+  const breath=sin(t*(2.35-.73*rest)+.16*cos(.87*t))
+  const sniff=alert*span(r,5.22,6.3,8.75,10.41)
+  const look=alert*(span(r,1.3,2.37,4.3,5.3)-.91*span(r,11,11.48,13.21,14.7)+.44*span(r,19.1,19.78,21.7,23.8))
+  const sway=balance*3.7+1.23*sin(.71*t)
+  const body=basis([sway,0,z],.013*balance,-.018*sniff)
+  body.x[0]*=1+.012*breath
+  body.y[1]*=1+.007*breath
+  const nod=.1+.031*breath-.34*sniff+.027*alert*sin(7.3*t)*sniff-.18*rest
+  const head=attach(body,basis([3.6*look,319-7*sniff+breath*1.4,205+sniff*3.9],
+    .319*look+.066*sin(t*.72)*alert,nod,-.113*look+.025*cos(t*.67)))
+  const ear=s=>{
+    const twitch=span((t+s*2.3+12)%10.4,4.1,4.24,4.32,4.76)
+    return attach(head,pivot(basis([0,0,0],s*(.035*sin(.83*t+s)+.132*twitch),.056*twitch,
+      -s*(.103*twitch+.036*balance)),[62*s,41,3]))
+  }
+  const cycle=(t+.25*sin(.66*t))%4.82
+  const blink=span(cycle,2.08,2.18,2.26,2.41)
+  const warm=smooth(16,31,c.temp)*(.81+.19*sin(7.01*t))*(1-.92*sniff)*alert
+  const wag=.025+.26*alert*(span(r,.4,1.46,4.41,5.72)+span(r,11,12,14.8,16.23))
+  const tail=attach(body,pivot(basis([0,0,0],.13*sin(t*4.1)*alert,
+    .035*cos(t*2.7),wag*sin(t*8.6+.56*sin(3.11*t))),[0,254,-167]))
+  const leg=(s,front)=>{
+    const delay=(s===-1)==front?.0:.46
+    const step=delay+(front?.12:.33)
+    const plant=stride(step)
+    const swing=4*plant*(alert-plant)
+    const axis=[s*(front?58:59),front?224:221,front?123:-116]
+    // Shear through the limb to keep its paw level while the shoulder
+    // follows the rib cage. It avoids rolling an entire rigid paw into stone.
+    const b=basis([0,15*swing,43*plant])
+    b.y[0]=sway/axis[1]
+    b.y[1]-=b.p[1]/axis[1]
+    b.y[2]=(z-b.p[2])/axis[1]
+    return b
+  }
+  return {body,head,tail,eyes:{...head,amount:max(blink,rest*.84)},
+    jaw:{...head,amount:warm},left:ear(-1),right:ear(1),
+    frontLeft:leg(-1,true),frontRight:leg(1,true),backLeft:leg(-1,false),backRight:leg(1,false)}
+}
+
 function poseFor(home,t,c){
-  const {cat}=home,r=cat?t:t+8.9
+  if(home.kind==='pug')return pugPose(home,t,c)
+  const {cat}=home,r=t+(home.phase||0)+(cat?0:8.9)
   const breath=sin(r*(cat?2.01:1.71)+.12*sin(.63*r))
   const rest=clamp(smooth(20.7,23,c.hour)+smooth(5.6,3.3,c.hour)+.61*c.rain)
   const glance=span(r%18.4,3.1,4.3,7.6,8.23)-.72*span(r%18.4,14.4,14.98,16.2,17.11)
   const lift=span(r%22.1,2.7,3.38,5.1,6.26)
-  const doze=rest*span(r%23.8,5.5,7.8,18.4,21.6)
+  const asleep=clamp(smooth(22.6,23.65,c.hour)+smooth(5.13,4.48,c.hour))
+  const doze=mix(rest*span(r%23.8,5.5,7.8,18.4,21.6),1,asleep)
   const blink=span((r+.45*sin(r*.37))%5.15,2.1,2.18,2.21,cat?2.54:2.34)
   const raise=cat?.39:.156
-  const yaw=(cat?-.459:.43)+glance*(cat?.54:.37)+.051*sin(r*.66)
-  const pitch=raise+.036*sin(r*1.08)+lift*.19-.39*doze
-  const head=basis(cat?[0,326+breath*1.7,68]:[0,311+breath*2.1,216],yaw,pitch,.043*cos(.66*r))
+  const yaw=(cat?-.459:.43-.391*asleep)+(glance*(cat?.54:.37)+.051*sin(r*.66))*(1-.98*doze)
+  const pitch=raise+(.036*sin(r*1.08)+lift*.19)*(1-doze)-.39*doze
+  const head=basis(cat?[0,326+breath*1.7,68]:[6*asleep,311+breath*2.1-158*asleep,216+74*asleep],yaw,pitch,.043*cos(.66*r))
   const body=basis([0,0,0])
+  if(!cat)body.amount=asleep
   body.y[1]+=breath*(cat?.0056:.0094)
   body.x[0]+=breath*(cat?.0091:.0071)
   const ear=(s)=>{
     const twitch=span((r+s*2.3+12)%10.4,4.1,4.24,4.32,4.76)
-    const yaw=s*(.21+.125*sin(.83*r+s)+.41*twitch)
+    const yaw=s*(.21+(.125*sin(.83*r+s)+.41*twitch)*(1-.97*asleep))
     const angle=basis([0,0,0],yaw,.09*twitch,-s*.117*twitch)
     return attach(head,pivot(angle,cat?[38*s,21,-7]:[55*s,33,-7]))
   }
@@ -48,7 +105,7 @@ function poseFor(home,t,c){
   const warm=smooth(20,32,c.temp)*(1-doze)
   return {body,head,eyes:{...head,amount:max(blink,doze)},
     jaw:{...head,amount:warm*(.83+.154*sin(6.7*r))},
-    left:ear(-1),right:ear(1),tail:{...basis([0,0,0]),amount:curl}}
+    left:ear(-1),right:ear(1),tail:{...basis([0,0,0]),amount:curl*(1-.973*doze)}}
 }
 
 // The same corner appears in up to four quads. Reuse transformed coordinates
@@ -103,7 +160,7 @@ export class AnimalRig {
     const part=(name,fn,animated=false)=>{
       const start=g.n
       const head=name==='head'
-      w.groom=lod===0&&(head||name==='body')?{cat:home.cat,head}:null
+      w.groom=home.kind!=='pug'&&lod===0&&(head||name==='body')?{cat:home.cat,head}:null
       fn(w.root,0)
       const end=g.n
       let target=null
@@ -115,17 +172,40 @@ export class AnimalRig {
       }
       this.parts.push({name,start,end,target})
     }
-    buildAnimalBody(part,home.cat,lod)
-    buildAnimalHead(part,home.cat,lod,night)
+    if(home.kind==='pug'){
+      buildPugBody(part,lod,night)
+      buildPugHead(part,lod,night)
+    }else{
+      buildAnimalBody(part,home.cat,lod)
+      buildAnimalHead(part,home.cat,lod,night)
+    }
     const {x,y,z,yaw}=home
     this.base=basis([0,0,0],yaw)
     this.rest=g.buffer.slice(0,g.n)
     const buffer=this.rest
+    if(!home.cat&&home.kind!=='pug'){
+      // A sleeping dog rests its chin between both paws. Fold the upper
+      // chest into the neck instead of leaving a second upright neck.
+      const body=this.parts.find(p=>p.name==='body')
+      body.target=buffer.slice(body.start,body.end)
+      const dest=body.target
+      for(let i=0;i<dest.length;i+=stride){
+        const x=dest[i],y=dest[i+1],z=dest[i+2]
+        const front=smooth(-64,190,z),q=front*smooth(73,316,y)
+        dest[i+1]-=q*(121+12*bell(x,64))
+        dest[i+2]+=q*67
+        dest[i+12]*=1-.53*front*bell(x,87)*smooth(136,271,y)
+      }
+    }
     this.previous=cornerReuse(buffer,this.parts)
     for(const p of this.parts){
       for(let k=p.start;k<p.end;k+=stride){
         if(buffer[k+8]!==M.hair&&buffer[k+8]!==M.fur)continue
         const x=buffer[k],y=buffer[k+1],z=buffer[k+2]
+        if(home.kind==='pug'&&(p.name.startsWith('front')||p.name.startsWith('back'))){
+          buffer[k+12]*=(.55+.42*smooth(0,25,y))*(1-.33*smooth(141,228,y))
+          continue
+        }
         buffer[k+12]*=occlusion(home.cat,p.name,x,y,z,buffer[k+3],buffer[k+4],buffer[k+5])
       }
     }

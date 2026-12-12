@@ -1,10 +1,17 @@
 // Executed inside the opaque preview origin. Verify the actual app instead
 // of accepting a successful build as evidence that the street can be walked.
-export async function verify({walker,graphics,state,draw}){
+export async function verify({walker,graphics,state,draw,proof},expect={}){
   const canvas=graphics.canvas
   if(!canvas.isConnected||!canvas.width||!canvas.height||!walker.valid(walker.x,walker.z))throw Error('start')
   const w=state.world
   if(!w.patches?.length||!w.groups?.length||!w.patches.every(p=>[p.x1,p.x2,p.z1,p.z2,p.y].every(Number.isFinite)))throw Error('floor')
+  if(expect.additions){
+    const {parts,moving,faces,lights}=proof()
+    if(!w.placement?.seen||(!w.added&&!parts))throw Error('position')
+    if(expect.animated&&!moving)throw Error('still')
+    if(expect.living&&((w.added+faces)<180||moving<3))throw Error('detail')
+    if(expect.light&&expect.animated&&!lights)throw Error('lighting')
+  }
   const camera={...walker}
   let moved=false
   try{

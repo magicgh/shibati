@@ -31,8 +31,14 @@ function lookingGlass(f,w,h){
     const colors=[0x657470,0x929f8e,0x5b655f,0x9a6d60,0x80938c]
     for(let j=0;j<5;j++){
       const c=i===5||i===6||i===20?0x555a51:colors[j]
-      f.face(pt(i,a[j],-.011),pt(i+1,b[j],-.011),pt(i+1,b[j+1],-.011),pt(i,a[j+1],-.011),
-        M.glass,c,[.71,.73,.94,.91])
+      const A=pt(i,a[j],-.011),B=pt(i+1,b[j],-.011),C=pt(i+1,b[j+1],-.011),D=pt(i,a[j+1],-.011)
+      // Clipping a reflection band to the oval can collapse one or both
+      // ends. Omit empty strips and leave the repeated corner last so the
+      // first, second and fourth corners define a nonzero plane normal.
+      if(A[1]===D[1]){
+        if(B[1]!==C[1])f.face(A,B,C,C,M.glass,c,[.71,.73,.94,.94])
+      }else if(B[1]===C[1])f.face(A,B,D,D,M.glass,c,[.71,.73,.91,.91])
+      else f.face(A,B,C,D,M.glass,c,[.71,.73,.94,.91])
     }
   }
   f.w.detail(2,()=>{

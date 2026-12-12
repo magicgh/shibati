@@ -6,7 +6,12 @@ const shoulder=dieLines('青岛啤酒'),seal=dieLines('重')
 const heelCode=[
   [[-6,-3],[-6,3],[-3,3],[-2,2],[-2,1],[-3,0],[-6,0]],
   [[-3,0],[-2,-1],[-2,-2],[-3,-3],[-6,-3]],
-  [[0,-2],[0,2],[1,3],[2,3],[3,2],[3,-2],[2,-3],[1,-3],[0,-2]],
+  [[0,-2],[0,2],[1,3],[2,3],[3,2],[3,-2],[2,-3],[1,-3],[0,-2]]
+]
+const cavities=[
+  [[5,2],[6,3],[7,3],[8,2],[8,1],[5,-3],[8,-3]],
+  [[7,-3],[7,3],[5,-1],[8,-1]],
+  [[8,2],[7,3],[6,3],[5,2],[5,-2],[6,-3],[7,-3],[8,-2],[8,-1],[7,0],[5,0]],
   [[6,0],[5,1],[5,2],[6,3],[7,3],[8,2],[8,1],[7,0],[6,0],[5,-1],[5,-2],[6,-3],[7,-3],[8,-2],[8,-1],[7,0]]
 ]
 
@@ -71,6 +76,14 @@ function lettering(s,brand,model,fill){
       for(const p of [swirl,petal,curl])line(roundBends(p).map(([t,y])=>[t*k,y]),.019)
     }
     line([[-.23,.494],[-.27,.516],[-.1,.506],[0,.527],[.1,.506],[.27,.516],[.23,.494],[-.23,.494]],.017)
+  }else if(brand==='cq08'){
+    // Clear breast and tight concentric mould ribs, no imported brewery
+    // lettering. The little dot groups identify separate return batches.
+    for(const side of [-1,1]){
+      const a=side*1.2
+      line([[a,.535],[a*.5,.536],[0,.536]],.007,.009)
+      for(let i=0;i<3;i++)loop(a+.053*i,.559,.016,.0024,6)
+    }
   }else if(brand==='snow'){
     // A chain of small bubbles traces the shoulders of the recessed panel.
     for(const t of [0,PI]){
@@ -87,8 +100,9 @@ function lettering(s,brand,model,fill){
     for(const path of shoulder)line(path.map(([x,y])=>[(x-33)*.034,.579+(7.5-y)*.0034]),.015)
   }
   // B-mark mould code, part of the glass rather than a printed date.
-  for(const path of heelCode)line(path.map(([x,y])=>[x*.024,.075+y*.0033]),.006,.009)
-  const letter=brand==='cq'?[[-.27,.085],[-.38,.085],[-.39,.066],[-.27,.066]]:
+  const cavity=Math.abs(Math.round(s.f.x*931+s.f.z*3881))%cavities.length
+  for(const path of [...heelCode,cavities[cavity]])line(path.map(([x,y])=>[x*.024,.075+y*.0033]),.006,.009)
+  const letter=brand==='cq'||brand==='cq08'?[[-.27,.085],[-.38,.085],[-.39,.066],[-.27,.066]]:
     brand==='snow'?[[-.29,.085],[-.38,.085],[-.39,.076],[-.29,.075],[-.29,.066],[-.4,.066]]:
     [[-.39,.086],[-.27,.086]]
   line(letter,.006,.009)
@@ -115,7 +129,7 @@ function abrasions(s,brand,model,rand){
     line([[t,y],[t+rand(-.064,.064),y+rand(.003,.016)]],.0026,.004,M.plain,tint(pale,rand(.64,1.08)))
   }
   // Short knurled ridges are carried around the bearing surface only.
-  const count=brand==='cq'?48:brand==='tsingtao'?62:54
+  const count=brand==='cq'?48:brand==='cq08'?44:brand==='tsingtao'?62:54
   for(let j=0;j<count;j++){
     const angle=j*TAU/count
     line([[angle,.009],[angle+.012,.02]],.013,.005,glass,tint(model.rim,.89))
@@ -125,11 +139,11 @@ function abrasions(s,brand,model,rand){
 function condensation(s,brand,model,rand,fill){
   const {point,quad,facet,r,h}=s
   const sheen=brand==='tsingtao'?0x93ad88:0xd5be8b
-  const count=Math.round(rand(24,57))
+  const count=Math.round(rand(26,54))
   for(let i=0;i<count;i++){
     const t=i%3===0?rand(-PI,PI):rand(-1.58,1.58)
     const y=i%6===0?rand(.085,.098):rand(model.body[1]+.012,model.neck[0]-.017)
-    const size=.009+.025*rand()**2,hang=rand(1.07,1.54)
+    const size=.009+.03*rand()**2,hang=rand(1.04,1.32)
     const slope=(facet(t,y-.001)-facet(t,y+.001))*r/(.002*h)
     const vertex=(x,z,raise,light)=>{
       const a=t+x*size,j=y+z*size*hang*r/h
@@ -141,6 +155,13 @@ function condensation(s,brand,model,rand,fill){
     const wet=y>fill?model.refill:model.drink,tone=y>fill?0xabb9b4:sheen
     for(let k=0;k<6;k+=2){
       quad(middle,rim[k],rim[k+1],rim[(k+2)%6],glass,k===2?tint(wet,.79):tone)
+    }
+    // Condensate coalesces into an occasional narrow tail above the bead.
+    // Clamp it below the neck foil and avoid extra alpha layers.
+    if(size>.034&&i%3!==0&&y>.12&&y+.027<model.neck[0]){
+      const p=(a,j,w)=>point(a,j,facet(a,j)+.003,w,slope)
+      const j=y+size*4*r/h,k=t+size*.33*cos(i+fill*9)
+      quad(p(t-size*.42,y,.73),p(t+size*.42,y,.89),p(k+.004,j,.92),p(k-.004,j,.87),glass,tone)
     }
     if(size>.011){
       const d=.007+size*.33

@@ -90,7 +90,7 @@ function streets(w){
         f.floor(x,sy-.051,(lo+hi)/2,.16,d+.003,M.stone,0x4b493e,.66)
         f.box(x,sy-.594,(lo+hi)/2,.16,1.105,d,M.block,0x5d5d51,.7,6)
       }
-      f.panel((x1+x2)/2,sy-h*.5-.037,hi-.128,x2-x1-.26,h+.003,M.plain,0x363831,.7)
+      f.panel((x1+x2)/2,sy-h*.5-.055,hi-.128,x2-x1-.26,h-.033,M.plain,0x363831,.7)
     }
     for(const b of [-1,1]){
       const x=b===-1?x1+.016:x2-.016

@@ -1,42 +1,14 @@
 import { abs, clamp, cos, exp, max, mix, rng, sin, smooth, tint, unit, M, PI, TAU } from './math.js'
 import { grid, filament, colorMix } from './humanMesh.js'
+import { hairPlan, forelock, temples, brushedWaves, looseLengths, greyWisps } from './portraitLocks.js'
 
 function scalp(f,p,lod,head){
   const {feminine,hair,age,variant=.5,cap,hairStyle:style=0}=p
-  const mature=smooth(.423,.924,age)
-  const bald=!feminine&&!cap&&age>.647&&(
-    style===0&&variant>.312&&variant<.884||style===3&&variant>.483||age>.946&&variant<.221)
+  const plan=hairPlan(p)
+  const {mature,bald,buzz,waved,short,pulled,side,thin,direction,high,volume,hairline,bangs}=plan
   if(bald)return receding(f,p,lod,head)
-  const buzz=!feminine&&!cap&&(style===2&&variant<.679||style===0&&age<.421)
-  const waved=feminine&&(style===0&&age>.566||style===2&&age>.689||style===1&&age>.903)
-  const swept=!cap&&!buzz&&(waved||style===1&&variant>.41||feminine&&style===2||
-    !feminine&&style===0&&age<.674)
-  const short=buzz||!feminine&&(style===2||style===0&&age>.69)
-  const pulled=feminine&&(style===1||style===3)
-  const side=variant<.54?1:-1
-  const thin=feminine?.074*mature:mature*clamp(.27+.44*sin(21*variant)+.38*(style===0))
-  const direction=side*(short?.23:pulled?.31:style===1?.66:.57)
-  const line=feminine?(pulled?.063:.057):.056+.008*mature+.016*thin
-  const high=cap?.114:buzz?.113:short?.117:pulled?.12:waved?.126+.009*variant:.119+.009*variant
-  const volume=cap?.0034:buzz?.0015:short?.0041:pulled?.006:waved?.017+.004*variant:.0091
-  const hue=buzz?colorMix(hair,p.skin,.201):colorMix(hair,0x55483c,.064)
-  const rootTint=tint(p.skin,1.063)
-  function hairline(a){
-    const s=sin(a),c=cos(a),temple=abs(c)
-    const front=smooth(.207,.881,s)
-    const nape=-.064+.019*smooth(-1,-.42,s)+.067*smooth(-.72,-.036,s)
-      +.00323*sin(11*a+variant*9)*max(0,-s)
-    const sideburn=(feminine?.018:.026)*exp(-51*(s-.241)**2)*temple
-    const edge=nape-sideburn+.006*smooth(-.03,.29,s)
-    const recession=(.005+.006*mature+.002*thin)*smooth(.16,.717,temple)
-    const peak=-(.002+.003*variant)*exp(-38*(c-.086)**2)
-    const wave=.00144*sin(13*a+4*variant)+.00083*sin(23*a+4)+.00057*sin(37*a)
-    const parting=.00436*exp(-43*(c-.38*side)**2)
-    const held=pulled?.0056*sin(a*3+variant*3)+.0038*abs(c):-.0066*cos(c*3.7-.96*side)+parting
-    const brow=line+(feminine?held:recession+peak+(short?0:held))
-    return mix(edge,brow,front)+wave
-  }
-
+  const hue=buzz?colorMix(hair,p.skin,.169):colorMix(hair,0x57483c,.074)
+  const rootTint=tint(p.skin,1.086)
   // Track a root from the hairline to the crown. An asymmetric parting
   // steers nearby locks in opposite directions. Short grey hair thins at
   // the temples and along the crown, leaving the scalp visible.
@@ -50,7 +22,7 @@ function scalp(f,p,lod,head){
     const cx=cos(a1),cz=sin(a1)
     const row=head.sectionMM(v*1000)
     const w=row[2]*.001
-    const z=.001*(cz>0&&cz<.72&&v<.024
+    const z=.001*(cz>0&&v<.042
       ?head.tissue(cx*row[2],row,cz,false)
       :row[1]+(cz>0?cz**.725:cz)*row[3])
     const loft=smooth(.03,.111,v)
@@ -58,10 +30,11 @@ function scalp(f,p,lod,head){
     const root=smooth(.002,.042,t)
     const part=exp(-206*(c-.397*side)**2)*front*(short?.17:pulled?.34:1)
     const twist=.67*sin(a*15+variant*11)+.46*cos(a*29+t*1.133)+.31*sin(a*43-t*2.6)
-    const wave=waved?.0042*cos(13*a+1.61*sin(6.8*t))*sin(11*t+a):0
+    const wave=waved?.0049*cos(13*a+1.61*sin(6.8*t))*sin(11*t+a):0
     const relief=(buzz?.00028:short?.00142:.00087)*twist-.00231*part+wave
     const sparse=thin*smooth(.39,.94,s+.61*loft)
-    const thickness=((volume+relief+.0037*max(0,-cz))*k+.0021*root*(1-t))
+    const taper=short?.51+.49*smooth(.008,.083,v):1
+    const thickness=((volume+relief+.0037*max(0,-cz))*k+.0021*root*(1-t))*taper
       *(1-.58*sparse)-.00047*(1-root)
     const rise=((high-.111)*loft**2+.003*front*k+k*relief)*(1-.51*thin)*root
     const hide=cap?smooth(.009,.066,v):0
@@ -71,19 +44,23 @@ function scalp(f,p,lod,head){
     const gray=mature*(.45+.29*sin(52*a))*(1-smooth(.025,.092,y))*abs(c)
     const tone=tint(colorMix(hue,0xa9a59b,gray),1+.086*twist-.153*part)
     const oc=.848+.144*k+.062*(1-root)
-    const fade=(1-smooth(.001,.103+.048*thin,t))*(.886+.114*sin(43*a))
-    const col=colorMix(tone,rootTint,clamp(fade+sparse*sparse*.31))
+    const fade=(1-smooth(.006,.113+.056*thin,t))*(.918+.079*sin(43*a))
+    const light=buzz?.31*(1-smooth(.016,.081,v)):short?.142*(1-smooth(.022,.073,v)):0
+    const col=colorMix(tone,rootTint,clamp(fade+sparse*sparse*.33+light))
     return [x,y,depth,oc,col,null,4*a/TAU-3,t-(buzz?6:short?4:2)]
   }
   const n=[92,36,17,11][lod],rings=[19,11,7,5][lod]
   grid(f,n,rings,M.hair,hair,(u,v)=>point(TAU*u,v**1.38),true)
   if(feminine&&!pulled&&!cap&&!waved)drape(f,p,lod,style===2,point)
-  const bangs=swept||(!pulled&&(feminine?!waved:!short&&age<.637&&style!==3))
-  if(!cap&&bangs&&(!waved||variant<.579)&&lod<=2)fringe(f,p,lod,head,side,point,swept)
+  if(bangs&&lod<=2)forelock(f,p,lod,head,plan,point)
+  if(waved&&!cap)brushedWaves(f,p,lod,point)
+  if(!cap)temples(f,p,lod,head,plan,point)
+  if(pulled&&!cap)looseLengths(f,p,head,point,lod)
+  if(plan.thinning&&lod===0)greyWisps(f,p,point)
   if(lod>1)return
 
   const random=rng(100371*variant+931*style)
-  const nLocks=buzz?0:cap?18:lod===0?short?93:waved?105:67:19
+  const nLocks=buzz?0:cap?18:lod===0?short?89:waved?58:57:19
   for(let i=0;i<nLocks;i++){
     const a=TAU*(i+random(.04,.92))/nLocks
     const start=random(.003,short?.68:.061)
@@ -177,62 +154,6 @@ function receding(f,p,lod,head){
   }
 }
 
-// A fringe grows out of the front hairline and sweeps across the forehead.
-// Follow the scalp for the roots, then let the tips turn across the temple.
-// Two asymmetric groups of locks leave a fine part in the hair. The
-// older, shorter cut lifts above the forehead. Longer hair sweeps across
-// it and down towards the temple rather than ending on a horizontal edge.
-function fringe(f,p,lod,head,side,point,swept){
-  const {variant,hair,feminine,age}=p
-  const old=smooth(.557,.866,age)
-  const part=swept?-.227-.294*variant:-.136
-  const drop=feminine?.022+.008*cos(variant*31):.016+.005*sin(variant*17)
-  const length=mix(drop,.008,old)*(p.hairStyle===1&&feminine?.369:1)
-  const random=rng(70193*variant+93)
-  for(const sign of [-1,1]){
-    const width=sign===1?1.019:1.034
-    const count=(sign===1?[37,15,8]:[18,9,5])[lod]
-    function flow(u,t,tip=0){
-      const curl=max(0,sin(t*PI)),band=max(0,sin(PI*u))**.626
-      const split=swept?.157:.033
-      const k=mix(part,sign*width,u)
-      const shift=split*(1-u)*t+.097*band*(1+.36*sign)*curl
-      const angle=PI*.5+side*(k+sign*shift)
-      const root=point(angle,.394*(1-t)+.004)
-      const line=point(angle,0)
-      const slope=sign>0?1:.626
-      const tuft=.0017*cos(28*u+3.8*t)+.00137*cos(57*u+variant*8)
-      const fleck=.00246*sin(19*u)+.00157*cos(32*u+4)
-      const base=mix(line[1],.057-.017*u*u,smooth(.11,.73,band)*.863)
-      const y0=base+.0016-length*slope*band+.734*fleck+tip
-      const y=mix(root[1],y0,smooth(.223,1,t))
-      const x=clamp(root[0]-.0056*side*sign*t*band,-.067,.067)
-      const z=head.depth(x*1000,y*1000)*.001
-      const h=(.00287+.0085*curl+tuft)*(.417+.583*band)
-      const col=tint(hair,1+.121*sin(u*61)+.057*sin(13*u+t))
-      const skin=mix(z-.003,z+h,smooth(.078,.387,t))
-      const depth=max(root[2]-.0025,skin)
-      return [x,y,depth,.799+.191*curl,col,null,u*(sign>0?.74:.38),2+t]
-    }
-    grid(f,count,[11,7,4][lod],M.hair,hair,(u,v)=>flow(u,v),false,[0,0,1])
-    if(lod>0)continue
-    const n=sign>0?82:39
-    for(let i=0;i<n;i++){
-      const u=(i+random())/n
-      const w=random(.000086,.000204)
-      const end=random(-.0079,.0029)
-      const q=random(-.017,.016)
-      const path=[]
-      for(let j=0;j<=5;j++){
-        const t=.215+.157*j
-        const [x,y,z]=flow(clamp(u+q*t),t,end*t*t)
-        path.push([x,y,z+.00117,w*(1.019-.864*t),.968])
-      }
-      filament(f,path,[0,.16,1],M.hair,tint(hair,random(.91,1.93)))
-    }
-  }
-}
-
 function ponytail(f,p,lod){
   const n=[22,13,8,6][lod],rows=[19,12,7,5][lod]
   const length=.147+.069*p.variant-.029*p.age
@@ -247,7 +168,7 @@ function ponytail(f,p,lod){
     const pinch=smooth(0,.085,t)
     const r=elastic?.0195:(.016+.0131*(1-pinch)+.0175*sin(PI*t)-.0067*smooth(.71,1,t))*twist
     const tip=smooth(.67,1,t)
-    const x=.009*sin(t*5.64)+r*cos(a)
+    const x=.009*sin(t*5.64)+r*cos(a)+.036*sin(p.variant*18)*smooth(.17,.97,t)
     const y=y0-length*t-dz/d*r*sin(a)+(.012*sin(a*5)+.0071*sin(a*11))*tip
     const z=-.081-.083*(1-bend)+.0165*t*t+dy/d*r*sin(a)
     const shade=elastic?.87:.817+.181*twist-.081*pinch*(1-smooth(.097,.194,t))
@@ -338,7 +259,7 @@ function bun(f,p,lod){
 
 // A low cloth cap with a lightly gathered crown and narrow peak.
 function clothCap(f,p,lod){
-  const cloth=p.gear===4?0x47413a:p.variant>.62?0x363940:0x4b4338
+  const cloth=p.porter?0x4e4842:p.variant>.62?0x393e46:p.style===0?0x373937:0x584e40
   const band=tint(cloth,.741)
   const n=[48,24,13,9][lod],steps=[14,9,6,5][lod]
   function dome(a,t){
@@ -393,8 +314,9 @@ function clothCap(f,p,lod){
 }
 
 function cap(f,p,lod){
-  if(p.age>.677&&!p.feminine&&(p.variant>.271||p.hairStyle===3))return clothCap(f,p,lod)
-  const cloth=p.gear===4?0x706147:p.style===0?0x374251:p.variant<.28?0x626047:p.variant>.69?0x343733:0x50473a
+  if(p.age>.677&&!p.feminine&&(p.variant>.271||p.hairStyle===3)&&!p.warm)return clothCap(f,p,lod)
+  const cloth=p.porter?0x756347:p.role==='produce'?0x625338:p.role==='repair'?0x3c4a52
+    :p.style===0?0x374251:p.variant<.28?0x626047:p.variant>.69?0x343733:0x50473a
   const dark=tint(cloth,.72),thread=tint(cloth,1.32)
   const knit=p.coat&&p.style===0&&p.variant<.64
   const n=[48,24,13,9][lod],steps=[12,8,6,4][lod]
@@ -408,7 +330,8 @@ function cap(f,p,lod){
     const y=(knit?.006:.024)+arch*(knit?.145:.109)+.007*d*k
     const x=r*k*cos(a)
     const z=(r+.014+.009*max(0,-d))*k*d-.004
-    return [x,y,z,.84+.15*arch]
+    const fading=.084*arch+.033*cos(22*a+1.21*t)+.061*sin(19*a+2.87*t)*sin(t*PI)
+    return [x,y,z,.841+.124*arch,tint(cloth,1+fading)]
   }
   grid(f,n,steps,M.cloth,cloth,(u,t)=>dome(u*TAU,t),true)
   const band=knit?.048:.014
@@ -459,7 +382,7 @@ function cap(f,p,lod){
   }
 }
 function haircut(f,p,lod,head){
-  const silver=smooth(.647,.977,p.age)*(.76+.143*sin(24.1*head.variant))*(p.feminine?.88:1)
+  const silver=smooth(.638,.977,p.age)*(.703+.236*sin(24.1*head.variant))*(p.feminine?.826:1)
   if(silver>0)p={...p,hair:colorMix(p.hair,0xdeddd9,silver)}
   scalp(f,p,lod,head)
   if(p.feminine){

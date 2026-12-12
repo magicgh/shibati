@@ -1,3 +1,4 @@
+import { mirrors } from './reflection.js'
 import { crowdSkin } from './skin.js'
 import { pathLight } from './trace.js'
 import { foliage } from './canopy.js'
@@ -34,6 +35,7 @@ export async function view(state,gpu=false) {
   const sunlight=sunPass(u,maps)
   const material=districtMaterial(u,maps)
   const world=streetscape(scene,state.world,material,renderer.backend.isWebGPUBackend)
+  const glass=mirrors(scene,camera,state,u)
   const trees=foliage(scene,u,maps,state.world)
   const skin=crowdSkin(renderer,scene,material)
   const walkers=new MovingBatch(scene,material)
@@ -75,6 +77,10 @@ export async function view(state,gpu=false) {
       u.eye.value.set(eye.x,eye.y,eye.z)
       u.angles.value.set(Math.sin(eye.pitch),Math.cos(eye.pitch),.5*canvas.height/Math.tan(camera.fov*Math.PI/360))
       u.time.value=t
+      const lamps=state.extra?.festoon??state.world.festoon
+      const dusk=state.sky.power[1]
+      u.litCount.value=dusk>.001?Math.min(lamps?.length??0,u.lanterns.length):0
+      for(let j=0;j<u.litCount.value;j++)u.lanterns[j].set(...lamps[j],dusk*1.48)
       u.count.value=Math.min(state.feet?.length||0, u.people.length)
       for(let i=0;i<u.count.value;i++){
         u.people[i].fromArray(state.feet[i])
@@ -106,11 +112,13 @@ export async function view(state,gpu=false) {
       }
       air.draw(state,t,eye)
       sunlight.render(renderer,scene,eye,state.sky)
+      glass.draw(renderer,eye,t,material)
       post.render(renderer,scene,camera,eye)
     },
     dispose(){
       post.dispose()
       sunlight.dispose()
+      glass.dispose()
       walkers.dispose()
       skin?.dispose()
       trees.dispose()

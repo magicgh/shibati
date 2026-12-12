@@ -9,9 +9,12 @@ const cases = new WeakMap()
 function tube(w, h) {
   return (x, y, overlay = 0) => {
     const u = x / 320 - 1, v = 1 - y / 240
+    // A short radius at the corners blends into the much flatter bow of
+    // each long side. Keep the live picture and standby reflections coincident.
+    const corner = (u * v) ** 14
     return [
-      w * .496 * u * (1 - .047 * v ** 4),
-      h * .497 * v * (1 - .055 * u ** 4),
+      w * .496 * u * (1 - .036 * v ** 4 - .043 * corner),
+      h * .497 * v * (1 - .045 * u ** 4 - .065 * corner),
       -.002 - .022 * (1 - .86 * u * u) * (1 - .76 * v * v) - overlay,
     ]
   }
@@ -27,10 +30,12 @@ function surround(f, glass, w, h) {
       const u = horizontal ? 2 * i / n - 1 : side
       const v = horizontal ? side : 2 * i / n - 1
       const p = glass((u + 1) * 320, (1 - v) * 240)
+      const corner = (u * v) ** 14
       const ring = [
         p,
         [p[0] * 1.008, p[1] * 1.011, p[2] + .0012],
-        [.506 * w * u * (1 - .033 * v ** 4), .511 * h * v * (1 - .038 * u ** 4), -.0013],
+        [.506 * w * u * (1 - .03 * v ** 4 - .03 * corner),
+          .511 * h * v * (1 - .037 * u ** 4 - .047 * corner), -.0013],
         [.514 * w * u, .5145 * h * v, .0007],
         [.518 * w * u, .518 * h * v, .0014],
       ]

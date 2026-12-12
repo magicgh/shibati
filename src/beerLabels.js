@@ -31,6 +31,11 @@ const defs=`<defs>
     ${repeat(21,i=>circle(i*72.5%42,i*47.8%38,.32+i%4*.06,i%2?'#f5eecd':'#926644'))}
   </pattern>
   <linearGradient id="gold"><stop stop-color="#915930"/><stop offset=".22" stop-color="#dfac48"/><stop offset=".4" stop-color="#ffeab0"/><stop offset=".66" stop-color="#c88d34"/><stop offset=".84" stop-color="#f9d688"/><stop offset="1" stop-color="#a46b22"/></linearGradient>
+  <linearGradient id="collar">
+    <stop stop-color="#613419"/><stop offset=".12" stop-color="#b99055"/><stop offset=".29" stop-color="#e5c28f"/>
+    <stop offset=".47" stop-color="#fff5db"/><stop offset=".66" stop-color="#e3d3ba"/><stop offset=".79" stop-color="#d8b578"/>
+    <stop offset="1" stop-color="#885022"/>
+  </linearGradient>
   <linearGradient id="silver"><stop stop-color="#858e9a"/><stop offset=".21" stop-color="#d2d8db"/><stop offset=".43" stop-color="#fbfaf3"/><stop offset=".61" stop-color="#d5dce0"/><stop offset=".79" stop-color="#aab0bc"/><stop offset="1" stop-color="#e1e0db"/></linearGradient>
   <radialGradient id="jade"><stop stop-color="#137440"/><stop offset="1" stop-color="#014827"/></radialGradient>
   <linearGradient id="ice"><stop stop-color="#3587c7"/><stop offset=".23" stop-color="#162d87"/><stop offset=".57" stop-color="#162463"/><stop offset=".88" stop-color="#164c99"/><stop offset="1" stop-color="#00a5ce"/></linearGradient>
@@ -73,15 +78,66 @@ function guobin(){
       ${roman('9.5°P',19,328,32,15,'#632b13')}
       ${roman('468 mL',205,330,41,14,'#632b13')}
       ${cn('重庆啤酒股份有限公司',73,355,174,22,'#3d2819',1.52)}`,
-    neck:`<rect x="-5" y="-5" width="342" height="164" fill="url(#gold)"/>
-      <g fill="none" opacity=".53">${repeat(4,j=>repeat(4,i=>group('translate('+(i*98-j*16)+' '+(35+j*32)+') rotate(-23)',roman('Shancheng',0,0,89,22,'#fff8dc',400,serif))))}</g>
-      <path d="M0 9H332M0 132H332" stroke="#9c591d" stroke-width="1.4"/>
-      <path d="M0 119H138M0 123H126M332 119H194M332 123H207" stroke="#ad1e13" stroke-width="2"/>
-      ${cn('国宾',145,33,43,34,'#272026',1.55,.46)}
-      ${cn('山城',148,75,37,49,red,2,1,'#fff4c4',true)}
-      ${group('translate(139 78) rotate(90)',roman('Shancheng Beer',0,0,48,8,'#79261a'))}`,
-    lid:circle(41,41,42,gold)+circle(41,41,33,'#ead090','#80341e',1.5)+at(41,38,.54,stamp)+cn('国宾',29,55,24,12,red,1.8)
+    neck:`<rect x="-5" y="-5" width="342" height="164" fill="url(#collar)"/>
+      <g opacity=".48">${repeat(4,j=>repeat(4,i=>group('translate('+(i*98-j*16)+' '+(35+j*32)+') rotate(-23)',roman('Shancheng',0,0,89,22,'#fff8dc',400,serif))))}</g>
+      <path d="M0 0H332V8H0ZM0 104H332V154H0Z" fill="#39231b"/>
+      <path d="M0 2H332M0 106H332M0 146H332" stroke="url(#gold)" stroke-width="3"/>
+      <path d="M0 95H332M0 153H332" stroke="#a52a1c" stroke-width="7"/>
+      <path d="M0 110H332M0 142H332" stroke="#e2b565" stroke-dasharray="3 2" stroke-width="1.5"/>
+      ${at(166,29,.47,stamp)}${cn('国宾',141,46,51,36,red,1.9,1.05)}
+      ${roman('SHANCHENG',123,132,86,16,'#ffe995',800,serif)}
+      ${cn('山城啤酒',18,116,59,19,'#ffefc7',1.58)}${cn('山城啤酒',255,116,59,19,'#ffefc7',1.58)}
+      <path d="M96 126l7 -4l7 4l-7 4ZM222 126l7 -4l7 4l-7 4Z" fill="url(#gold)"/>`,
+    lid:crownPrint('国宾')
   }
+}
+
+// Redrawn from the 468 mL bottle on the left of the same reference.
+// The joined descender of the 2 and the remaining digits are outlines.
+function premium(){
+  const key='#221d1d',pale='#fff7df',jade='#187139'
+  const edge=(s,paint)=>`<rect x="${s}" y="${s}" width="${320-s*2}" height="${390-s*2}" rx="${160-s}" ry="${119-s}" fill="${paint}"/>`
+  const braid=repeat(2,k=>`<rect x="${42+k*3}" y="${42+k*3}" width="${236-k*6}" height="${306-k*6}" rx="115" ry="80" fill="none" stroke="#dbb759" stroke-dasharray="7 5" stroke-dashoffset="${k*3}" stroke-width="2.6"/>`)
+  const zero='M24 0 C-9 0 -10 83 21 83 C54 83 56 0 24 0 Z M23 6 C36 6 37 77 22 77 C9 77 11 6 23 6Z'
+  const script=`<path d="M4 27 C5 -8 48 -9 48 16 C48 38 21 52 12 66 C67 47 130 109 192 61 C154 122 44 55 0 86 C2 53 35 39 35 16 C35 3 17 1 14 16 Q24 25 12 31 Q7 31 4 27Z"/>
+    <path d="${zero}" transform="translate(53 0) scale(.862 .814)"/>
+    <path d="${zero}" transform="translate(99 1) scale(.862 .904)"/>
+    <path d="M169 0 C149 0 140 23 157 36 C133 48 142 77 166 77 C191 77 196 51 178 36 C197 20 188 0 169 0 Z M168 5 C181 5 182 28 172 33 C157 26 155 5 168 5 Z M162 40 C182 53 177 72 166 72 C151 72 150 52 162 40 Z"/>`
+  const inks=(x,y,ink,edge,pen)=>group('translate('+x+' '+y+') skewX(-14) scale(.97 1)',
+    `<g fill="${ink}" fill-rule="evenodd" stroke="${edge}" stroke-width="${pen}" stroke-linejoin="round">${script}</g>`)
+  const arc=(text,y,offset,spread,size)=>Array.from(text,(ch,i)=>{
+    const a=2*spread*(i/(text.length-1)-.5)
+    const ht=y+offset*(1-Math.cos(a))
+    return group('translate('+(160+130*Math.sin(a))+' '+ht+') rotate('+(a*offset*.53)+')',roman(ch,-size*.32,0,size*.64,size,pale,700,serif))
+  }).join('')
+  return {
+    body:`<rect width="320" height="390" fill="#a4131d"/>${edge(10,gold)}${edge(15,key)}
+      ${edge(37,gold)}${edge(39,'#461e16')}${braid}${edge(48,'#fffaec')}
+      ${arc('THE PREMIUM QUALITY',33,94,1.16,17)}
+      ${arc('ONE THOUSAND NINE HUNDRED AND FIFTY EIGHT',372,-92,1.18,9)}
+      ${roman('1958',143,66,34,12,key,800,serif)}${at(160,91,.72,crest())}
+      <path fill="${jade}" stroke="#d4a354" stroke-width="2" d="M60 109H135Q160 93 185 109H260L244 121L234 144H86L76 121Z"/>
+      ${cn('山城啤酒',99,113,122,26,pale,1.8)}
+      ${inks(76,155,'#4c1519','#561015',2)}${inks(74,153,red,'#4a1114',1.4)}
+      <path d="M85 253H235Q239 297 209 297H176L160 307L144 297H111Q81 297 85 253Z" fill="${jade}" stroke="#caa456" stroke-width="2"/>
+      ${group('translate(38 0) skewX(-8)',roman('BEER',111,286,99,35,pale,800,serif))}
+      ${cn('净含量',109,312,42,14,key)}${roman('468 mL',155,325,50,15,key)}`,
+    neck:`<rect x="-5" y="-5" width="342" height="164" fill="url(#silver)"/>
+      <path d="M0 0H332V25H0ZM0 128H332V154H0Z" fill="${key}"/>
+      <path d="M0 4H332M0 150H332" stroke="${red}" stroke-width="7"/>
+      <path d="M0 16H332M0 136H127M205 136H332" stroke="#e6c467" stroke-width="2" stroke-dasharray="4 2"/>
+      ${roman('1958',156,36,20,10,key)}${at(166,52,.52,crest())}
+      <path d="M0 68Q166 56 332 68V97Q166 85 0 97Z" fill="${red}" stroke="#ce9f4f" stroke-width="3"/>
+      ${roman('Shancheng Beer',110,83,112,16,pale,700,serif)}
+      ${cn('山城啤酒',134,99,65,20,key,1.52)}${roman('CHONGQING',131,140,71,10,pale)}`,
+    lid:crownPrint('山城',key)
+  }
+}
+
+function crownPrint(name,key='#34221a'){
+  const nicks=repeat(21,i=>group('rotate('+(i*360/21)+' 41 41)','<path d="M41 1L41 4" stroke="#bc9757" stroke-width="2"/>'))
+  return circle(41,41,44,key)+circle(41,41,35,'#241f21','#cba756',1.5)+nicks+
+    at(41,33,.45,crest())+cn(name,26,48,30,15,'#ffde98',1.9)
 }
 
 function pavilion(){
@@ -181,14 +237,15 @@ function snow(){
 
 const descriptions={
   cq:['山城国宾','重庆啤酒股份有限公司','CHONGQING BREWERY CO., LTD.','468 mL','9.5°P','#922215','#f4e3b9',guobin],
+  cq08:['山城啤酒','重庆啤酒股份有限公司','CHONGQING BREWERY CO., LTD.','468 mL','9°P','#561d14','#faeacd',premium],
   snow:['雪花啤酒','华润雪花啤酒有限公司','CHINA RESOURCES SNOW BREWERIES','500 mL','8°P','#132e72','#e1e5e6',snow],
   tsingtao:['青岛啤酒','青岛啤酒股份有限公司','TSINGTAO BREWERY CO., LTD.','600 mL','10°P','#e7c66a','#004625',tsingtao]
 }
 function back(brand){
   const [name,company,producer,volume,extract,stroke,paper]=descriptions[brand]
-  const cq=brand==='cq',green=brand==='tsingtao'
+  const cq=brand==='cq'||brand==='cq08',green=brand==='tsingtao'
   const ink=cq?'#342826':green?'#fff9dc':'#0b1b38'
-  const rand=rng(name.charCodeAt(1))
+  const rand=rng(name.charCodeAt(1)*17+name.charCodeAt(3))
   let code=''
   for(let x=0;x<=103;){
     const w=rand()>.57?2:1
@@ -199,7 +256,8 @@ function back(brand){
     cn('麦芽',89,59,31,15,ink)+cn('大米',128,59,31,15,ink)+cn('啤酒花',167,59,48,15,ink)+
     repeat(3,i=>circle([85,123,162][i],67,1.3,ink))
   const panel=`<rect x="-5" y="-5" width="250" height="268" fill="${paper}"/>`
-  if(cq)return panel+`<rect x="4" y="4" width="232" height="250" fill="#f5efdf" stroke="#b6361a" stroke-width="9"/>
+  if(cq)return panel+`<rect x="4" y="4" width="232" height="250" fill="#f5efdf" stroke="#962715" stroke-width="9"/>
+    <rect x="6" y="6" width="228" height="246" fill="none" stroke="#382314" stroke-width="5"/>
     <rect x="10" y="11" width="220" height="236" fill="none" stroke="#b58946" stroke-width="2"/>
     ${at(48,33,.46,crest())}${cn(name,84,18,108,21,stroke,1.78)}
     ${roman('SHANCHENG • 1958',81,51,116,10,stroke)}
@@ -210,7 +268,7 @@ function back(brand){
     ${cn('净含量',131,108,38,13,ink)}${roman(volume,173,119,42,12,ink)}
     ${cn(company,31,132,177,16,ink,1.53)}
     ${roman(producer,32,163,176,11,ink)}
-    ${roman('9 HENGSHAN EAST ROAD   CHONGQING',35,180,170,12,ink)}
+    ${roman('9 HENGSHAN EAST ROAD   CHONGQING',35,180,170,9,ink)}
     ${at(23,200,1.04,code)}
     ${cn('生产日期',149,198,62,15,ink)}
     ${cn('见瓶盖',154,220,51,15,ink,1.58)}`
@@ -257,8 +315,10 @@ function register(brand){
         <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#grain)" opacity="${name==='neck'?.36:.14}"/>
       </g>`
   }
-  addCard(key,width,height,`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${defs}${tiles}</svg>`)
-  return {key,label,widthPx:width,heightPx:height,w:width,h:height,bg:parseInt(bg.slice(1),16),fg:0x241a18,kind:'vector'}
+  // The 2008 returnable only appears on the low refrigerated shelf.
+  const widthPx=brand==='cq08'?528:width,heightPx=brand==='cq08'?324:height
+  addCard(key,widthPx,heightPx,`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${widthPx}" height="${heightPx}">${defs}${tiles}</svg>`)
+  return {key,label:brand==='cq08'?'山城2008':label,widthPx,heightPx,w:widthPx,h:heightPx,bg:parseInt(bg.slice(1),16),fg:0x241a18,kind:'vector'}
 }
 
 const labels=Object.fromEntries(Object.keys(descriptions).map(brand=>[brand,register(brand)]))

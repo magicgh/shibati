@@ -1,4 +1,5 @@
 import { painted } from './teaGlaze.js'
+import { wetRadius, divisions } from '../teaRoom/porcelain.js'
 import { TAU, M, rng, sin, cos, tint, scales, stride } from '../math.js'
 
 // Half-hour service. Keep a visitor's setting for the length of their tea,
@@ -38,7 +39,8 @@ export function teaDay(c,open){
     boardTurn:-.101+.033*sin(games[0]+day*4),
     snack:open&&slot>=15&&slot<40,
     exposed:open&&slot>=13&&slot<41,
-    kettle:open?-.246+.061*sin((slot>>2)*1.63+day):.327
+    // The long spout clears the row of flasks as well as the tray rim.
+    kettle:open?.369+.072*sin((slot>>2)*1.63+day):.464
   }
 }
 
@@ -119,13 +121,13 @@ export function infusion(q,cup,steam,signs){
   const r=rng(seed+age*647)
   const colours=teas[tea]
   const h=.022+.048*level
-  const radius=t=>t<.029?.026+(t-.022)*1.42:t<.047?.036+(t-.029)*.444:t<.068?.044+(t-.047)*.429:.053+(t-.068)*1.06
+  const radius=wetRadius
   const rad=radius(h)
   const brew=tint(colours[0],stale?.61:(age>3?1.11:.92))
   const value=stale?.64:age>3?1.08:.95
-  painted(q,signs,'brew'+tea,[[h,rad,value],[h,0,value]],16,brew,-cup.yaw)
-  for(let i=0;i<16;i++){
-    const a=TAU*i/16,b=TAU*(i+1)/16
+  painted(q,signs,'brew'+tea,[[h,rad,value],[h,0,value]],divisions,brew,-cup.yaw)
+  for(let i=0;i<divisions;i++){
+    const a=TAU*i/divisions,b=TAU*(i+1)/divisions
     const p=t=>[cos(t)*rad,h,sin(t)*rad]
     const g=t=>.83+.115*cos(t-1.5)
     const pt=t=>[cos(t)*(radius(h+.001)-.00012),h+.001,sin(t)*(radius(h+.001)-.00012)]
@@ -138,18 +140,42 @@ export function infusion(q,cup,steam,signs){
   }
   if(fresh)steam.push({kind:'steam',interior:'tea',pos:q.at(0,h+.001,0),radius:rad*.91,weight:.34,heat:'bowl',offset:seed%7*.56})
   q.w.detail(3,()=>{
-    const count=stale?17:phase===0?9:12
+    // Crushed tuocha unrolls into short thick fragments. The fine green
+    // shoots are narrower and the jasmine carries a few ivory petals.
+    const count=(stale?15:phase===0?8:10)+(tea===1?4:0)
+    const drift=r(0,TAU)
     for(let i=0;i<count;i++){
       const a=r(0,TAU),d=Math.sqrt(r())*(rad-.012)
-      const p=q.child(d*cos(a),h,d*sin(a),r(0,TAU))
-      const l=r(.005,.011),w=r(.0011,.0026)*(1+phase*.17)
+      const p=q.child(d*cos(a),h,d*sin(a),drift+r(-2,2))
+      const l=tea===1?r(.0036,.0071):r(.006,.011)
+      const w=(tea===0?r(.00095,.0018):r(.0016,.0027))*(1+phase*.15)
       const curl=r(-.0024,.0024),m=stale?.0032:.0013
-      const a0=[-.0001,-.00014,-l],b=[curl-w,m*.36,.001],tip=[curl*.61,m*.72,l*.79]
-      const e=[curl+w,.00009,.001],v=[curl,m,.0004]
-      const colour=colours[i%8===0&&tea===2?3:i%2+1]
-      p.face(a0,b,tip,v,M.plain,colour,r(.82,1.13))
-      p.face(a0,v,tip,e,M.plain,colour,r(1,1.43))
-      if(i%3===1)p.face(a0,[curl-.00061,m+.00012,.001],tip,v,M.plain,tint(colour,1.53))
+      if(tea===2&&i%7===0){
+        for(let j=0;j<4;j++){
+          const petal=p.child(0,0,0,j*1.58+r(-.24,.29))
+          const tip=[r(-.0012,.0009),r(.00013,.0013),r(.003,.0058)]
+          petal.face([0,.00018,0],[-.0016,.00035,.002],tip,[.0013,.00084,.0027],
+            M.plain,0xeedb9a,[.71,.96,1.12,.93])
+        }
+        continue
+      }
+      const root=[-.0001,-.00014,-l],tip=[curl*.61,m*.72,l*.79]
+      const v=[curl,m,.0004],colour=colours[i%2+1]
+      for(const side of [-1,1]){
+        const b=[curl+w*side,m*.31,-l*.19],e=[curl*.79+w*side*.72,m*.43,l*.43]
+        const mid=[curl+w*side*.84,.00014,l*.048]
+        const light=side===1?1.12:.89
+        p.face(root,b,mid,v,M.plain,colour,[.76,light,light,light*1.34])
+        p.face(v,mid,e,tip,M.plain,colour,[light*1.34,light,.98,.72])
+      }
+    }
+    // A tight cluster of tiny bubbles clings to the inside of a fresh pour.
+    if(fresh)for(let i=0;i<7;i++){
+      const a=drift+i*.078,d=rad-r(.0031,.0054),b=r(.00065,.00185)
+      const p=q.child(d*cos(a),h,d*sin(a))
+      const ring=j=>[b*cos(TAU*j/6),.00009,b*sin(TAU*j/6)]
+      for(let j=0;j<6;j+=2)
+        p.face(ring(j),ring(j+1),ring(j+2),[0,b*.76,0],M.glass,j===2?0xffebbd:colours[3],[.75,.85,.82,1.37])
     }
   })
 }

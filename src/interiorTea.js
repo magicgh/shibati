@@ -1,13 +1,16 @@
 import { M, PI, TAU, cos, sin, rng, tint, ink, steel, scales, smooth } from './math.js'
-import { cupRing } from './interiorWear.js'
+import { porcelain, lid as cupLid } from './teaRoom/porcelain.js'
 import { lamp, stool } from './props.js'
-import { anchor, cylinder, turned, aluminium, bambooPrint, drape, ceilingFan, table, seat, cupboard, enamel, blue, thermos, basin } from './interiorProps.js'
-import { print, tag, caddy, vacuumMark, enamelMark, ledgerBook, railTag } from './interiorTeaLabels.js'
+import { anchor, cylinder, turned, bambooPrint, drape, ceilingFan, seat, cupboard, enamel, blue, basin } from './interiorProps.js'
+import { print, tag, caddy, enamelMark, ledgerBook, railTag } from './interiorTeaLabels.js'
 import teaTuo from './brands/tea.js'
 import fava from './brands/fava.js'
 import { bindPrint } from './brands/print.js'
 import { teaDay, game, contact, infusion } from './routines/teaDay.js'
 import { painted, sunflower } from './routines/teaGlaze.js'
+import { longKettle } from './teaRoom/kettle.js'
+import { teaTable, teaBench } from './teaRoom/carpentry.js'
+import { registerFlasks, flaskBody } from './teaRoom/flask.js'
 
 function line(c,pts,stroke,width=1){
   c.beginPath()
@@ -146,21 +149,38 @@ function press(c){
   printType(c,'老街坊聚在茶馆中',138,286,20,ink)
   printType(c,'棋逢对手',335,299,23,ink)
   printType(c,'声 音',61,434,17,ink)
-  // A type case seen from above resolves as broken strokes and little gaps.
+  // Set actual short columns so the strokes hold up in close views. These
+  // are original vignettes of the lane, not a scan of a particular issue.
+  const typeset=(x,y,rows,copy)=>{
+    c.save()
+    c.font='8.1px "Noto Serif CJK SC","Songti SC","SimSun",serif'
+    c.textAlign='left';c.textBaseline='top'
+    let start=0
+    for(let j=0;j<rows&&start<copy.length;j++){
+      const line=copy.slice(start,start+10)
+      c.fillStyle=j%5?'#514735':'#655947'
+      c.fillText(line,x,y+j*9.5,89)
+      start+=line.length
+    }
+    c.restore()
+  }
+  const story='　　梯坎下头，老茶馆又开门了。茶客推开半边木门，取下肩上的毛巾，搭在椅背上。堂倌提起长嘴壶，手腕略微一抬，开水便沿着碗边注下去。浮在水面上的茶叶转了几转，慢慢舒展开来。靠窗的方桌旁，两位老人摆开棋盘，四周站着几个看棋的。门口传来卖早点的吆喝声。'
+    +'　　茶馆里，坐得最久的是一位退休的老师傅。年轻时，他就在附近的修理铺里学手艺。一到中午，师傅们端着搪瓷茶缸出来，沿着石梯一级一级走到这里。那时候，一壶水，几张旧报纸，便能打发一个下午。如今街坊们还认得他，见他进门，就指一指墙边那把空竹椅。'
+    +'　　过了晌午，窗外落起雨来，屋檐下多了几把伞。炉子上的水又开了，有人隔着几张桌子招呼一声，老板，掺茶。'
+  const letters='　　穿街走巷，最先听见的是声音。清早卖菜的吆喝还在坡下，磨剪刀的师傅已经走到街口。担子在肩上晃一晃，几片铁板碰在一起，叮叮当当响起来。孩子们听见了，赶紧跑回屋里叫大人。'
+    +'　　卖凉糕的推车搁在黄葛树下。小贩揭开白布，用竹片把凉糕顺进小碗里，浇上一勺红糖水。碗挨着碗，搪瓷勺碰出细碎的声响。傍晚，楼上的窗子一扇一扇亮了，巷子里响起喊孩子回家吃饭的声音。'
+    +'　　离开老街许多年，最容易记起来的，还是一场雨。雨点最初落在瓦背上，轻轻的。接着从屋檐滚下来，打在楼下的铁皮棚子上，愈来愈密。等雨停了，晾衣竿上的水珠一滴一滴落到石梯上。'
+    +'　　石梯转角的茶铺里，壶盖被热气顶得轻轻作响。一个人把报纸翻到最后一页，一局棋刚刚收场。门外传来了赶晚班车的人匆匆的脚步声。'
   for(let col=0;col<4;col++){
     const x=17+col*97
     if(col)line(c,[[x-5,310],[x-5,526]],'#776b5a',.7)
-    const runs=[[col===3?145:305,col===3?251:401],[col===0?453:422,526]]
-    if(col===3)runs.push([322,402])
-    for(const [top,end] of runs)for(let y=top;y<end;y+=8.4){
-      const count=r()<.12?r(4,13):14
-      for(let j=0;j<count;j++){
-        const u=x+j*6.25
-        c.fillStyle=r()<.46?'#625c4e':'#494538'
-        c.fillRect(u,y+1,4.6,1.02);c.fillRect(u+1.1,y,1,5.1)
-        c.fillRect(u+3.7,y+1.6,.87,3.4);c.fillRect(u+r(0,1),y+3.4,r(2,5),.8)
-      }
+    if(col<3)typeset(x,305,10,story.slice(col*100))
+    else{
+      typeset(x,145,11,'　　走出较场口，沿老街拾级而下，坡坎两旁是紧挨着的木板门。小面摊前，案板上排着青花碗，红油、花椒面、蒜水、葱花一一放好。锅里水滚起来，老板用长筷子将面条抖散，下进锅里。')
+      typeset(x,322,8,'　　茶桌上的残局，围观的人看得入了神。一人伸手要动棋子，旁边的老人笑着说，观棋不语。两位棋手相视一笑，把棋子装回木盒。')
     }
+    const start=col?70+(col-1)*90:0
+    typeset(x,col?422:453,col?9:7,letters.slice(start))
   }
   for(let i=0;i<3400;i++){
     c.fillStyle=i%3?'#a584571b':'#f6e9c83c'
@@ -215,67 +235,18 @@ function gaiwan(f,x,y,z,cup,lid,steam,signs,colour){
   if(!cup)return
   x+=cup.drift[0];z+=cup.drift[1]
   const q=f.child(x,y,z,cup.yaw)
-  const white=[0xe4e1cf,0xd8d6c7,0xe9e0cd,0xe7e5d6,0xdad8c5,0xe3dfcd][cup.glaze]
-  contact(f,x,y,z,.071,.071,colour)
-  const pattern='glaze'+(cup.glaze%2)
-  turned(q,0,0,0,[[0,.031,.7],[.006,.034],[.011,.062],[.019,.082],[.022,.083]],white,M.plain,16)
-  painted(q,signs,pattern,[[.022,.083],[.016,.06,.97],[.012,.031,.74]],16,white,cup.yaw*2.2)
-  cylinder(q,0,.0197,0,.0828,.0026,blue,M.plain,16,.083,false)
-  cylinder(q,0,.01,0,.032,.007,white,M.plain,16,.029,false)
-  turned(q,0,0,0,[[.015,.026,.76],[.027,.039],[.049,.047],[.067,.056],[.08,.067],[.082,.066],[.068,.053],[.047,.044]],white,M.plain,16)
-  cylinder(q,0,.077,0,.0647,.003,blue,M.plain,16,.067,false)
-  cylinder(q,0,.029,0,.0404,.002,blue,M.plain,16,.041,false)
+  contact(f,x,y,z,.069,.069,colour)
+  porcelain(q,cup,signs)
   if(cup.off){
-    turned(q,0,0,0,[[.047,.044],[.029,.036],[.022,.026]],white,M.plain,16)
     infusion(q,cup,steam,signs)
-    contact(f,x+lid[0],y,z+lid[1],.073,.073,colour)
+    contact(f,x+lid[0],y,z+lid[1],.067,.067,colour)
   }
-  const v=cup.off?f.child(x+lid[0],y-.076,z+lid[1],-cup.yaw):q
-  cylinder(v,0,.076,0,.063,.003,white,M.plain,14,.064,false)
-  painted(v,signs,pattern,[[.079,.064,.91],[.085,.054],[.092,.035],[.093,.012,.83]],14,white,cup.yaw*1.7)
-  cylinder(v,0,.078,0,.064,.0026,blue,M.plain,14,.062,false)
-  cylinder(v,0,.092,0,.012,.014,enamel,M.plain,10,.021,false)
-  cylinder(v,0,.106,0,.021,.002,blue,M.plain,10)
-  cylinder(v,0,.108,0,.017,.0006,white,M.plain,10)
-  q.w.detail(3,()=>{
-    // Little cobalt brush marks follow the expanding side of the porcelain.
-    for(let i=0;i<6;i++){
-      const t=q.child(0,0,0,i*PI/3)
-      t.face([-.006,.039,-.0447],[-.004,.039,-.0447],[.005,.064,-.0553],[.004,.064,-.0553],M.plain,blue)
-      t.face([-.003,.046,-.047],[.004,.045,-.047],[.014,.055,-.051],[.005,.054,-.051],M.plain,0x2c5786)
-      t.face([.001,.055,-.051],[-.006,.057,-.052],[-.013,.069,-.0575],[-.004,.065,-.056],M.plain,blue)
-      t.face([.004,.062,-.054],[.01,.063,-.055],[.012,.071,-.059],[.005,.068,-.058],M.plain,0x56708b)
-    }
-  })
+  const v=cup.off?f.child(x+lid[0],y,z+lid[1],-cup.yaw):q.child(0,.0783,0)
+  cupLid(v,cup,signs)
 }
 
-function flask(f,x,y,z,c,a=0,signs){
-  const q=f.child(x,y,z,a)
-  thermos(q,0,0,0,c)
-  q.w.detail(2,()=>{
-    cylinder(q,0,0,0,.068,.011,0x3d3426,M.metal,12,.076,false)
-    cylinder(q,0,.357,0,.049,.008,0xae8448,M.metal,12,.05,false)
-    // The old transfer print wraps around the flask instead of facing camera.
-    for(let i=0;i<3;i++){
-      const p=q.child(0,0,0,-.42+i*TAU/3)
-      for(let j=0;j<3;j++){
-        const t=p.child(0,.081+.034*j,0,(j-1)*.157)
-        t.face([-.003,-.026,-.0797],[.001,-.026,-.0797],[.016,.021,-.079],[.013,.024,-.079],M.plain,0xa4b186)
-        for(let s of [-1,1]){
-          t.face([0,-.014,-.08],[s*.015,-.009,-.078],[s*.026,.011,-.074],[s*.011,.004,-.078],M.plain,s<0?0xabc184:0x69825b)
-        }
-        if(j===0)continue
-        for(let k=0;k<5;k++){
-          const a=k*TAU/5
-          const pt=(u,b,d)=>[u*cos(a)+b*sin(a),.017+u*sin(a)-b*cos(a),d]
-          t.face(pt(0,0,-.081),pt(.009,.005,-.08),pt(.015,0,-.0786),pt(.008,-.005,-.08),M.plain,i%2?0xebbbb0:0xe4c885)
-        }
-      }
-    }
-    if(signs)q.panel(0,.212,-.082,.049,.024,M.sticker,0xffffff,1,teaInk(signs,'山城牌')())
-    else vacuumMark(q,hand)
-    for(let s of [-1,1])q.bar([0,.255,s*.074],[0,.255,s*.084],.013,M.metal,steel,6,.011,1)
-  })
+function flask(f,x,y,z,variant,a=0,signs){
+  flaskBody(f.child(x,y,z,a),variant,hand,signs?name=>teaInk(signs,name):null)
 }
 
 function earCup(q){
@@ -311,35 +282,6 @@ function earCup(q){
       foot.face(pt(a,.043),pt(b,.043),pt(b,.0446),pt(a,.0455),M.wood,0x59301e)
     }
   })
-}
-
-function kettle(f,x,y,z,angle){
-  const p=f.child(x,y,z,angle),c=0xc2c1af
-  aluminium(p,[[0,.111,.43],[.028,.143,.63],[.109,.154],[.183,.141],[.212,.103,1.17],[.219,.082,.76]],c,24)
-  cylinder(p,0,.219,0,.093,.016,0xd3c8a5,M.glass,16,.069)
-  cylinder(p,0,.232,0,.026,.029,ink,M.plain,8,.034)
-  p.bar([.109,.096,0],[.201,.133,0],.054,M.glass,c,10,.033)
-  p.bar([.201,.133,0],[.27,.246,0],.033,M.glass,c,10,.023,1)
-  p.bar([.269,.245,0],[.272,.248,0],.018,M.plain,ink,8,.018,1)
-  p.wire([0,.175,-.137],[0,.175,.137],-.222,.012,steel,11)
-  p.wire([0,.343,-.078],[0,.343,.078],-.047,.022,ink,7)
-  p.w.detail(2,()=>{
-    // Rolled lid, two handle pivots and riveted straps on the water kettle.
-    cylinder(p,0,.217,0,.094,.005,0x796955,M.glass,24,.094,false)
-    cylinder(p,0,.221,0,.095,.004,0xd6cdb8,M.glass,24,.093,false)
-    for(let s of [-1,1]){
-      p.bar([0,.167,s*.132],[0,.167,s*.156],.024,M.metal,0x77644b,10,.023,1)
-      p.bar([0,.167,s*.155],[0,.167,s*.162],.01,M.glass,0xbaa881,8,.007,1)
-      for(let i of [-1,1])p.bar([.014*i,.158,s*.14],[.014*i,.158,s*.158],.004,M.glass,0xe4d4b6,6,.003,1)
-    }
-    p.bar([.264,.236,0],[.271,.248,0],.025,M.glass,0xa3987c,10,.026,1)
-    p.bar([.27,.247,0],[.272,.25,0],.019,M.plain,0x3c3123,10,.019,1)
-    // A cold rolled seam at the bottom darkens where it sits over the ring.
-    cylinder(p,0,.019,0,.136,.005,0x716454,M.glass,24,.14,false)
-    cylinder(p,0,.023,0,.14,.005,0xb69e82,M.glass,24,.144,false)
-    cylinder(p,0,.028,0,.144,.003,0x867866,M.glass,24,.144,false)
-  })
-  return p
 }
 
 function bambooChair(f,x,z,a){
@@ -429,24 +371,6 @@ function chess(f,x,y,z,plan,signs){
       }
     }
   })
-}
-
-function tableWear(f,x,y,z,seed){
-  const p=f.child(x,y,z),r=rng(seed)
-  for(let i=0;i<5;i++){
-    const u=r(-.338,.36),v=r(-.324,.37),rad=r(.03,.056)
-    cupRing(p,u,.0007,v,rad,i%3?0x512c19:0xb39069)
-  }
-  for(let i=0;i<41;i++){
-    const u=r(-.436,.431),v=r(-.429,.414),w=r(.004,.045),s=r(-.006,.006)
-    p.face([u,.00079,v],[u+.0012,.00079,v],[u+s+.0006,.00079,v+w],[u+s,.00079,v+w],
-      M.wood,i%3?0xb3895c:0x452813)
-  }
-  for(let s of [-1,1]){
-    p.floor(s*.434,.0007,0,.002,.835,M.wood,0x42230e)
-    p.floor(0,.0007,s*.417,.868,.002,M.wood,0x42230e)
-    for(let t of [-1,1])p.floor(s*.396,.0008,t*.384,.018,.018,M.wood,0x673414)
-  }
 }
 
 function seeds(f,x,y,z,key,eaten,signs){
@@ -564,27 +488,63 @@ function wornBand(p,r,x,y,w,h){
 }
 
 function housePlant(f,x,y,z){
-  // Chlorophytum sends long, tapering blades well past the rim. Rotate each
-  // blade round the crown independently, giving the leaf edges some torsion.
   const q=f.child(x,y,z),r=rng(3614)
-  turned(q,0,0,0,[[0,.103,.63],[.025,.108],[.145,.139],[.149,.151],[.171,.152],[.175,.14]],0xa95834,M.render,14)
-  cylinder(q,0,.158,0,.141,.004,0x352315,M.concrete,14)
-  cylinder(q,0,.142,0,.146,.007,0xd38a56,M.render,14,.151,false)
-  for(let i=0;i<18;i++){
-    const t=i*2.39996,p=q.child(0,.161,0,t)
-    const h=r(.207,.432),w=r(.014,.029),span=.142+r(.104,.211)
-    const drop=i<5?r(.152,.299):Math.min(.119+h,r(.346,.622))
-    const side=r(-.119,.119),slope=r(-.63,.61)
-    const blade=(t,u)=>[
-      side*t*t+w*u*(1-t**3),
-      h*(1.88*t-.87*t*t)-drop*t**3.7+w*u*slope*(1-t),
-      span*t**1.48+w*t*u*(1.03-t)*.47
-    ]
-    const col=[0x496c31,0x668138,0x53743f,0x36562b,0x8a913e][i%5]
-    for(let j=0;j<7;j++){
-      const a=j/7,b=(j+1)/7
-      for(let s of [-1,1])p.face(blade(a,s),blade(a,.16*s),blade(b,.16*s),blade(b,s),M.plain,col,[.74,.99,1.06,.87])
-      p.face(blade(a,-.16),blade(a,.16),blade(b,.16),blade(b,-.16),M.plain,i%2?0xb7b764:0x8c9844)
+  contact(f,x,y,z,.141,.141,0x714528)
+  // A rolled earthenware rim, with a dark firing line and the white salts
+  // left by repeated watering. Soil extends to the inside of the lip.
+  turned(q,0,0,0,[[0,.103,.58],[.012,.104,.69],[.022,.108,.91],
+    [.13,.137,1.04],[.141,.14,.76],[.144,.149,.92],[.15,.152,1.11],
+    [.17,.152],[.175,.149,1.17],[.175,.138],[.16,.136,.63]],0xad5936,M.render,20)
+  cylinder(q,0,.158,0,.137,.004,0x392817,M.concrete,20)
+  const salt=(i,t,h)=>{
+    const a=i*TAU/20,b=a+TAU/20
+    return [.15235*(cos(a)*(1-t)+cos(b)*t),h,.15235*(sin(a)*(1-t)+sin(b)*t)]
+  }
+  q.w.detail(3,()=>{
+    for(let i=0;i<20;i++)if(r()<.67){
+      const h=r(.152,.166)
+      q.face(salt(i,0,.169),salt(i,.82,.17),salt(i,.6,.168),salt(i,.31,h),
+        M.render,i%3?0xc78558:0x784929)
+    }
+    // Chips of brick and damp gravel sit just proud of the compost.
+    for(let i=0;i<36;i++){
+      const u=r(.036,.128),p=q.child(0,.162,0,r(0,TAU)).child(0,0,u,r(0,TAU))
+      const w=r(.003,.0078),v=r(.001,.005),c=[0x674531,0x907453,0x543822,0x4b3624][i%4]
+      const a=[-w,0,-.5*w],b=[.81*w,0,-w],d=[w,0,.67*w],e=[-.59*w,0,w],top=[.16*w,v,0]
+      p.face(a,b,d,top,M.concrete,c,[.73,.76,.69,1.2])
+      p.face(a,top,d,e,M.concrete,c,[.73,1.2,.69,.83])
+    }
+  })
+  // Narrow, creased spider plant leaves. New blades are still upright.
+  // The older outer leaves bend over the rim with dry, twisted tips.
+  for(let i=0;i<26;i++){
+    const a=i*2.39996+r(-.13,.13),young=i<6
+    const p=q.child(.014*sin(2*a),.159,.013*cos(a),a)
+    const h=r(.225,.434),w=r(.007,.015),span=young?r(.105,.22):r(.254,.348)
+    const drop=young?r(.069,.228):Math.min(.117+h,r(.303,.632))
+    const side=r(-.109,.107),slope=r(-.64,.77),twist=r(-1.61,1.48)
+    const col=[0x496c31,0x668138,0x53743f,0x36562b,0x81883e][i%5]
+    const stripe=i%3===1?0xcac77e:i%3===2?0x9da659:0x869449
+    const blade=(t,u)=>{
+      const width=w*(.36+.72*Math.sin(Math.PI*t**.75))*(1-t**5)
+      const bend=slope+twist*t+.26*sin(2*a+t*6)
+      const v=u*width
+      return [side*t*t+v*cos(bend),
+        h*(1.88*t-.87*t*t)-drop*t**3.7+v*sin(bend)+Math.abs(v)*.23,
+        span*t**1.48+v*t*(1.03-t)*.47]
+    }
+    const n=young?9:12
+    let prev
+    for(let j=0;j<=n;j++){
+      const t=j/n,center=.078*sin(3*t+a),vein=.21+.091*sin(t*5+a)
+      const row=[-1,center-vein,center+vein,1].map(v=>blade(t,v))
+      if(prev)for(let k=0;k<3;k++){
+        const dry=j===n&&i%4===3
+        const shade=t<.28?.64+t:1-.14*t
+        p.face(prev[k],prev[k+1],row[k+1],row[k],M.plain,
+          dry?0x9d7c42:k===1?stripe:col,[shade*.89,shade,shade*1.11,shade*.91])
+      }
+      prev=row
     }
   }
 }
@@ -961,31 +921,23 @@ function counterContact(f,x,z,w,d,r,base,soft=.019,yaw=0){
   }
 }
 
-function feet(f,x,z,w,d){
-  for(let i of [-1,1])for(let j of [-1,1]){
-    const p=f.child(x+i*(w/2-.066),0,z+j*(d/2-.066))
-    p.box(0,.018,0,.073,.018,.074,M.wood,0x3b2818,1,6)
-    p.box(0,.081,0,.072,.012,.075,M.metal,0x705435,1,6)
-  }
-}
-
 const counterItems=[[-.412,0,.172],[.316,.051,.169,.076],[.662,-.099,.133],[-.749,-.101,.087,.116],
   [.016,-.123,.043],[-.126,-.109,.046,.044]]
 
 function tea(f,a,d){
   anchor(f,'tea','teaRoutine',0,0,0,{width:2*a,depth:d})
   playingCards(f)
+  registerFlasks(f)
   const x=a-.883,y=.766
   blind(f,-a+.858,1.455)
   teaWalls(f,a,d,a-.98)
   for(let j of [-1,1]){
     const tz=j<0?1.133:1.446,tx=j*x
-    table(f,tx,tz,.928,.886,y,0x825332,M.wood)
-    f.w.detail(2,()=>feet(f,tx,tz,.928,.886))
-    f.w.detail(3,()=>tableWear(f,tx,y,tz,j+6021))
-    bambooChair(f,tx-.064,tz-.669,j*.196)
+    teaTable(f,tx,tz,.928,.886,y,0x825332,j+711)
+    if(j<0)bambooChair(f,tx-.064,tz-.669,j*.196)
+    else teaBench(f,tx-.036,tz-.594)
     bambooChair(f,tx+.023,tz+.707,PI-j*.155)
-    if(j<0)seat(f.child(0,-.004,0),tx-.694,tz+.068,.2,false,.31)
+    if(j<0)seat(f.child(0,-.004,0),tx-.658,tz+.068,.145,false,.31)
   }
   const tx=a-.98,tz=d-.402
   const covered=counterItems
@@ -996,8 +948,8 @@ function tea(f,a,d){
   cylinder(hob,0,-.003,0,.185,.071,0x332f28,M.metal,14,.196)
   cylinder(hob,0,.068,0,.164,.052,0x66503b,M.metal,14,.157)
   f.w.detail(2,()=>kettleStand(hob))
-  flask(f,tx+.209,.855,tz+.056,0xa63222,-.44)
-  flask(f,tx+.428,.855,tz+.047,0x226e70,.18)
+  flask(f,tx+.209,.855,tz+.056,0,-.44)
+  flask(f,tx+.428,.855,tz+.047,1,.18)
   washBowl(f,tx+.683,.855,tz-.099)
   const cup=f.child(tx+.016,.855,tz-.123,.305)
   earCup(cup)
@@ -1015,9 +967,8 @@ function tea(f,a,d){
   shelfStock(f,tx,d)
   f.box(tx,.022,tz,1.763,.026,.658,M.wood,0x392719,1,6)
   const bench=f.child(-a+1.137,0,d-.487)
-  table(bench,0,0,1.926,.681,.701,0x714528,M.wood,[[-.648,.045,.136]])
+  teaTable(bench,0,0,1.926,.681,.701,0x714528,9574,true)
   f.w.detail(2,()=>{
-    feet(bench,0,0,1.926,.681)
     willowBasket(bench)
   })
   // The bench stool is already pulled under the table. Keep the former
@@ -1061,10 +1012,10 @@ function teaRoutine(f,a,c,open,steam,signs){
   const plan=teaDay(c,open),x=half-.883,y=.766
   const {slot,seed,left,right,bench}=plan
   f.w.detail(2,()=>{
-    const spout=kettle(hob,0,.12,0,plan.kettle)
+    const mouth=longKettle(hob,.12,plan.kettle)
     if(!plan.cold){
-      steam.push({kind:'steam',interior:'tea',pos:spout.at(.272,.252,0),
-        radius:.041,weight:.79,heat:'kettle',offset:.32})
+      steam.push({kind:'steam',interior:'tea',pos:mouth,
+        radius:.018,weight:.69,heat:'kettle',offset:.32})
       for(let i=0;i<10;i++)hob.child(0,0,0,-1.37+i*.284)
         .panel(0,.043,-.1944,.017,.004,M.plain,0xc2632d)
     }
@@ -1093,7 +1044,7 @@ function teaRoutine(f,a,c,open,steam,signs){
     gaiwan(f,-x-.334,y,l+.204,left[1],[-.03,.154],steam,signs)
     if(right[0]||right[1]){
       contact(f,x+.291,y,r+.216,.09)
-      flask(f,x+.291,y,r+.216,0x1a7869,-.409,signs||{})
+      flask(f,x+.291,y,r+.216,1,1.061,signs||{})
     }
     gaiwan(f,x-.138,y,r-.29,right[0],[-.153,-.012],steam,signs)
     gaiwan(f,x-.204,y,r+.246,right[1],[.151,.041],steam,signs)
@@ -1108,7 +1059,7 @@ function teaRoutine(f,a,c,open,steam,signs){
     gaiwan(b,.524,.701,-.057,bench[1],[-.158,-.011],steam,signs,0x714528)
     if(bench[0]||bench[1]){
       contact(b,.693,.701,.115,.092,.092,0x714528)
-      flask(b,.693,.701,.115,0x92653e,.29,signs||{})
+      flask(b,.693,.701,.115,2,.29,signs||{})
     }
   })
 }

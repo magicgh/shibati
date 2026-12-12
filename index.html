@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="theme-color" content="#182020">
     <link rel="icon" type="image/svg+xml" href="./shibati.svg?v=5">
+    <link rel="preload" href="./ink/pen.svg" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="./ink/paint.svg" as="fetch" crossorigin="anonymous">
+    <link rel="preload" href="./ink/brush.svg" as="fetch" crossorigin="anonymous">
     <link rel="stylesheet" href="./src/style.css">
     <title>十八梯</title>
   </head>
@@ -75,6 +78,7 @@
         <div class="fields">
           <input type="text" maxlength="2" inputmode="numeric" autocomplete="off" id="calHour" data-label="hours"><span aria-hidden="true">:</span>
           <input type="text" maxlength="2" inputmode="numeric" autocomplete="off" id="calMinute" data-label="minutes">
+          <button type="button" id="meridiem" aria-label="Switch between AM and PM" hidden>AM</button>
         </div>
       </div>
       <div id="dayline">
@@ -116,11 +120,13 @@
       </div>
       <label class="row"><span data-text="people"></span><input type="checkbox" role="switch" id="people"></label>
       <label class="row"><span data-text="sound"></span><small id="noAudio" data-text="unsupported" hidden></small><input type="checkbox" role="switch" id="sound"></label>
-      <label class="row range" id="gainRow" hidden><span data-text="volume"></span><input id="volume" type="range" min="0" max="100" step="1" value="55"></label>
       <label class="row range"><span data-text="sensitivity"></span><input id="sensitivity" type="range" min="40" max="180" step="5" value="100"></label>
       <label class="row"><span data-text="bob"></span><input type="checkbox" role="switch" id="bob"></label>
       <button id="openApi" class="row" aria-haspopup="dialog" aria-controls="apiOptions" hidden>
         <span data-text="apiSettings"></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>
+      </button>
+      <button id="resetEdit" class="row" hidden>
+        <span data-text="reset"></span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5v6h6M4.4 10a8 8 0 1 1 1.4 7"/></svg>
       </button>
     </dialog>
     <script type="module" src="./src/main.js"></script>

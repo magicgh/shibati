@@ -59,7 +59,7 @@ export default function cover(f,r,site){
   for(let i=-9;i<=9;i++)for(let j=-9;j<=9;j++)
     if(!round||i*i+j*j<=81)high=Math.max(high,level(.034*i,.034*j))
   const y=high+.008
-  const tone=r(.83,1.09),iron=r()<.5?0x554737:0x50504a
+  const tone=r(.74,.99),iron=r()<.5?0x573623:0x463f36
   const ring=[]
   for(let i=0;i<n;i++){
     const t=TAU*(i/n-.125),x=cos(t),z=sin(t),m=Math.max(Math.abs(x),Math.abs(z))
@@ -71,7 +71,7 @@ export default function cover(f,r,site){
     ring.push([p(edge,ground+.00063),p(.312*d,y-.003),p(.308*d,y+.001),
       p(.294*d,y+.001),p(.291*d,y-.005),p(.287*d,y-.005),p(.283*d,y),p(.195/m,y),p(crumb,anchor-.002)])
   }
-  const bands=[[M.concrete,0x716759,.89],[M.metal,iron,.73],[M.metal,iron,1.27],
+  const bands=[[M.concrete,0x716759,.89],[M.metal,iron,.73],[M.metal,iron,1.086],
     [M.metal,0x342a21,.57],[M.plain,0x261d18,.62],[M.metal,iron,.92]]
   const art=ink(q,round?roundPlate:squarePlate)
   const phi=r(0,TAU),s=sin(phi),c=cos(phi)
@@ -87,6 +87,19 @@ export default function cover(f,r,site){
     const old=r()<site.moisture*.61
     q.face(l[8],b[8],b[0],l[0],M.concrete,old?0x585737:0x493f31,[.51,.72,.89,.84])
     if(round)draw([l[6],b[6],b[7],l[7]])
+    // Rust flakes erode from the inner seam, by the keyed rim. They
+    // run parallel to the metal instead of forming an even orange ring.
+    for(let k=0;k<4;k++){
+      const u=Math.abs(sin((k+phi*81)*i+9.821*k+.59))
+      if(u<.48)continue
+      const t=.11+.78*((k+.13*cos(7*i))/4)
+      const dot=(a,h)=>{
+        const x=l[3][0]+(b[3][0]-l[3][0])*a,z=l[3][2]+(b[3][2]-l[3][2])*a
+        return [x*h,y+.00125+.0006*u,z*h]
+      }
+      q.face(dot(t-.064,1.001),dot(t,.999),dot(t+.079,1.008),dot(t+.024,1+.025*u),
+        M.metal,u<.58?0x4d3223:u<.78?0x8f451b:0x693817,[.74,.51,.71,.96])
+    }
   }
   casting(q,r,round,y,draw)
   if(round){

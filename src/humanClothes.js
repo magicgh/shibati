@@ -1,3 +1,7 @@
+import { lowShoe, sandal } from './footwear.js'
+import { print, textile } from './wardrobe.js'
+import { button, fastening } from './tailoring.js'
+import { apronSkirt, uniformDetails } from './uniform.js'
 import { grip, hand, wristRing } from './humanHands.js'
 import { shoulderTowel } from './humanPorter.js'
 import { grid, colorMix } from './humanMesh.js'
@@ -12,7 +16,7 @@ function section(rows,y){
   let j=1
   while(j<rows.length-1&&rows[j][1]<y)j++
   const a=rows[j-1],b=rows[j],k=clamp((y-a[1])/max(.00001,b[1]-a[1]))
-  return [mix(a[0],b[0],k),y,mix(a[2],b[2],k),mix(a[3],b[3],k),mix(a[4],b[4],k)]
+  return [mix(a[0],b[0],k),y,mix(a[2],b[2],k),mix(a[3],b[3],k),mix(a[4],b[4],k),mix(a[5]??1,b[5]??1,k)]
 }
 function seam(f,rows,y0,y1,c,n){
   const band=[section(rows,y0),section(rows,y1)]
@@ -44,11 +48,14 @@ function fabric(f,rows,c,n,lod,kind,seed){
 }
 
 function shoe(f,p,lod,side){
-  const work=p.gear===4&&p.porter
-  const casual=p.style===0||p.style===1||p.motif===2
-  const canvas=p.variant>.38?0x747344:0x575e3d
-  const upper=work?canvas:casual?(p.style===1?0xa3937f:0x404853):p.style===4?0x5b3429:0x322e29
-  const rubber=work?0x413f2d:casual?0xb1a896:0x3d362d
+  const work=p.footwear==='canvas'||!p.footwear&&p.gear===4&&p.porter
+  const casual=p.footwear?p.footwear==='trainer':p.style===0||p.style===1||p.motif===2
+  const slip=p.footwear==='cloth'||p.footwear==='loafer'||p.footwear==='rubber'
+  const open=p.footwear==='sandal'
+  const canvas=p.porter||p.role==='repair'?(p.variant>.38?0x747344:0x575e3d):p.feminine?0x78726b:0x434953
+  const upper=work?canvas:casual?(p.style===1?0xa3937f:0x404853):
+    p.footwear==='cloth'?p.feminine?0x363036:0x252529:p.footwear==='rubber'?0x323433:p.style===4?0x5b3429:0x322e29
+  const rubber=work?0x413f2d:casual?0xb1a896:p.footwear==='cloth'?0x807766:0x3d362d
   const n=work&&lod===0?22:[16,12,8,6][lod]
   const size=p.feminine?.935:1
   // The overshoe tapers towards the toes, with a raised instep and heel.
@@ -68,7 +75,9 @@ function shoe(f,p,lod,side){
   }
   if(lod<=1)surface(f,4,n,(i,a)=>row(layers[i],a),M.plain,rubber)
   const rows=lod===0?layers.slice(3):lod===1?[3,5,7,9,11].map(i=>layers[i]):[0,5,8,11].map(i=>layers[i])
-  surface(f,rows.length,n,(i,a)=>row(rows[i],a),work?M.cloth:M.plain,upper)
+  if(open)sandal(f,p,lod,n,row,layers,side,size)
+  else if(slip)lowShoe(f,p,lod,n,row,layers,side,upper,rubber)
+  else surface(f,rows.length,n,(i,a)=>row(rows[i],a),work?M.cloth:M.plain,upper)
   if(work&&lod<=1)canvasShoe(f,lod,n,row,layers,upper,rubber)
   // The underside comes into view on toe-off. Close it against the sole
   // perimeter, including the small upsweep at the front of each shoe.
@@ -85,7 +94,7 @@ function shoe(f,p,lod,side){
         f.bar([span*sign,y,z*size],[.003*sign,y,z*size-.009],.001,M.plain,tint(sole,.67),4)
       }
     }
-    if(work)return
+    if(work||open||slip)return
     const lace=casual?tint(rubber,1.07):tint(upper,1.72)
     for(let i=0;i<4;i++){
       const y=.069+.0098*i,z=(.083-.015*i)*size
@@ -163,7 +172,7 @@ function trouserLeg(f,p,rows,n,side){
   const profile=rows.slice()
   for(const y of [hem+.034,hem+.056,hem+.092,-.557,-.504,-.47,-.459,-.442,
     -.431,-.405,-.381,-.365,-.289,-.213,-.141]){
-    if(profile.some(r=>abs(y-r[1])<.006))continue
+    if(y<=hem||profile.some(r=>abs(y-r[1])<.006))continue
     const j=profile.findIndex(r=>r[1]>y)
     profile.splice(j,0,section(rows,y))
   }
@@ -178,24 +187,58 @@ function trouserLeg(f,p,rows,n,side){
     const transverse=sin(139*key+3.89*c+seed)+.437*cos(181*key+5*s)
     const ankle=sin(122*y+2*a+1.28*sin(7*a))+.57*cos(175*y+4.84*c)
     const gather=(.00489*transverse*knee*(1-.76*taut)+.00361*cuff*ankle)
-    const roll=gather+.00217*lean
+    const ironed=p.cut==='pleated'||p.cut==='wide'
+    const edge=ironed?.00543*max(0,1-4.6*abs(c))*front:0
+    const roll=gather*(ironed?.6:1)+.00217*lean+edge
     const tuck=clamp((y-hem)*73)*clamp((.041-y)*13)
     const r=extra+roll*tuck
     const px=x+c*(w+r)
     const py=y+tuck*(.00353*lean+.0027*gather*140)
     const pz=z+s*(d+r)+.0123*knee*taut
-    const scuff=(p.porter?.187:.093)*knee*front
+    const scuff=(p.cut==='denim'||p.cut==='rolled'?.21:p.porter?.187:.093)*knee*front
     const wear=.071*max(0,c*side)**6+.06*cuff+.051*cos(a*4+3.11*y+seed)
     const tone=tint(p.pants,1+scuff+wear)
-    const dirt=tuck*cuff*(.084+.053*cos(7*a+2*seed))
-    return [px,py,pz,ao*(.982+17.3*roll),colorMix(tone,0x7d694b,dirt),null,
-      a/TAU,(y-hem)*1.72]
+    const spatter=p.wet?.168*smooth(hem+.103,hem,y)*(.77+.227*sin(a*13+53*y)):0
+    const dirt=tuck*cuff*(.084+.053*cos(7*a+2*seed))+spatter
+    return [px,py,pz,ao*(.982+17.3*roll-spatter),colorMix(tone,0x7d694b,dirt),null,
+      a/TAU,textile(p.cut==='work'?print.oil:p.cut==='denim'||p.cut==='rolled'?print.denim:print.twill,y,true)]
   }
   grid(f,n,profile.length-1,M.cloth,p.pants,(u,v,i,j)=>point(profile[j],u*TAU),true)
+  const turned=p.cut==='rolled'||p.cut==='bermuda'
+  const edgeColor=tint(p.pants,turned?1.377:.83)
+  const cuffWidth=turned?.043:.014
+  grid(f,n,turned?5:2,M.cloth,edgeColor,(u,v)=>{
+    const q=point(section(rows,hem+.002+v*cuffWidth),u*TAU,turned?.0043+.0016*sin(PI*v):.00167)
+    q[4]=edgeColor
+    return q
+  },true)
+  for(const y of turned?[hem+.008,hem+.037]:[hem+.012]){
+    grid(f,n,1,M.cloth,p.pants,(u,v)=>{
+      const q=point(section(rows,y+.0017*v),u*TAU,turned?.0062:.0024)
+      q[4]=tint(p.pants,turned?.793:1.194)
+      return q
+    },true)
+  }
   const angle=side===1?0:PI
   const edge=profile.slice(1,-3).map(row=>point(row,angle,.00067))
   line(f,edge,.00151,M.cloth,tint(p.pants,.811),3)
-  if(p.style===0||p.style===3){
+  if(p.cut==='work'){
+    const panel=(u,v,d=0)=>{
+      const y=-.231-.125*v+.006*sin(PI*u)
+      const a=angle+side*(u-.5)*1.523
+      const q=point(section(rows,y),a,.004+.007*sin(PI*u)*sin(PI*v)+d)
+      q[4]=tint(p.pants,.894)
+      return q
+    }
+    grid(f,8,6,M.cloth,p.pants,(u,v)=>panel(u,v))
+    grid(f,8,2,M.cloth,p.pants,(u,v)=>{
+      const q=panel(u,v*.31,.0038)
+      q[4]=tint(p.pants,1.14)
+      return q
+    })
+    oval(f,...panel(.5,.211,.0064).slice(0,3),.0031,.0056,.0056,M.metal,0x756951,6)
+  }
+  if(p.style===0||p.style===3||p.cut==='denim'||p.cut==='pleated'){
     const welt=[]
     for(let i=0;i<=7;i++){
       const t=i/7
@@ -206,16 +249,44 @@ function trouserLeg(f,p,rows,n,side){
   }
 }
 
+// The tibia and the two calf heads share exactly the same knee blend as
+// the cropped fabric. A wider rolled hem sits around the leg at any pitch.
+function calf(f,p,lod,sign,hem,width){
+  const full=p.cut==='shorts'||p.cut==='bermuda'
+  const rows=[[-.892,.021,.023,.002],[-.866,.029,.034,0],[-.846,.032,.036,-.001],
+    [-.823,.031,.033,-.004],[-.796,.029,.031,-.002],[-.751,.033,.036,-.001],
+    [-.688,.041,.041,-.006],[-.633,.048,.049,-.009],[-.581,.054,.054,-.011],
+    [-.537,.052,.051,-.01],[-.49,.046,.049,-.004],[-.451,.045,.05,.003],
+    [-.43,.047,.051,.006],[-.406,.049,.054,.003],[-.37,.052,.06,0],[-.322,.057,.063,0],[-.251,.06,.067,0]]
+  const profile=rows.filter(([y],i)=>(i<4||y<hem+(full?.121:.108))&&(lod<=1||i%2===1||i===0))
+  const socks=hem<-.793&&p.footwear!=='sandal'
+  const tone=socks?0x56534b:p.skin
+  grid(f,lod===0?18:lod===1?11:7,profile.length-1,socks?M.cloth:M.skin,tone,(u,v,i,j)=>{
+    const [y,w,d,z]=profile[j],a=TAU*u,c=cos(a),s=sin(a)
+    const crown=max(0,1-((y+.439)/.061)**2)**2
+    const muscle=max(0,1-((y+.608)/.133)**2)**2
+    const tendon=max(0,1-((y+.766)/.14)**2)
+    const knob=max(0,1-((y+.853)/.027)**2)*c*c
+    const relief=.0037*knob+.0041*muscle*(.91*c*c+.37*(-sign*c))+.0031*tendon*max(0,s)**6
+    const side=c*(w*width+relief)
+    const back=s*(d*width+relief)+.0048*crown*max(0,s)**3
+    return [side,y,z+back,.96-.158*smooth(hem-.067,hem,y)-.05*knob,
+      socks?tone:colorMix(tone,0x864e33,crown*.248+knob*.137),null,u,y*2]
+  },true)
+}
+
 function legs(part,p,lod){
   const {feminine,build,pants,style,warm}=p
   const width=(feminine?1.015:1)*(.64+.36*build)
-  const cut=feminine&&p.motif%2===1?.84:1
+  const cut=p.cut==='wide'?1.36:p.cut==='pleated'?1.203:p.cut==='narrow'?.84:p.cut==='work'?1.181:
+    p.cut==='crop'?1.124:p.cut==='rolled'?1.16:!p.cut&&feminine&&p.motif%2===1?.84:1
   const n=seg(lod)
   part('hip',f=>{
     rings(f,[[0,-.081,-.012,.071,.062,.77],[0,-.066,-.012,.138*width,.09,.898],
       [0,-.027,-.012,.161*width,.106*width,.95],[0,.035,-.006,.154*width,.103*width,1],
       [0,.098,0,.145*width,.097*width,.77],[0,.109,0,.137*width,.083*width,.54]],M.cloth,pants,n)
-    if(lod<=1&&style===2&&!p.jacket){
+    const belt=p.look?['open','pencil','post'].includes(p.look):style===2
+    if(lod<=1&&belt&&!p.jacket){
       rings(f,[[0,.063,-.003,.164*width,.113*width],[0,.092,-.002,.16*width,.112*width]],M.plain,0x382b22,n)
       f.box(.003,.078,.111*width,.041,.029,.006,M.metal,0x867661)
       if(lod===0){
@@ -227,30 +298,34 @@ function legs(part,p,lod){
   for(let i=0;i<2;i++){
     const sign=sideOf(i)
     part('thigh'+i,f=>{
-      const hem=warm&&p.style===4?-.756:-.855
+      const hem=p.cut==='shorts'?-.355-.039*p.variant:p.cut==='bermuda'?-.523:
+        p.cut==='rolled'?-.641-.051*p.variant:p.cut==='crop'?-.734:
+        !p.cut&&warm&&p.style===4?-.756:-.855
       const a=.089*width,b=.106*build
+      const short=p.cut==='shorts'||p.cut==='bermuda'
+      const cuff=p.cut==='shorts'?1.273:p.cut==='bermuda'?1.251:cut
       const rows=[
-        [hem-.006,.59*cut,.45*cut,.65],[hem,.68*cut,.56*cut,.96],
-        [hem+.021,.685*cut,.564*cut,1],[hem+.046,.626*cut,.54*cut,.86],
-        [hem+.072,.7*cut,.6*cut,.99],[-.665,.684*cut,.604*cut,.95],
+        [hem-.006,.59*cuff,.45*cuff,.65],[hem,.68*cuff,.56*cuff,.96],
+        [hem+.021,.685*cuff,.564*cuff,1],[hem+.046,.658*cuff,.562*cuff,.89],
+        [hem+.072,.7*cuff,.6*cuff,.99],[-.665,.684*cut,.604*cut,.95],
         [-.594,.716*cut,.68*cut,1],[-.526,.687*cut,.635*cut,.97],
         [-.483,.689,.627,.88],[-.452,.737,.664,.99],
         [-.419,.724,.677,.93],[-.39,.768,.695,1],
         [-.342,.79,.734,.99],[-.264,.85,.833,.99],
         [-.178,.92,.936,1],[-.092,.965,1.025,.96],
         [-.031,.813,.876,.89],[.012,.704,.715,.76],[.045,.524,.566,.64]
-      ].map(([y,r,d,ao])=>{
+      ].filter(([y],j)=>j<5||y>hem+.083).map(([y,r,d,ao],j)=>{
         const calf=clamp((y+.78)/.2)*clamp((-.426-y)/.153)
-        return [.002*sign*calf,y,-.009*calf,a*r,b*d,ao]
+        const drape=j<5||y<=-.5?1:1+(short?.123:(cut-1)*.718)*smooth(-.102,-.398,y)
+        return [.002*sign*calf,y,-.009*calf,a*r*drape,b*d*drape,ao]
       })
-      const reduced=lod===0?rows:(lod===1?[0,1,4,6,8,10,11,13,15,17,18]:
-        lod===2?[1,6,9,11,14,16,18]:[1,6,10,15,17]).map(k=>rows[k])
-      if(lod===0){
-        trouserLeg(f,p,rows,n,sign)
-        seam(f,rows,hem+.015,hem+.019,tint(pants,.74),n)
-      }else fabric(f,reduced,pants,n,lod,'leg',p.variant+sign*.21)
-      if(hem>-.8||lod<=1)rings(f,[[0,-.88,0,.034,.04,.64],[0,-.809,0,.042,.046,.87],
-        [0,-.73,0,.046,.05,1]],hem>-.8?M.skin:M.cloth,hem>-.8?p.skin:0x48443f,8)
+      if(lod===0)trouserLeg(f,p,rows,n,sign)
+      else{
+        const reduced=rows.filter((_,j)=>j===1||j===rows.length-1||j%(lod===1?2:lod===2?3:4)===0)
+        fabric(f,reduced,pants,n,lod,'leg',p.variant+sign*.21)
+        if(p.cut==='rolled'||p.cut==='bermuda')seam(f,rows,hem,hem+.043,tint(pants,1.296),n)
+      }
+      if(hem>-.8||lod<=1||p.footwear==='sandal')calf(f,p,lod,sign,hem,width)
     },'shin'+i,-.379,-.489)
     part('shoe'+i,f=>shoe(f,p,lod,sign))
   }
@@ -258,15 +333,24 @@ function legs(part,p,lod){
 
 function torso(part,p,lod){
   const {feminine,jacket,coat,style,build,shirt,skin,motif,age}=p
+  const {look,pattern:dye=0}=p
+  const strap=look==='singlet',vest=look==='vest'
+  const knit=vest||look==='cardigan'||look==='rib'||look==='sweater'||look==='pullover'
+  const frog=look==='traditional'||look==='mandarin'||look==='tunic'
+  const polo=look==='polo'
+  const layered=vest||look==='cardigan'
+  const loose=p.loose??0,paunch=p.belly??0
+  const long=look==='tunic'||look==='pea'||look==='cardigan'
   const mass=.56+.44*build
   const fill=coat?.018:jacket?.01:0
-  const hip=(feminine?.187:.184)*mass+fill
-  const waist=(feminine?.145:.155)*mass+fill+.009*age
-  const chest=(feminine?.164:.182)*mass+fill
-  const depth=(feminine?.116:.119)*mass+fill
-  const tucked=!jacket&&style===2
-  const hem=coat&&feminine?-.097:tucked?.067:style===5?-.049:-.012
-  const puff=coat&&(style===0||style===1)
+  const hip=(feminine?.187:.184)*mass+fill+.009*loose
+  const waist=(feminine?.145:.155)*mass+fill+.009*age+.012*loose
+  const chest=(feminine?.164:.182)*mass+fill+.006*loose
+  const depth=(feminine?.116:.119)*mass+fill+.006*loose
+  const tucked=!jacket&&(look?['open','pencil','post'].includes(look):style===2)
+  const hem=tucked?.067:long?-.102:coat&&feminine?-.09:vest||strap?.042:
+    (style===5?-.049:-.017)-.032*loose+.022*sin(p.variant*26)
+  const puff=jacket&&(look==='quilt'||look==='padded'||!look&&(style===0||style===1))
   const rows=[
     [0,hem-.009,-.012,hip*.73,depth*.73,.54],[0,hem,-.011,hip,depth*1.068,.9],
     [0,hem+.012,-.011,hip*1.012,depth*1.081,1],
@@ -282,6 +366,18 @@ function torso(part,p,lod){
     [0,.467,.003,.071,.063,.72],[0,.472,.003,.047,.046,.56]
   ]
   const carrier=p.porter&&p.gear===4
+  for(const row of rows){
+    const y=row[1],full=sin(PI*clamp((y-.009)/.378))
+    row[2]+=paunch*full*.44
+    row[4]+=paunch*full*.56
+    if(strap){
+      // Let the arm cover a scooped armhole. The shoulder web narrows
+      // as it crosses the deltoid, leaving the rest of the arm bare.
+      row[3]*=1-.258*smooth(.211,.36,y)*smooth(.472,.424,y)
+      row[4]*=1-.047*smooth(.274,.348,y)
+    }
+    if(layered){row[3]+=.004;row[4]+=.006}
+  }
   if(carrier){
     // A habitual curve below the shoulder blades, in addition to the
     // changing lean at the hips. Every button and seam follows these rows.
@@ -315,15 +411,16 @@ function torso(part,p,lod){
         rows.splice((rows[i][5]??1)>(rows[i-1][5]??1)?i:i-1,1)
     }
   }
-  const tailored=!jacket&&(style===2||style===3||motif===4)
-  const scarf=coat&&motif!==0&&p.gear!==4
-  const vee=tailored||style===4
-  const open=jacket&&!scarf&&(style===2||style===3||style===5)
-  const drop=scarf?.019:open?.089:jacket?.031:vee?.067:feminine?.048:.031
+  const tailored=look?['open','pencil','check','plaid','repair','post','field','pea','polo','twill',
+    'tailor','porter','hawker','blouse'].includes(look):!jacket&&(style===2||style===3||motif===4)
+  const scarf=coat&&p.gear!==4&&(look?['padded','rib','quilt','pea','blouse'].includes(look):motif!==0)
+  const vee=tailored||layered||look==='sprigs'||!look&&style===4
+  const open=!scarf&&(look?layered||jacket&&tailored||look==='repair':jacket&&(style===2||style===3||style===5))
+  const drop=scarf?.019:layered?.143:frog?.022:strap?.093:look==='open'?.104:open?.092:jacket?.031:vee?.065:feminine?.048:.034
   const neckline=(a)=>{
     const c=cos(a),s=sin(a),front=max(0,s)
     const depth=drop*(vee||open?front*max(0,1-abs(c)*1.42)**1.42:front**2.1)
-    const reach=(feminine?.078:.076)+(jacket?.006:0)
+    const reach=layered?.105:strap?.088:frog?.067:polo?.071:(feminine?.078:.076)+(jacket?.006:0)
     return [c*reach,.467-depth+.005*max(0,-s),.004+s*(.066+.019*front)+depth*.412]
   }
   const throatEdge=a=>{
@@ -331,15 +428,12 @@ function torso(part,p,lod){
     const c=cos(a),s=sin(a),front=max(0,s)
     return [.067*c,.469-.036*front**1.45+.003*max(0,-s),.004+s*(.064+.026*front)]
   }
-  const pattern=!jacket&&(motif===1||motif===3)&&!feminine
-  const flowers=!jacket&&feminine&&(motif===0||motif===3)
-  const stripe=!jacket&&motif===2
-  const gridWidth=lod===0?pattern?64:carrier?48:36:lod===1?20:lod===2?12:8
+  const gridWidth=lod===0?carrier||layered?48:40:lod===1?24:lod===2?12:8
   const phi=6.283*p.variant
   function sample(row,a,offset=0){
     const [x,y,z,w,d,ao=1]=row
     const c=cos(a),s=sin(a),front=max(0,s)
-    const tail=smooth(.349,.472,y),neck=smooth(.436,.472,y)
+    const tail=smooth(layered?.145:.228,.472,y),neck=smooth(.421,.472,y)
     const edge=neckline(a)
     const k=sin(PI*clamp((y-hem)/(.472-hem)))
     const belt=max(0,1-abs(y-.112)/.133)
@@ -352,13 +446,20 @@ function torso(part,p,lod){
     const wrinkle=k*(.0023*v+.0032*rumple*belt+.0037*armpit*diagonal)+.0027*tension
     const r=offset+wrinkle
     const x1=mix(x+w*c,edge[0],neck)+c*r
-    const y1=y+(edge[1]-.472)*tail+.0025*k*(v*.73+rumple*.47)
-    const z1=mix(z+d*s,edge[2],neck)+s*r
+    const hang=(.0065*sin(3*a+phi)+.0047*cos(4*a-phi))*smooth(hem+.145,hem+.01,y)
+    const y1=y+(edge[1]-.472)*tail+.0039*k*(v*.73+rumple*.47)+(tucked?0:hang)
+    // The front facing spans the chest to the opening. A low V should
+    // not dip back under the raised points of its own collar.
+    const clothZ=mix(z+d*s,edge[2],neck)
+    const bridge=smooth(.298,.386,y)*smooth(.468,.425,y)*front**7
+    const z1=mix(clothZ,max(clothZ,edge[2]*.979),bridge)+s*r
     const crease=ao*(.98+6.2*wrinkle-.069*armpit)
     let col=shirt
-    if(pattern){
-      const threads=abs(sin(8*a+.073))*abs(cos((y-.013)*43))
-      col=tint(shirt,.804+.413*threads)
+    const rub=max(0,abs(c)-.82)*.371+.064*smooth(hem+.081,hem+.013,y)
+    col=tint(col,1+rub+.021*v-.019*armpit)
+    if(p.wet&&!carrier){
+      const rain=smooth(.22,.453,y)*(.106+.067*sin(6*a+phi)*cos(24*y+phi))
+      col=tint(col,1-rain-.08*smooth(hem+.073,hem+.01,y))
     }
     if(carrier&&lod<=1){
       const rub=loaded*max(0,1-abs(s)*1.274)
@@ -369,102 +470,43 @@ function torso(part,p,lod){
       col=tint(col,1+.101*rub+.037*patch-damp-dust)
       col=colorMix(col,0x8b7656,dust*.429)
     }
-    return [x1,y1,z1,crease,col,null,a/TAU,(y-hem)*1.367]
+    return [x1,y1,z1,crease,col,null,a/TAU,textile(dye,y)]
   }
+  apronSkirt(part,p,lod,section,rows,sample)
   function front(x,y,offset=.002){
     const row=section(rows,y),a=Math.acos(clamp((x-row[0])/row[3],-1,1))
     const q=sample(row,a,offset)
     return [q[0],q[1],q[2]]
   }
-  function band(f,y,w,col,bump=.0019){
+  function band(f,y,w,col,bump=.0019,plainBand=print.plain){
     grid(f,gridWidth,1,M.cloth,col,(u,v)=>{
       const row=section(rows,y+w*v),q=sample(row,u*TAU,bump)
       q[4]=col
+      q[7]=textile(plainBand,y+w*v)
       return q
     },true)
   }
   part('body',f=>{
     const profile=lod===0?rows.slice():lod===1?rows.filter((v,j)=>j<3||j%2===0||j>=rows.length-5):
       [hem-.009,hem,max(.074,hem+.012),.159,.31,.406,.439,.472].map(y=>section(rows,y))
-    if(carrier&&lod===0)for(let j=profile.length-1;j>0;j--){
+    if(lod===0)for(let j=profile.length-1;j>0;j--){
       const a=profile[j-1],b=profile[j]
       if(b[1]-a[1]>.029)profile.splice(j,0,a.map((value,k)=>.5*(value+b[k])))
     }
     grid(f,gridWidth,profile.length-1,M.cloth,shirt,(u,v,i,j)=>sample(profile[j],TAU*u),true)
     if(lod<=1){
       if(!tucked)band(f,hem+.004,.006,tint(shirt,.78))
-      if(stripe||pattern){
-        const ink=pattern?tint(shirt,.67):colorMix(shirt,0xeee3d0,.63)
-        const seam=pattern?colorMix(shirt,0xeedebe,.57):tint(shirt,.68)
-        for(let j=0;j<7;j++){
-          const y=.108+j*.0437
-          band(f,y,pattern?.006:.009,ink)
-          if(lod===0)band(f,y+.011,.0021,seam,.0024)
-        }
-        if(lod===0&&pattern)for(let j=0;j<16;j++){
-          const a=j*TAU/16
-          for(let k=0;k<2;k++){
-            const col=k?seam:ink
-            grid(f,1,profile.length-2,M.cloth,col,(u,v,i,t)=>{
-              const q=sample(profile[t+1],a+k*.045+u*(k?.011:.031),.0025)
-              q[4]=col
-              return q
-            })
-          }
-        }
+      if(knit||strap||look==='sport'){
+        band(f,hem+.003,strap?.016:.043,tint(shirt,.912),.0029,print.rib)
+        band(f,hem+.007,.0025,tint(shirt,.76),.0032)
+        if(knit)band(f,hem+.035,.003,tint(shirt,.77),.0036)
       }
-      if(lod===0&&flowers){
-        const petals=colorMix(shirt,0xf4d8af,.68)
-        const leaf=colorMix(shirt,0x414836,.57)
-        for(let j=0;j<5;j++)for(let k=0;k<10;k++){
-          const a=(k+(j%2?.25:.741)+.061*cos(k*81))*TAU/10
-          const y=.058+.072*j+.019*sin(7.4*k-4.13*j)
-          const angle=5.42*k+13.17*j
-          for(let l=0;l<5;l++){
-            const theta=angle+l*1.41
-            grid(f,2,3,M.cloth,petals,(u,v)=>{
-              const r=(l===4?.018:.01)*v
-              const d=(2*u-1)*(.0008+.0031*sin(v*PI)**.74)
-              const b=a+(r*cos(theta)+d*sin(theta))/.137
-              const q=sample(section(rows,y+r*sin(theta)-d*cos(theta)),b,.0027)
-              q[4]=l===4?leaf:colorMix(petals,shirt,.51*(1-v))
-              return q
-            })
-          }
-        }
-      }
-      if(jacket||tailored){
-        const panelCol=tint(shirt,jacket?.73:.888)
-        const visible=profile.filter(row=>row[1]>=hem)
-        const tab=jacket?.009:.011
-        grid(f,3,visible.length-1,M.cloth,panelCol,(u,v,i,j)=>{
-          const x=(u*2-1)*tab,y=visible[j][1]
-          const pt=front(x,y,.0043+.0017*sin(PI*u))
-          return [...pt,.78+.22*sin(PI*u)]
-        })
-        if(jacket){
-          const zip=visible.map(row=>front(.001,row[1],.007))
-          line(f,zip,lod?.0026:.0018,M.plain,0xa59d8e,4)
-          if(lod===0){
-            for(let y=max(.007,hem+.015);y<.42;y+=.0083){
-              const [x,b,z]=front(.001,y,.008)
-              f.box(x,b,z,.0043,.0022,.0019,M.plain,0x6a6459)
-            }
-            const [x,y,z]=front(.001,.453,.011)
-            f.box(x,y,z,.01,.013,.005,M.metal,0x968368)
-            f.bar([x,y,z],[x+.005,y-.023,z+.006],.0041,M.metal,0xa28964,5,.0048,true)
-          }
-        }else{
-          for(let j=0;j<6;j++){
-            const y=.108+j*.055
-            const [x,b,z]=front(.001,y,.007)
-            oval(f,x,b,z,.0053,.0053,.0019,M.plain,0xc7bba5,lod?5:7)
-            if(lod===0)for(const sign of [-1,1]){
-              f.bar([x+.0013*sign,b,z+.0012],[x+.0013*sign,b,z+.002],.00062,M.plain,0x6e634f,4,.0006,true)
-            }
-          }
-        }
-      }
+      let kind=null
+      if(frog)kind='knot'
+      else if(polo||look==='henley')kind='polo'
+      else if(tailored||look==='cardigan')kind='button'
+      else if(jacket&&!knit)kind='zip'
+      if(kind)fastening(f,p,lod,front,hem,kind,scarf)
       if(lod===0&&(jacket||tailored)){
         const yoke=[]
         for(let j=0;j<=20;j++){
@@ -475,7 +517,7 @@ function torso(part,p,lod){
         line(f,yoke,.0016,M.cloth,tint(shirt,.73),3)
       }
       for(const sign of [-1,1]){
-        if(jacket){
+        if(jacket&&!knit){
           const opening=[]
           for(let j=0;j<8;j++){
             const t=j/7
@@ -485,15 +527,23 @@ function torso(part,p,lod){
           if(lod===0)line(f,opening.map(([x,y,z])=>[x+.004*sign,y,z+.0024]),
             .0033,M.cloth,tint(shirt,1.13),4)
         }
-        if((tailored&&(sign===1||p.gear===4))||(p.gear===4&&jacket)){
+        if(!polo&&!strap&&(tailored&&(sign===1||carrier||p.role==='repair'||look==='field'||look==='post')||
+          carrier&&jacket)){
           const c=tint(shirt,.935)
           const panel=(t,k)=>front(sign*(.048+.073*t),.344-.078*k-.009*k*(1-abs(t*2-1)),.0047)
-          grid(f,6,5,M.cloth,c,(u,v)=>panel(u,v))
+          grid(f,6,5,M.cloth,c,(u,v)=>{
+            const row=section(rows,.344-.078*v)
+            const a=Math.acos(clamp(sign*(.048+.073*u)/row[3],-1,1))
+            return [...panel(u,v),.923+.063*v,c,null,a/TAU,textile(dye,row[1])]
+          },false,[0,0,1])
           line(f,Array.from({length:7},(_,j)=>panel(j/6,0)),.0025,M.cloth,tint(shirt,.74),4)
           if(lod===0){
-            const seam=[panel(0,.08),panel(0,.965),panel(.5,.963),panel(1,.965),panel(1,.08)]
-            line(f,seam,.0012,M.cloth,tint(shirt,1.14),3)
-            oval(f,...front(sign*.084,.327,.009),.0046,.0046,.0027,M.plain,0xb4a38c,7)
+            const seam=[]
+            for(let j=0;j<=6;j++)seam.push(panel(.024,.08+.872*j/6))
+            for(let j=1;j<=6;j++)seam.push(panel(.024+.952*j/6,.952))
+            for(let j=1;j<=6;j++)seam.push(panel(.976,.952-.872*j/6))
+            line(f,seam.map(([x,y,z])=>[x,y,z+.00054]),.00084,M.cloth,tint(shirt,1.228),3)
+            button(f,p,lod,front,sign*.084,.327,.0048,.0079,p.role==='repair')
             if(carrier&&sign>0&&p.variant<.65){
               // A pen secured to the outside of the chest-pocket seam.
               const start=front(.068,.34,.0048),end=front(.066,.37,.0069)
@@ -505,6 +555,7 @@ function torso(part,p,lod){
         }
       }
     }
+    if(p.role)uniformDetails(f,p,lod,front,section,rows,sample)
     if(carrier&&p.warm&&!jacket&&!p.wet&&p.variant>.21&&lod<=1){
       shoulderTowel(f,p,lod,(x,y,side)=>{
         const row=section(rows,y)
@@ -534,6 +585,14 @@ function torso(part,p,lod){
       return [mix(edge[0],w*c,k)+c*tendon,y,
         mix(edge[2],.009+.01*q*q+depth*s,k)+s*tendon+clavicle+larynx,shade]
     },true)
+    if(vest||look==='cardigan'){
+      grid(f,gridWidth,lod?2:5,M.cloth,tint(shirt,.788),(u,v)=>{
+        const a=u*TAU
+        const edge=neckline(a),base=sample(section(rows,.44),a,.003)
+        return [mix(edge[0],base[0],v)+.0031*cos(a),mix(edge[1],base[1],v)+.0017,
+          mix(edge[2],base[2],v)+.0039*sin(a),.87+.126*sin(PI*v)]
+      },true)
+    }
     if(scarf){
       const wool=p.trim
       grid(f,count,lod===0?13:6,M.cloth,wool,(u,v)=>{
@@ -580,7 +639,7 @@ function torso(part,p,lod){
       }
       if(tailored||open){
         if(open){
-          const under=colorMix(shirt,0xc4c0b1,.672)
+          const under=p.under??colorMix(shirt,0xc4c0b1,.672)
           grid(f,gridWidth,5,M.cloth,under,(u,v)=>{
             const a=u*TAU,[x,y,z]=neckline(a),edge=throatEdge(a),s=sin(a)
             return [mix(x,edge[0],v),mix(y,edge[1],v),mix(z,edge[2],v)+.004*sin(v*PI)*s,
@@ -590,16 +649,17 @@ function torso(part,p,lod){
         // A single stand turns continuously around the nape. The two
         // leaves share its rolled edge, then follow the shoulder profile
         // down to the points on either side of the placket.
-        const notch=.238+.039*sin(phi)
+        const collarTone=layered?p.under:polo?tint(shirt,.714):shirt
+        const notch=(look==='open'?.351:.249)+.046*sin(phi)
         const width=lod===0?44:lod===1?24:14
         function stand(u,v){
           const a=PI*.5+notch+u*(TAU-2*notch)
-          const [x,y,z]=neckline(a),s=sin(a)
+          const [x,y,z]=layered?throatEdge(a):neckline(a),s=sin(a)
           const top=.024-.009*max(0,s)**3+.0021*cos(a+phi)
           const k=1.014-.052*v+.0051*sin(v*PI)
           return [x*k,y-.002+top*v,z*k,.766+.214*v]
         }
-        const under=tint(shirt,.847)
+        const under=tint(collarTone,.847)
         grid(f,width,3,M.cloth,under,(u,v)=>stand(u,v))
         function collar(u,v){
           const a=PI*.5+notch+u*(TAU-2*notch)
@@ -609,14 +669,20 @@ function torso(part,p,lod){
           const drop=(open?.034:.027)*front+(.027+.005*sin(phi)*c)*tip
           const outside=a-Math.sign(c)*(.069+.039*sin(phi))*tip
           const line=sample(section(rows,.453-drop),outside,.0037)
+          if(layered){
+            line[1]=max(line[1],edge[1]-(.022+.053*front))
+            line[2]+=.009*tip+.0117*s
+            line[0]+=.007*c
+          }
           const bend=sin(v*PI)
           const bloom=.0032+.0041*front+.0011*sin(a*4+phi)
           const x=mix(edge[0],line[0],v)+c*bloom*bend
-          const y=mix(edge[1],line[1]+.0025,v)+.0026*bend
-          const z=mix(edge[2],line[2]+.0091*tip,v)+s*bloom*bend
+          const lift=layered?.021*bend:0
+          const y=mix(edge[1],line[1]+.0025,v)+.0026*bend+lift*.52
+          const z=mix(edge[2],line[2]+.0091*tip,v)+s*(bloom*bend+lift)
           const shade=.839+.16*bend+.041*front-.046*tip*(1-v)
-          const color=pattern?tint(shirt,.95+.147*abs(cos(12*a+3.41*v))):shirt
-          return [x,y,z,shade,color,null,u*2.73,v*.246]
+          const color=layered?collarTone:tint(collarTone,.978+.047*cos(a*6-3*v))
+          return [x,y,z,shade,color,null,a/TAU,textile(layered?print.linen:dye,.469-.065*v)]
         }
         grid(f,width,lod===0?8:4,M.cloth,shirt,(u,v)=>collar(u,v))
         if(lod<=1){
@@ -632,7 +698,7 @@ function torso(part,p,lod){
           }
         }
         if(lod===0){
-          const stitch=tint(shirt,.829)
+          const stitch=tint(collarTone,.829)
           grid(f,width,1,M.cloth,stitch,(u,v)=>{
             const [x,y,z]=collar(u,.917+v*.017)
             return [x*1.006,y+.00039,z*1.006,.91]
@@ -644,7 +710,7 @@ function torso(part,p,lod){
             })
           }
         }
-      }else if(jacket){
+      }else if(jacket||frog){
         grid(f,gridWidth,5,M.cloth,tint(shirt,.88),(u,v)=>{
           const [x,y,z]=neckline(TAU*u)
           return [x*(1.016-.091*v),y+.027*v,z*(1.016-.09*v),.825+.157*sin(PI*v)]
@@ -691,21 +757,24 @@ function forearm(f,p,side,outline,joined){
     const width=(w*thin+relief)*(.798+.202*p.build)
     const depth=(d*thin+relief)*(.798+.202*p.build)
     const skin=colorMix(p.skin,dark,.607*elbow+.551*bone+.39*wrist)
-    return [c*width,y,s*depth-.0028*elbow,
+    return [c*width-side*.045*smooth(-.007,.066,y),y,s*depth-.0028*elbow,
       shade*(1-.097*inner+.024*ridge),colorMix(skin,cool,vein*definition),null,u,.36+3*y]
   },true)
 }
 
 function arms(part,p,lod){
   const {feminine,build,skin,jacket,coat,warm,shirt,style}=p
-  const short=!jacket&&(warm||style===1||style===0)
-  const rolled=!jacket&&!short&&p.motif%2===0
+  const bare=p.look==='singlet',vest=p.look==='vest'
+  const short=!jacket&&(warm||p.sleeve===1||p.sleeve===3||!p.look&&(style===0||style===1))&&p.sleeve!==2
+  const rolled=!jacket&&(p.sleeve===2||!p.look&&!short&&p.motif%2===0)
   const n=seg(lod)
   const r=(feminine?.05:.056)*(.67+.33*build)+(coat?.011:jacket?.006:0)
-  const cuff=short?-.186:rolled?-.346:-.523
+  const cuff=bare?0:rolled?-.338:short?p.sleeve===3?-.126:-.144-.071*p.variant:-.523
+  const material=vest?p.under:shirt
+  const pattern=vest?print.linen:p.pattern??print.plain
   for(let i=0;i<2;i++){
-    const wrist=!p.vendor&&lod<=1&&!grip(p,i)?'wrist'+i:null
-    const joined=wrist&&lod===0&&(short||rolled)
+    const wrist=!p.vendor&&lod<=1&&(!grip(p,i)||p.gear===1||p.gear===4)?'wrist'+i:null
+    const joined=wrist&&lod===0&&(short||rolled||bare)
     part('upper'+i,f=>{
       if(jacket){
         rings(f,[[0,-.565,0,.006,.008,.71],[0,-.547,0,.024,.027,.86],
@@ -718,11 +787,19 @@ function arms(part,p,lod){
           [0,-.29,0,.039,.042,.93],[0,-.24,0,.044,.046,.97],
           [0,-.162,0,.048,.053,.91],[0,-.091,0,.047,.056,.73]
         ]
-        const exposed=outline.filter((row,j)=>row[1]<cuff+.093&&(lod<=1||j%2===0||j===9))
-        if(lod===0&&(short||rolled))forearm(f,p,sideOf(i),exposed,joined)
-        else rings(f,exposed,M.skin,skin,n)
+        if(bare)outline.push([0,-.064,0,.052,.058,.933],[0,-.025,0,.057,.062,.964],
+          [0,.004,0,.058,.063,.989],[0,.026,0,.053,.054,.983],
+          [0,.041,0,.044,.049,.955],[0,.052,0,.033,.039,.926],[0,.06,0,.014,.023,.894],
+          [0,.063,0,.003,.005,.854])
+        const exposed=outline.filter((row,j)=>row[1]<cuff+.093&&(lod<=1||j%2===0||j===9||bare&&j===outline.length-1))
+        if(lod===0&&(short||rolled||bare))forearm(f,p,sideOf(i),exposed,joined)
+        else{
+          if(bare)for(const row of exposed)row[0]-=sideOf(i)*.045*smooth(-.007,.066,row[1])
+          rings(f,exposed,M.skin,skin,n)
+        }
       }
-      const fit=short?1.08:rolled?1:.79
+      if(bare)return
+      const fit=p.sleeve===3?1.19:short?1.067:rolled?1.124:.79
       const rows=[
         [cuff-.003,fit*.76,.69],[cuff,fit,.9],[cuff+.014,fit,1],
         [cuff+.021,fit*.967,.91],[cuff+.027,fit*1.062,1],
@@ -735,23 +812,43 @@ function arms(part,p,lod){
       ].filter(([y],j)=>j<5||y>cuff+.034)
       const profile=rows.filter((_,j)=>lod===0||j===1||j===rows.length-1||j%(lod===1?2:3)===0)
         .map(([y,size,shade])=>[-sideOf(i)*.046*smooth(-.013,.067,y),y,0,r*size,r*size*1.132,shade])
-      fabric(f,profile,tint(shirt,.977),n,lod,'arm',p.variant+i*.26)
-      if(lod<=1)seam(f,profile,cuff+.008,cuff+.015,tint(shirt,.75),n)
-      if(lod===0){
-        if(!jacket&&p.motif===2){
-          for(let j=0;j<3;j++){
-            const y=-.155+.045*j
-            seam(f,profile,y,y+.008,colorMix(shirt,0xeee3d0,.61),n)
-          }
-        }else if(style===0)seam(f,profile,-.119,-.103,tint(shirt,1.19),n)
-        if(!short){
-          seam(f,profile,cuff+.041,cuff+.045,tint(shirt,.754),n)
-          const button=section(profile,cuff+.023)
-          oval(f,sideOf(i)*(button[3]+.001),button[1],-.009,.003,.0053,.0053,M.plain,0x8e8274,6)
+      function panel(row,a,bump=0){
+        const [x,y,z,w,d,shade=1]=row
+        const at=(y-cuff)/(.062-cuff)
+        const phi=p.variant*TAU+i
+        const joint=max(0,1-abs(y+.286)/.079)
+        const fullness=p.sleeve===3?.0085*max(0,sin(PI*at)):0
+        const elbow=joint*(.005*sin(4*a+phi+109*y)+.00163*cos(2*a-141*y))
+        const fold=.00227*sin(5*a+19*y+phi)+.00142*cos(7*a-14*y+phi)
+        const amount=smooth(0,.127,at)*smooth(1,.797,at)
+        const extra=amount*(fold+elbow+fullness)
+        const gather=rolled?.0047*smooth(.054,0,y-cuff)*sin(146*(y-cuff)+.25*cos(a*3)):0
+        const q=bump+extra+gather
+        const c=cos(a),s=sin(a)
+        const rise=amount*(.00298*cos(a*3+phi)+.0029*joint*sin(a*4-2))
+        const edge=(rolled?.007:.0028)*smooth(.072,0,y-cuff)*sin(2*a+phi)
+        const wet=p.wet?.143*smooth(-.162,.035,y)+.048*max(0,s):0
+        const color=tint(material,.964+extra*3+.025*cos(a*3+phi)-wet)
+        return [x+c*(w+q),y+rise+edge,z+s*(d+q),shade*(.994+extra*8),color,null,a/TAU,textile(pattern,y,true)]
+      }
+      grid(f,n,profile.length-1,M.cloth,material,(u,v,k,j)=>panel(profile[j],u*TAU),true)
+      if(lod<=1){
+        const band=(y,width,col,d=.0012)=>{
+          grid(f,n,2,M.cloth,col,(u,v)=>{
+            const q=panel(section(profile,y+width*v),u*TAU,d)
+            q[4]=col;q[7]=textile(print.rib,y+v*width,true)
+            return q
+          },true)
         }
-        if(rolled){
-          seam(f,profile,cuff+.022,cuff+.045,tint(shirt,1.147),n)
-          seam(f,profile,cuff+.018,cuff+.022,tint(shirt,.723),n)
+        band(cuff+.003,rolled?.039:p.look==='polo'?.024:.009,tint(material,rolled?1.19:.779),rolled?.0033:.00187)
+        if(lod===0){
+          band(cuff+.005,.0016,tint(material,1.113),.00357)
+          if(rolled)band(cuff+.031,.004,tint(material,.752),.0051)
+          if(!short&&!rolled){
+            band(cuff+.044,.0034,tint(material,.762),.0025)
+            const face=(x,y,d)=>panel(section(profile,y),(i?0:PI)+sideOf(i)*(x-.009)/r,d).slice(0,3)
+            button(f,p,lod,face,0,cuff+.026,.00519,.0028)
+          }
         }
       }
     },'lower'+i,-.248,-.33)

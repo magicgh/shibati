@@ -22,6 +22,14 @@ const fixtures = [
   { box:3.58, meter:0x9b9c8e, riser:-1, hub:4.677, feed:[1,3.72,.45], straps:[.373,.917,2.062,2.922], mark:2.404 },
   { straps:[.346,1.879] },
   { box:3.12, hub:4.214, coil:.371, turns:3, straps:[1.037,2.282], mark:1.914 },
+  // The transverse line on 厚慈街 has its own clamps and a single
+  // weatherproof cabinet. Only the two service points carry excess wire.
+  { straps:[.418,1.94] },
+  { straps:[.557], hub:3.874, coil:.317, turns:3 },
+  { straps:[1.913,2.451] },
+  { straps:[.613,2.015], box:2.948, hub:4.018, coil:.284, turns:2, warning:true },
+  { straps:[.433,1.048,1.872] },
+  { straps:[.879,2.058] },
 ]
 
 function form(g, height, index, side) {
@@ -69,6 +77,20 @@ function band(p, y, h, col, clamp = true) {
   })
 }
 
+// The oxidised binding wire turns under the cap, crosses the saddle and
+// returns to the other side of the same pin. It is visible in silhouette
+// at the two ends of each street and on the heavy lower conductor.
+function tiePin(g, x, y, z, side) {
+  const path = [[x,y-.006,z+side*.014]]
+  for (let i = 0; i <= 11; i++) {
+    const t = i/11
+    const a = (.08 + .85*t)*TAU
+    path.push([x+.035*sin(a),y+.016-.026*t,z+side*.035*cos(a)])
+  }
+  path.push([x-.006,y+.004,z+side*.015])
+  cable(g,path,.0043,0x885d3c,3,M.metal)
+}
+
 function arms(p) {
   const {w, g, r, centre, pins} = p
   for (const base of [0, 3]) {
@@ -111,6 +133,11 @@ function arms(p) {
         tier(-.068, -.058, .029, .047, .58)
         tier(-.058, -.049, .047, .048, 1.12)
         tier(-.049, -.018, .048, .025, .96)
+        // The tie is attached to the pin cap, not to the level-of-detail
+        // geometry of the cable. Removing it cannot break a long span.
+        if (base === 3 && x === pins[3][0] || [0,18,20,30].includes(p.landing)) {
+          w.detail(2, () => tiePin(g,x,y,z,p.side))
+        }
       })
     }
   }
@@ -148,7 +175,7 @@ function cabinet(p, y, warning) {
     const id = String(12 + floor(r(0, 83)))
     f.panel(-.028, .169, -.301, .121, .072, M.metal, 0x624832)
     f.sign(-.028, .169, -.303, .109, .064, id, 0x254666, 0xe0d8bd, 'number')
-    if (warning) utilityWarning(f)
+    if (warning) utilityWarning(f,p.landing >= 20)
     // Indented sides let the light catch the edge of the return.
     for (const side of [-1, 1]) {
       f.box(side * .172, -.011, -.257, .008, .477, .009, M.metal, 0x8f674b)
@@ -369,6 +396,7 @@ export function oldPole(f, height = 7.1, index, side) {
     x:f.x, y:f.y, z:f.z, angle:f.a, i:index, side:p.side, height,
     pins:p.pins.map(pin => f.at(...pin)),
   }
-  ;(w.utilityPoles ??= []).push(site)
+  const bank = index >= 20 ? (w.marketPoles ??= []) : (w.utilityPoles ??= [])
+  bank.push(site)
   return site
 }

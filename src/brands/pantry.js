@@ -1,67 +1,56 @@
-// Each packet has its own top copy and lower margin. Keep the two columns
-// explicit so adding another SKU cannot silently inherit a fictitious maker.
-const captions={
-  pickles:['乌江','脆口榨菜丝   净含量 80克'],
-  sugar:['一级  白砂糖','净含量 500克'],
-  biscuits:['嘉士利','香脆饼干  115g'],
-  sesame:['南方','黑芝麻糊  独立小包装'],
-  jasmine:['花茶','窨制茉莉花茶   100克'],
-  tea:['山城牌','重庆茶厂   100克'],
-  vinegar:['保宁','四川阆中  酿造食醋'],
-  broad:['鹃城牌','四川省郫县豆瓣厂'],
-  chilli:['老干妈','油制辣椒 · 210克'],
-  orange:['美年达','橙味汽水  玻璃瓶装'],
-  lemonade:['七喜','柠檬味碳酸饮料'],
-  beer:['重啤','重庆啤酒股份有限公司'],
-  clear:['天府','柠檬味汽水  240毫升'],
-  lightSpirit:['江津','小曲清香型白酒'],
-  riceWine:['孝感','糯米酿造  甜酒'],
-  sesameOil:['芝麻油','石磨水代法  纯芝麻油'],
-  chiliOil:['川味','拌菜  凉面  红油抄手'],
-  spirit:['诗仙太白','重庆万州  浓香型'],
-  water:['康师傅','饮用矿物质水'],
-  powder:['乐口福','麦芽可可固体饮料'],
-  malt:['桔子','糖水桔子罐头'],
-  soap:['雕牌','透明皂  202克'],
-  herb:['两面针','中药牙膏  120克'],
-  tooth:['冷酸灵','重庆登康口腔护理用品'],
-  shampoo:['蜂花','滋养洗发露  200毫升'],
-  suds:['奥妙','无磷洗衣粉   500克'],
-  coil:['蚊香','双盘装   请置于通风处'],
-  cooling:['六神','上海家化  195毫升'],
-  haw:['果丹皮','山楂零食'],
-  moon:['华生园','中秋月饼   传统五仁']
-}
+import { vinegar, vinegarCollar, broad, broadBack, chilli, sesameOil, chiliOil } from '../pantryArt/sauces.js'
+import { lightSpirit, lightCollar, spirit, spiritCollar, beer, beerCollar, riceWine, riceCollar } from '../pantryArt/spirits.js'
+import { orange, orangeCollar, lemonade, lemonCollar, clear, drinkCollar, water } from '../pantryArt/drinks.js'
+import { tooth, herb, soap, coil, haw, suds, shampoo, conditioner, cooling, coolingCollar, bathInfo } from '../pantryArt/bath.js'
+import { pickles, sugar, biscuits, sesame, jasmine, tea, powder, malt, moon } from '../pantryArt/food.js'
 
-export function pantryDetails(a,id,bg,fg,loud,long){
-  const [brand,base]=captions[id]
-  const {text,rect,oval,curve}=a
-  const red=0x98201b,cream=0xffedbd
-  if(long){
-    text(brand,46,18,70,19,fg,.06,true)
-    text(base,125,183,121,13,fg)
-    return
-  }
-  switch(id){
-    case 'broad': case 'vinegar': case 'tea': case 'spirit':
-      oval(100,26,35,15,0xdda854)
-      oval(100,26,32,13,red)
-      text(brand,100,25,50,17,cream,.05,true)
-      for(const k of [0,1])rect(23+k*112,26,41,1.5,fg)
-      break
-    case 'water': case 'lemonade': case 'orange': case 'clear': case 'cooling':
-      curve('M5 6L150 6Q103 12 81 33T8 42Z',0xf8e3ae)
-      curve('M5 6L135 6Q100 10 78 29T8 38Z',id==='orange'?0x227735:0x0f665c)
-      text(brand,42,20,58,21,0xfff3cf,.21)
-      break
-    case 'sesame': case 'moon': case 'riceWine': case 'pickles':
-      rect(22,6,46,32,red)
-      rect(23,36,44,2,0xedbf60)
-      text(brand,45,23,39,23,cream,0,true)
-      break
-    default:
-      text(brand,63,29,78,17,fg,.07,id!=='suds')
-      rect(114,27,54,1.4,fg)
-  }
-  text(base,101,169,Math.min(145,base.length*12),12,loud?0x503421:fg)
+// Each plate is fitted to its paper band. Tall bottles and folded boxes use
+// different aspect ratios. Small neck seals share no generic oval artwork.
+// Retain legacy keys for inventory, back-of-house jars and seasonal displays.
+const plates=[
+  ['pickles','涪陵榨菜',80,86,0xe9a630,0x982c1d,pickles],
+  ['sugar','白砂糖',104,131,0xf3e6cd,0xab2622,sugar],
+  ['biscuits','嘉士利牛奶饼干',116,137,0xc9422a,0xfde5b8,biscuits],
+  ['sesame','南方黑芝麻糊',93,116,0x281e1f,0xdfbf6a,sesame],
+  ['jasmine','茉莉花茶',104,129,0x446637,0xefde97,jasmine],
+  ['tea','山城牌重庆沱茶',116,137,0x18263b,0xedc565,tea],
+  ['vinegar','保宁醋',143,118,0xc82825,0xf7dc90,vinegar],
+  ['broad','鹃城牌郫县豆瓣',173,80,0xd12022,0xfed44e,broad],
+  ['broadBack','鹃城牌',130,55,0xd12022,0xfed44e,broadBack],
+  ['chilli','老干妈油辣椒',122,102,0xc52a21,0xffdc85,chilli],
+  ['orange','美年达',120,78,0xe58012,0x197342,orange],
+  ['lemonade','七喜',89,60,0x218137,0xf4e7a5,lemonade],
+  ['beer','山城啤酒',130,104,0xc5a046,0xab231d,beer],
+  ['clear','天府百柠',116,71,0x386a35,0xffe990,clear],
+  ['lightSpirit','几江牌江津老白干',131,99,0xcb2423,0xfff2c6,lightSpirit],
+  ['riceWine','孝感佬米酒',94,113,0xd5cdb0,0xb71e1e,riceWine],
+  ['sesameOil','乡韵小磨香油',86,113,0xe9d5ad,0x331b12,sesameOil],
+  ['chiliOil','红油',116,74,0xa12819,0xffcb81,chiliOil],
+  ['spirit','诗仙太白',102,108,0xb3251a,0xf0b259,spirit],
+  ['water','康师傅饮用矿物质水',121,77,0x8fc6d3,0x224c91,water],
+  ['powder','乐口福麦乳精',109,126,0xf2a42f,0xffeda8,powder],
+  ['malt','糖水桔子罐头',104,112,0xe58524,0xffe089,malt],
+  ['soap','雕牌透明皂',130,52,0xe4cc6d,0x155961,soap],
+  ['herb','两面针中药牙膏',136,50,0x37695c,0xebdfaf,herb],
+  ['tooth','冷酸灵',144,52,0xabcbd9,0x215b99,tooth],
+  ['shampoo','蜂花洗发精',79,119,0xb51d19,0xfad983,shampoo],
+  ['conditioner','蜂花护发素',79,119,0xecc537,0x725019,conditioner],
+  ['suds','奥妙洗衣粉',103,111,0x8cc5ce,0xb82f28,suds],
+  ['coil','蚊香',100,115,0x325c39,0xf3d17d,coil],
+  ['cooling','六神花露水',80,125,0x197450,0x20452f,cooling],
+  ['haw','山楂片',127,48,0xc74022,0xf5dcb6,haw],
+  ['moon','华生园月饼',116,120,0x9a231e,0xffca6f,moon],
+  ['beerMark','一品山城',75,66,0xb28f45,0xad251b,beerCollar],
+  ['spiritMark','诗仙太白',70,68,0xb0211c,0xffeacb,spiritCollar],
+  ['lightMark','几江牌',76,55,0xb52820,0xf4dfad,lightCollar],
+  ['riceMark','米酒',65,44,0xac1b16,0xe2b952,riceCollar],
+  ['drinkMark','天府',72,47,0x28612b,0xf0deb2,drinkCollar],
+  ['orangeMark','Mirinda',74,48,0xc3521b,0xefd19d,orangeCollar],
+  ['lemonMark','七喜',64,45,0x407a34,0xf2d783,lemonCollar],
+  ['sauceMark','中华老字号',88,60,0xc32921,0xd5b572,vinegarCollar],
+  ['coolingMark','六神',68,57,0x33805a,0xf0daa2,coolingCollar],
+  ['bathInfo','使用说明',68,90,0xf6f4dc,0x385d4a,bathInfo]
+]
+export function pantryArt(register){
+  for(const plate of plates)register(...plate)
 }

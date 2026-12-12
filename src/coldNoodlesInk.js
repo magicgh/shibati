@@ -2,7 +2,7 @@ import { addCard, cardUV } from './inkAtlas.js'
 import { jot } from './handwriting.js'
 import { PI, TAU, cos, sin, rng } from './math.js'
 
-// The flyleaf and reused bottle labels share one small sheet. Jot uses
+// The flyleaf and vinegar and oil bottle labels share one small sheet. Jot uses
 // contours from the local handwritten SVG fonts, including in English UI.
 const key='cold-noodles:paper',widthPx=464,heightPx=206
 function paint(ctx,w,h){
@@ -41,21 +41,49 @@ function paint(ctx,w,h){
     ctx.fillStyle='rgba(252,247,218,.32)';ctx.fillRect(1,2,290,1.4)
     ctx.restore()
   }
-  const names=['酱油','陈醋','香油']
-  for(let i=0;i<3;i++){
-    const x=328,y=i*68
-    ctx.fillStyle=['#cead6f','#e0d8bd','#e9ca89'][i]
-    ctx.fillRect(x,y,136,67)
-    ctx.strokeStyle=i===1?'#495a6a':'#83372a'
-    ctx.lineWidth=1.3
-    ctx.strokeRect(x+5,y+5,124,56)
-    jot(ctx,names[i],x+20,y+7,94,49,'#332215','pen',71+19*i,.01)
-    ctx.fillStyle='rgba(112,42,9,.47)'
-    for(let j=0;j<10;j++){
-      const X=x+23+r(-13,9),Y=y+r(2,29)
-      ctx.beginPath();ctx.ellipse(X,Y,r(1.3,5),r(.3,6),r(-2,2),0,TAU);ctx.fill()
-    }
+  // Red Baoning vinegar label, gold cartouche and the narrower shoulder
+  // shield. Reuse the old paper rectangles without growing the sign atlas.
+  ctx.save()
+  ctx.translate(328,0)
+  const text=(s,x,y,w,h,c)=>{
+    ctx.save();ctx.font='bold 48px "Noto Serif CJK SC",serif'
+    ctx.textAlign='center';ctx.textBaseline='middle'
+    ctx.translate(x,y);ctx.scale(w/Math.max(1,ctx.measureText(s).width),h/48)
+    ctx.fillStyle=c;ctx.fillText(s,0,1);ctx.restore()
   }
+  const gold=ctx.createLinearGradient(0,0,134,0)
+  for(const [p,c] of [[0,'#8e592a'],[.28,'#c59449'],[.54,'#edc679'],[.84,'#b38443'],[1,'#967143']])gold.addColorStop(p,c)
+  ctx.fillStyle='#ffeed6';ctx.fillRect(0,0,136,136)
+  ctx.fillStyle='#b12811';ctx.fillRect(3,4,130,90)
+  ctx.fillStyle=gold;ctx.fillRect(4,6,128,42)
+  ctx.fillStyle='#a02211'
+  ctx.beginPath();ctx.arc(68,14,7,0,TAU);ctx.fill()
+  text('保',68,14,10,11,'#ffeabe')
+  text('保宁醋',69,35,108,25,'#40170a')
+  text('保宁醋',68,33,108,25,'#bb2010')
+  text('四川阆中',68,54,52,10,'#ffdea4')
+  ctx.fillStyle='#f7e7cd';ctx.fillRect(44,61,48,18)
+  for(let i=0;i<20;i++){
+    ctx.fillStyle='#301804';ctx.fillRect(46+2.19*i,62,r(.55,1.65),13)
+  }
+  for(let i=0;i<8;i++)for(const x of [7,96]){
+    ctx.fillStyle='#4a190e';ctx.fillRect(x,57+i*3,r(23,32),1)
+  }
+  text('四川保宁醋有限公司',68,86,87,9,'#ffdec1')
+  ctx.fillStyle=gold;ctx.fillRect(2,100,132,34)
+  ctx.fillStyle='#bf2b13';ctx.fillRect(5,103,126,28)
+  text('保宁',68,111,42,13,'#ffe3a3')
+  text('粮食酿造',68,124,62,10,'#fff6d5')
+  ctx.translate(0,136)
+  ctx.fillStyle='#dfc08a';ctx.fillRect(0,0,136,69)
+  ctx.strokeStyle='#83372a';ctx.lineWidth=1.23;ctx.strokeRect(5,5,124,56)
+  jot(ctx,'香油',20,7,94,49,'#332215','pen',109,.01)
+  ctx.fillStyle='rgba(112,42,9,.47)'
+  for(let j=0;j<12;j++){
+    const X=22+r(-13,11),Y=r(2,29)
+    ctx.beginPath();ctx.ellipse(X,Y,r(1.3,5),r(.3,6),r(-2,2),0,TAU);ctx.fill()
+  }
+  ctx.restore()
 }
 const sheet={key,widthPx,heightPx,paint,w:.414,h:.235,label:'凉面',kind:'vector',bg:0xe0c38f,fg:0x8d1e19}
 addCard(key,widthPx,heightPx,paint)
@@ -69,7 +97,7 @@ export function paperArt(world,signs){
   }
   if(!area)return null
   return (index,u=0,v=0,w=1,h=1)=>{
-    const [x,y,W,H]=index===0?[5,5,316,196]:[331,3+(index-1)*68,130,60]
+    const [x,y,W,H]=[[5,5,316,196],[329,1,134,96],[329,98,134,37],[331,139,130,60]][index]
     return [area[0]+area[2]*(x+W*u)/widthPx,area[1]+area[3]*(1-(y+H-H*v)/heightPx),
       area[2]*W*w/widthPx,area[3]*H*h/heightPx]
   }

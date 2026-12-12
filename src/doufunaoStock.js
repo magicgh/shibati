@@ -7,25 +7,47 @@ import { bowl, contact } from './noodlePottery.js'
 import { serving, chickenBowl } from './doufunaoFood.js'
 
 function tray(f,seed){
-  const g=f.child(.093,0,-.289)
-  const rim=0x31434b,white=0xd2c9ab
-  g.box(0,.004,0,.628,.008,.193,M.plain,white)
-  for(const s of [-1,1]){
-    g.box(0,.012,s*.096,.628,.008,.004,M.plain,white)
-    g.box(0,.016,s*.096,.629,.002,.006,M.plain,rim)
-    g.box(.312*s,.012,0,.004,.009,.191,M.plain,white)
-    g.box(.312*s,.016,0,.006,.002,.194,M.plain,rim)
+  // Spun blue edge over a shallow pressed enamel tray. Worn areas belong
+  // to this tray permanently, but the spilled dressing changes per shift.
+  const g=f.child(.093,0,-.289),edge=0x31434b,white=0xd5cbad
+  const rings=[[0,.011],[.004,.0134],[.008,.015],[.015,.018],
+    [.0167,.0186],[.0174,.017],[.0163,.0156],[.008,.011]]
+  const place=(k,row)=>{
+    const [y,r]=rings[row],corner=Math.floor(k/5)
+    const a=(corner+k%5/4)*Math.PI*.5
+    const x=(corner===0||corner===3?.296:-.296)+r*cos(a)
+    const z=(corner<2?.079:-.079)+r*sin(a)
+    return [x,y,z]
   }
-  g.w.detail(2,()=>{
-    const rand=rng(seed)
-    for(let j=0;j<51;j++){
-      const x=rand(-.303,.301),z=rand(-.091,.093)
+  for(let i=0;i<20;i++){
+    const next=(i+1)%20
+    for(let j=1;j<rings.length;j++){
+      const rim=j>3&&j<7
+      g.face(place(i,j-1),place(next,j-1),place(next,j),place(i,j),
+        j===5?M.glass:M.plain,rim?edge:white,j===7?[.74,.71,.81,.86]:[.87,.94,1.09,1])
+    }
+    g.face([0,.008,0],place(i,7),place(next,7),place(next,7),M.plain,white,[1,.89,.876,.876])
+  }
+  g.w.detail(3,()=>{
+    const rand=rng(seed),chip=rng(4907)
+    for(let j=0;j<54;j++){
+      const x=rand(-.29,.29),z=rand(-.08,.08)
       if(j%3){
-        const d=rand(.001,.004),y=.0083+.00015*sin(j)
+        const d=rand(.001,.004),y=.00823+.00011*sin(j)
         g.face([x-d,y,z],[x,y,z-d],[x+d,y,z],[x+d*.712,y,z+d*.75],
           M.plain,tint(j%5?0x914011:0x455920,rand(.79,1.29)))
       }else{
-        g.box(x,.0172,j%2?-.096:.096,rand(.002,.014),.001,.003,M.plain,0x90714d)
+        const x=chip(-.271,.25),s=j%2?-1:1,d=chip(.0037,.029)
+        const p=(k,v)=>[x+d*k,.015+v*.00212,s*(.01827+.00057*v+.079)]
+        g.face(p(0,.43),p(.632,.22),p(1,.89),p(.31,.76),M.plain,j%4?0x877054:0xb59568)
+      }
+    }
+    for(const x of [-.208,.161]){
+      for(let k=0;k<20;k++){
+        if(k%5===0||rand()<.17)continue
+        const a=k*.312,b=a+rand(.28,.312)
+        const at=(t,r)=>[x+cos(t)*r,.00819,.004+sin(t)*r]
+        g.face(at(a,.052),at(b,.0521),at(b,.049),at(a,rand(.047,.051)),M.plain,k%3?0xb7a782:0xae9e79)
       }
     }
   })
@@ -41,7 +63,10 @@ function handTowel(f){
   }
   for(let j=0;j<8;j++)for(let i=0;i<12;i++){
     const col=i===1||i===4?0x4f615e:j===6?0x9b654f:0xc9b995
-    g.face(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),M.cloth,col)
+    const wet=(i,j)=>1-.23*Math.exp(-.237*((i-9.7)**2+(j-6.1)**2))
+      -.31*Math.exp(-.34*((i-2)**2+(j-1.2)**2))+.042*sin(i*3.7+2*j)
+    g.face(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),M.cloth,col,
+      [wet(i,j),wet(i+1,j),wet(i+1,j+1),wet(i,j+1)])
     if(i!==0&&i!==11&&j!==0&&j!==7)continue
     function hem(a,b){
       g.face([a[0],.006,a[2]],[b[0],.006,b[2]],b,a,M.cloth,col,[.47,.44,.98,.96])
@@ -54,7 +79,7 @@ function handTowel(f){
 }
 
 function servingSpoon(f){
-  const g=f.child(0,-.004,0,.96)
+  const g=f.child(0,-.00335,0,.96)
   const curve=[[.021,.055,.002],[.028,.05,.014],[.046,.048,.017],
     [.059,.061,.012],[.068,.069,.006],[.076,.073,.005],[.128,.106,.0058],
     [.141,.115,.008],[.147,.118,.005],[.149,.119,.001]]
@@ -70,7 +95,7 @@ function servingSpoon(f){
 
 function spill(f,remaining,seed){
   const rand=rng(seed+77)
-  const ring=(t,r)=>[.185+r*cos(t),.00033,.192+r*sin(t)]
+  const ring=(t,r)=>[.174+r*cos(t),.00033,.159+r*sin(t)]
   for(let j=0;j<27;j++){
     if(j%6===1)continue
     const t=j*.226,d=.041+.0013*sin(2*t)
@@ -91,7 +116,7 @@ function openCounter(f,c,ink,remaining,seed,steam){
   const greens=(c.temp??20)<=22||c.index%4===0
   const meat=remaining>.32&&c.index%5===1
   spill(f,remaining,seed)
-  dressing(f,ink,remaining,seed)
+  dressing(f,ink,remaining,seed,greens)
   spoonCup(f)
   bowlStack(f,4+Math.floor(remaining*12),ink)
   handTowel(f)

@@ -1,53 +1,56 @@
 import { M, PI, TAU, clamp, cos, floor, max, min, rng, sin, sqrt, tint } from './math.js'
 import { aluminium, cylinder, pipe, turned } from './interiorProps.js'
-import { bowl, chopsticks, contact, garnish, spoon } from './noodlePottery.js'
+import { bowl, chopsticks, contact, garnish } from './noodlePottery.js'
 import { grid, colorMix } from './humanMesh.js'
 import { bambooSieve, noodles, sprouts } from './coldNoodlesStrands.js'
-import { paperArt } from './coldNoodlesInk.js'
+import { bottles } from './coldFood/bottles.js'
 import { counterY } from './coldNoodlesFan.js'
-
-function bottles(f,signs){
-  const print=paperArt(f.w,signs??{})
-  const palette=[0x4f290e,0x32261a,0xa4651b]
-  for(let i=0;i<3;i++){
-    const p=f.child(-.299+i*.128,0,i===1?.327:.298,[.149,-.028,-.262][i])
-    const h=[.27,.29,.223][i],r=[.044,.048,.039][i]
-    const c=palette[i],seal=i===2?0xc39130:i?0x20261c:0xa7341b
-    contact(p,0,.001,0,r*1.15,0x514938)
-    const glass=[[0,.76,.63],[.004,.958,.78],[.017,1,1.11],[h*.568,1,.78],
-      [h*.604,1,.94],[h*.65,.957,1.34],[h*.766,.466,1.17],[h*.8,.368,1.25],
-      [h-.024,.353,1.23],[h-.019,.409,1.32],[h,.409,1]]
-    grid(p,28,glass.length-1,M.plain,c,(u,v,k,j)=>{
-      const [y,width,shade]=glass[j],a=u*TAU
-      const shine=max(0,cos(3*a+.78-v))**17+.43*max(0,cos(5*a+v))**14
-      return [r*width*cos(a),y,r*width*sin(a),shade,colorMix(c,0xccdbd6,shine*.32)]
-    },true)
-    cylinder(p,0,h-.016,0,.019,.019,seal,M.plain,14,.019,1)
-    cylinder(p,0,h-.022,0,.019,.005,tint(seal,.82),M.plain,14,.019,false)
-    const point=(u,v)=>{
-      const a=(u-.5)*2.39
-      return [(r+.001)*sin(a),h*.243+.055*v+.004*(u-.5),(r+.001)*-cos(a)]
-    }
-    for(let j=0;j<10;j++){
-      const u=j/10,v=(j+1)/10
-      p.face(point(u,0),point(v,0),point(v,1),point(u,1),print?M.sticker:M.cloth,
-        print?0xffffff:0xbca875,.99,print?.(i+1,u,0,.1,1))
-    }
-    p.w.detail(3,()=>{
-      for(let j=0;j<18;j++){
-        const x=.019*cos(j*TAU/18),z=.019*sin(j*TAU/18)
-        p.bar([x,h-.011,z],[x,h+.001,z],.00081,M.plain,tint(seal,1.12),3)
-      }
-      const a=.013*sin(12*i)
-      p.bar([a,h-.024,-.017],[a*.61,h-.046,-.018],.0019,M.plain,0x4e240e,4,.003,1)
-    })
-  }
-}
 
 function steelPot(f,r,h){
   aluminium(f,[[0,r*.89,.52],[.009,r*.951,.79],[h-.009,r,.91],[h-.005,r*1.041,1.25],
     [h,r*1.026,.92],[h+.001,r*.943,1.216],[h-.007,r*.928,.54],[.019,r*.903,.48]],0xb4b4a9,28)
   cylinder(f,0,.016,0,.91*r,.003,0x47463e,M.plain,20)
+}
+
+// A stamped steel spoon leans against the rim. As the vendor scoops out
+// the contents, the root lowers and its free end takes a steeper angle.
+function dipper(g,rim,top,radius,reach,dark){
+  const shoulder=radius*.974
+  const lift=rim+.0024-top
+  const spine=z=>top+(z-.022)*lift/(shoulder-.022)+.0011
+  const edge=(z,s)=>{
+    const t=z/reach
+    return [s*(.0048+.0043*t**4),spine(z)-s*s*.0013,z]
+  }
+  const bowl=(i,d)=>{
+    const a=i*TAU/18
+    return [.017*d*cos(a),top-.013+d*d*.0155+.0041*sin(a)*d,.022*d*sin(a)]
+  }
+  for(let j=0;j<18;j++){
+    const a=bowl(j,.861),b=bowl(j+1,.861)
+    g.face(bowl(j,0),a,b,b,M.glass,0x756852)
+    g.face(a,bowl(j,1),bowl(j+1,1),b,M.glass,0xbdb9ab,[.562,1.075,1.052,.671])
+  }
+  const steps=[.018,.034,shoulder*.87,shoulder,(shoulder+reach)*.5,reach-.018,reach]
+  for(let k=1;k<steps.length;k++){
+    const a=steps[k-1],b=steps[k]
+    for(const side of [-1,1]){
+      g.face(edge(a,0),edge(a,side),edge(b,side),edge(b,0),M.glass,
+        k===1&&dark?0xad6231:side<0?0xb3a898:0xd3d1c5,[1.098,.76,.89,1.154])
+      g.bar(edge(a,side),edge(b,side),.00108,M.glass,0xbdbeb1,3)
+    }
+  }
+  const tip=(j,r)=>{
+    const a=PI*j/8,z=reach+r*sin(a)
+    return [r*cos(a),spine(z)-.00122*cos(a)**2,z]
+  }
+  for(let j=0;j<8;j++)g.face(tip(j,0),tip(j,.0091),tip(j+1,.0091),tip(j+1,.0091),M.glass,0xbdbbaa)
+  const oval=(i,h)=>{
+    const a=i*TAU/8,z=reach-.003+.0036*sin(a)
+    return [.0026*cos(a),spine(z)+h,z]
+  }
+  for(let j=0;j<8;j++)g.face([0,spine(reach-.003)+.0005,reach-.003],oval(j,.0005),
+    oval(j+1,.0005),oval(j+1,.0005),M.plain,0x42362c)
 }
 
 // Three mismatched bowls and three battered containers. Keep chilli oil
@@ -71,36 +74,39 @@ function dressings(f,r,amount){
   for(const [i,[kind,col,steel]] of spices.entries()){
     const g=f.child(.253+.196*(i%3),i<3?.024:.077,i<3?.084:.284)
     const rad=i===0?.092:i===4?.082:.085
-    const h=steel?.084:.737*rad,level=clamp(.52+.338*amount+r(-.081,.081),.5,.936)
-    const top=h*level,edge=rad*(steel?.925:.25+1.111*level-.409*level*level)
+    const h=steel?.084:.737*rad,level=clamp(.49+.33*amount+r(-.124,.104),.42,(i===2||i===4)?.783:.926)
+    // Match the *linear* interior flares of the three ceramic bowls. A
+    // quadratic estimate left a visible dark ring as the stock ran down.
+    const top=h*level
+    const inside=q=>.261+1.111*q-.409*q*q
+    const neck=inside(.6)
+    const edge=rad*(steel?.903+.025*clamp((top-.019)/(.084-.026)):
+      level<.6?inside(.249)+(neck-inside(.249))*(level-.249)/.351:
+      neck+(.962-neck)*(level-.6)/(.4+.0009/h))+.00036
     contact(g,0,.00076,0,rad*(steel?1.074:.746),0x735437)
     if(steel)steelPot(g,rad,h)
     else bowl(g,0,0,0,rad,i===4?'enamel':'blue',.249,i*1.83,24)
     const wet=i===0||i===1||i===5
-    const material=wet?M.plain:M.cloth
-    cylinder(g,0,top-.006,0,edge*.92,.006,col,material,20,edge,1)
-    const spin=r(-.39,.43)+.337*(i%3-1)
+    const material=wet?M.glass:M.plain
+    const n=steel?28:24
+    const wave=(k,j)=>{
+      const a=TAU*k/n,d=edge*[0,.772,.974,1][j]
+      return [d*cos(a),top+(j===3?.00138:j===2?.00035:0),d*sin(a)]
+    }
+    for(let j=1;j<=3;j++)for(let k=0;k<n;k++){
+      const a=wave(k,j-1),b=wave(k,j),c=wave(k+1,j),d=wave(k+1,j-1)
+      g.face(a,b,c,j===1?c:d,material,tint(col,.965+.06*sin(4*k/n+3*i)),
+        j===3?[.921,.516,.488,.893]:[.853,.983,1.036,.923])
+    }
+    const spin=[-2.48,2.687,0,-.623,0,.594][i]+r(-.136,.124)
     const phase=r(1,573)
     g.w.detail(2,()=>{
-      garnish(g,0,top,0,edge*.993,kind,phase,i===5?6:i===2?96:70)
-      if(i===2){
-        garnish(g,.007,top+.005,.007,.05,'scallions',phase+3,43)
-      }
-      if(i===2||i===3||i===4){
-        const food=rng(phase*379)
-        for(let j=0;j<37;j++){
-          const a=j*2.4,d=edge*.823*sqrt(j/37)
-          const x=d*cos(a),z=d*sin(a)
-          const y=top+.006*(1-d/edge)
-          if(i===2&&j%3===0)onion(g,x,y+.003,z,food(.003,.006),a)
-          else if(i===4)kernel(g,x,y,z,food(.003,.006),a,j%2?0xc78d47:0xddaf66)
-          else nugget(g,x,y,z,a,food(.003,.008),i===2?0x567328:0x65351e)
-        }
-        if(i!==3)return
-      }
-      const ladle=g.child(.003,top-.005,-.004,spin)
-      spoon(ladle,0,0,0,0,[.159,.129,0,.112,0,.155][i])
-      turned(ladle,0,0,.003,[[.001,.013],[.005,.02],[.008,.022],[.009,.019]],0xb6b9ab,M.glass,8)
+      garnish(g,0,top,0,edge*.988,kind,phase,[89,121,99,86,91,6][i])
+      // Dry foods are pinched out by hand. A short scoop for ground pepper,
+      // longer ones for the two sauces at opposite corners.
+      if(i===2||i===4)return
+      const ladle=g.child(0,0,0,spin)
+      dipper(ladle,h+.00091,top,rad,[.139,.123,0,.117,0,.129][i],i===0||i===5)
       if(wet){
         for(let k=0;k<9;k++){
           const a=phase+k*TAU/9
@@ -108,7 +114,7 @@ function dressings(f,r,amount){
           g.face(at(.03,.916),at(.16,.924),at(.136,.964),at(.017,.976),
             M.glass,tint(col,1.68),[.87,1.3,1.16,.91])
         }
-        garnish(g,-.028,top+.001,.013,.025,i?'garlic':'oil',phase+1,i===5?1:27)
+        if(!i)garnish(g,-.028,top+.001,.013,.025,'oil',phase+1,26)
         if(!i)for(let j=0;j<45;j++){
           const a=j*2.4,d=edge*.886*sqrt(j/25)
           if(j<25)nugget(g,d*cos(a),top+.0007,d*sin(a),a,.0048,j%5?0x952309:0xe0b264)
@@ -178,14 +184,14 @@ function onion(f,x,y,z,r,a){
 function portion(g,phase,signs){
   contact(g,0,.00075,0,.084,0x785a39)
   bowl(g,0,0,0,.126,'blue',.286,.5,32)
-  const h=noodles(g,.109,.074,.038,phase,signs,true)
+  const h=noodles(g,.1105,.074,.037,phase,signs,true)
   // The red oil pools against the inside glaze and clings in short streaks.
   g.w.detail(2,()=>{
     const r=rng(phase)
     for(let j=0;j<28;j++){
       const angle=r(0,TAU),radius=r(.014,.094),length=r(.22,.75)
       const p=(u,v)=>{
-        const a=angle+u*length,d=radius+.00196*v*sin(u*PI)+.004*cos(u*6.2+j)
+        const a=angle+u*length,d=radius+v*(.00018+.00178*sin(u*PI))+.004*cos(u*6.2+j)
         const x=d*cos(a),z=d*sin(a)
         return [x,h(x,z)+.0046+.0017*sin(u*3),z]
       }
@@ -198,13 +204,14 @@ function portion(g,phase,signs){
       const x=.048*cos(2.47*j),z=.047*sin(2.47*j)
       garnish(g,x,h(x,z)+.003,z,.028,j%3?'oil':'peanuts',phase+j,21)
     }
-    sprouts(g.child(-.038,0,-.007),h(-.038,-.007)+.002,.046,18,phase)
+    sprouts(g.child(-.038,0,-.007),0,.046,18,phase,(x,z)=>h(x-.038,z-.007)+.0017)
     function mound(x,z){
-      const d=(x*x+z*z)/(.069*.069)
-      return h(x,z)+.002+.022*max(0,1-d)**.82
+      const d=((x-.009)**2*1.07+(z+.003)**2*.94)/(.069*.069)
+      const lumps=.3*cos(x*136+phase)*sin(z*109)+.2*sin(72*x+43*z)
+      return h(x,z)+.002+(.018+.016*lumps)*max(0,1-d)**.82
     }
     grid(g,19,5,M.plain,0x8d2005,(u,v)=>{
-      const a=TAU*u,d=.068*v*(1+.146*sin(7*a))
+      const a=TAU*u,d=.067*v*(1+.092*sin(7*a)+.057*cos(a*5+phase)+.082*cos(a))
       const x=d*cos(a),z=d*sin(a)
       return [x,mound(x,z)-.003+.003*cos(a*8.3+v*21),z,.76+.27*sin(a*4.4)]
     },false,[0,1,0])
@@ -217,8 +224,8 @@ function portion(g,phase,signs){
       else nugget(g,x,y,z,a,r(.003,.007),[0xa53709,0x671404,0xbf4215,0x741903,0xe69748,0x8d1c02][j%6])
     }
     for(let j=0;j<39;j++){
-      const a=j*2.41,d=.043*sqrt(j/39)
-      const x=d*cos(a),z=d*sin(a)
+      const a=j*2.41,d=.042*sqrt(j/39)
+      const x=d*cos(a)+.011,z=d*sin(a)+.016
       const y=mound(x,z)+.002
       if(j%4===0)onion(g,x,y,z,r(.0042,.006),a)
       else nugget(g,x,y,z,a,r(.004,.007),j%3?0x488827:0xa1bc5a)
@@ -292,8 +299,8 @@ function spread(f,c,signs){
     const dish=g.child(-.613,0,-.171,-.171)
     contact(dish,0,.00092,0,.084,0x70634b)
     bowl(dish,0,0,0,.126,'enamel',.251,.617,28)
-    sprouts(dish,.067+.026*amount,.101,113,seed+1034)
-    bottles(g,signs)
+    sprouts(dish,.067+.026*amount,.101+.0151*amount,113,seed+1034)
+    bottles(g,signs,amount)
     dressings(g,r,amount)
     g.box(.453,.009,-.219,.587,.018,.363,M.wood,0x915d34)
     const board=g.child(0,.018,0)

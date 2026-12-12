@@ -91,5 +91,14 @@ export function animals(state,t,eye) {
     }
     const rig=entry.rigs[lod]??=new AnimalRig(home,lod,night?1:0)
     world.groups.push(rig.move(t,sky.climate,world.lamps,state.gpuSkin))
+    if(home.edited&&state.feet&&state.soles&&state.feet.length<20){
+      const {x,y,z,yaw}=home,dx=sin(yaw),dz=cos(yaw)
+      const pug=home.kind==='pug',q=pug?.32:home.cat?.27:.49
+      state.feet.push([x,y,z,q])
+      for(const s of [-1,1]){
+        const d=pug?.143:home.cat?.076:.218
+        state.soles.push([x+s*d*dx,y,z+s*d*dz])
+      }
+    }
   }
 }

@@ -14,13 +14,22 @@ export function deal(seed){
   const seats=Array.from({length:4},()=>{
     const hand=stock.splice(0,13),count=[0,0,0]
     for(const n of hand)count[floor(n/9)]++
-    return {hand,discard:[],suit:count.indexOf(Math.min(...count))}
+    return {hand,discard:[],exposed:[],suit:count.indexOf(Math.min(...count))}
   })
   const start=floor(r(0,4))
   const count=floor(r(12,28))
   for(let i=0;i<count;i++){
-    const {hand,suit,discard}=seats[(start+i)%4]
-    hand.push(stock.pop())
+    const {hand,suit,discard,exposed}=seats[(start+i)%4]
+    const previous=seats[(start+i+3)%4].discard
+    const last=previous[previous.length-1]
+    // Sometimes the next seat can claim the previous discard. Show the
+    // called tile crossways, keep its two matches out of the hand, and
+    // skip the draw. All 108 pieces remain accountable.
+    if(exposed.length===0&&last!=null&&floor(last/9)!==suit&&
+      hand.filter(t=>t===last).length>=2&&r()<.86){
+      exposed.push(previous.pop())
+      for(let k=0;k<2;k++)exposed.push(hand.splice(hand.indexOf(last),1)[0])
+    }else hand.push(stock.pop())
     const value=n=>{
       if(floor(n/9)===suit)return r(0,1)
       let weight=1+r(0,.48)
@@ -39,47 +48,57 @@ export function deal(seed){
 
 const half=.0154,side=.0212,thickness=.022,pitch=.03147
 const white=0xeee4cd
-const bevel=.00153
-
-// Local tile convention: writing faces -z, top of each glyph at +y.
-// A prone tile is the identical mould turned a quarter turn about x.
+const bevel=.00142
+// A face inset into the ivory, four thumb-rounded corners and the boundary
+// where coloured resin was pressed onto the back. The mould is shared by
+// the standing hand and the upturned discards. The heel is also visible
+// from across the table, where a square profile reads as one long plank.
 function tile(f,back,pose,atlas,id,shade){
   const p=(x,y,t)=>pose===0?[x,y+side,t-thickness*.5]:
     pose===1?[x,thickness-t,y]:[x,t,-y]
-  if(pose===-1){
-    // Walls are viewed edge-on, with the lower face always concealed.
-    f.box(0,.0077,0,2*half,.0154,2*side,M.plain,white,[.60,.62,.97,.97],6)
-    f.box(0,.0187,0,2*half,.0066,2*side,M.plain,back,shade,6)
-    f.floor(0,thickness,0,half*2-.001,side*2-.001,M.plain,tint(back,1.19))
-    for(let i of [-1,1]){
-      f.face([half*i,.021,-side],[half*i,.021,side],[(half-.0005)*i,.022,side-.0005],[(half-.0005)*i,.022,-side+.0005],M.plain,back,1.1)
-      f.face([-half,.021,side*i],[half,.021,side*i],[half-.0005,.022,(side-.0005)*i],[-half+.0005,.022,(side-.0005)*i],M.plain,back,1.1)
-    }
-    return
-  }
-  const ring=(t,e)=>{
-    const a=half-e,b=side-e
+  const face=(t,k)=>{
+    const a=half-k,b=side-k
     return [p(-a,-b,t),p(a,-b,t),p(a,b,t),p(-a,b,t)]
   }
-  const face=ring(0,bevel),lip=ring(bevel,0),joint=ring(.0154,0)
-  const heel=ring(.0209,0),reverse=ring(thickness,.0011)
-  if(atlas){
-    const [u,v,w,h]=atlas
-    const x=u+w*(id%9+.018)/9,y=v+h*(2-floor(id/9)+.014)/3
-    f.face(...face,M.sign,0xffffff,shade,[x,y,w*.964/9,h*.972/3])
-  }else f.face(...face,M.plain,white,shade)
-  const bands=(a,b,c,k)=>{
+  const round=t=>{
+    const a=half,b=side,k=bevel
+    return [p(-a+k,-b,t),p(a-k,-b,t),p(a,-b+k,t),p(a,b-k,t),
+      p(a-k,b,t),p(-a+k,b,t),p(-a,b-k,t),p(-a,-b+k,t)]
+  }
+  const bevels=(a,b,c,v)=>{
     for(let j=0;j<4;j++){
-      if(pose===0&&j===0)continue
       const i=(j+1)%4
-      f.face(a[j],a[i],b[i],b[j],M.plain,c,k)
+      if(j||pose!==0)f.face(a[j],a[i],b[2*j+1],b[j*2],M.plain,c,[v,v,v*.91,v*.91])
+      const x=b[j*2+1],y=b[2*i]
+      f.face(a[i],x,y,y,M.plain,c,j===1||j===3?v*.83:v*.98)
     }
   }
-  bands(face,lip,0xfff4d7,shade)
-  bands(lip,joint,white,[shade,shade,.88,.88])
-  bands(joint,heel,back,shade)
-  bands(heel,reverse,back,1.11*shade)
-  if(pose===0)f.face(reverse[1],reverse[0],reverse[3],reverse[2],M.plain,back,[.65,.64,.98,.93])
+  const strip=(a,b,c,k)=>{
+    for(let j=pose===0?1:0;j<8;j++){
+      const i=(j+1)%8
+      f.face(a[j],a[i],b[i],b[j],M.plain,c,j%2?k*.82:[k,k,k*.91,k*.91])
+    }
+  }
+  const heel=round(thickness-.0013),reverse=face(thickness,bevel)
+  if(pose<0){
+    // Omit the concealed white face and bevel of stacked pairs.
+    const sides=round(.0154)
+    strip(round(0),sides,white,shade*.96)
+    strip(sides,heel,back,shade*.82)
+  }else{
+    const front=face(0,bevel),lip=round(bevel),joint=round(.0154)
+    if(atlas){
+      const [u,v,w,h]=atlas
+      const x=u+w*(id%9+.018)/9,y=v+h*(2-floor(id/9)+.014)/3
+      f.face(...front,M.sign,0xffffff,shade,[x,y,w*.964/9,h*.972/3])
+    }else f.face(...front,M.plain,white,shade)
+    bevels(front,lip,0xfff6df,shade)
+    strip(lip,joint,white,shade)
+    strip(joint,heel,back,shade)
+  }
+  bevels(reverse,heel,tint(back,1.24),shade)
+  if(pose!==1)f.face(reverse[1],reverse[0],reverse[3],reverse[2],M.plain,back,
+    pose===0?[.69,.67,shade,.92]:[shade*.98,shade,shade*1.052,shade*1.091])
 }
 
 function die(f,n){
@@ -104,44 +123,72 @@ function die(f,n){
   for(let i=0;i<4;i++)pips(f.child(0,0,0,PI*i/2),[a,b,7-a,7-b][i])
 }
 
-export function tiles(f,signs,seed,automatic,ready){
-  const atlas=cardUV(signs,deckKey)
-  const r=rng(seed+19),back=automatic?0x346a92:0x1b684d
-  const board=deal(seed)
-  let remaining=ready?108:board.stock.length
+// Keep the slot elevation in one place. A machine wall stands on the
+// top of its raised plate, not on the cloth beneath the slot.
+export const plateHeight=.00061,plateOffset=.036
+
+export function arrangement(f,seed,automatic,ready){
+  const r=rng(seed+19),board=deal(seed)
+  const stock=ready?Array.from({length:108},(_,i)=>i%27):board.stock
   const offset=ready?0:(4-board.start)%4
+  const pieces=[],dice=[]
+  let used=0
+  const place=(p,pose,id,shade,role)=>pieces.push({p,pose,id,shade,role})
   for(let i=0;i<4;i++){
     const j=(i+offset)%4
     const g=f.child(0,0,0,PI*j/2)
-    const {hand,discard}=board.seats[j]
-    const wallCount=Math.min(remaining,i%2?26:28)
+    const {hand,discard,exposed}=board.seats[j]
+    const wallCount=Math.min(stock.length-used,i%2?26:28)
     const columns=Math.ceil(wallCount/2),wallZ=automatic?-.253:-.246
     if(wallCount){
-      const shift=(columns-1)*pitch*.5
-      g.floor(0,.00021,wallZ,columns*pitch+.004,2*side+.004,M.cloth,0x234536,.69)
+      // The remaining stacks recede from one end instead of jumping to
+      // the centre of the rail on each draw.
+      const shift=(columns-1)*pitch*.5-(i%2?13-columns:14-columns)*pitch*.5
+      const base=automatic?plateHeight:0
       for(let k=0;k<wallCount;k++){
-        const p=g.child(floor(k/2)*pitch-shift,thickness*(k%2),wallZ+r(-.0003,.0003))
-        tile(p,back,-1,null,0,r(.9,1.03))
+        const p=g.child((automatic?plateOffset:0)+floor(k/2)*pitch-shift,base+thickness*(k%2),wallZ+r(-.0003,.0003))
+        place(p,-1,stock[used++],r(.922,1.056),'wall')
       }
-      remaining-=wallCount
     }
     if(ready)continue
-    const row=g.child(r(-.012,.012),0,(automatic?-.348:-.328)+r(-.009,.008),r(-.033,.033))
-    row.floor(0,.00021,0,13*pitch+.005,.027,M.cloth,0x234638,.73)
+    const row=g.child(r(-.009,.009),0,(automatic?-.348:-.328)+r(-.008,.008),r(-.033,.033))
+    // Small gaps mark suit boundaries. Limit the spread so the last
+    // piece stays clear of the saucer standing in the corner.
+    let gaps=0
     for(let k=0;k<hand.length;k++){
-      const p=row.child((k-6)*pitch,0,r(-.001,.001),r(-.014,.014))
-      tile(p,back,0,atlas,hand[k],r(.945,1.035))
+      if(k&&floor(hand[k]/9)!==floor(hand[k-1]/9))gaps+=.0024
+      const x=(k-6)*pitch+gaps-.0027
+      const p=row.child(x,0,r(-.0014,.0014),r(-.016,.016))
+      place(p,0,hand[k],r(.926,1.046),'hand')
     }
+    for(let k=0;k<exposed.length;k++){
+      const p=row.child([.141,.179,.211][k],0,.002,k?0:PI/2)
+      place(p,1,exposed[k],r(.941,1.025),'meld')
+    }
+    const loose=automatic?.051:.074
     for(let k=0;k<discard.length;k++){
-      const x=(k%4-1.5)*.0362+r(-.00072,.00072)
-      const z=(automatic?-.116:-.104)-floor(k/4)*.049+r(-.001,.001)
-      const p=g.child(x,0,z,r(-.056,.056))
-      p.floor(.0002,.00023,.001,.034,.046,M.cloth,0x234237,.73)
-      tile(p,back,1,atlas,discard[k],r(.94,1.04))
+      const x=(k%4-1.5)*.0364+r(-.0007,.0007)
+      const z=(automatic?-.116:-.104)-floor(k/4)*.049+r(-.0011,.0011)
+      const p=g.child(x,0,z,r(-loose,loose))
+      place(p,1,discard[k],r(.93,1.074),'discard')
     }
   }
   if(!automatic)for(let i of [-1,1]){
-    const p=f.child(i*.018,0,r(-.031,.037),r(-1.1,1.1))
-    die(p,floor(r(1,7)))
+    dice.push([f.child(i*.018,0,r(-.031,.037),r(-1.1,1.1)),floor(r(1,7))])
   }
+  return {pieces,dice}
+}
+
+export function tiles(f,signs,seed,automatic,ready){
+  const atlas=cardUV(signs,deckKey)
+  const back=automatic?0x346a92:0x1b684d
+  const {pieces,dice}=arrangement(f,seed,automatic,ready)
+  for(const {p,pose,id,shade} of pieces){
+    if(p.y<=f.y+.001){
+      const depth=pose===0?.024:side*2+.0015
+      p.floor(0,.00022,.0002,2*half+.00055,depth,M.cloth,automatic?0x1e4f46:0x244f3e,.71)
+    }
+    tile(p,back,pose,atlas,id,shade)
+  }
+  for(const [p,n] of dice)die(p,n)
 }

@@ -1,10 +1,12 @@
+import { doorPull, seams, fridgeRub } from './noodleFridge.js'
+import { vinegar } from './noodleVinegar.js'
 import { M, PI, TAU, sin, cos, tint, rng, ink } from './math.js'
 import huanghuayuan from './brands/huanghuayuan.js'
-import { trim, cylinder, turned } from './interiorProps.js'
-import { fridgeLetters,jarName,delivery } from './noodleLabels.js'
+import { trim, cylinder } from './interiorProps.js'
+import { fridgeLetters,delivery } from './noodleLabels.js'
 import { noodlePrices } from './noodleMenu.js'
 import { cupRing } from './interiorWear.js'
-import { bowl, chiliOil, chopsticks, oilDrops, spoon, contact } from './noodlePottery.js'
+import { bowl, chiliOil, chopsticks, garnish, oilDrops, spoon, contact } from './noodlePottery.js'
 
 function condiments(f,x,y,z,second){
   const q=f.child(x,y,z,.064)
@@ -19,29 +21,22 @@ function condiments(f,x,y,z,second){
     q.w.detail(2,()=>{
       contact(q,-.083,.01216,.002,.039,0x80281b)
       cupRing(q,-.068,.01222,-.012,.03,0x702116)
-      huanghuayuan(q.child(-.083,.012,.002,.921),{seed:29,fill:.699})
+      huanghuayuan(q.child(-.083,.012,.002,1.382),{seed:29,fill:.699})
     })
   }else{
-    // A reused soy sauce flask, with leftover fragments of a yellow paper label.
-    const p=q.child(-.083,.013,.002)
-    turned(p,0,0,0,[[0,.032,.49],[.013,.037],[.117,.037],[.129,.034],[.145,.017],[.187,.016]],0x342718,M.glass,16)
-    cylinder(p,0,.182,0,.018,.028,0x8d281b,M.plain,12,.0185)
-    cylinder(p,0,.209,0,.011,.009,0x612115,M.plain,10,.009)
-    for(let i=0;i<12;i++){
-      const t=i*TAU/14-.6
-      if(i===9)continue
-      const pt=(a,h)=>[.0379*sin(a),h,-.0379*cos(a)]
-      const strip=(y,h,c)=>p.face(pt(t,y),pt(t+.44,y),pt(t+.44,y+h),pt(t,y+h),M.cloth,c)
-      strip(.032+.003*cos(i),.057,0xc4a15e)
-      strip(.037,.006,0x7f271e)
-      strip(.079,.008,0x7f271e)
-    }
-    jarName(p,'醋',0,.06,0,.039,.045,-.677)
+    q.w.detail(2,()=>{
+      contact(q,-.083,.01216,.002,.035,0x80281b)
+      cupRing(q,-.067,.01222,.014,.03,0x67291d)
+      vinegar(q.child(-.083,.012,.002,.532),714,.755)
+    })
   }
-  bowl(q,.047,.013,0,.064,'blue')
-  chiliOil(q.child(.047,.013,0),.037,.054)
-  oilDrops(q,.047,.051,0,.044,11)
-  spoon(q,.041,.047,.003,.63,.131)
+  const h=bowl(q,.047,.013,0,.064,second?'blue':'enamel')
+  const fill=second?.037:.031,reach=second?.0539:.0503
+  const dish=q.child(.047,.013,0)
+  chiliOil(dish,fill,reach,second?0x912509:0x711905)
+  garnish(dish,0,fill,0,reach*.927,'oil',second?441:881,61)
+  oilDrops(dish,0,fill+.0006,0,.044,second?11:48)
+  spoon(dish,-.006,fill-.003,.003,second?.634:1.51,.131,{run:second?.061:.066,rise:h-fill+.003})
 }
 
 function tissues(f,x,y,z){
@@ -197,15 +192,12 @@ function fridge(f,a,d){
         M.glass,0xd5d0b8,[.86,.93,1.061,.99])
       q.face([t*.357,lo+.007,-.276],[t*.357,hi-.007,-.276],[t*.369,hi-.009,-.264],[t*.369,lo+.009,-.264],
         M.glass,0xc8c2ab,[.831,.981,.65,.583])
-      q.box(-.283,lim+t*.087,-.287,.049,.022,.039,M.plain,0xa2a492)
     }
-    q.panel(-.319,lim,-.277,.106,.181,M.plain,0x6b6b60)
-    q.panel(-.326,lim,-.279,.064,.158,M.plain,0x363431)
-    q.box(-.283,lim,-.29,.037,.197,.031,M.plain,0xc8c9b5)
-    q.box(-.283,lim,-.307,.026,.171,.004,M.glass,0xaaa797)
-    q.box(.332,lo-.01,-.244,.064,.019,.044,M.metal,0x72736b)
+    doorPull(q,lim,s)
   }
+  seams(q)
   fridgeLetters(q)
+  q.w.detail(3,()=>fridgeRub(q))
   q.wire([-.387,.103,.121],[-.439,1.965,.252],.328,.008,ink)
   q.box(-.439,1.943,.275,.077,.112,.034,M.plain,0xc9c0a3)
   q.box(-.439,1.928,.247,.044,.043,.035,M.plain,0x464230)

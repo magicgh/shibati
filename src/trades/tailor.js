@@ -1,3 +1,4 @@
+import {tailored,trouserDetails,foldedLength} from './tailorWear.js'
 // Timber shop with a treadle table drawn onto the lane.
 // The recessed display, shop counter and stair door share one masonry shell.
 import { rng, M, floor, min, max, sin, cos, TAU, PI, mix, tint } from '../math.js'
@@ -5,6 +6,7 @@ import { addCard, cardUV } from '../inkAtlas.js'
 import { lettering as impression } from '../handwriting.js'
 import { scuff } from '../signWear.js'
 import benchNotes from './tailorBench.js'
+import {darningStand, mendingBay, cabinet, cottonSpool} from './darning.js'
 
 const iron=0x35312a, brass=0xb98e52, pine=0x795337, teal=0x506657
 const fabric=[0x36516b,0x685b6e,0xb36955,0xac996b,0x853e40,0x72847a,0x38555a,0xc7b99d]
@@ -30,7 +32,7 @@ function plaque(key,label,bg,fg,w,h,service=false){
      g.beginPath();g.arc(9,-1,3.11,0,TAU);g.fillStyle='#463b28';g.fill()
      g.restore()
    }
-   const hand=service?'pen':'paint'
+   const hand=service?'pen':'brush'
    const rw=rng(service?654:1874)
    g.fillStyle=fg
    for(let i=0;i<label.length;i++){
@@ -408,18 +410,23 @@ function cutting(f,r){
    }
  }
  // Small oval finger bows and blunt-pointed tailor's shears lie flat.
- const s=f.child(.428,.768,.042,-.229)
+ const s=f.child(.428,.762,.042,-.229)
  for(const k of [-1,1]){
-   const y=.0008*k
-   s.face([-.108,y,-.015*k],[.097,y,.024*k],[.091,y,.032*k],[-.109,y,-.01*k],M.glass,0xbbbaa9)
-   const tip=(i,q)=>[.101+.032*q*cos(i*TAU/10),.001*k,k*.027+.02*q*sin(i*TAU/10)]
-   for(let j=0;j<10;j++)s.face(tip(j,.68),tip(j+1,.68),tip(j+1,1),tip(j,1),M.metal,iron)
+   const y=k<0?.002:.004
+   const a=[-.108,y,-.015*k],b=[.097,y,.024*k],c=[.091,y,.032*k],d=[-.109,y,-.01*k]
+   const lower=([x,h,z])=>[x,h-.002,z]
+   s.face(a,b,c,d,M.glass,0xbbbaa9)
+   for(const [p,q] of [[a,b],[c,d]])s.face(p,q,lower(q),lower(p),M.metal,0x796e5c)
+   const tip=(i,q,t=.005)=>[.101+.032*q*cos(i*TAU/10),t,k*.027+.02*q*sin(i*TAU/10)]
+   for(let j=0;j<10;j++){
+     s.face(tip(j,.68),tip(j+1,.68),tip(j+1,1),tip(j,1),M.metal,iron)
+     for(const q of [.68,1])s.face(tip(j,q),tip(j+1,q),tip(j+1,q,0),tip(j,q,0),M.metal,iron,.78)
+   }
  }
- s.floor(-.031,.002,0,.008,.008,M.metal,brass)
+ s.bar([-.031,0,0],[-.031,.006,0],.004,M.metal,brass,7,.0034,1)
  for(let j=0;j<3;j++){
    const x=-.468+.073*j,z=.135+r(-.014,.016),h=r(.834,.89)
-   f.bar([x,.762,z],[x,h,z],.029,M.cloth,[0x923f37,0x394448,0xaf9253][j],6,.021,1)
-   f.panel(x,h,z-.012,.023,.022,M.wood,0xbba67b)
+   cottonSpool(f,x,z,h,[0x923f37,0x394448,0xaf9253][j])
  }
 }
 
@@ -477,42 +484,11 @@ const calico={
 }
 addCard(calico.key,calico.widthPx,calico.heightPx,calico.paint)
 
-function garment(f,r,c,long,print=false){
+function garment(f,r,c,long,print=false,mode=0){
  const h=long?r(.825,.953):r(.554,.724)
  const hem=r(-.06,.073),shift=r(-.027,.024)
- const body=(u,t)=>{
-   const w=.391+.049*t
-   return [w*u+shift*t,-.134-.206*u*u*(1-t)-(h+u*hem)*t,.037*sin(19*u+t*1.96)+.046*shift-.061*t]
- }
  const uv=print&&(f.w.printed?cardUV(f.w.printed,calico.key):[f.w.labels.push(calico)-1+.001,.001,.998,.998])
- for(let i=0;i<6;i++)for(let j=0;j<2;j++){
-   const shade=[.91,.94,1,.86].map(v=>v*(i%3===0?.85:1))
-   f.face(body(i/6-.5,j/2),body((i+1)/6-.5,j/2),body((i+1)/6-.5,(j+1)/2),body(i/6-.5,(j+1)/2),
-     uv?M.sign:M.cloth,c,shade,uv?[uv[0]+i*uv[2]/6,uv[1]+(1-j)*uv[3]/2,uv[2]/6,uv[3]/2]:undefined)
- }
- for(const side of [-1,1]){
-   const arm=body(.5*side,0)
-   const p=body(.5*side,long?.266:.325)
-   const e=[side*.298,long?-.578:-.364,-.076]
-   const q=[side*.165,e[1]-.031,-.128]
-   const rear=[side*.243,e[1]-.042,-.025]
-   f.face(arm,e,q,p,uv?M.sign:M.cloth,tint(c,.91),.94,
-     uv?[uv[0]+uv[2]*.311,uv[1]+uv[3]*.412,uv[2]*.492,uv[3]*.251]:undefined)
-   f.face(arm,p,q,rear,M.cloth,tint(c,.75))
-   f.face(rear,e,arm,arm,M.cloth,c)
-   f.face(e,q,[q[0],q[1]-.03,q[2]],[e[0],e[1]-.031,e[2]],M.cloth,tint(c,1.18))
-   f.face([side*.118,-.173,-.059],[side*.053,-.263,-.066],[0,-.217,-.041],[side*.071,-.132,-.031],
-     M.cloth,tint(c,1.27))
-   bar(f,[0,-.074,.008],arm,.006,0x8c7c63)
- }
- f.panel(0,-.04,0,.009,.09,M.metal,0x93774b)
- f.w.detail(2,()=>{
-   f.face([0,-.218,-.05],[.016,-.218,-.05],[shift+.014,-h-.131,-.056],[shift,-h-.131,-.056],
-     M.cloth,tint(c,.77))
-   for(let i=1;i<6;i++)f.panel(.009+shift*i/6,-.162-h*i/6,-.062,.011,.013,M.plain,0xdfd1ae)
-   f.panel(.087,-.339,-.057,.077,.081,M.cloth,tint(c,1.11))
-   f.panel(.087,-.303,-.06,.079,.011,M.cloth,tint(c,.8))
- })
+ tailored(f,c,h,hem,shift,mode,long,uv)
 }
 
 function trousers(f,r){
@@ -527,14 +503,18 @@ function trousers(f,r){
  const len=r(.471,.682),drift=r(-.06,.021)
  for(const s of [-1,1]){
    const x=.084*s
+   const length=len+.014*s,fold=1-.018/length
+   const p=(u,t)=>[x+u*(.084-.01*t)+drift*t,
+     -.45-t*length+.006*t*u*s,-t*(.047+.032*Math.abs(u))+.008*sin(4.1*t)*t]
    for(const v of [-1,1]){
-     const p=(u,t)=>[x+u*(.084-.01*t)+drift*t,-.45-t*(len+.014*s),-t*(.047+.032*Math.abs(u))]
-     f.face(p(0,0),p(v,0),p(v,1),p(0,1),M.cloth,c,[.91,.75,1,.97])
+     f.face(p(0,0),p(v,0),p(v,fold),p(0,fold),M.cloth,c,[.91,.75,1,.97])
+     // The turn-up shares vertices with the pressed crease along the leg.
+     f.face(p(0,fold),p(v,fold),p(v,1),p(0,1),M.cloth,tint(c,1.24),[.93,.84,1,.82])
    }
-   f.panel(x+drift,-.435-len-.014*s,-.082,.143,.018,M.cloth,tint(c,1.38))
    f.panel(x,-.287,-.009,.105,.067,M.cloth,tint(c,1.21))
  }
  f.panel(0,-.226,-.018,.34,.037,M.cloth,tint(c,1.23))
+ f.w.detail(2,()=>trouserDetails(f,c))
 }
 
 // An enamel iron with a Bakelite grip and cloth-wrapped lead. No visible
@@ -575,20 +555,20 @@ function goods(f,w,r){
    rack.panel(0,top+.178,.841,side-.076,.41,M.plank,0x513928,.72)
    const n=side<1.01?2:3
    for(let j=0;j<n;j++){
-     let y=top
+     let y=i?top-.0135:.8895
      const count=floor(r(3,6))
      for(let k=0;k<count;k++){
        const thick=r(.043,.068)
        const col=pick(r,fabric)
        const g=rack.child((side-.12)*((j+.5)/n-.5)+r(-.01,.01),y+thick*.5,r(.49,.617),r(-.045,.064))
-       const wid=(side-.124)/n*r(.796,.977)
-       g.box(0,0,0,wid,thick,.376,M.cloth,col,[.72,.66,1,1],5)
-       if(r()<.39)g.panel(wid*.216,0,-.191,.041,thick,M.cloth,0xd4c5a3)
+       const wid=((side-.12)/n-.046)*r(.818,1)
+       foldedLength(g,wid,thick,col,r()<.39,i*29+j*11+k)
        y+=thick
      }
    }
  }
  const h=f.child(side/2,0,0)
+ f.w.detail(1,()=>mendingBay(h,span))
  h.box(0,.526,.694,span-.027,.812,.355,M.plank,0x514739,[.39,.42,.88,.83],5)
  h.box(0,.952,.675,span-.017,.054,.397,M.wood,pine,1,1)
  for(const s of [-1,1])bar(h,[s*span*.46,2.199,.454],[s*span*.46,2.552,.454],.011,iron)
@@ -602,7 +582,7 @@ function goods(f,w,r){
    const g=h.child(x+r(-.049,.046),2.201,.454+r(-.017,.015),r(.177,.948))
    if(i===1)tagged=g
    if(i%4===1)trousers(g,r)
-   else garment(g,r,i===2?0x873e3d:pick(r,fabric),i%3===0,i===2)
+   else garment(g,r,i===2?0x873e3d:pick(r,fabric),i%3===0,i===2,i)
  }
  if(pressing){
    f.w.detail(2,()=>{
@@ -612,7 +592,7 @@ function goods(f,w,r){
      h.panel(span*.5-.106,1.749,.88,.014,.931,M.metal,0x7f7865)
    })
  }
- for(let i=0;i<3;i++)h.panel(span*(i-1)*.289,.619,.514,span*.283,.513,M.plank,0x624d36,.92)
+ f.w.detail(1,()=>cabinet(h,span))
  f.box(0,2.363,.131,w-.015,.383,.144,M.plank,0x573928,.86,7)
  f.panel(0,2.376,.039,w-.075,.228,M.glass,0x3c3c2e,[.83,.89,.49,.52])
  for(let n=Math.ceil(w/.24),j=1;j<n;j++)f.panel(w*(j/n-.5),2.381,.024,.031,.247,M.wood,pine)
@@ -679,12 +659,15 @@ export default function tailor(f,width,depth,seed){
  // follows its four feet, leaving the domestic doorway unencumbered.
  const table=f.child(center+.042,0,-.237,.054)
  table.barrier(.044,-.006,1.143,.521)
- f.w.detail(1,()=>treadle(table))
+ f.w.detail(1,()=>{treadle(table); darningStand(table)})
  f.w.detail(2,()=>cutting(table,r))
  const title=f.child(center-.191,2.766,-.076,-.012)
  title.box(0,0,0,1.997,.401,.116,M.wood,0x60472e,.91)
  lettering(title,0,0,-.061,1.955,.361,shop)
  for(const s of [-1,1]){
+   title.box(.771*s,0,.079,.082,.329,.069,M.wood,0x564634,.85,1)
+   title.box(.986*s,0,-.063,.024,.4,.021,M.wood,s>0?0x866338:0x796040,1,1)
+   title.box(0,.19*s,-.063,1.955,.022,.021,M.wood,s>0?0x956c42:0x513e2a,1,1)
    title.bar([s*.935,.101*s,-.061],[s*.935,.101*s,-.066],.0075,M.metal,iron,8,.006,true)
    const x=split+s*.118
    f.bar([x,1.683,-.108],[x,1.683,-.113],.0063,M.metal,iron,8,.0053,true)

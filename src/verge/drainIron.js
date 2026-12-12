@@ -128,8 +128,58 @@ function casting(g,W,H,seed,round){
     g.fillRect(0,0,r(2,35),r(.2,.85))
     g.restore()
   }
+  // Porous iron oxidises in connected patches. The sediment trapped in
+  // pits darkens the sheltered side of a raised letter, while shoes buff
+  // the crowns of the tread down to cool grey metal.
+  const noise=Array.from({length:256*256},()=>r())
+  const at=(x,y)=>noise[(Math.floor(x)&255)+((Math.floor(y)&255)<<8)]
+  function field(x,y,s){
+    x/=s;y/=s
+    let u=x-Math.floor(x),v=y-Math.floor(y)
+    u=u*u*(3-2*u);v=v*v*(3-2*v)
+    return (1-v)*(at(x,y)*(1-u)+at(x+1,y)*u)+v*(at(x,y+1)*(1-u)+at(x+1,y+1)*u)
+  }
+  const limit=t=>Math.max(0,Math.min(1,t))
+  const scratch=r(.25,.61),shift=r(-41,44)
+  // Upload a single seeded layer. Readback from the large sign atlas
+  // would force a full GPU/CPU synchronisation for two small plates.
+  const film=document.createElement('canvas')
+  film.width=film.height=272
+  const coat=film.getContext('2d'),pixels=coat.createImageData(272,272)
+  for(let j=0;j<272;j++)for(let i=0;i<272;i++){
+    const x=i*360/272,y=j*360/272
+    const a=x-180,b=y-180
+    const edge=limit((round?Math.hypot(a,b):Math.max(Math.abs(a),Math.abs(b)))/179)
+    const wheel=limit(1-Math.abs(a+b*scratch-shift+11*sin(.042*y))/94)
+    const n=.39*field(x,y,46)+.26*field(x,y,17)+.17*field(x,y,8)+.11*field(x,y,3)+.07*r()
+    const scratchLine=field(x*2.3+y*.77,y*.13,2.67)
+    const oxide=limit(4*(n+.196*edge*edge-.54)-wheel*.79)
+    const pit=limit((field(x,y,1.58)+.53*n-.98)*4.8)
+    const mud=limit(2.43*(field(x+83,y-21,32)+.45*edge-.952))
+    const high=wheel*limit((scratchLine-.29)*1.65)
+    const red=41+oxide*84+high*102+mud*11
+    const green=36+oxide*25+high*112+mud*21
+    const blue=31-oxide*9+high*118+mud*5
+    const alpha=.116+.39*oxide+.46*mud+.32*pit+.17*high
+    const pos=(j*272+i)*4
+    pixels.data[pos]=red*(1-.64*pit)
+    pixels.data[pos+1]=green*(1-.66*pit)
+    pixels.data[pos+2]=blue*(1-.64*pit)
+    pixels.data[pos+3]=255*alpha
+  }
+  coat.putImageData(pixels,0,0)
+  g.drawImage(film,0,0,360,360)
+  for(let j=0;j<25;j++){
+    const a=r(0,TAU),u=round?1:1/Math.max(Math.abs(cos(a)),Math.abs(sin(a)))
+    const x=180+cos(a)*168*u,y=180+sin(a)*168*u
+    for(let k=0;k<95;k++){
+      const px=x+r(-16,16),py=y+r(-18,18)
+      g.fillStyle=['#81421dcf','#391f12aa','#462618bd','#b7713286','#302213b5'][k%5]
+      g.fillRect(px,py,r(.3,2.93),r(.4,2.27))
+    }
+  }
   g.restore()
 }
 
-export const squarePlate=card('drain/grid','重庆市下水道',256,256,(g,w,h)=>casting(g,w,h,19085,false),0x554a3e)
-export const roundPlate=card('drain/plate','市政设施注意保护',256,256,(g,w,h)=>casting(g,w,h,802418,true),0x554a3e)
+export const squarePlate=card('drain/grid','重庆市下水道',344,344,(g,w,h)=>casting(g,w,h,19085,false),0x554a3e)
+export const roundPlate=card('drain/plate','市政设施注意保护',344,344,(g,w,h)=>casting(g,w,h,802418,true),0x554a3e)

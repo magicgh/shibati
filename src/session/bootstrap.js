@@ -5,7 +5,7 @@ addEventListener('message',async function boot(event){
   if(event.source!==parent||event.ports.length!==1)return
   removeEventListener('message',boot)
   const port=event.ports[0],send=port.postMessage.bind(port)
-  const fail=()=>send({status:'error'})
+  const fail=error=>send({status:'error',reason:['detail','still','position','lighting'].includes(error?.message)?error.message:'runtime'})
   addEventListener('error',fail)
   addEventListener('unhandledrejection',fail)
   try{
@@ -35,7 +35,7 @@ addEventListener('message',async function boot(event){
       async ready(walk){
         try{
           send({status:'test'})
-          const stats=await verify(walk)
+          const stats=await verify(walk,options.expect)
           const tell=()=>{
             if(!document.hidden)send({status:'pose',pose:walk.walker.pose(),lang:walk.settings.lang,
               modal:!!document.querySelector('dialog[open]')})
@@ -54,6 +54,11 @@ addEventListener('message',async function boot(event){
               tell()
             }
           }
+          const reset=document.getElementById('resetEdit')
+          if(reset){
+            reset.hidden=false
+            reset.addEventListener('click',e=>{if(e.isTrusted)send({status:'reset'})})
+          }
           const api=document.getElementById('openApi')
           if(api){
             api.hidden=false
@@ -63,7 +68,7 @@ addEventListener('message',async function boot(event){
           tell()
           setInterval(tell,380)
           document.addEventListener('toggle',tell,true)
-        }catch{fail()}
+        }catch(error){fail(error)}
       },
       fail
     }
@@ -71,5 +76,5 @@ addEventListener('message',async function boot(event){
     tag.src=script([runtime,'\n',output['main.js']])
     tag.onerror=fail
     document.head.appendChild(tag)
-  }catch{fail()}
+  }catch(error){fail(error)}
 })

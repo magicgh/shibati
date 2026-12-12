@@ -3,6 +3,7 @@
 import { M, TAU, PI, sin, cos, max, min, rng, tint } from './math.js'
 import { pipe } from './interiorProps.js'
 import { counterY, fanStand } from './coldNoodlesFan.js'
+import { paving, counterBarrier } from './coldFood/paving.js'
 import { paperArt } from './coldNoodlesInk.js'
 
 export { coldNoodleFan } from './coldNoodlesFan.js'
@@ -46,17 +47,21 @@ function cabinet(f){
   // A narrow board of replacement timber, screws and steel-angle corners
   // break up the old painted panels. The two access doors face the seller.
   f.box(0,.486,0,1.301,.558,.752,M.plank,0x705440,.89)
-  f.bar([-.748,.218,-.032],[.748,.218,-.032],.021,M.metal,iron,8,.021,true)
+  const touch=paving(f)
+  const axle=[-1,1].map(s=>.218+touch(s*.711,-.032,.012,.0229))
+  const hub=s=>axle[s>0?1:0]
+  f.bar([-.748,hub(-1),-.032],[.748,hub(1),-.032],.021,M.metal,iron,8,.021,true)
   for(const s of [-1,1]){
     const x=s*.711
-    wheel(f.child(x,.218,-.032,s*PI/2))
+    wheel(f.child(x,hub(s),-.032,s*PI/2))
     f.box(s*.627,.223,0,.05,.048,.728,M.metal,iron)
     f.box(s*.648,.484,.005,.021,.557,.738,M.wood,wood)
     f.box(s*.665,.585,.005,.009,.059,.749,M.wood,frame)
     for(const z of [-.309,.303]){
       const leg=s*.561
       f.bar([leg,.217,z],[leg+.023*s,.02,z],.016,M.metal,steel,6,.017)
-      f.box(leg+.023*s,.015,z,.095,.029,.054,M.plain,0x36322e)
+      const foot=touch(leg+.023*s,z,.0475,.027)
+      f.box(leg+.023*s,.01475+.5*foot,z,.095,.0295-foot,.054,M.plain,0x36322e)
       f.bar([leg,.076,z],[leg-.127*s,.215,z],.009,M.metal,rust,4)
       f.box(s*.641,.483,z+.059*Math.sign(z),.046,.562,.038,M.metal,paint)
     }
@@ -160,7 +165,7 @@ function worktop(f){
 }
 
 export function coldNoodles(f){
-  f.barrier(0,0,1.7,1.04)
+  counterBarrier(f,1.7,1.04)
   cabinet(f)
   worktop(f)
   notice(f)

@@ -1,3 +1,4 @@
+import { clinicArt, clinicSite, pasteClinic } from './clinicHandbills.js'
 import { wearCard } from './wallMasks.js'
 import { jot } from './handwriting.js'
 import { rng, M, clamp, min, max, cos, sin, mix, floor, tint, abs, stride } from './math.js'
@@ -21,13 +22,13 @@ function hand(c,r,text,x,y,width,height,color,weight=7){
 }
 
 const font = '"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif'
-function type(c,s,x,y,w,h,col,weight=600){
+function type(c,s,x,y,w,h,col,weight=600,fit=false){
   c.save()
   c.fillStyle=col
   c.font=weight+' 48px '+font
   c.textBaseline='alphabetic'
   c.translate(x,y)
-  c.scale(w/(48*s.length),h/48)
+  c.scale(w/(fit?c.measureText(s).width:48*s.length),h/48)
   c.fillText(s,0,40)
   c.restore()
 }
@@ -311,13 +312,14 @@ const pages=[
   ['搬家',0xd79e85,0x933427,porter],
   ['收旧',0xd2bd82,0x992f20,salvage],
   ['修伞',0xb2c6ae,0x284e40,parasol],
-].map(([label,bg,fg,draw],i)=>{
-  const key='handbill-'+label
-  const widthPx=256,heightPx=344
+  ...clinicArt({path,type,rect}),
+].map(([label,bg,fg,draw,edition=''],i)=>{
+  const key='handbill-'+label+edition
+  const widthPx=edition?320:256,heightPx=edition?430:344
   const paint=(c,w,h)=>{
     const r=rng(471991+i*1479)
     c.save()
-    c.scale(w/widthPx,h/heightPx)
+    c.scale(w/256,h/344)
     draw(c,r)
     patina(c,r,i===2||i===4)
     c.restore()
@@ -397,6 +399,23 @@ function sheet(f,r,kind,x,y,width,base,angle,aged){
   const tear=u=>clamp(cut+sin(12*u+split*6)*.061+(u-split)*mark+r(-.084,.075),.003,.851)
   const edge=columns.map(u=>aged?tear(u):r(.001,.013))
   const tabs=columns.map(()=>r()<.37)
+  if(aged&&kind===2){
+    // A wet newsprint tear pulls around the printed columns before fraying.
+    // Preserve the larger undulations and break up long, pointed spikes.
+    const fray=rng(floor(split*819091))
+    const rim=edge.map((h,i)=>.54*h+.23*(edge[i-1]??h)+.23*(edge[i+1]??h))
+    for(let i=rim.length-1;i>0;i--){
+      const a=columns[i-1],b=columns[i]
+      edge[i]=rim[i]
+      const n=max(1,Math.round((b-a)*33))
+      for(let j=n-1;j>0;j--){
+        const t=j/n
+        columns.splice(i,0,mix(a,b,t))
+        edge.splice(i,0,clamp(mix(rim[i-1],rim[i],t*t*(3-2*t))+fray(-.008,.013),.003,.851))
+      }
+    }
+    edge[0]=rim[0]
+  }
   for(let i=1;i<columns.length;i++){
     const tab=loose&&i>1&&i<columns.length-1
     const l=columns[i-1],rr=columns[i]
@@ -448,6 +467,10 @@ function sheet(f,r,kind,x,y,width,base,angle,aged){
 // No use of World.random, lights, barriers or time-dependent allocations.
 export function billWall(f,width,height,seed=22) {
   if(width<.27||height<.32)return
+  const site=clinicSite(f,width,height)
+  // The two plain side walls have no drain or window trim at this height.
+  // Return the paper stack to the wall under the 19 mm weathering envelope.
+  if(site)f=f.child(0,0,.0183)
   const r=rng(Math.imul(seed^0x24120a,0x5bd1e995))
   const maxWidth=min(.391,width*.687,height*.557)
   const band=min(width,1.83)
@@ -475,9 +498,11 @@ export function billWall(f,width,height,seed=22) {
     for(let i=0;i<n;i++){
       const u=start+q*(i-(n-1)*.5)
       const w=min(maxWidth,q*r(.55,.84),r(.207,.322))
-      const x=place(u+r(-.33,.33)*q,w)
-      const h=level(y+r(-.221,.214),w)
-      const k=i===0?main:others[i-1]
+      const candidate=place(u+r(-.33,.33)*q,w)
+      // The left 21 cm of the boarded panel hide behind a brick return.
+      const x=site?.vertical?max(candidate,-.435):candidate
+      const h=level(y+r(-.221,.214)+(site?.vertical&&i===0?.172:0),w)
+      const k=i===0?(site?.vertical?5:main):others[i-1]
       shreds(f,r,x,h,w*1.25,w*1.55)
       if(r()<.57&&width>.42){
         const a=min(w*1.14,maxWidth*.91)
@@ -487,5 +512,6 @@ export function billWall(f,width,height,seed=22) {
       }
       sheet(f,r,k,x,h,w,.0083+i*.0025,r(-.107,.105),false)
     }
+    if(site)pasteClinic(f,site,sheetUV(f.w,site.vertical?7:6),fragment)
   })
 }

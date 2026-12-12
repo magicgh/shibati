@@ -131,7 +131,7 @@ function caseStock(f,variant){
     wear(c,w,h,1548+variant)
   })
   const col=[0x70261d,0x355649,0x724d34][variant]
-  f.box(0,.043,0,.329,.085,.19,M.cloth,col)
+  f.box(0,.0425,0,.329,.085,.19,M.cloth,col)
   f.box(0,.054,0,.334,.006,.193,M.metal,0xae8952)
   f.panel(0,.041,-.0975,.288,.068,M.sign,0xffffff,1,face())
   for(let s of [-1,1])f.box(s*.133,.048,-.099,.016,.029,.007,M.metal,0xcdaa5d)
@@ -139,9 +139,9 @@ function caseStock(f,variant){
 
 function mug(f,i){
   const body=i%3===1?0xb3c3ab:enamel,rim=i%2?blue:0x793127
-  cylinder(f,0,0,0,.044,.111,body,M.plain,11,.052)
-  cylinder(f,0,.106,0,.053,.006,rim,M.plain,11,.054,1)
-  cylinder(f,0,.112,0,.057,.009,body,M.plain,11,.038,1)
+  cylinder(f,0,0,0,.044,.111,body,M.plain,16,.052,false)
+  cylinder(f,0,.106,0,.053,.006,rim,M.plain,16,.054,1)
+  cylinder(f,0,.112,0,.057,.009,body,M.plain,16,.038,1)
   cylinder(f,0,.12,0,.01,.014,rim,M.plain,8,.012,1)
   pipe(f,[[.047,.091,0],[.072,.091,0],[.08,.078,0],[.078,.038,0],[.068,.026,0],[.044,.026,0]],.0059,body,M.plain,5)
   const letters=['陈','黄','李','杨','王','张','周','方']
@@ -149,7 +149,16 @@ function mug(f,i){
     c.fillStyle='#e2cea3';c.fillRect(0,0,w,h)
     letters.forEach((s,j)=>line(c,s,31*j+2,3,27,28,j%2?'#363d43':'#873926','pen',312+j,.02))
   })
-  f.panel(0,.062,-.052,.037,.038,M.sticker,0xffffff,1,stamps(i/8,0,1/8,1))
+  // Bend the paper initials over the same two facets as the enamel body.
+  // Their edges used to stand several millimetres away from the metal.
+  const point=(k,y)=>{
+    const a=k*PI/8,r=.0444+.008*y/.111
+    return [r*sin(a),y,-r*cos(a)]
+  }
+  for(let j=0;j<2;j++){
+    f.face(point(j-1,.043),point(j,.043),point(j,.081),point(j-1,.081),
+      M.sticker,0xffffff,.96,stamps((i+j/2)/8,0,1/16,1))
+  }
 }
 
 function rack(f){
@@ -163,13 +172,17 @@ function rack(f){
     f.box(x,1.751,-.118,.036,.62,.217,M.wood,0x633e24)
     f.bar([x,1.302,-.014],[x,1.481,-.197],.012,M.metal,0x664c32,5)
     f.box(x,1.572,-.032,.038,.643,.023,M.wood,brown)
+    for(let h of [1.317,1.853]){
+      f.bar([x,h,.002],[x,h,-.046],.006,M.metal,0x594435,6,.008,1)
+      f.box(x,h,-.011,.041,.06,.026,M.wood,0x4d3524)
+    }
   }
   const r=rng(7523)
   for(let i=0;i<8;i++)mug(f.child((i-3.54)*.188,1.526,-.127+r(-.017,.017),r(-.272,.29)),i)
   for(let i=0;i<4;i++){
     const p=f.child((i-1.5)*.384,1.792,-.119,r(-.045,.043))
     caseStock(p,i%3)
-    if(i===1||i===3)caseStock(p.child(.014,.086,-.011,.029),i===1?2:0)
+    if(i===1||i===3)caseStock(p.child(.014,.085,-.011,.029),i===1?2:0)
   }
   notice(f.child(-.368,2.26,-.009),.516,.176,'notice-water',['开水自取'],278,true)
 }
@@ -179,6 +192,7 @@ export function teaShelf(f,a,d){
   const cabinet=f.child(x,0,z)
   const covered=[[-.921,.03,.152],[-.458,.061,.091],[-.232,.063,.087],[.028,.03,.091],[.422,-.09,.118],[.915,.012,.158]]
   cupboard(cabinet,0,0,2.61,.49,height,0x795338,M.wood,4,covered)
+  cabinet.box(0,.012,0,2.497,.006,.398,M.wood,0x453829,.61,6)
   const top=cabinet.child(0,height,0)
   const kettle=top.child(boilerOffset[0],0,boilerOffset[1])
   boiler(kettle)

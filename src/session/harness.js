@@ -10,9 +10,10 @@ const load=async name=>{
   if(!res.ok)throw Error('asset')
   return res.text()
 }
-let assets
+let assets,project
 export async function sources(){
-  return JSON.parse(await load('edit/source.json'))
+  if(import.meta.env.DEV)return JSON.parse(await load('edit/source.json'))
+  return project??=load('edit/source.json').then(JSON.parse).catch(error=>{project=null;throw error})
 }
 export function resources(){
   // The walk itself never downloads the compiler. Start on demand, in
@@ -89,7 +90,7 @@ export function trial(bundle,options,signal,events){
     }
     port1.onmessage=({data})=>{
       if(disposed)return
-      if(data.status==='error')return fail(Error('runtime'))
+      if(data.status==='error')return fail(Error(['detail','still','position','lighting'].includes(data.reason)?data.reason:'runtime'))
       if(data.status==='test'&&!accepted)events.test()
       if(data.status==='ready'&&!accepted&&data.moved&&data.faces>0){
         clear()
@@ -99,6 +100,7 @@ export function trial(bundle,options,signal,events){
         resolve({frame,dispose,send:action=>port1.postMessage(action)})
       }
       if(accepted&&data.status==='api')events.api?.()
+      if(accepted&&data.status==='reset')events.reset?.()
       if(accepted&&data.status==='pose'&&data.pose){
         const keys=['x','y','z','pitch','yaw']
         if(keys.every(k=>Number.isFinite(data.pose[k])&&Math.abs(data.pose[k])<5000)){

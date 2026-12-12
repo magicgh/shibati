@@ -1,4 +1,7 @@
+import { celestialUniforms, setCelestial, celestial } from './celestial.js'
+import { shadeWardrobe } from "../wardrobeShader.js"
 import { patina } from './patina.js'
+import { glowSkyline } from '../skyline/luminaire.js'
 import { riverLight } from './yangtze.js'
 import { grade, field, lightRect } from '../geography.js'
 import { bottleGlass } from './bottle.js'
@@ -23,19 +26,23 @@ import {M} from '../math.js'
 export function uniforms(){
   const v = (x=0,y=0,z=0)=>uniform(new Vector3(x,y,z))
   const people=Array.from({length:20},()=>new Vector4(-999,0,-999,0))
+  const lanterns=Array.from({length:12},()=>new Vector4())
   const soles=Array.from({length:40},()=>new Vector4(-999,0,-999,0))
   return {
+    ...celestialUniforms(),
     power:uniformArray(new Float32Array(64).fill(1),'float'),
     sun:v(), ambient:v(),sunPower:v(),zenith:v(),horizon:v(),haze:v(),
     crown:uniform(new Vector4()),balcony:uniform(new Vector4()),doy:uniform(0),canopy:uniform(0),
     dayMix:uniform(1),lampGain:uniform(1),amber:uniform(1),flux:uniform(1),
     trace:uniform(0),pools:uniform(0),wetness:uniform(.4),wind:uniform(1),drift:v(),air:v(),rain:uniform(0),mist:uniform(1),
+    lanterns,festoon:uniformArray(lanterns,'vec4'),litCount:uniform(0,'int'),
     eye:v(),shadowAB:uniform(new Vector2()),shadowDim:uniform(new Vector2()),
     time:uniform(0), resolution:uniform(new Vector2()), angles:v(), people,
     foot:uniformArray(people,'vec4'),soles,shoe:uniformArray(soles,'vec4'),count:uniform(0,'int'),exposure:uniform(1)
   }
 }
 export function setSky(u,sky,shadow){
+  setCelestial(u,sky)
   u.power.array.set(sky.power)
   for (const k of ['sun','ambient','sunPower','zenith','horizon','haze'])u[k].value.fromArray(sky[k])
   for (const k of ['dayMix','lampGain','amber','flux'])u[k].value=sky[k]
@@ -101,12 +108,10 @@ export function skyMaterial(u, maps){
     const skyUV=ray.xz.div(abs(ray.y).add(.6))
     const cloud=texture(maps.surfaces,skyUV.sub(u.drift.xy.mul(u.time.mul(.00074).mul(u.wind)))).depth(int(0)).r
     const t=smoothstep(-.19,.62,ray.y)
-    const facing=max(0,dot(ray,u.sun))
-    const corona=pow(facing,20).mul(.85).add(pow(facing,300).mul(1.4)).add(pow(facing,2410).mul(4)).mul(u.flux)
     const color=mix(u.horizon,u.zenith,t)
       .add(vec3(.23,.19,.17).mul(cloud).mul(u.dayMix))
-      .add(vec3(1,float(.82).sub(u.amber.mul(.23)),float(.65).sub(u.amber.mul(.42))).mul(corona))
-    return vec4(mix(u.haze,color,smoothstep(-.075,.246,ray.y)),2200)
+    const base=mix(u.haze,color,smoothstep(-.075,.246,ray.y))
+    return vec4(celestial(u,ray,cloud,base,maps),2200)
   })()
   return sky
 }
@@ -188,6 +193,7 @@ export function districtMaterial(u,maps){
     const rough=weathered.or(is(M.stone)).or(is(M.block)).or(is(M.render)).or(is(M.peel)).or(is(M.concrete)).or(is(M.brick)).or(is(M.bark))
     const surface=select(rough,1,select(sign,.24,select(is(M.plain).or(leaves).or(skin).or(hair),.1,.39)))
     const granular=micro.r.sub(.575).mul(.379).add(macro.sub(.53).mul(.223))
+    shadeWardrobe(a,range,baseColor,value)
     const chips=patina(u,maps,is,weathered,stain,a.xy,grainUV,facing,dir,range,altitude,dirt,damp,ac.y,macro,value,baseColor)
     value.mulAssign(surface.mul(granular).add(1))
     const normalTex=albedo.ba.sub(128/255).mul(bump)
@@ -225,6 +231,18 @@ export function districtMaterial(u,maps){
     const lighting=u.ambient.mul(ambient.mul(occlusion).add(indirect))
       .add(u.sunPower.mul(cosine).mul(lit)).add(softLamps)
     const result=baseColor.mul(baseColor).mul(base).mul(lighting).toVar()
+    If(u.litCount.greaterThan(0).and(range.lessThan(38)),()=>{
+      const spill=float(0).toVar()
+      Loop({start:int(0),end:u.litCount,type:'int'},({i})=>{
+        const light=u.festoon.element(i)
+        const toward=light.xyz.sub(pos)
+        const d2=dot(toward,toward)
+        const weight=max(0,d2.mul(.037).oneMinus())
+        const facing=max(0,dot(normal,toward).div(d2.add(.001).sqrt()))
+        spill.addAssign(weight.mul(weight).mul(facing.mul(.85).add(.15)).mul(light.w).div(d2.add(.164)))
+      })
+      result.addAssign(baseColor.mul(baseColor).mul(base).mul(vec3(2.11,.461,.122)).mul(spill))
+    })
     If(is(M.bottle),()=>bottleGlass(u,a.xy,dir,normal,baseColor,softLamps,ac.y,result,stain,range))
     // Only the deli atlas swatches have the exact vertex tag 0x0b4827.
     // The upper tube reflects in the warm stock and across the skin.
@@ -237,6 +255,14 @@ export function districtMaterial(u,maps){
       const cover=roughness.mul(.782).add(.32).mul(smoothstep(2,8,range).oneMinus())
       const light=softLamps.mul(.338).add(u.ambient.mul(.871))
       result.addAssign(vec3(1,.824,.564).mul(light).mul(glint).mul(cover))
+    })
+    If(is(M.chiliOil),()=>{
+      const spot=texture(maps.surfaces,a.xy.mul(.3)).depth(int(M.detail)).level(0)
+      const ripple=normalize(normal.add(vec3(spot.b.sub(.5),0,spot.a.sub(.5)).mul(.13)))
+      const catchLight=pow(max(0,dot(ripple,normalize(vec3(.046,.93,-.19).sub(dir)))),82)
+      const tint=vec3(.97,.64,.22).mul(.03).mul(smoothstep(.38,.86,spot.r))
+      result.mulAssign(spot.g.mul(.4).add(.81))
+      result.addAssign(lighting.mul(tint.add(vec3(.35,.19,.09).mul(catchLight))))
     })
     If(is(M.broth),()=>shadeBroth(u,maps,a.xy,dir,result))
     If(wet.or(is(M.glass)).or(is(M.metal)).or(is(M.tile)).or(is(M.shutter)),()=>{
@@ -298,6 +324,7 @@ export function districtMaterial(u,maps){
       select(is(M.night),u.dayMix.oneMinus().mul(.66).add(.06),select(sign,max(0,ac.x.sub(1)),
         select(is(M.skyline).and(stain.greaterThan(.85)),u.dayMix.oneMinus().mul(.62),0))))
     result.addAssign(baseColor.mul(baseColor).mul(value).mul(emission).mul(power).mul(u.lampGain.sqrt()))
+    glowSkyline(u,a,range,power,color,result)
     If(is(M.river),()=>riverLight(u,pos,dir,color,ac.x,result))
     const fog=extinction(u,pos,range)
     const scatter=pow(max(0,dot(dir,u.sun)),4).mul(min(range,86).mul(.006).add(.41)).add(lit.mul(.052)).mul(u.flux)

@@ -222,36 +222,120 @@ function dice(f,x,y,z,r,t,c){
 
 const nuts=[0xb97521,0xd98925,0xc78024,0xe99a28,0xe6ab3c,0xaa611d]
 const pickle=[0x98702f,0x977740,0xab8949,0x614926,0x664727,0x856338]
-const garlic=[0xd0af6a,0xb49249,0xecd199,0xe1cc83,0xa87c34]
+const mustard=[0x654924,0x51351c,0x493a24,0x362817]
+const garlic=[0xe4cc90,0xbfa566,0xecddb0,0xece0b5,0xd2bb79]
+const ginger=[0xdc9d3f,0xe5b14e,0xbc7a27,0xedc976,0xe9ad47]
 const chili=[0x681203,0x791c08,0x3d1c09,0x570c06,0xa3330d,0xe39948]
 
-export function fillDressing(f,r,kind,ink,seed){
+// Old Chongqing street accounts list the two aromatics separately and
+// describe 酥黄豆, 榨菜丁, 芽菜末 and 姜米 (重庆晨报, 2023-11-10 and
+// 重庆晚报, 2015-06-25). Wet garlic barely heaps up. A scoop of fried
+// beans, on the other hand, slides back towards the handle after a dip.
+function heap(f,r,kind,ink,seed,level,phase){
+  const loose=kind==='onion'||kind==='beans'
+  const rise={beans:.31,onion:.43,pickle:.196,garlic:.114,ginger:.28}[kind]
+  const color={beans:0xbb7920,onion:0x568132,pickle:0x755124,garlic:0xd8bb84,ginger:0xd79d45}[kind]
+  const image=kind==='ginger'?undefined:ink?.(kind)
+  const [u0,v0,w,h]=image??[0,0,1,1]
+  const top=toppingHeight(),n=20,rings=loose?6:4
+  const rows=[]
+  for(let j=0;j<=rings;j++){
+    const d=1-j/rings
+    const row=[]
+    for(let i=0;i<n;i++){
+      const a=i*TAU/n-phase,x=d*cos(a),z=d*sin(a)
+      const shoulder=1-d*d
+      const lopsided=.769-.21*z+.131*x*sin(seed*.311)
+      const track=Math.exp(-11*x*x-5*(z-.487)**2)
+      const lumps=.069*sin(14*x+seed*.852)*cos(13*z)+.074*cos(5*x-2*z+seed)
+      const height=rise*r*shoulder*max(.028,lopsided+lumps-.952*track)*(.63+level*.37)
+      row.push([x*r,height,z*r])
+    }
+    rows.push(row)
+  }
+  for(let i=0;i<n;i++)for(let j=0;j<rings;j++){
+    const k=(i+1)%n,a=rows[j],b=rows[j+1]
+    top.add(a[i],a[k],b[k]);top.add(a[i],b[k],b[i])
+  }
+  grid(f,n,rings,image?M.sticker:M.plain,color,(u,v,i,j)=>{
+    const [x,y,z]=rows[j][i%n]
+    const light=.795+.217*v+.19*y/r
+    return [x,y,z,light,null,j===rings?[0,1,0]:null,u0+w*(.5+.49*x/r),v0+h*(.5+.49*z/r)]
+  },false,[0,1,0])
+  return top.sample
+}
+
+// A torn strip of the local preserved greens. The dark leaf curls as it
+// dries, the paler stem and the ragged edge still touch the pile below.
+function stem(f,x,z,t,size,color,sample){
+  const spin=sin(t*2.61),width=size*(.13+.08*spin)
+  const at=(u,v)=>{
+    const w=v*width*(.72+.28*cos(u*6))+spin*size*.16*(1-u*u)
+    const X=x+u*size*cos(t)-w*sin(t),Z=z+u*size*sin(t)+w*cos(t)
+    return [X,sample(X,Z)+(1-u*u)*size*(v===1?.237:.097)+.00016,Z]
+  }
+  let prev=[at(-1,-1),at(-1,1)]
+  for(const u of [-.26,.59,1]){
+    const row=[at(u,-1),at(u,1)]
+    f.face(prev[0],row[0],row[1],prev[1],M.plain,color,[.57,.77,1.26,.96])
+    prev=row
+  }
+}
+
+const flat=()=>0
+export function fillDressing(f,r,kind,ink,seed,level=1,greens=true,phase=0){
   const rand=rng(seed)
-  const base={oil:0x701f09,beans:0xb97724,pickle:0x71512b,garlic:0xc9aa5e,onion:0x507624}
-  disc(f,ink,kind,r,base[kind],kind==='oil'?24:20)
+  const oil=kind==='oil'
+  const sample=oil?flat:heap(f,r,kind,ink,seed,level,phase)
+  if(oil)disc(f,ink,kind,r,0x701f09,24)
   f.w.detail(3,()=>{
-    if(kind==='oil')oilBeads(f,r,seed)
-    const count={oil:74,beans:61,pickle:102,garlic:78,onion:124}[kind]
+    if(oil)oilBeads(f,r,seed)
+    const count={oil:79,beans:76,pickle:87,garlic:72,onion:102,ginger:61}[kind]
+    const placed=[]
     for(let i=0;i<count;i++){
-      const d=.91*r*sqrt(rand()),t=rand(0,TAU),a=rand(0,TAU)
-      const x=d*cos(t),z=d*sin(t),y=.0006+rand(0,.0012)
-      const size=rand(.0026,.0059)
-      if(kind==='oil'){
-        fleck(f,x,y,z,size,a,chili[i%6])
+      const d=(kind==='ginger'?.836:.897)*r*sqrt(rand()),t=rand(0,TAU),a=rand(0,TAU)
+      const x=d*cos(t),z=d*sin(t)
+      if(z>r*.137&&Math.abs(x)<r*.226)continue
+      const y=sample(x,z),size=rand(.0026,.0059)
+      if(oil){
+        fleck(f,x,.00023,z,size,a,chili[i%6])
         if(i%3===0)dice(f,x,0,z,size*.74,t,chili[i%6])
       }else if(kind==='beans'){
-        bean(f,x,.0019,z,rand(.0046,.0064),a,nuts[i%6],i%7===1)
+        if(placed.some(p=>hypot(p[0]-x,p[1]-z)<.0087))continue
+        placed.push([x,z])
+        bean(f,x,y+.00093,z,rand(.0046,.0064),a,nuts[i%6],i%7===1)
       }else if(kind==='onion'){
-        fleck(f,x,y,z,size*1.32,a,i%5?0x5b942e:0x97ae41)
-        if(i%5===0)scallion(f,x,.0015,z,size*.76,a,i%2)
+        if(i%4===0)scallion(f,x,y,z,size*.78,a,i%8===0)
+        else stem(f,x,z,a,size*1.27,i%5?0x467527:0x94ab4b,sample)
+      }else if(kind==='pickle'&&i%4===1){
+        stem(f,x,z,a,size*1.28,mustard[(i>>2)%4],sample)
       }else{
-        const palette=kind==='pickle'?pickle:garlic
-        dice(f,x,.0004,z,size*1.24,t,palette[i%palette.length])
+        const palette=kind==='pickle'?pickle:kind==='ginger'?ginger:garlic
+        const k=kind==='ginger'?.647:kind==='garlic'?.886:1.22
+        dice(f,x,y,z,size*k,t,palette[i%palette.length])
+      }
+    }
+    if(kind==='onion'&&greens){
+      for(let i=0;i<6;i++){
+        const a=i*1.22+.13
+        cilantro(f,-r*.41+.014*sin(a),-r*.25+.019*cos(a),a,.012+.007*sin(a)**2,sample)
+      }
+    }
+    if(kind==='garlic'||kind==='ginger'){
+      // Small broken crescents of expressed juice round the sides.
+      for(let i=0;i<17;i++){
+        const a=i*TAU/17,b=a+rand(.08,.21)
+        const point=(angle,k)=>{
+          const x=r*k*cos(angle),z=r*k*sin(angle)
+          return [x,sample(x,z)+.00019,z]
+        }
+        f.face(point(a,.82),point(b,.893),point(b,.978),point(a,.967),
+          M.glass,i%3?0xc28b38:0xd7b46a,[.82,.93,1.04,.941])
       }
     }
   })
+  return sample
 }
-
 // Three notched leaflets and the lighter petiole. A cutting drapes over
 // the food below rather than sitting at the nominal liquid level.
 function cilantro(f,x,z,angle,size,sample){
@@ -316,12 +400,11 @@ export function serving(f,r,ink,seed,seasoned,greens,meat){
   if(seasoned)disc(f,ink,'soup',r,0x973512)
   else cylinder(f,0,-.005,0,r,.005,0xe5c977,M.plain,20)
   const cuts=[
-    [-.36,-.382,.522,.306,.742],[-.69,.121,.31,.533,-.312],
-    [-.159,.462,.619,.273,.178],[.237,.67,.393,.194,-.427],
-    [.609,-.124,.278,.554,.322],[.16,-.607,.563,.314,.297],[-.088,.127,.521,.402,.536]
+    [-.484,-.263,.394,.674,.504],[-.068,.547,.757,.276,-.105],
+    [.423,-.323,.473,.594,.812],[.088,.067,.587,.344,.365]
   ]
   for(const [x,z,w,d,t] of cuts){
-    const shrink=seasoned?rand(.666,.861):rand(.84,1.013)
+    const shrink=seasoned?rand(.809,.976):rand(.967,1.126)
     curd(f,r,x,z,w*shrink,d*shrink,t+rand(-.189,.189),rand(.0039,.0086),rand(-3,5),top,ink,seasoned)
   }
   if(!seasoned)return
@@ -338,16 +421,17 @@ export function serving(f,r,ink,seed,seasoned,greens,meat){
       if(d<r*.21||placed.some(([a,b,w])=>hypot(x-a,z-b)<w+size))continue
       const y=top.sample(x,z)
       placed.push([x,z,size])
-      bean(f,x,y+size*(y?.19:.047),z,size,t,nuts[i%6],true)
+      bean(f,x,y+size*(y?.19:.047),z,size,t,nuts[i%6],i%5!==0)
     }
     for(let i=0;i<81;i++){
       const a=rand(0,TAU),d=r*rand(.051,.71)
       const x=r*.123+d*cos(a),z=r*.12+d*sin(a),y=top.sample(x,z)
-      const col=i<29?pickle[i%6]:i<41?garlic[i%5]:chili[i%6]
-      if(i<41)dice(f,x,y+.0004,z,rand(.00124,.0038),a,col)
+      const col=i<22?pickle[i%6]:i<32?ginger[i%5]:i<41?garlic[i%5]:chili[i%6]
+      if(i<11)stem(f,x,z,a,rand(.0021,.0047),mustard[i%4],top.sample)
+      else if(i<41)dice(f,x,y,z,rand(.00124,.0038),a,col)
       else{
         const k=x*.58-r*.118,v=z*.49+r*.059,q=top.sample(k,v)
-        dice(f,k,q+.00061,v,rand(.0011,.00257),a,col)
+        dice(f,k,q,v,rand(.0011,.00257),a,col)
       }
     }
     for(let i=0;i<34;i++){

@@ -1,4 +1,6 @@
+import { remnants } from './remnants.js'
 import { footing, lowerMarket } from './footOfHill.js'
+import { measureAdditions } from './live/placement.js'
 import { additions } from './additions.js'
 import { distant } from './horizon.js'
 import { lots, building } from './lots.js'
@@ -165,11 +167,12 @@ function district(seed=2012, view){
     stairService(w,m,wires)
   }
   market(w)
-  dressWindows(w)
+  remnants(w)
+  dressWindows(w,true)
   animalHomes(w)
   w.seeded(781521,()=>lowerMarket(w))
   distant(w)
-  if(view)additions(w,view)
+  if(view)measureAdditions(w,view,additions)
   return w.finish()
 }
 

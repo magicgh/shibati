@@ -1,4 +1,6 @@
-import { cabinetBottle } from './hotpotLabels.js'
+import { baoning } from './hotpotLabels.js'
+import huanghuayuan from './brands/huanghuayuan.js'
+import { cuttingScraps, seasonings } from './hotpotCondiments.js'
 import { M, TAU, cos, sin, tint, rng } from './math.js'
 import { aluminium, cupboard, cylinder, drape, mug, pipe, shelves, thermos, turned } from './interiorProps.js'
 import { ledger, ticket } from './hotpotNotes.js'
@@ -47,7 +49,7 @@ function counter(f){
   const p=f.child(x,h,0)
   p.w.detail(2,()=>{
     thermos(p,-.607,0,.062,0x923728)
-    mug(p,-.441,.002,-.101)
+    mug(p,-.441,0,-.101)
     tianfu(p.child(.065,0,-.182,-.339),{long:true,seed:17732})
     cupRing(p,-.391,.001,.074)
     // Clothbound ledger and a simple pocket calculator.
@@ -58,7 +60,7 @@ function counter(f){
     for(let i=0;i<20;i++){
       calc.box((i%5-2)*.021,.02,Math.floor(i/5)*.022-.05,.017,.007,.016,M.plain,i%5===4?0xac4a2c:0xb6b09b)
     }
-    const tray=p.child(.487,.004,.038,.06)
+    const tray=p.child(.487,-.0005,.038,.06)
     tray.box(0,.016,0,.295,.031,.221,M.wood,0x4d3020)
     tray.floor(0,.032,0,.261,.196,M.wood,0x271f17)
     tray.box(0,.042,.011,.269,.011,.01,M.wood,0x74422b)
@@ -114,35 +116,16 @@ function chopping(f){
   cylinder(f,0,.028,0,.18,.01,metal,M.metal,22,.179,false)
   for(let i=0;i<36;i++){
     const x=r(-.096,.101),z=r(-.106,.089),a=r(-.016,.043)
-    f.face([x,.072,z],[x+a,.072,z+.042],[x+a+.001,.072,z+.041],[x+.001,.072,z],M.wood,i%3?0x8b5e36:0xcca071)
+    if(Math.hypot(x+a,z+.042)>.167)continue
+    f.face([x,.07123,z],[x+a,.07123,z+.042],[x+a+.001,.07123,z+.041],[x+.001,.07123,z],M.wood,i%3?0x8b5e36:0xcca071)
   }
-  const q=f.child(-.001,.074,.016,-.723)
-  cutBase(q.child(-.037,-.003,.082))
-  q.box(-.027,0,0,.169,.003,.076,M.glass,0xaca690)
-  q.floor(-.027,.002,0,.158,.01,M.glass,0xc8bfa2)
-  q.bar([.051,0,.028],[.178,.005,.028],.007,M.wood,0x694428,7,.012,true)
-  for(let i=0;i<22;i++){
-    const x=r(-.046,.063),z=r(-.119,-.061),w=r(.003,.01)
-    q.face([x,.001,z],[x+w,.003,z-.004],[x+w,.002,z+.005],[x,.003,z+.004],M.plain,
-      i%3===2?0xebd396:i%3===1?0x607134:0x9c3a1a)
-  }
-}
-
-function seasonings(f){
-  f.box(0,.036,0,.641,.068,.306,M.wood,0x724322)
-  for(const i of [-1,0,1]){
-    const p=f.child(.202*i,.068,-.028)
-    const c=[0x6f2b0e,0xbb9a58,0x4e642d][i+1],r=rng(9725+23*i)
-    aluminium(p,[[0,.071,.61],[.046,.082,.92],[.051,.086,1.06],[.058,.082,.88],[.052,.075,.76]],steel,13)
-    cylinder(p,0,.043,0,.078,.004,c,M.plain,13)
-    for(let j=0;j<39;j++){
-      const a=r(0,TAU),d=r(.004,.067),x=d*cos(a),z=d*sin(a)
-      const h=.052+.013*(1-d/.064)+r(0,.009),w=r(.004,.014)
-      p.face([x-w,h,z],[x,h-.002,z-w],[x+w,h+.002,z],[x,h,z+w],M.plain,tint(c,r(.66,1.59)))
-    }
-    p.bar([-.015,.048,.018],[-.051,.162,.121],.005,M.glass,0xb6afa0,4,.011,1)
-    p.sign(0,-.035,-.128,.158,.043,['海椒面','蒜泥','葱花'][i+1],0xc99b59,0x602d1e,'chalk')
-  }
+  const q=f.child(-.001,.071,.016,-.723)
+  cutBase(q.child(-.037,0,.082))
+  q.box(-.027,.0015,0,.169,.003,.076,M.glass,0xaca690)
+  q.floor(-.027,.00327,-.032,.164,.011,M.glass,0xc8bfa2)
+  q.bar([.051,.0068,.028],[.168,.012,.028],.007,M.wood,0x694428,9,.012,true)
+  q.bar([.061,.0071,.028],[.073,.0078,.028],.0073,M.glass,0x886c41,9,.0081)
+  cuttingScraps(q,r)
 }
 
 function prep(f){
@@ -162,15 +145,16 @@ function prep(f){
   q.box(.862,-.204,0,.71,.044,depth-.073,M.metal,metal)
   washBasin(q.child(.871,0,0))
   q.w.detail(2,()=>{
-    seasonings(q.child(-.832,.001,-.062))
+    seasonings(q.child(-.832,0,-.062))
     // The opened concentrate rests on the 49 mm sill, clear of the cleaver.
     hotpotBase(q.child(-.287,.1845,.149,-.156),{variant:'hong99',seed:193,open:true})
-    chopping(q.child(-.204,.001,-.023))
-    for(const i of [-1,1]){
-      cabinetBottle(q.child(.197+i*.062,.001,.084,.23*i),i===1?2:3,.037,.242)
-    }
-    crockery(q.child(.311,.001,-.091),4,.109)
-    jar(q.child(-.511,.001,.141,.061),0x824522,.069,true)
+    chopping(q.child(-.204,0,-.023))
+    baoning(q.child(.067,0,.019,.437))
+    // The old wooden sill projects 244 mm from the wall. Leave room for
+    // the shoulder of the taller soy bottle as well as its narrow neck.
+    huanghuayuan(q.child(.212,0,.026,.582),{seed:741,fill:.697})
+    crockery(q.child(.311,0,-.091),4,.109)
+    jar(q.child(-.464,0,.174,.061),0x824522,.069,true)
     wornEdge(q,-.311,-.001,-.265,1.464,steel)
     cupRing(q,.119,.001,-.128,.029,0x796b52)
     drape(q,.675,-.002,-.294,.211,.381,0xae855c)
@@ -183,19 +167,20 @@ function storage(f){
   shelves(f,x,0,.765,.461,[.134,.532,.917,1.284,1.685],0x71462c)
   const q=f.child(x,0,0)
   q.w.detail(2,()=>{
-    q.box(0,.277,0,.627,.281,.374,M.plain,0x4b5130)
+    q.box(0,.2745,0,.627,.281,.374,M.plain,0x4b5130)
     for(let i=0;i<5;i++)q.panel(0,.212+.037*i,-.189,.588,.015,M.plain,0x2b3825)
     for(let i=-4;i<=4;i++)q.panel(.068*i,.275,-.19,.011,.209,M.plain,0x75743d)
     q.sign(0,.277,-.191,.319,.101,'空瓶回收',0x556040,0xb7ae73,'street')
-    stockpan(q.child(-.141,.533,-.001),.158)
-    jar(q.child(.177,.533,-.029),0x7b4224,.116)
+    // Allow for both stockpot ears, not just the circular footprint.
+    stockpan(q.child(-.128,.532,-.002),.158)
+    jar(q.child(.206,.532,-.031),0x7b4224,.116)
     for(let i=-1;i<=1;i++){
-      crockery(q.child(i*.217,.918,-.062),i<0?6:i>0?7:11,.093,i===1?0xb8b19d:enamel)
+      crockery(q.child(i*.217,.917,-.062),i<0?6:i>0?7:11,.093,i===1?0xb8b19d:enamel)
     }
-    stockpan(q.child(.117,1.285,.029),.179)
-    crockery(q.child(-.186,1.285,-.078),6,.097)
+    stockpan(q.child(.099,1.284,.039),.179)
+    crockery(q.child(-.194,1.284,-.094),6,.097)
     for(let i=-1;i<=1;i++){
-      jar(q.child(i*.21,1.686,.038*sin(7*i),.52*i),[0x4b3324,0x8d6139,0x603a21][i+1],i===0?.117:.088)
+      jar(q.child(i*.21,1.685,.038*sin(7*i),.52*i),[0x4b3324,0x8d6139,0x603a21][i+1],i===0?.117:.088)
     }
   })
 }

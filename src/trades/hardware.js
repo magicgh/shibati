@@ -1,3 +1,4 @@
+import { stock, pails, forgeWall, enamelSign } from './hardwareGoods.js'
 import { workshopSign } from './workshopInk.js'
 // A family iron shop and pot mender beneath a brick-and-timber dwelling.
 // The shop is a shallow display, fully backed by the old party walls.
@@ -181,6 +182,7 @@ function wok(f,R,tilt,paint,scrap){
 }
 
 function hearth(f,r){
+  f.w.detail(1,()=>forgeWall(f))
   // Flue penetrates the front eaves at the boundary between the two bays.
   const chimney=0x493b31
   f.box(0,.408,.534,1.041,.576,.845,M.brick,0x674839,[.62,.58,.88,.83],5)
@@ -266,34 +268,39 @@ function top(f,w,r){
   f.w.detail(2,()=>{
     for(let j=0;j<11;j++){
       const x=r(-a+.023,a-.159),z=r(-.096,.513)
-      f.face([x,.761,z],[x+.04,.761,z+.013],[x+r(.054,.14),.761,z-.051],[x+.033,.761,z-.017],
-        M.wood,r()<.7?0x6a4c35:0xb99469,.98)
+      const len=r(.054,.14),light=r()>.7
+      const scar=t=>[x+len*t,.7607,z+.019*t*sin(3.7*j)+.0015*sin(11*t+j)]
+      const lip=t=>{const p=scar(t);p[2]+=.001+.0039*sin(PI*t);return p}
+      for(let k=0;k<3;k++)f.face(scar(k/3),scar((k+1)/3),lip((k+1)/3),lip(k/3),
+        M.wood,light?0xbf996c:0x684630,[.72,.87,1,.87])
     }
   })
 }
 
 function sundries(f,w,r){
   const u=w/2
-  f.box(0,1.463,1.082,w,1.773,.064,M.plank,0x514235,[.56,.63,.85,.77],7)
+  f.box(0,1.463,1.082,w,1.773,.064,M.peel,0xbba987,[.75,.78,.93,.94],7)
   const enamel=[0x4e6659,0x9e6338,0x678184,0x7e3f29,0x998466,0x625347,0xa7844f]
   for(const h of [.922,1.36,1.797,2.213])f.box(0,h,.866,w,.044,.349,M.wood,0x73573d,.9,1)
   for(const s of [-1,1])f.box((u-.037)*s,1.538,.725,.062,1.495,.061,M.wood,beam,.91,7)
   const n=min(9,Math.floor(w/.268))
   f.w.detail(1,()=>{
     for(let row=0;row<3;row++){
-      const top=.944+row*.437
+      const top=[.944,1.382,1.819][row]
       for(let j=0;j<n;j++){
         const x=w*((j+.5)/n-.5),d=w/n*r(.694,.911),h=r(.114,.326)
         if(r()<.219||n===9&&j===[2,7,4][row])continue
         const g=f.child(x,top,r(.844,.899),r(-.081,.092)),c=pick(r,enamel)
-        if(row===1&&j%5===0){
+        const tin=row===1&&j%5===0
+        const bias=tin?null:r(-.26,.23)
+        if(stock(g,row,j,d))continue
+        if(tin){
           g.bar([0,0,0],[0,h,0],d*.416,M.metal,c,6,d*.45,1)
           g.panel(0,h*.5,-d*.427,d*.667,h*.53,M.cloth,0xbdaf81)
           g.panel(0,h-.019,-d*.429,d*.698,.018,M.metal,zinc)
           f.w.detail(2,()=>packageTag(g,row,j,d,h,null))
         }else{
           g.box(0,h/2,0,d,h,.232,M.cloth,c,[.62,.66,.91,.96],5)
-          const bias=r(-.26,.23)
           f.w.detail(2,()=>packageTag(g,row,j,d,h,bias))
           if(bias<-.082){
             g.panel(0,h*.58,-.119,d*.646,h*.452,M.cloth,0xc2ab7d,.95)
@@ -320,42 +327,26 @@ function sundries(f,w,r){
   const t=f.child(u-.518,.76,.16,.024)
   for(let i=0;i<4;i++){
     const x=(i-1.5)*.219
-    t.box(x,.069,0,.216,.138,.321,M.wood,tint(pine,r(.82,1.19)),1,6)
-    t.floor(x,.132,0,.214,.313,M.metal,[iron,0x695444,0x6b664c,0x504d47][i],.73)
-    f.w.detail(2,()=>{
-      for(let j=0;j<6;j++){
-        const y=.134+r(0,.003),a=x+r(-.063,.061),z=r(-.111,.089)
-        t.face([a,y,z],[a+.009,y,z],[a+.019,y+.012,z+.048],[a+.012,y+.014,z+.05],
-          M.glass,pick(r,[zinc,rust,0xb69152]))
-      }
-      t.panel(x,.075,-.162,.086,.043,M.cloth,0xcdba83)
-      const tag=t.child(x-.012,.076,-.164)
-      for(let j=0;j<=i;j++){
-        tag.face([.008*j-.004,-.011,0],[.008*j-.001,-.011,0],[.008*j+.007,.009,0],
-          [.008*j+.003,.012,0],M.plain,0x473c31)
-      }
-    })
+    const colour=tint(pine,r(.82,1.19))
+    // The load is below the rim. A solid closed top used to hide both
+    // most of the fasteners and the handwritten length marks.
+    t.box(x,.046,0,.215,.092,.321,M.wood,colour,1,4)
+    t.floor(x,.0927,0,.195,.301,M.metal,[iron,0x695444,0x6b664c,0x504d47][i],.77)
+    for(let s of [-1,1]){
+      t.box(x+.103*s,.115,0,.009,.047,.32,M.wood,colour,1,4)
+      t.box(x,.115,.155*s,.197,.047,.011,M.wood,tint(colour,1.13),1,4)
+    }
   }
-  // Graduated buckets nested on the far end of the counter.
-  const bucket=f.child(-u+.271,.76,.18)
-  for(let i=0;i<3;i++){
-    const a=.172-i*.012
-    bucket.bar([0,i*.057,0],[0,.303+i*.057,0],.117,M.metal,i===1?0x6d756b:0x818681,10,a)
-    bucket.bar([0,.302+i*.057,0],[0,.319+i*.057,0],a+.006,M.glass,zinc,10,a+.004)
-  }
-  bucket.bar([0,.373,0],[0,.382,0],.14,M.metal,0x373935,10,.138,1)
-  f.w.detail(2,()=>{
-    const p=(i,t=0)=>[.161*cos(i*PI/8),.381-.16*sin(i*PI/8)+t,-.128*sin(i*PI/8)]
-    for(let j=0;j<8;j++)bucket.face(p(j),p(j+1),p(j+1,.007),p(j,.007),M.glass,zinc)
-  })
+  pails(f.child(-u+.271,.76,.18))
 }
 
 // An old low-bellied brass water kettle. The lid sits on a rolled collar.
 // The curved spout has a visible mouth and the bail is pinned into both lugs.
 function kettle(f){
-  const body=0xb37b3b,lip=0xd5a764,n=12
-  const profile=[[0,.115,.53],[.032,.141,.73],[.125,.156,.94],[.174,.128,.99],
-    [.194,.078,.88],[.205,.082,1.06],[.221,.044,.96],[.222,0,1]]
+  const body=0xb18f50,lip=0xd8bf76,n=22
+  const profile=[[0,.103,.51],[.005,.119,.56],[.017,.134,.62],[.036,.144,.73],
+    [.072,.153,.93],[.105,.155,1.08],[.138,.15,1.05],[.165,.136,1.02],[.182,.111,.98],
+    [.193,.078,.83],[.2,.079,.84],[.203,.085,1.12],[.209,.083,1.1],[.22,.041,.92],[.222,0,.93]]
   const at=(i,j)=>{
     const [y,r]=profile[i]
     return f.at(r*cos(j*TAU/n),y,r*sin(j*TAU/n))
@@ -367,10 +358,18 @@ function kettle(f){
   }
   for(let i=0;i<profile.length-1;i++)for(let j=0;j<n;j++){
     const L=profile[i][2],H=profile[i+1][2]
-    f.w.emit(at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j),M.metal,i===4?lip:body,
-      [L,L,H,H],[.59+j*.311/n,.268+i*.048,.311/n,.048],[normal(i,j),normal(i,j+1),normal(i+1,j+1),normal(i+1,j)])
+    f.w.emit(at(i,j),at(i,j+1),at(i+1,j+1),at(i+1,j),i===11||i===3?M.glass:M.metal,i===11?lip:body,
+      [L,L,H,H],[.59+j*.311/n,.268+i*.022,.311/n,.022],[normal(i,j),normal(i,j+1),normal(i+1,j+1),normal(i+1,j)])
   }
-  f.bar([0,.218,0],[0,.245,0],.012,M.wood,beam,6,.026,1)
+  f.bar([0,.218,0],[0,.237,0],.013,M.wood,beam,9,.017)
+  f.bar([0,.237,0],[0,.246,0],.023,M.wood,beam,9,.022,1)
+  f.bar([0,.246,0],[0,.247,0],.004,M.glass,zinc,7,.004,1)
+  for(const [h,r] of [[.036,.145],[.038,.146],[.165,.136],[.2,.08]])
+    f.bar([0,h,0],[0,h+.0025,0],r+.0008,M.glass,h>.1?lip:0x725734,n,r+.0015)
+  for(const side of [-1,1]){
+    f.bar([side*.143,.15,0],[side*.159,.15,0],.013,M.metal,0x826340,9,.011,1)
+    f.bar([side*.159,.15,0],[side*.163,.15,0],.006,M.glass,lip,8,.004,1)
+  }
   const spout=[[-.127,.091,.045],[-.186,.122,.036],[-.214,.176,.024],[-.251,.208,.018]]
   const point=(i,j)=>{
     const [x,y,r]=spout[i],prev=spout[max(0,i-1)],next=spout[min(i+1,3)]
@@ -474,7 +473,7 @@ function shop(f,w,r){
   f.panel(counter,2.334,.428,min(1.07,span-.133),.032,M.light,0xefe6bb)
   for(const x of [counter-.394,counter+.394])
     f.bar([x,2.385,.486],[x,2.692,.486],.007,M.metal,iron,3)
-  f.lamp(counter,2.244,.266,.81,.83,2.87)
+  f.lamp(counter,2.244,.266,.63,1.32,2.87)
   f.box(counter,2.218,.036,span+.134,.087,.065,M.wood,pine,.9,1)
   for(const s of [-1,1])rod(f,[counter+s*span*.471,2.194,.038],
     [counter+s*span*.471,2.696,.038],.012,rust)
@@ -496,6 +495,7 @@ function shop(f,w,r){
   const size=min(.347,span*.194),len=size*4.91
   sign.box(0,0,0,len+.056,.427,.076,M.wood,0x554332,.9,1)
   workshopSign(sign.child(0,0,-.041),'五金日杂',len,.391,0xb3a47b,0x292f2a,'metal')
+  f.w.detail(1,()=>enamelSign(sign,len,.391))
   for(const s of [-1,1]){
     sign.box(s*(len*.5-.022),.105,.062,.032,.348,.086,M.metal,rust,.86,7)
     sign.panel(s*(len*.5-.022),0,-.047,.026,.375,M.metal,rust,.83)
@@ -505,6 +505,13 @@ function shop(f,w,r){
   tab.box(0,0,.007,.314,.738,.066,M.wood,0x936947,.91,1)
   workshopSign(tab.child(0,0,-.03),'补锅',.29,.715,0xc5b68d,0x872e20,'lime')
   f.barrier(-a+.189,-.034,.315,.068)
+  f.w.detail(1,()=>{
+    for(let s of [-1,1]){
+      tab.box(s*.145,0,-.029,.012,.714,.019,M.wood,s>0?0x845835:0x614438,.88,1)
+      tab.bar([0,s*.327,-.024],[0,s*.327,-.039],.006,M.metal,iron,7,.004,1)
+      tab.box(0,s*.358,-.029,.314,.016,.02,M.wood,0x6c4231,1,1)
+    }
+  })
   f.w.detail(1,()=>{
     for(const x of [left+.025,right-.035]){
       f.box(x,2.593,.53,.058,.115,1.092,M.wood,beam,.94,7)

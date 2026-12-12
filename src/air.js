@@ -1,33 +1,43 @@
 import { grade } from './geography.js'
 import { wetPoint } from './runoff.js'
 import { vapour } from './warmth.js'
-import { region, surfaceHeight, near, inside } from './terrain.js'
+import { region, surfaceHeight, near, inside, blocked } from './terrain.js'
 import {gust,exposure} from './breeze.js'
-import {rng, clamp, floor, cos, sin, TAU, abs, max, min, mix, smooth} from './math.js'
-import {isOpen} from './activity.js'
+import {rng, floor, cos, sin, TAU, max, min, mix, smooth} from './math.js'
+import {isOpen} from './circuits.js'
+import {lampGlint,nearestLamp,outlets,runoffDrops,spray} from './rainDrops.js'
+export {splash,bead} from './rainDrops.js'
 
 const frac=v=>v-floor(v)
-export const streak=0, steam=1, splash=2, mote=3
+export const streak=0, steam=1, mote=3
 
 export function groundAt(world,x,z) {
   const p=region(world,x,z)
   return p?surfaceHeight(p,x,z,true):null
 }
 
-export function roofAt(world,x,z,clock){
+function umbrellas(world,clock){
+  const list=[]
+  for(const a of world.stalls){
+    if(!a.canopy||!isOpen(a.trade,clock))continue
+    const dx=-a.width*.24,dz=.273
+    list.push({x:a.pos[0]+dx*cos(a.angle)+dz*sin(a.angle),
+      z:a.pos[2]+dz*cos(a.angle)-dx*sin(a.angle),
+      y:a.pos[1]-a.height+2.46,r2:(1.095*a.width**.51)**2})
+  }
+  return list
+}
+
+export function roofAt(world,x,z,clock,covers=umbrellas(world,clock)){
   for(const room of world.interiors){
-    if(x>=room.x1-.02&&x<=room.x2+.02&&z>=room.z1-.02&&z<=room.z2+.02)return Infinity
+    if(inside(room,x,z,.02))return Infinity
   }
   let y=-Infinity
   for(const a of near(world.shelters,x,z,.025)){
     if(inside(a,x,z,.025))y=max(y,a.y)
   }
-  for(const a of world.stalls){
-    if(!a.canopy||!isOpen(a.trade,clock))continue
-    const dx=-a.width*.24,dz=.273
-    const px=a.pos[0]+dx*cos(a.angle)+dz*sin(a.angle)
-    const pz=a.pos[2]+dz*cos(a.angle)-dx*sin(a.angle)
-    if((x-px)**2+(z-pz)**2<(1.095*a.width**.51)**2)y=max(y,a.pos[1]-a.height+2.46)
+  for(const a of covers){
+    if((x-a.x)**2+(z-a.z)**2<a.r2)y=max(y,a.y)
   }
   return y
 }
@@ -37,36 +47,60 @@ export function roofAt(world,x,z,clock){
 function showers(state,eye) {
   const {world,sky}=state
   const ex=floor(eye.x/6),ez=floor(eye.z/6)
-  const key=[ex,ez,state.stock.key,Math.floor(sky.climate.hour*2)].join(',')
-  if(state.shower?.key===key)return state.shower
-  const clouds=[],drips=[]
+  const tag=state.stock.key+','+floor(sky.climate.hour*2)
+  const key=[ex,ez,tag].join(',')
+  const previous=state.shower
+  if(previous?.key===key)return previous
+  const clouds=[],cells=new Map(),covers=umbrellas(world,sky.climate.hour)
   for(let u=ex-3;u<=ex+3;u++)for(let v=ez-3;v<=ez+3;v++){
-    const r=rng(218331+u*967137+v*764481)
-    for(let i=0;i<244;i++){
-      const x=(u+r())*6,z=(v+r())*6
-      const offset=r(),speed=r(5.5,9.4),brightness=r(.43,1),phase=r(),width=r(.0018,.0059)
-      const floorY=groundAt(world,x,z)
-      if(floorY===null)continue
-      const shelter=roofAt(world,x,z,sky.climate.hour)
-      if(shelter===Infinity)continue
-      const {y:impact,bowl}=wetPoint(state.contact,x,z,floorY)
-      const ground=impact+.0024
-      const lee=exposure(world,x,z,sky.climate)
-      clouds.push({x,z,ground,bowl,y:max(ground,shelter),speed,offset,brightness,phase,width,lee})
+    // Spend the extra samples within six metres, where individual drops
+    // resolve on the stone. Beyond that the slope shader carries the detail.
+    const close=Math.abs(u-ex)<=1&&Math.abs(v-ez)<=1
+    const id=u+65536*v
+    let cell=previous?.tag===tag&&previous.cells.get(id)
+    if(close&&cell&&!cell.close)cell=null
+    if(!cell){
+      cell=[]
+      cell.close=close
+      const lamps=(world.lamps??[]).filter(l=>(l.p[0]-u*6-3)**2+(l.p[2]-v*6-3)**2<(l.r+5)**2)
+      const r=rng(218331+u*967137+v*764481)
+      for(let i=0;i<(close?820:244);i++){
+        const x=(u+r())*6,z=(v+r())*6
+        const offset=r(),speed=r(5.5,9.4),brightness=r(.43,1),phase=r(),width=r(.0018,.0059)
+        const floorY=groundAt(world,x,z)
+        if(floorY===null)continue
+        const shelter=roofAt(world,x,z,sky.climate.hour,covers)
+        if(shelter===Infinity)continue
+        const {y:impact,bowl}=wetPoint(state.contact,x,z,floorY)
+        const ground=impact+.0024
+        const lee=exposure(world,x,z,sky.climate)
+        const lamp=nearestLamp(lamps,x,ground+1.7,z)
+        cell.push({x,z,ground,bowl,y:max(ground,shelter),speed,offset,brightness,phase,width,lee,lamp,local:i>=244,odd:null,even:null})
+      }
     }
+    cells.set(id,cell)
+    for(const p of cell)if(close||!p.local)clouds.push(p)
   }
-  const r=rng(33492)
-  for(const roof of world.shelters){
-    const [a,b]=roof.edge,n=5+floor(r(2,6))
-    for(let k=0;k<n;k++){
-      const t=r(),x=mix(a[0],b[0],t),z=mix(a[2],b[2],t)
-      const floorY=groundAt(world,x,z)
-      if(floorY===null||a[1]-floorY>3.8||a[1]-floorY<1)continue
-      const {y:impact,bowl}=wetPoint(state.contact,x,z,floorY)
-      drips.push({x,z,bowl,y:a[1],fall:a[1]-impact-.009,freq:r(.53,1.68),offset:r()})
-    }
+  const drips=outlets(state,ex*6+3,ez*6+3)
+  return state.shower={key,tag,clouds,drips,cells,covers}
+}
+
+// The dense foreground layer scatters landing points on every arrival.
+// Keep the two most recent destinations while the previous splash dies away.
+function landing(state,p,cycle,covers){
+  if(!p.local||p.y!==p.ground)return p
+  const hit=cycle&1?(p.odd??={}):(p.even??={})
+  if(hit.cycle===cycle)return hit
+  const phase=p.offset*87+cycle*2.4
+  let x=p.x+.129*sin(phase*3.13),z=p.z+.129*cos(phase*2.38)
+  let height=groundAt(state.world,x,z)
+  if(height===null||roofAt(state.world,x,z,state.sky.climate.hour,covers)>height){
+    x=p.x;z=p.z;height=groundAt(state.world,x,z)
   }
-  return state.shower={key,clouds,drips}
+  const point=wetPoint(state.contact,x,z,height)
+  hit.x=x;hit.z=z;hit.y=hit.ground=point.y+.0024
+  hit.bowl=point.bowl;hit.lamp=p.lamp;hit.cycle=cycle
+  return hit
 }
 
 export function airborne(state,t,eye,emit) {
@@ -97,42 +131,37 @@ export function airborne(state,t,eye,emit) {
     }
   }
   if(rain>.008||wetness>.74){
-    const {clouds,drips}=showers(state,eye)
+    const {clouds,drips,covers}=showers(state,eye)
     if(rain>.008)for(const p of clouds){
-      if(p.phase>min(1,.13+rain*1.44))continue
+      if(p.phase>(p.local?rain*1.1:.13+rain*1.44))continue
       const d=dist(p.x,p.z)
-      if(d>249||d<.1296)continue
-      const fade=(1-smooth(98,249,d))*smooth(.13,2,d)
-      const v=frac(p.offset+p.speed*t/9.2)
-      const fall=(1-v)*9.2
+      if(d>(p.local?36:249)||d<.1296)continue
+      const fade=(p.local?1-smooth(16,36,d):1-smooth(98,249,d))*smooth(.13,1.4,d)
+      const clock=p.offset+p.speed*t/9.2
+      const cycle=floor(clock),age=(clock-cycle)*9.2/p.speed
+      const fall=9.2-age*p.speed
+      const seed=cycle*2.39996+p.offset*TAU
       const bend=gust(c,t,p.x,p.z)*.074*mix(p.lee,1,smooth(.2,7,fall))
-      const x=p.x-fall*bend*dx,y=p.y+fall,z=p.z-fall*bend*dz
-      const width=max(p.width,.00121*Math.sqrt(d))
-      const alpha=p.brightness*fade*(.185+rain*.219)*min(1,p.width*1.9/width)
-      if(fall>.084)emit(streak,x,y,z,width,min(fall,(.0081+p.phase*.0094)*p.speed),alpha,bend*dx,bend*dz)
-      // Sparse ballistic flecks on exposed stone. The puddles themselves
-      // refract in the surface shader, so there are no floating white hoops.
-      if(p.y===p.ground&&d<54&&v<.126&&p.brightness>.58){
-        const dt=v*9.2/p.speed
-        const a=p.offset*TAU
-        for(let j=0;j<(p.brightness>.84?3:1);j++){
-          const impulse=.365+.16*j+.22*p.brightness
-          const height=dt*(impulse-4.9*dt)
-          if(height<=0)continue
-          const angle=a+j*2.219,off=dt*(.174+p.phase*.18)
-          const size=.0035+.002*p.brightness
-          emit(splash,p.x+cos(angle)*off,p.ground+height,p.z+sin(angle)*off,size,size*1.57,
-            alpha*(1-dt*4.87),a)
-        }
+      const width=max(p.width,.00194*Math.sqrt(d))
+      const alpha=p.brightness*fade*(.18+rain*.296)*min(1,p.width*2.29/width)
+      // Expose a short segment behind the moving head. Its lower endpoint
+      // reaches the tread exactly at the beginning of the ballistic spray.
+      const length=(.0089+p.phase*.0114)*p.speed
+      const mid=fall+length*.5
+      const dest=landing(state,p,cycle+1,covers)
+      const x=dest.x-mid*bend*dx,z=dest.z-mid*bend*dz,y=dest.y+mid
+      if(fall>=3.2||roofAt(state.world,x,z,c.hour,covers)<=y)
+        emit(streak,x,y,z,width,length,alpha,bend*dx,bend*dz,0,lampGlint(p.lamp,x,y,z))
+      if(p.y===p.ground&&d<65&&age<.245){
+        const energy=p.brightness*(.86+.14*cos(seed))
+        const hit=landing(state,p,cycle,covers)
+        if(energy>.55-.17*hit.bowl&&!(state.world.solids&&blocked(state.world,hit.x,hit.z,.004)))
+          spray(state,hit,age,seed,d,energy,emit)
       }
     }
     for(const p of drips){
-      if(dist(p.x,p.z)>96||rain<.008&&p.offset>c.pools*.43)continue
-      const v=frac(p.offset+t*p.freq*(.6+rain))
-      if(v>.81)continue
-      const fall=p.fall*(v/.81)**2
-      const drift=fall*fall*.012*gust(c,t,p.x,p.z)
-      emit(streak,p.x+dx*drift,p.y-fall,p.z+dz*drift,.0062,.013+.028*fall,.41,drift*dx,drift*dz)
+      const d=dist(p.x,p.z)
+      if(d<106)runoffDrops(state,p,t,d,emit)
     }
   }
   if(sky.dayMix>.25&&rain<.05){

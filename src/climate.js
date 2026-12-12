@@ -38,6 +38,10 @@ function weather(date){
   const {rain,dryHours}=interval
   const humidity=average(C.humidity)*.01
   let cloud=clamp(1-.014*average(C.sunshine)+r(-.32,.18))
+  // Broken clouds move in bands over the basin. The phases continue
+  // through midnight and wrap across the same 365-day calendar.
+  const dayTime=(index+hour/24)/365
+  cloud=clamp(cloud+.071*sin(2*PI*dayTime*618)+.037*cos(2*PI*dayTime*1079))
   if(wetDay||rain>0)cloud=max(cloud,.75+rain*.21)
   const wetness=clamp(.108+humidity*.24+rain+.69*exp(-dryHours/3.1)-.275*(1-cloud))
   const temp=average(C.mean)+r(-2.17,2.36)+cos((hour-15)*PI/12)*(average(C.high)-average(C.mean))*(1-.22*cloud)-rain*3

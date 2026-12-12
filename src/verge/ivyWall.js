@@ -5,7 +5,7 @@ import { M, clamp, floor, max, min, mix, rng, scales } from '../math.js'
 export function joint(y,H,site){
   if(!site.wallUV)return y
   const [,v,,dv]=site.wallUV
-  const course=1/(dv*12)
+  const course=1/Math.abs(dv*12)
   const h=(Math.round((v+y*dv)*12)/12-v)/dv
   return h<.032?h+course:h>H-.032?h-course:h
 }
@@ -47,19 +47,31 @@ export function seep(f,seed,site,x,y,water,woody){
       last=row;prev=dark
     }
   }
-  // An interrupted crevice, scale chips and the compressed black edge of
-  // the old bed joint beneath the exposed root neck.
-  const longest=min(A-Math.abs(x)-.016,woody?.18:.113)
+  // Recessed lip around a root where lime has fallen from the bed joint.
+  // The dark core follows the seam. Chips above and below slope all the
+  // way back to the block, even at an oblique approach along the stairs.
+  const longest=min(A-Math.abs(x)-.013,woody?.201:.146)
   for(const d of [-1,1]){
-    let a=x,b=y,w=woody?.011:.006
-    const dx=d*longest*r(.08,.23)
-    for(let k=1;k<=5;k++){
-      const X=clamp(a+dx*r(.54,1.22),-A+.005,A-.005)
-      const Y=clamp(b+r(-.004,.005),.015,H-.015),h=w*r(.37,.97)
-      const z=-.00181
-      face([[a,b-w,z],[X,Y-h,z],[X,Y+h,z],[a,b+w,z]],M.block,rock,[.45,.51,.32,.35])
-      if(k===1||r()<.37)face([[a,b+w,z],[X,Y+h,z],[X,Y+h+.002,z],[a,b+w+r(.002,.005),z]],M.block,rock,[1,.84,1.07,.97])
-      a=X;b=Y;w=h
+    const span=longest*r(.5,1)
+    const gap=woody?.014:.009
+    let last
+    for(let k=0;k<=9;k++){
+      const t=k===9?1:k?r(k-.28,k+.3)/9:0
+      const w=gap*(1.04-t**1.33)
+      const X=x+d*t*span,Y=y+r(-.0026,.0027)+.0031*Math.sin(t*11)
+      const top=Y+r(.46,1.17)*w,bot=Y-r(.51,1.02)*w
+      const row=[
+        [X,clamp(bot-r(.002,.009),.002,H-.002),0],
+        [X,bot,-r(.0023,.0061)],
+        [X,top,-r(.002,.0049)],
+        [X,clamp(top+r(.0018,.0083),.002,H-.002),0]
+      ]
+      if(last){
+        face([last[1],row[1],row[2],last[2]],M.block,rock,[.55,.62,.39,.44])
+        if(k<4||r()<.72)face([last[0],row[0],row[1],last[1]],M.block,rock,[.86,.78,1.46,1.12])
+        if(k<5||r()<.56)face([last[2],row[2],row[3],last[3]],M.block,rock,[.47,.54,1.18,.97])
+      }
+      last=row
     }
   }
   // Moss crust occurs in small colonies on damaged joints, not a green border.
@@ -68,7 +80,11 @@ export function seep(f,seed,site,x,y,water,woody){
     const dx=clamp(x+(r()-.5)*.212,-A+.016,A-.016)
     const dy=clamp(y+r(-.013,.013),.013,H-.013)
     const a=r(.002,.013),b=a*r(.33,.81),z=r(-.0039,-.0021)
-    face([[dx-a,dy-b*.53,z],[dx+a*.41,dy-b,z],[dx+a,dy+b*.46,z],[dx-a*.62,dy+b,z]],
-      M.detail,r()<.7?0x505437:0x73804a,[.49,.66,.87,.76])
+    const pigment=r()<.7?0x557038:0x788644
+    const crown=[dx,dy,z-.0026]
+    const ring=[[dx-a,dy-b*.53,0],[dx-a*.22,dy-b,0],[dx+a*.63,dy-b*.68,0],
+      [dx+a,dy+b*.46,0],[dx+a*.31,dy+b,0],[dx-a*.62,dy+b*.94,0]]
+    for(let j=0;j<6;j+=2)
+      face([crown,ring[j],ring[j+1],ring[(j+2)%6]],M.detail,pigment,[1.14,.63,.79,.56])
   }
 }

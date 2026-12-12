@@ -1,5 +1,7 @@
 import { M, TAU, sin, cos, tint, max, min, rng, clamp, smooth, hypot, stride, ink, rust } from './math.js'
 import { wornEdge } from './interiorWear.js'
+import { roastFrame } from './marketRoast.js'
+import { yokeFrame } from './marketYoke.js'
 
 // Smooth baked shading at the contact points of the stove, fruit bucket,
 // display trays and telephone. The upper surface follows the timber grain
@@ -12,11 +14,12 @@ function tabletop(f,stand,index,z,cut,len,depth,m,c,r){
     const shadow=d=>.43+.57*smooth(-.019,.092,d)
     let ao=1
     if(trade==='bread')ao=min(shadow(circle(.376,.044,.233)),shadow(box(-.279,-.034,.269,.247)))
-    if(trade==='greens')ao=shadow(box(0,0,.455*w,.337))
+    if(stand.landing===7)ao=shadow(box(0,0,.455*w,.337))
+    if(stand.landing===16)ao=min(shadow(circle(-.621,.123,.157)),shadow(circle(-.183,.153,.126)),
+      shadow(circle(.224,.153,.155)),shadow(circle(.646,.151,.149)))
     if(trade==='fruit')ao=min(shadow(circle(-.29*w,.075,.155)),shadow(box(.17*w,-.014,.295*w,.299)))
-    if(trade==='snacks'){
-      for(let t of [-1,0,1])ao=min(ao,.45+.55*shadow(circle(.39*t,.042,.14)))
-    }
+    if(stand.landing===12)ao=min(shadow(circle(-.45,.05,.177)),shadow(circle(-.017,.069,.168)),
+      shadow(circle(.505,.127,.057)),shadow(box(-.216,-.253,.255,.068)))
     if(trade==='phone')ao=min(shadow(box(.201,.08,.162,.109)),.19+.81*shadow(box(-.266,.011,.143,.143)))
     if(stand.canopy)ao=min(ao,shadow(circle(-w*.24,.273,.033)))
     return ao
@@ -253,9 +256,11 @@ function sack(g,w,c,seed){
 }
 
 export function frame(f,s) {
+  if(s.landing===9)return yokeFrame(f,s)
+  if(s.landing===18)return roastFrame(f,s,wheel)
   const r=rng(7500887+137*s.landing)
   counter(f,s,r)
-  const cart=s.trade==='fruit'||s.landing===18
+  const cart=s.trade==='fruit'
   if(cart)handcart(f,s)
   else table(f,s)
   if(s.trade==='greens')return

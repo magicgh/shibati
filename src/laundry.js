@@ -1,212 +1,113 @@
-import { M, PI, TAU, cos, cross, max, min, mix, rng, sin, smooth, sub, tint, unit } from './math.js'
+import { min, floor, TAU, rng, tint } from './math.js'
+import { railHeight, rail } from './laundry/hardware.js'
+import { shirt, trousers, linen, socks, skirt } from './laundry/cuts.js'
 
-const cotton=[0xede4cb,0x88a1a6,0x9d5241,0x748170,0x49627a,0xccc3aa]
-const denim=[0x404d5a,0x595749,0x384549,0x415773]
-const points=n=>Array.from({length:n+1},(_,i)=>i/n)
+// Each household has its own washing, including cooler and warmer cuts.
+// Width is the full span at the cuffs or the widest part of the skirt.
+const outfits=[
+  ['shirt','pants','socks','towel'],['sheet','towel'],['shorts','tee','socks'],
+  ['skirt','shirt'],['sheet','tee'],['shirt','shorts','socks'],['vest','pants','towel'],
+  ['jacket','pants','socks'],['sheet'],['pants','shirt','skirt','towel'],
+  ['vest','shorts','towel'],['sheet','socks'],['tee','skirt','socks'],['pants','tee','socks']
+]
+const cotton=[0xc6d1cf,0xd9d2be,0xb7c5ce,0x6d8f99,0xb89d96,0x9ca6ac,0xede1c8]
+const denim=[0x384250,0x3b4f5d,0x5a6e7c,0x625d53,0x565e59,0x424044]
+const dyed=[0xa96a5e,0xa09067,0x7d9689,0x526a78,0xab8994,0x876865,0x6e7c70]
+const table={
+  shirt: [shirt,.77,.77,.639,.715,cotton,.4],
+  jacket:[shirt,.77,.77,.62,.69,denim,.355],
+  tee:   [shirt,.71,.71,.569,.644,dyed,.47],
+  vest:  [shirt,.426,.426,.553,.618,cotton,.48],
+  pants: [trousers,.437,.489,.931,1.02,denim,.408],
+  shorts:[trousers,.436,.477,.448,.545,denim,.356],
+  skirt: [skirt,.611,.724,.62,.831,dyed,.538],
+  socks: [socks,.383,.407,.231,.294,cotton,.188],
+  sheet: [linen,1.224,1.477,.928,1.168,cotton,.536],
+  towel: [linen,.346,.444,.524,.689,dyed,.399]
+}
 
-// Each patch has a continuous normal field. The pinned edge always has v=1,
-// including both leaves of linen folded over the same line.
-function cloth(f,columns,rows,shape,color,wrap=false){
-  const us=Array.isArray(columns)?columns:points(columns),cols=us.length-1
-  const grid=rows.map(t=>us.map(u=>f.at(...shape(u,t))))
-  const normal=grid.map((row,j)=>row.map((_,i)=>{
-    const up=grid[max(j-1,0)][i],down=grid[min(j+1,rows.length-1)][i]
-    const l=row[i-1]||row[wrap?cols-1:0],r=row[i+1]||row[wrap?1:cols]
-    return unit(cross(sub(up,down),sub(r,l)))
-  }))
-  for(let j=1;j<grid.length;j++){
-    const a=grid[j],b=grid[j-1],n=normal[j],m=normal[j-1]
-    const t=rows[j],v=rows[j-1]
-    for(let i=0;i<cols;i++){
-      const c=typeof color==='number'?color:color((us[i]+us[i+1])*.5,(t+v)/2)
-      f.w.emit(a[i],a[i+1],b[i+1],b[i],M.laundry,c,1,
-        [us[i],1-t,us[i+1]-us[i],t-v],[n[i],n[i+1],m[i+1],m[i]])
+function support({a},index){
+  const r=rng(40711+index*9131)
+  const bamboo=!!a.balcony||r()<.37
+  // A bare window has no cage to clear. Its stays can sit further in and
+  // lower so that reaching the line and clearing the tree crown are easier.
+  const bare=!a.balcony&&!a.guard
+  const depth=-a.z-(bare?r(.077,.124):0)
+  const f=a.f.child(a.x,a.y-(bare?r(.135,.212):0),-depth)
+  // Keep the ends clear of the service wires that fan out to the balconies.
+  const width=min(3.45,a.width*(a.balcony?.858:1))
+  const rack={
+    index,pos:f.at(0,0,0),angle:f.a,width,depth,
+    balcony:!!a.balcony,guard:!!a.guard,bamboo,radius:bamboo?.018:.0045,
+    slope:r(-.015,.015),sag:bamboo?r(.003,.009):r(.036,.069)
+  }
+  rail(f,rack)
+  return rack
+}
+
+function clothes(w,rack,c){
+  const {index,width}=rack
+  // Before dawn an overnight towel still belongs to yesterday's load.
+  const date=((c.index??0)+(c.hour<6?364:0))%365
+  const r=rng(943783+Math.imul(date,563051)+Math.imul(index,90091))
+  const month=c.hour<6&&c.day===1?(c.month+11)%12:c.month
+  const cold=month<2||month>9,summer=month>4&&month<9
+  const open=r(6.4,9.1)+(cold?.83:0)
+  const close=r(16.7,19.5)+(summer?.94:0)
+  const overnight=index===0||index===5||index===9||index===13
+  const wet=c.rain>.03||c.dryHours<r(.27,1.13)
+  const inside=wet||c.hour<open||c.hour>=close
+  if(inside&&(!overnight||(wet&&!rack.balcony)))return []
+  const kinds=outfits[index%outfits.length]
+  const load=[]
+  const gap=.099,span=width-.217
+  let used=0
+  for(const original of kinds){
+    let kind=original
+    if(cold){
+      if(kind==='shorts')kind='pants'
+      if(kind==='tee')kind=r()<.64?'jacket':'shirt'
+      if(kind==='vest')kind='shirt'
+    }else if(summer){
+      if(kind==='jacket')kind='tee'
+      if(kind==='pants'&&index>0&&r()<.5)kind='shorts'
+      if(kind==='shirt'&&index>0&&r()<.57)kind='vest'
     }
+    const [draw,minW,maxW,minH,maxH,palette,free]=table[kind]
+    const width=min(span,r(minW,maxW))
+    if(width<minW||width+used+(load.length?gap:0)>span)continue
+    const length=r(minH,maxH)
+    const color=tint(palette[floor(r(0,palette.length))],r(.947,1.025))
+    const trim=kind==='sheet'?(index%2?0x86615b:0x637982):
+      kind==='tee'&&r()<.52?0xe2dabd:tint(color,r(.67,.88))
+    const piece={kind,width,length,color,trim,phase:r(0,TAU),pattern:floor(r(0,3)),travel:free*r(.94,1.094)}
+    used+=width+(load.length?gap:0)
+    load.push({draw,piece})
   }
+  const f=w.root.child(...rack.pos,rack.angle)
+  const extra=span-used,step=gap+min(.175,extra/(load.length+1))
+  let cursor=(width-used-(step-gap)*(load.length-1))*.5-width*.5+r(-.06,.06)
+  const pieces=[]
+  for(const {draw,piece} of load){
+    const x=cursor+piece.width*.5
+    cursor+=piece.width+step
+    // Leave a few small items at their original clips, never teleport the
+    // remaining pieces to the centre when a resident takes in a sheet.
+    if(inside&&piece.kind!=='socks'&&piece.kind!=='towel')continue
+    if(wet)piece.travel*=.67
+    draw(f.child(x,0,0),piece,u=>railHeight(rack,x+u),rack.radius)
+    pieces.push(piece.kind)
+  }
+  return pieces
 }
 
-function peg(f,x,y,color){
-  f.w.detail(1,()=>{
-    const g=f.child(x,y,0,.16*sin(39*x))
-    for(const s of [-1,1])g.box(0,.008,s*.021,.017,.083,.015,M.wood,color)
-    g.box(0,.022,0,.023,.014,.046,M.metal,0x554a3d)
-  })
+// Reuse the existing half-hour stock pass. Supports stay in the static mesh,
+// the only per-frame movement is the existing GPU cloth displacement.
+export function dryingLaundry(world,shelf,climate){
+  return (world.laundryRacks??[]).map(rack=>clothes(shelf,rack,climate))
 }
 
-function linen(f,line,width,h,base,stripe,phase){
-  const rows=[0,.022,.05,.21,.47,.69,.826,.84,.866,.896,.918,.928,.98,1]
-  const colors=(u,t)=>{
-    if(t>.978)return tint(base,.88)
-    if((t>.826&&t<.842)||(t>.866&&t<.9))return stripe
-    if(t>.918&&t<.928)return tint(stripe,1.22+.19*cos(u*162))
-    return base
-  }
-  for(const side of [-1,1]){
-    const len=h*(side===-1?1:.81)
-    const cols=width>1?28:14
-    const levels=side<0?rows:[0,.022,.05,.23,.55,.83,.96,1]
-    cloth(f,side<0?cols:cols/2,levels,(u,t)=>{
-      const roll=min(1,t/.05)*PI/2
-      const slack=max(0,(t-.05)/.95)
-      const q=(u-.5)*width,crease=u*TAU*(width>1?3.85:2.1)+phase
-      const wave=sin(crease+.72*t)+.21*sin(crease*1.65-1.3*t)
-      const x=q*(1-.045*slack)+.024*slack*sin(phase+6*u)
-      const y=line(q)+.026*cos(roll)-len*slack+slack*(.009*wave+.041*(u-.5)*sin(phase))
-      const z=side*(.026*sin(roll)+slack*.027)+.027*wave*smooth(0,.43,t)+.038*sin(4*t)*slack
-      return [x,y,z]
-    },side<0?colors:tint(base,.9))
-  }
-  for(const s of [-1,1])peg(f,s*width*.41,line(s*width*.41),0x9b7953)
-}
-
-// Flattened tubes retain volume when viewed from the side of a flight.
-function tube(f,n,rows,shape,color){
-  cloth(f,n,rows,(u,t)=>shape(-cos(TAU*u),-sin(TAU*u),t),color,true)
-}
-function trousers(f,line,width,color,phase){
-  // The waistband is a single continuous piece. The legs separate below it.
-  tube(f,24,[0,.032,.049,.13,.195,.244],(q,d,t)=>{
-    const split=smooth(.12,.244,t)
-    const x=q*width*mix(.475+.018*sin(t*14),.468,split)
-    const y=line(x)-t*(.953+.019*q)+.012*q*q*(1-split)
-    const leg=2*Math.abs(q)-1
-    const z=mix(d*(.036+.016*sin(PI*t*3)),Math.sign(d)*.035*Math.sqrt(max(0,1-leg*leg)),split)
-    return [x,y,z]
-  },(u,t)=>t<.032?tint(color,.73):t<.049?tint(color,1.16):color)
-  for(const s of [-1,1]){
-    tube(f,12,[.198,.263,.39,.56,.69,.84,.968,.985,1],(q,d,t)=>{
-      const split=smooth(.24,1,t)
-      const x=(s+q*(1-.29*split))*.234*width+s*.018*split+.015*sin(5*t)*split
-      const y=line(x)-t*(.957+.019*s)+.009*d*t
-      const z=.034*d+.012*sin(5*q+phase+1.6*t)*smooth(.24,.48,t)+.027*t*sin(phase+4*t)
-      return [x,y,z]
-    },(u,t)=>t>.985?tint(color,.78):t>.968?tint(color,1.13):color)
-    peg(f,s*width*.41,line(s*width*.41),s<0?0x985847:0xaf8d57)
-  }
-}
-
-function shirt(f,line,color,style,phase){
-  const g=f.child(0,line(0),0)
-  // Bent wire hook and the two sloping shoulders of the hanger.
-  let last=[0,-.13,0]
-  for(let i=0;i<=8;i++){
-    const a=-.46+i*.52,p=[0,.034*sin(a),.034*cos(a)]
-    g.bar(last,p,.0037,M.metal,0x665c4c,4)
-    last=p
-  }
-  for(const s of [-1,1])g.bar([0,-.122,0],[s*.196,-.202,0],.0045,M.metal,0x675e55,4)
-  const body=g.child(0,-.137,0)
-  const buttoned=style===1,trim=tint(color,.78)
-  const columns=buttoned?[...points(20),.243,.257].sort((a,b)=>a-b):20
-  const length=(buttoned?.724:.645)+.026*sin(phase)
-  const shape=(q,d,t)=>{
-    const collar=1-smooth(0,.45,Math.abs(q))
-    const drop=.052*q*q+collar*(d<0?.071:.018)
-    const x=q*(.207+.04*smooth(0,.25,t)-.014*t)+.014*t*sin(4*t+phase)
-    const y=-mix(drop,length,t)+.007*t*sin(5*q+phase)
-    const z=d*(.021+.033*sin(PI*t))+.017*sin(q*5+1.4*t)*t+.017*sin(5*t)
-    return [x,y,z]
-  }
-  tube(body,columns,[0,.038,.09,.23,.34,.38,.42,.58,.78,.96,1],shape,(u,t)=>{
-    if(t<.038||t>.96)return trim
-    if(buttoned&&Math.abs(u-.25)<.007)return tint(color,.87)
-    return style===0&&t>.34&&t<.38?0xddd5bc:color
-  })
-  if(buttoned){
-    for(const t of [.126,.294,.462,.63,.798]){
-      const [x,y,z]=shape(0,-1,t)
-      body.panel(x,y,z-.004,.011,.011,M.laundry,0xcac5b2,1,[.24,1-t-.008,.02,.016])
-    }
-    for(const s of [-1,1]){
-      body.face([s*.062,-.127,-.043],[s*.112,-.024,-.034],[s*.06,-.002,-.026],
-        [0,-.071,-.034],M.laundry,tint(color,1.09),1,[.21,.848,.09,.152])
-    }
-  }
-  for(const s of [-1,1]){
-    // Sleeve vertices share the torso's wind weights at the shoulder.
-    const rows=buttoned?[.15,.24,.4,.58,.71,.795,.85]:[.15,.23,.34,.414,.457]
-    tube(body,10,rows,(q,d,v)=>{
-      const t=(v-.15)/(rows.at(-1)-.15)
-      const a=(q+1)/2
-      const x=s*mix(.126+.033*a,buttoned?.382-.11*a:.369-.079*a,buttoned?Math.sqrt(t):t)
-      const y=-mix(.04+.146*a,buttoned?.535+.032*a+.01*s:.162+.137*a,t)-.021*sin(PI*t)
-      const z=.006*d+smooth(0,.31,t)*(.029*d+.009*sin(4*q+phase)*t+(buttoned?.021*sin(6*t+s):0))
-      return [x,y,z]
-    },(u,t)=>t>rows.at(-2)?trim:color)
-  }
-}
-
-function socks(f,line,color){
-  for(const s of [-1,1]){
-    const x=.091*s
-    tube(f,8,[0,.083,.124,.18,.48,.61,.72,.81,.9,.96,1],(q,d,t)=>{
-      const heel=smooth(.54,.84,t)
-      const width=.043+.039*heel-.066*smooth(.87,1,t)
-      return [x+.05*heel+q*width,line(x)-.284*t-.013*q*heel,
-        (.014-.0138*smooth(.9,1,t))*d+.012*sin(6*t+s)]
-    },(u,t)=>t>.083&&t<.124?0x566778:color)
-    peg(f,x,line(x),0x9b553d)
-  }
-}
-
-function supports(f,a,width,bamboo){
-  const r=width*.5,depth=-a.z
-  for(const s of [-1,1]){
-    const x=s*(bamboo?r-.035:r)
-    if(a.balcony){
-      f.bar([x,-.93,depth-.89],[x,.019,0],.017,M.metal,0x615043,5)
-      f.wire([x,0,0],[x,.34,depth],.044,.006,0x483931)
-    }else{
-      f.box(x,-.103,depth-.03,.043,.268,.063,M.metal,0x584532)
-      f.bar([x,-.025,depth],[x,-.025,-.048],.017,M.metal,0x604f3d,6)
-      f.bar([x,-.216,depth],[x,-.025,.22],.011,M.metal,0x74583d,4)
-    }
-  }
-  if(!bamboo){
-    f.wire([-r,0,0],[r,0,0],.071,.005,0x594b38,16)
-    return x=>-.071*(1-(x/r)**2)
-  }
-  f.bar([-r-.09,0,0],[r+.07,0,0],.022,M.wood,0xa4824b,7,.018,true)
-  for(let x=-r+.055;x<r;x+=.324){
-    f.bar([x,0,0],[x+.011,0,0],.023,M.wood,0x735b35,7)
-  }
-  return ()=>0
-}
-
-function dress(a,index){
-  const f=a.f.child(a.x,a.y,a.z)
-  const random=rng(217+index*187)
-  const width=min(3.45,a.width)
-  const line=supports(f,a,width,!a.balcony||index%3===0)
-  const styles=[['shirt','pants','socks'],['sheet','towel'],['pants','shirt','towel'],
-    ['shirt','towel'],['sheet','socks'],['sheet','shirt','pants'],['pants','shirt']]
-  const pieces=styles[index%styles.length].slice()
-  const size={shirt:.75,pants:.437,socks:.33,towel:.41,sheet:min(width-.25,1.42)}
-  const used=()=>pieces.reduce((n,k)=>n+size[k]+.119,-.119)
-  while(used()>width-.16&&pieces.length>1)pieces.pop()
-  const gap=min(.21,(width-used()-.14)/max(1,pieces.length-1))
-  let cursor=-(used()+gap*(pieces.length-1))/2
-  for(const [i,kind] of pieces.entries()){
-    const bundle=a.bundle?.[i]
-    const w=size[kind],center=cursor+w/2
-    const phase=random(0,TAU),shade=bundle?.color||cotton[(index*5+i+3)%cotton.length]
-    const origin=f.child(center,0,0)
-    const anchor=x=>line(center+x)
-    if(kind==='shirt')shirt(origin,anchor,shade,(index*5+i)%3,phase)
-    if(kind==='pants')trousers(origin,anchor,w,denim[index%denim.length],phase)
-    if(kind==='socks')socks(origin,anchor,0xcac4ad)
-    if(kind==='sheet'||kind==='towel'){
-      const sheet=kind==='sheet'
-      const height=(sheet?.98:.62)+(bundle?.length??random(.54,1.14))*.17
-      const accent=index%2?0x80504a:0x5b7681
-      linen(origin,anchor,w,height,sheet?0xddd8c5:shade,accent,phase+(bundle?.share||0))
-    }
-    cursor+=w+.119+gap
-  }
-  return {pos:f.at(0,0,0),angle:f.a,pieces}
-}
-
-export function dressWindows(w){
+export function dressWindows(w,dynamic=false){
   const anchors=w.laundryAnchors??[]
   if(!anchors.length)return []
   const balconies=anchors.filter(a=>a.balcony)
@@ -238,5 +139,8 @@ export function dressWindows(w){
   // A single rack on the first residential landing beyond each crossing.
   for(const lane of w.loops)choose(lane.flats[1],Math.sign(lane.x))
   delete w.laundryAnchors
-  return selected.map(({a},i)=>dress(a,i))
+  const racks=selected.map(support)
+  if(dynamic)w.laundryRacks=racks
+  else for(const rack of racks)rack.pieces=clothes(w,rack,{month:7,index:215,hour:13,rain:0,dryHours:4})
+  return racks
 }

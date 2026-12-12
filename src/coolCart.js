@@ -3,7 +3,9 @@
 // Place coolService in the stock world at the same local frame as coolCart.
 // Regenerate for changes in c.index, floor(c.hour*2), c.temp > 22 or open.
 import { M, TAU, PI, cos, sin, rng, tint, floor, max, clamp } from './math.js'
+import { paving, counterBarrier } from './coldFood/paving.js'
 import { cartPrint } from './coolCartPrint.js'
+import { lianggao, liangxia, pool, shavedIce } from './coldFood/sweets.js'
 
 const top=.875, milk=0xe8e1c8, blue=0x294275, teal=0x427770, rust=0x744635
 const iron=0x47423b, pewter=0x918f80, nickel=0xbbb8aa, rubber=0x302e2c
@@ -63,15 +65,19 @@ function wheel(f,s){
 }
 
 function carriage(f){
-  f.bar([-.215,.234,-.32],[-.215,.234,.32],.021,M.metal,iron,8)
+  const touch=paving(f)
+  const axle=[-1,1].map(s=>.234+touch(-.215,.318*s,.001,.0104))
+  const hub=s=>axle[s>0?1:0]
+  f.bar([-.215,hub(-1),-.32],[-.215,hub(1),.32],.021,M.metal,iron,8)
   for(const s of [-1,1]){
-    wheel(f.child(-.215,.234,.318*s),s)
+    wheel(f.child(-.215,hub(s),.318*s),s)
     for(const q of [-1,1]){
-      f.bar([-.215,.234,.261*s],[-.215+q*.19,.375,.26*s],.016,M.metal,iron,5)
+      f.bar([-.215,hub(s),.261*s],[-.215+q*.19,.375,.26*s],.016,M.metal,iron,5)
     }
     f.bar([.602,.38,.24*s],[.634,.016,.265*s],.021,M.metal,iron,5)
     f.bar([.39,.37,.235*s],[.622,.132,.257*s],.011,M.metal,rust,5)
-    f.box(.634,.012,.265*s,.062,.024,.055,M.plain,rubber)
+    const foot=touch(.634,.265*s,.031,.0275)
+    f.box(.634,.012+.5*foot,.265*s,.062,.024-foot,.055,M.plain,rubber)
     f.box(-.036,.375,.258*s,1.368,.044,.038,M.metal,iron)
     f.box(-.038,.835,.319*s,1.385,.045,.039,M.metal,0x494941)
     f.bar([.622,.811,s*.267],[.734,.853,s*.267],.015,M.metal,pewter,6)
@@ -201,18 +207,51 @@ function hood(f){
 // Slightly flared sheet-steel basins with a rolled blue edge. The flowers
 // follow the actual cone rather than sitting on a flat sticker.
 function basin(f,flowerAngle){
+  const rim=flowerAngle>0?blue:0x294943
   shadow(f,.124)
-  lathe(f,[[.117,0,0,0,.55],[.121,.011,blue],[.139,.024,milk],[.181,.122,milk],
-    [.192,.129,milk,M.metal],[.194,.135,blue],[.191,.14,0x405faa,M.metal],[.181,.137,blue],
+  lathe(f,[[.117,0,0,0,.55],[.121,.011,rim],[.139,.024,milk],[.181,.122,milk],
+    [.192,.129,milk,M.glass],[.194,.135,rim],[.191,.14,flowerAngle>0?0x365c92:0x417571,M.glass],[.181,.137,rim],
     [.175,.125,milk],[.136,.029,0xd3cbbb,M.plain,.65],[0,.029,0xc3c0ae]],20)
   f.w.detail(2,()=>{
     const point=(x,y)=>{
-      const r=.141+(y-.024)*.429
-      return [r*sin(x/r+flowerAngle),y,-r*cos(x/r+flowerAngle)]
+      const r=.139+(y-.024)*(.042/.098)
+      const a=x/r+flowerAngle,span=PI/10
+      const surface=r*cos(span*.5)/cos((a+TAU)%span-span*.5)+.00076
+      return [surface*sin(a),y,-surface*cos(a)]
     }
     const petal=(x,y,a,w,l,col)=>{
-      let p=(dx,dy)=>point(x+dx*cos(a)+dy*sin(a),y+dy*cos(a)-dx*sin(a))
-      f.face(p(0,0),p(w,l*.58),p(w*.26,l),p(-w,l*.6),M.cloth,col)
+      const p=(dx,dy)=>point(x+dx*cos(a)+dy*sin(a),y+dy*cos(a)-dx*sin(a))
+      const mid=p(.14*w,.53*l)
+      for(const side of [-1,1]){
+        const left=p(w*side,l*.56)
+        f.face(p(0,0),p(w*.72*side,l*.29),left,mid,M.cloth,col)
+        f.face(mid,left,p(w*.76*side,l*.81),p(w*.26,l),M.cloth,col)
+      }
+    }
+    // Use a second pattern on the replacement bowl. Old enamel is thinnest
+    // at the roll, where it is scraped by the ladle and chipped at the seams.
+    const worn=rng(flowerAngle>0?1817:9840)
+    for(let i=0;i<21;i++){
+      const a=worn(0,TAU),d=worn(.012,.083),s=PI/10
+      const point=(u,h)=>{
+        const phi=a+u*d
+        const radius=(.1939-.003*h)*cos(s/2)/cos(phi%s-s/2)+.00048
+        return [radius*cos(phi),.135+h*.0052,radius*sin(phi)]
+      }
+      f.face(point(0,.08),point(.28,.65),point(1,.82),point(.61,.04),M.plain,
+        i%4===0?0x6a4129:i%3?0x3f3e30:0xb8af96)
+    }
+    if(flowerAngle<0){
+      for(const [y,b] of [[.053,.056],[.062,.064],[.098,.109]]){
+        const ring=h=>.139+(h-.024)*(.042/.098)+.00038
+        lathe(f,[[ring(y),y],[ring(b),b,y>.07?0x398174:0xa78a48]],20)
+      }
+      for(let i=-3;i<=3;i++){
+        const x=.061*i
+        petal(x,.082,.69,.004,.022,0x40785a)
+        petal(x,.083,1.29,.005,.019,0x645d3a)
+      }
+      return
     }
     for(let i=0;i<8;i++)petal(0,.087,TAU*i/8,.008,.026,i%2?0xb02a1c:0xcc4937)
     for(const s of [-1,1]){
@@ -309,8 +348,8 @@ function syrupStain(f,a,length,w){
 }
 function sugarJar(f,print){
   shadow(f,.086)
-  lathe(f,[[.079,0,0,0,.58],[.087,.011,0x513b23],[.094,.024,0x753517,M.metal],[.094,.115,0x963e1d,M.metal],
-    [.093,.134,0x612618,M.metal],[.086,.151,0xab672c,M.metal],[.075,.161,0xbb8c59,M.metal],[.075,.17,pewter],
+  lathe(f,[[.079,0,0,0,.58],[.087,.011,0x513b23],[.094,.024,0x753517,M.bottle],[.094,.115,0x813615,M.bottle],
+    [.093,.134,0x612618,M.bottle],[.086,.151,0xab672c,M.bottle],[.075,.161,0xbb8c59,M.bottle],[.075,.17,pewter],
     [.078,.174,0x9e804b],[.078,.18,nickel,M.metal],[.071,.183,0xaf9165,M.metal],[.07,.156,0x733116],[.086,.12,0x6e3116],
     [0,.12,0x281510]],14)
   f.w.detail(2,()=>{
@@ -410,7 +449,7 @@ function ticket(f,print){
 
 // Static geometry. Call exactly once on the main world, before letters().
 export function coolCart(f){
-  f.barrier(0,0,1.5,.72)
+  counterBarrier(f,1.5,.72)
   carriage(f)
   paintwork(f)
   hood(f)
@@ -433,90 +472,83 @@ function lid(f,y,r,red=false){
   f.box(0,y+.046,0,.031,.022,.022,M.plain,iron)
   f.box(0,y+.061,0,.082,.017,.029,M.wood,0x68462d)
 }
-function spoon(f,y,rim,seat,reach){
-  // A ladle leans on the rim. Recompute its angle as the level drops.
+// A broad perforated scoop, a rice-cake server and the smaller syrup
+// ladle are balanced on their actual rims. Position at the water level.
+function spoon(f,y,rim,seat,reach,type){
   const g=f.child(0,y,0)
-  lathe(g,[[.008,-.021],[.031,-.008,pewter],[.037,.004,nickel,M.metal],[.034,.008,0xe1deca],[0,-.008,0x89867a,M.metal]],10)
-  const grip=seat+.014,at=t=>[0,.003+(t-.032)*(rim+.002-y)/(seat-.032),t]
-  g.bar(at(.032),at(grip),.005,M.metal,nickel,5)
-  g.bar(at(grip),at(reach),.008,M.wood,0x974f2d,6,.011,1)
-}
-function bowl(f){
-  lathe(f,[[.038,0,0,0,.52],[.041,.011,blue],[.064,.027,milk],[.078,.064,milk],
-    [.078,.068,blue],[.073,.068,blue],[.055,.022,milk],[0,.019,0xbebca9]],12)
-}
-function ice(f,r,hot){
-  lathe(f,[[.127,.254],[0,.254,0x9caeaa,M.glass]],18)
-  f.w.detail(2,()=>{
-    for(let i=0;i<(hot?23:11);i++){
-      const a=2.4*i,d=.1*Math.sqrt(i/23)
-      const g=f.child(d*cos(a),.249,d*sin(a),r(-3,3))
-      const w=r(.012,.025),h=r(.013,.036)
-      const p=[[-w,h,-w*.83],[w,h*.78,-w],[w*.84,h*.58,w],[-w*.76,h*.82,w]]
-      const c=[.21*w,h*.942,-.15*w],iceColour=i%3?0xc4d8d9:0xaec8cc
-      g.face(p[0],p[1],p[2],c,M.glass,iceColour)
-      g.face(p[2],p[3],p[0],c,M.glass,tint(iceColour,.94))
-      for(let k=0;k<4;k++){
-        const v=p[k],u=p[(k+1)%4]
-        g.face([v[0],0,v[2]],[u[0],0,u[2]],u,v,M.glass,k%2?0xa4b3ac:0xc1d0c5,[.63,.74,1,.94])
-      }
+  const w=type===2?.029:type===1?.043:.046
+  const deep=type===2?.016:.008
+  lathe(g,[[0,-deep],[w*.42,-deep+.002,pewter,M.glass],[w*.884,.0003,pewter,M.glass],
+    [w,.006,nickel,M.glass],[w*.961,.008,0xf3eee1,M.glass],[w*.788,.001,0x85847b,M.glass],
+    [w*.39,-deep+.005,pewter,M.glass],[0,-deep+.003,0x8d8c7c,M.glass]],16)
+  // The contents inside the cupped spoon meet the same waterline.
+  pool(g,w*.75,.00084,type===2?0x5f240d:type===1?0xbcb393:0xb4b08d,14)
+  if(type===0)g.w.detail(2,()=>{
+    const bits=rng(1537)
+    liangxia(g,bits,.00114,.034,6,true)
+    for(let i=0;i<21;i++){
+      const a=TAU*i/21,d=w*.862,u=.0021
+      const p=v=>[d*cos(a)+u*cos(v),.00367+.00139*cos(a-v),d*sin(a)+u*sin(v)]
+      g.face(p(0),p(PI/2),p(PI),p(3*PI/2),M.plain,0x554732)
+    }
+  })
+  const grip=seat+.014,start=w*.942
+  const at=t=>[0,.006+(t-start)*(rim-.0001-y)/(seat-start),t]
+  g.bar(at(start),at(grip),.005,M.glass,nickel,7)
+  const shade=[0x805039,0x533227,0x9b4722][type]
+  g.bar(at(grip),at(reach),.008,M.wood,shade,7,.011,1)
+  g.w.detail(2,()=>{
+    g.bar(at(grip-.0036),at(grip+.0083),.009,M.glass,0xa99972,8,.0091,1)
+    g.bar(at(reach-.013),at(reach-.01),.011,M.wood,0x4e2d19,8,.011)
+    for(const i of [0,1]){
+      const [,h,z]=at(grip+.003+i*.01)
+      g.bar([-.009,h,z],[.009,h,z],.0017,M.glass,i?pewter:0x8e7f5c,6,.0016,true)
     }
   })
 }
-// Rice slurry dripped through a colander makes plump white comma shapes.
-// The blunt head fades under the syrup on one end, the tail on the other.
-function liangxia(f,r,y,radius,count){
-  for(let i=0;i<count;i++){
-    const dist=(radius-.018)*Math.sqrt((i+r())/count),a=2.39996*i+r(-.17,.17)
-    const g=f.child(cos(a)*dist,y,sin(a)*dist,r(0,TAU))
-    const L=r(.019,.039),w=r(.0028,.0048),bend=r(-.009,.009),h=r(.0012,.0046)
-    const p=(t,s)=>[(t-.5)*L,h*sin(PI*t)-.00018,s*w*(.08+2.68*(1-t)*Math.sqrt(t))+bend*t*t]
-    const col=tint(i%4?0xffedc0:0xe4bf7f,r(.88,1))
-    const strip=[0,.20,.55,1]
-    for(let k=0;k<3;k++){
-      const u=strip[k],v=strip[k+1]
-      g.face(p(u,-1),p(v,-1),p(v,1),p(u,1),M.plain,col,[.94,1,1,.8])
+
+function bowl(f,floral=false){
+  lathe(f,[[.038,0,0,0,.52],[.041,.011,blue],[.064,.027,milk],[.078,.064,milk],
+    [.078,.068,blue],[.073,.068,blue],[.055,.022,milk],[0,.019,0xbebca9]],20)
+  if(!floral)return
+  f.w.detail(2,()=>{
+    for(let i=0;i<10;i++){
+      const point=(x,y)=>{
+        const a=(i-5+.5+x)*PI/5
+        const h=.031+y*.024
+        const arch=PI/10
+        const r=(.064+.014*(h-.027)/.037)*cos(arch/2)/cos((a+TAU)%arch-arch/2)+.00037
+        return [sin(a)*r,h,-r*cos(a)]
+      }
+      for(const side of [-1,1]){
+        f.face(point(-.09*side,.07),point(-.181*side,.49),point(.034*side,.9),
+          point(-.015*side,.38),M.plain,i%2?0x223c70:0x355b7e)
+      }
+      f.face(point(.08,.31),point(.162,.57),point(.343,.68),point(.209,.4),M.plain,0x3b5991)
     }
-  }
-}
-// Glossy pool with a shaded meniscus against the rim.
-function glaze(f,r,y,c,n){
-  lathe(f,[[r,y+.0018,0,0,.61],[r*.914,y,c,M.metal],[0,y,c,M.metal]],n)
+  })
 }
 
-// Rice cakes are tipped out of a small mould. The served portion on the
-// counter has a spoonful of darker caramel spreading across its middle.
-function lianggao(f,s,served=false){
-  const h=.041*s
-  lathe(f,[[.061*s,0,0,0,.68],[.063*s,h*.39,0xe8cd9f],[.054*s,h*.84,0xf0e6ca],
-    [.043*s,h,0xfbedcb],[0,h*1.076,0xf9ecd1]],14)
-  if(!served)return
-  const p=(k,d)=>{
-    const a=k*TAU/16
-    const r=s*(.027+.008*cos(a*3)+.003*sin(a*5))*d
-    return [r*cos(a),h*(1.076-.076*r/(.043*s))+.00082,r*sin(a)]
+// A Chinese soup spoon rides across the edge of each small tasting bowl.
+// It fits the same radii as the blue rim, resting on it on the far side.
+function porcelainSpoon(f,angle){
+  const g=f.child(0,0,0,angle)
+  const path=(t,s)=>{
+    const k=.022+.091*t
+    const w=.0056+.0023*t+.009*max(0,1-(t/.42)**2)
+    const h=.048+.0388*t+.002*s*s-.003*cos(t*PI)
+    return [s*w,h,k]
   }
-  for(let k=0;k<16;k++)f.face(p(k,1),p(k+1,1),p(k+1,0),p(k,0),M.metal,k%5?0x973b12:0x983b14,1,[.54,.4,.01,.01])
-  for(const a of [.15,2.17,3.95]){
-    const g=f.child(0,0,0,a)
-    const stream=[[.022,1.063],[.043,1.026],[.055,.88],[.064,.4],[.063,0]]
-    for(let i=0;i<4;i++){
-      const point=(j,d)=>[stream[j][0]*s,stream[j][1]*h,.002*cos(2*j)+d*(.007-.001*j)]
-      g.face(point(i,-1),point(i+1,-1),point(i+1,1),point(i,1),M.plain,0x963a13)
-    }
+  for(let i=0;i<10;i++)for(const side of [-1,1]){
+    const t=i/10,u=(i+1)/10
+    g.face(path(t,0),path(t,side),path(u,side),path(u,0),M.plain,0xebe7d5,[.843,1.1,1.22,.93])
+    const a=path(t,side),b=path(u,side)
+    const low=([x,y,z])=>[x,y-.0035,z]
+    g.face(low(a),low(b),b,a,M.plain,0xb7b59c)
+    if(i===7||i===8)g.face(path(t,.59*side),path(t,.69*side),path(u,.76*side),
+      path(u,.47*side),M.plain,blue)
   }
-}
-
-// A fine scatter of crushed peanuts and caramel beads on the two sample
-// portions. Each lies directly on its respective liquid or moulded surface.
-function topping(f,r,y,cake){
-  for(let i=0;i<(cake?15:12);i++){
-    const a=r(0,TAU),d=r(.001,cake ? .023 : .048)
-    const g=f.child(d*cos(a),y-(cake ? .072*d : 0),d*sin(a),r(0,TAU))
-    const w=r(.0014,.003),h=w*.58
-    const col=i%4===0?0x8e4419:i%3?0xe1b450:0xd2954e
-    g.face([-w,0,-h],[w,h*.42,-h],[w,h,h],[-w,h*.7,h],M.plain,col)
-  }
+  g.bar(path(1,-1),path(1,1),.0019,M.plain,milk,5,.0019,true)
 }
 
 function supplies(t,r,count){
@@ -544,15 +576,12 @@ function supplies(t,r,count){
   const left=t.child(-.544,0,-.236),right=t.child(.519,0,-.247)
   for(const g of [left,right]){
     shadow(g,.044)
-    bowl(g)
-    glaze(g,.069,.053,0x9c4317,12)
+    bowl(g,true)
+    pool(g,.0679,.053,g===right?0x722303:0x8f360d,20)
   }
-  lianggao(right.child(0,.053,0,-.58),.84,true)
-  liangxia(left,r,.053,.065,29)
-  t.w.detail(2,()=>{
-    topping(right,r,.09135,true)
-    topping(left,r,.054,false)
-  })
+  lianggao(right.child(-.008,.053,-.006,-.58),r,1.014,true)
+  liangxia(left,r,.053,.063,42,true)
+  t.w.detail(2,()=>porcelainSpoon(left,-1.847))
 }
 
 // New inventory only. The frame matches coolCart including elevation and
@@ -573,18 +602,23 @@ function serve(f,c,open){
   const slot=floor(hour*2)
   const r=rng(3185+index*739+slot*103)
   const sold=clamp((slot-20)/20),level=.12-.037*sold
-  ice(k,r,hot)
-  glaze(j,.079,.14,0x59210c,14)
-  spoon(j.child(0,0,-.014,-.38),.144,.183,.089,.175)
-  glaze(a,.174-.015*sold,level,0xc0773e,20)
-  glaze(b,.167-.009*sold,.103-sold*.023,0x92441c,20)
-  spoon(a.child(-.054,0,.033,-.59),level+.004,.14,.132,.234)
-  spoon(b.child(0,0,0,.36),.107-sold*.023,.14,.19,.303)
+  shavedIce(k,r,hot,sold)
+  const syrupLevel=.152-.017*sold
+  pool(j,.07+(.156-syrupLevel)*.443,syrupLevel,0x59210c,14)
+  spoon(j.child(0,0,-.014,-.38),syrupLevel,.183,.085,.146,2)
+  const radius=y=>.136+(y-.029)*(.039/.096)+.00085
+  const bath=.109-sold*.024
+  pool(a,radius(level),level,0x938955,20)
+  pool(b,radius(bath),bath,0xa99b6b,20)
+  spoon(a.child(-.054,0,.033,-.59),level,.14,.131,.234,0)
+  spoon(b.child(0,0,0,.36),bath,.14,.19,.303,1)
   const portion=5-floor(3*sold)
+  // Keep a gap between the moulds where the broad server rests.
+  const angles=[2.18,4.368,.266,3.274,5.466]
   for(let i=0;i<portion;i++){
-    const u=i*TAU/5+.58+(i<2?0:r(-.038,.038)),d=r(.096,.102)
-    lianggao(b.child(d*cos(u),.102-sold*.023,d*sin(u),r(0,TAU)),r(.72,.801))
+    const u=angles[i]+r(-.012,.012),d=r(.1005,.102)
+    lianggao(b.child(d*cos(u),bath-r(.004,.010),d*sin(u),r(0,TAU)),r,r(.902,.986))
   }
-  f.w.detail(2,()=>liangxia(a,r,level,.164-.015*sold,hot?116:81))
+  f.w.detail(2,()=>liangxia(a,r,level,radius(level)-.004,hot?268:210))
   supplies(t,r,6-floor(sold*4))
 }

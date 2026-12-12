@@ -116,6 +116,62 @@ function jacket(ctx,w,h,r){
   }
 }
 
+// A thumb-worn gold-on-red Baoning label and the yellow paper of the
+// Chongqing soy sauce. The two bottles reuse the existing condiment tiles.
+function bottleLabel(ctx,name,w,h,r){
+  const red=name==='vinegar'
+  const dark=red?'#811814':'#9d3018',gold=red?'#eabe5a':'#e2aa1c'
+  ctx.fillStyle=red?'#ad2315':'#eac831'
+  ctx.fillRect(-2,-2,w+4,h+4)
+  for(const x of [1,w-20]){
+    ctx.fillStyle=red?'#952110':'#c87a1c';ctx.fillRect(x,0,19,h)
+    if(!red){
+      ctx.fillStyle='#a62519';ctx.fillRect(x+4,0,7,h)
+      ctx.fillStyle='#f7e8ab';ctx.fillRect(x+4,0,1,h)
+    }
+    for(let j=0;j<10;j++){
+      ctx.fillStyle=red?'#eec587':'#ffeda5'
+      ctx.fillRect(x+4,11+j*2,r(6,11),.49)
+    }
+  }
+  if(red){
+    for(const y of [2,5,45,53]){
+      ctx.fillStyle=gold;ctx.fillRect(0,y,w,1.1)
+    }
+    for(let i=0;i<12;i++){
+      const x=25+i*6.7
+      ctx.strokeStyle='#e7b86188';ctx.lineWidth=.47
+      ctx.beginPath();ctx.arc(x,6,2.94,0,PI);ctx.stroke()
+      ctx.beginPath();ctx.arc(x,44,2.8,PI,TAU);ctx.stroke()
+    }
+    ctx.fillStyle='#f0cc6c'
+    ctx.fillRect(39,10,49,7)
+    jot(ctx,'保宁牌',46,10,36,6,dark,'paint',419,.024,'paint')
+    jot(ctx,'保宁醋',26,18,76,22,'#5b1a12','paint',96,.047,'paint')
+    jot(ctx,'保宁醋',25,17,76,22,'#ffde7a','paint',96,.031,'paint')
+    jot(ctx,'酿造食醋',46,46,34,6,'#fff0bc','pen',155,.021,'pen')
+    ctx.fillStyle='#f4e2bc';ctx.fillRect(6,34,15,9)
+    ctx.fillStyle='#2d251a'
+    for(let i=0;i<9;i++)ctx.fillRect(7+i*1.5,35,r(.31,1.16),7)
+  }else{
+    ctx.beginPath()
+    ctx.moveTo(39,8);ctx.lineTo(44,2);ctx.lineTo(84,2)
+    ctx.lineTo(89,8);ctx.lineTo(84,14);ctx.lineTo(44,14)
+    ctx.closePath();ctx.fillStyle='#b1261b';ctx.fill()
+    ctx.strokeStyle='#fff2bc';ctx.lineWidth=.93;ctx.stroke()
+    jot(ctx,'黄花园',46,3,36,10,'#faf2d6','paint',331,.036,'paint')
+    jot(ctx,'鲜味',34,15,57,15,'#281e13','paint',971,.033,'brush')
+    jot(ctx,'生抽',36,29,56,15,'#281e13','paint',173,.033,'brush')
+    ctx.fillStyle=dark;ctx.fillRect(38,46,53,6)
+    jot(ctx,'酿造酱油',43,46,43,5,'#fbdf8b','pen',668,.033,'pen')
+  }
+  for(let j=0;j<80;j++){
+    const y=j%2?r(0,3):r(h-3,h)
+    spot(ctx,r(1,w),y,r(.28,3.3),r(.13,.93),r(-.42,.45),j%3?'#51311666':'#fff1c3a1')
+  }
+  for(let i=0;i<9;i++)spot(ctx,r(6,w-7),r(4,h-4),r(.24,1.19),r(.55,3),.25,'#64270f41')
+}
+
 function condiment(ctx,name,w,h,r){
   if(name==='bowl'){
     ctx.fillStyle='#ede2c8';ctx.fillRect(-2,-2,w+4,h+4)
@@ -126,13 +182,14 @@ function condiment(ctx,name,w,h,r){
     spot(ctx,90,84,19,6,-.58,'#8b2e1b')
     return
   }
-  ctx.fillStyle=name==='vinegar'?'#dfcf9f':name==='soy'?'#d6af77':'#e9dbb9'
+  if(name==='vinegar'||name==='soy')return bottleLabel(ctx,name,w,h,r)
+  ctx.fillStyle='#e9dbb9'
   ctx.fillRect(-2,-2,w+4,h+4)
-  ctx.strokeStyle=name==='vinegar'?'#862315':'#243839'
+  ctx.strokeStyle=name==='pepper'?'#862315':'#243839'
   ctx.lineWidth=1.6;ctx.strokeRect(3,3,w-6,h-6)
-  const label={vinegar:'陈醋',soy:'酱油',pepper:'花椒面',salt:'味精'}[name]
+  const label=name==='pepper'?'花椒面':'味精'
   jot(ctx,label,14,7,w-28,h-16,'#201b17','pen',81+label.charCodeAt(0),.011,'pen')
-  for(let i=0;i<(name==='soy'?22:7);i++)spot(ctx,r(3,w),r(0,11),r(1,7),r(.7,3),1,'#5a2a153e')
+  for(let i=0;i<7;i++)spot(ctx,r(3,w),r(0,11),r(1,7),r(.7,3),1,'#5a2a153e')
 }
 
 function pool(ctx,w,h,r,kind){

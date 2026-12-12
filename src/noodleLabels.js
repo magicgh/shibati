@@ -1,3 +1,4 @@
+import { magnet } from './noodleFridge.js'
 import { art, bottleLabel, pen, sticker } from './noodleInk.js'
 import { M, rng, cos, sin } from './math.js'
 
@@ -124,31 +125,46 @@ function tape(f,x,y,z,w,h,angle){
 }
 
 export function fridgeLetters(q){
-  q.box(.135,1.67,-.279,.336,.092,.006,M.metal,0x746d5d)
-  sticker(q,model,.135,1.67,-.283,.332,.089)
-  for(let s of [-1,1])q.bar([.135+s*.161,1.668,-.283],[.135+s*.161,1.668,-.287],.003,M.metal,0x68604b,6,.003,1)
-  sticker(q,energyLabel,-.226,1.585,-.279,.168,.237,-.024,.004)
-  sticker(q,repair,.106,1.416,-.281,.341,.151,.026,.009)
-  sticker(q,order,.027,.934,-.284,.296,.356,-.061,.026)
-  tape(q,-.054,1.112,-.287,.102,.031,.035)
-  tape(q,.126,1.099,-.287,.073,.024,-.094)
-  tape(q,.234,1.496,-.284,.064,.021,-.143)
+  q.box(.173,1.674,-.277,.273,.076,.004,M.metal,0x746d5d)
+  sticker(q,model,.173,1.674,-.2796,.268,.073)
+  for(let s of [-1,1])q.bar([.173+s*.132,1.672,-.279],[.173+s*.132,1.672,-.282],.0025,M.metal,0x68604b,6,.0025,1)
+  const z=-.27564
+  sticker(q,energyLabel,-.225,1.593,z,.132,.186,-.024,.0021)
+  sticker(q,repair,.114,1.417,z,.296,.132,.026,.009)
+  sticker(q,order,.022,.958,z,.238,.286,-.061,.013)
+  tape(q,-.04,1.106,z-.00067,.081,.024,.035)
+  tape(q,.214,1.487,z-.00061,.062,.022,-.143)
+  magnet(q,.093,1.086,z-.00016,0x9f2d17,313)
+  magnet(q,.004,1.469,z-.00018,0x416865,217)
   // The small data plate is on the exposed side, with old glue on the door.
-  const side=q.child(-.378,0,0,Math.PI/2)
-  sticker(side,details,0,1.369,-.001,.258,.18,-.018,.001)
+  const side=q.child(-.37581,0,0,Math.PI/2)
+  sticker(side,details,0,1.369,-.00024,.219,.153,-.018,.001)
   const r=rng(55316)
   for(let i=0;i<41;i++){
     const x=r(-.336,.328),h=i%2?1.168:.119,len=r(.007,.079),w=r(.0009,.0046)
     q.face([x-w,h,-.276],[x+w,h,-.276],[x+w*.81,h+len*.66,-.276],[x-w*.17,h+len,-.276],
       M.plain,i%4?0xc3b89c:0xb29a77,.695)
   }
-  for(let i=0;i<98;i++){
-    const a=i%2?1:-1,v=r(.382,.634)
-    const x=-.082+r(-.155,.145),h=r(.002,.019),w=r(.002,.013)
-    const y=i%3===2?v:.503+a*r(.077,.107)
-    q.face([x-w,y,-.277],[x,y+h,-.277],[x+w,y-h*.14,-.277],[x-w*.4,y-h*.37,-.277],
-      M.plain,i%4?0xbcad8a:0x9d875f,.863)
-  }
+  // Rubbed glue from a peeled-off delivery slip. Most of the paper is
+  // gone, leaving thin ragged strips where the tape used to be.
+  q.w.detail(3,()=>{
+    for(const side of [-1,1]){
+      const at=(u,v)=>[u-.084,.508+.049*u+side*(.082+v),-.27542]
+      let u=-.14
+      while(u<.114){
+        const width=r(.009,.048),offset=r(-.013,.012),h=r(.0018,.0073)
+        const count=Math.ceil(width/.0034)
+        let a=at(u,offset),b=at(u,offset+h*.13)
+        for(let k=1;k<=count;k++){
+          const x=u+width*k/count,base=offset+r(-.001,.001)
+          const c=at(x,base),d=at(x,base+h*r(.59,1.31)*(k===count?.12:1))
+          q.face(a,c,d,b,M.plain,k%4===2?0xb9ab8f:0xc3b594,[.911,.923,1.015,1.017])
+          a=c;b=d
+        }
+        u+=width+r(.004,.028)
+      }
+    }
+  })
 }
 
 const flavorCards=new Map()

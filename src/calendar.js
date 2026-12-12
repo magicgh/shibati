@@ -16,6 +16,10 @@ export function advanceClock(date,minutes){
   return calendar(m,d+1,offset%DAY)
 }
 
+export function clockText(h,m,lang){
+  return lang==='en'?(h%12||12)+':'+pad(m)+(h>=12?' PM':' AM'):pad(h)+':'+pad(m)
+}
+
 function twilight(m,d) {
   const samples=[]
   for(let i=0;i<=32;i++){
@@ -39,7 +43,13 @@ export function almanac(settings,readDate,display,translate,months) {
   }
   for(const button of rates)button.onclick=()=>setRate(button)
   setRate(rates[0])
-  const check=get('calLocal')
+  const check=get('calLocal'),period=get('meridiem')
+  const clockHour=h=>settings.lang==='en'?h%12||12:h
+  const ticks=get('dayline').querySelectorAll('span')
+  period.onclick=()=>{
+    const d=readDate()
+    manual(d.getMonth(),d.getDate(),(currentMinutes(d)+720)%DAY)
+  }
   function switches() {
     check.checked=settings.local
     play.setAttribute('aria-pressed',settings.playing)
@@ -52,6 +62,9 @@ export function almanac(settings,readDate,display,translate,months) {
     if(mon!==monthKey){
       monthKey=mon
       const zh=settings.lang==='zh'
+      const names=zh?['00','06','12','18','24']:['12 AM','6 AM','12 PM','6 PM','12 AM']
+      ticks.forEach((item,k)=>{item.textContent=names[k]})
+      period.hidden=zh
       month.textContent=zh?m+1+'月':months[m]
       const count=monthLength[m]
       const buttons=Array.from({length:count},(_,i)=>{
@@ -69,10 +82,11 @@ export function almanac(settings,readDate,display,translate,months) {
       for(let i=0;i<days.children.length;i++)days.children[i].setAttribute('aria-pressed',i===d-1)
       scrub.style.background=twilight(m,d)
     }
-    hour.value=pad(date.getHours())
+    hour.value=pad(clockHour(date.getHours()))
+    period.textContent=date.getHours()>=12?'PM':'AM'
     minute.value=pad(date.getMinutes())
     scrub.value=currentMinutes(date)
-    scrub.setAttribute('aria-valuetext',pad(date.getHours())+':'+pad(date.getMinutes()))
+    scrub.setAttribute('aria-valuetext',clockText(date.getHours(),date.getMinutes(),settings.lang))
     switches()
   }
   function stop(){
@@ -93,7 +107,8 @@ export function almanac(settings,readDate,display,translate,months) {
   get('next').onclick=()=>shift(1)
   const enterTime=()=>{
     const current=readDate()
-    const h=hour.value===''?current.getHours():Math.min(23,+hour.value)
+    const input=hour.value===''?current.getHours():Math.min(24,+hour.value)
+    const h=settings.lang==='en'&&input>0&&input<=12?input%12+(period.textContent==='PM'?12:0):input%24
     const m=minute.value===''?current.getMinutes():Math.min(59,+minute.value)
     manual(current.getMonth(),current.getDate(),h*60+m)
   }
@@ -107,15 +122,15 @@ export function almanac(settings,readDate,display,translate,months) {
     }
     el.onblur=()=>{
       const current=readDate()
-      if(el.value!==pad(el===hour?current.getHours():current.getMinutes()))enterTime()
+      if(el.value!==pad(el===hour?clockHour(current.getHours()):current.getMinutes()))enterTime()
     }
     el.onkeydown=e=>{
       if(e.key==='Enter'){e.preventDefault();enterTime();el.blur()}
       if(e.key==='ArrowUp'||e.key==='ArrowDown'){
         e.preventDefault()
-        const n=el===hour?24:60
-        el.value=pad((Number(el.value)+n+(e.key==='ArrowUp'?1:-1))%n)
-        enterTime()
+        const d=readDate()
+        const delta=(e.key==='ArrowUp'?1:-1)*(el===hour?60:1)
+        manual(d.getMonth(),d.getDate(),(DAY+currentMinutes(d)+delta)%DAY)
         el.select()
       }
     }

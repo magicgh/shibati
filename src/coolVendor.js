@@ -1,3 +1,4 @@
+import { print, seller } from './wardrobe.js'
 import { humanGroup } from './figure.js'
 import { at, basis, bone, compose, forearm, humerus, shin, solve, thigh } from './humanRig.js'
 import { PI, TAU, blend, cos, cross, dot, floor, hypot, plus, rng, sin, smooth, sub, times, unit } from './math.js'
@@ -12,7 +13,8 @@ function profile(seed,layer){
   const feminine=r()<.67,age=r(.64,.988),coat=layer===3,jacket=layer>=2
   const hair=age>.81?pick([0x5a554e,0x706b63,0x413b35]):pick([0x30241d,0x1e1916,0x352d25])
   const person={
-    vendor:true,feminine,age,hair,jacket,coat,warm:layer===0,gear:0,
+    vendor:true,role:seller,feminine,age,hair,jacket,coat,warm:layer===0,gear:0,
+    footwear:layer===0?'sandal':'cloth',cut:layer===0?'crop':'wide',
     variant:r(),style:feminine?pick([4,5]):pick([2,3]),
     hairStyle:feminine?pick([1,3,3,3]):pick([0,1,2,3]),
     glasses:r()<(age>.8?.5:.27),cap:!feminine&&r()<.31,
@@ -27,6 +29,8 @@ function profile(seed,layer){
     floral:feminine&&(coat||r()<.43)
   }
   const {apron,shirt}=person
+  person.pattern=jacket?print.twill:person.floral?print.linen:feminine?
+    person.motif===2?print.pindot:print.flower:person.motif===2?print.stripes:print.gingham
   if(person.floral)person.apron=0xc9b89f
   else if(hypot((shirt>>16)-(apron>>16),((shirt>>8)&255)-((apron>>8)&255),(shirt&255)-(apron&255))<72){
     person.apron=(shirt>>16)>(shirt&255)?0x35516b:0x824335

@@ -1,21 +1,21 @@
-import { almanac } from './calendar.js'
+import { almanac, clockText } from './calendar.js'
 import {monthLength,calendar} from './climate.js'
 
 const zh={
-  apiSettings:'接口设置',map:'十八梯街巷图',north:'北',
-  calendar:'日期与时间',previous:'上个月',next:'下个月',play:'播放时间',pause:'暂停时间',timeSpeed:'时间流速',
-  tracing:'光线追踪',fps:'帧率上限',sound:'环境音效',volume:'音量',sensitivity:'转向灵敏度',bob:'步行起伏',
+  apiSettings:'API 设置',reset:'恢复原场景',map:'十八梯街巷图',north:'北',
+  calendar:'日期与时间',previous:'上个月',next:'下个月',play:'播放',pause:'暂停',timeSpeed:'时间流速',
+  tracing:'光线追踪',fps:'帧率上限',sound:'环境音效',sensitivity:'转向灵敏度',bob:'步行起伏',
   credit:'使用 GPT-6.3 Astra 制作',repository:'GitHub 仓库',
   title:'十八梯',aboutTitle:'重庆 · 十八梯',info:'简介',settings:'设置',language:'语言',close:'关闭',move:'移动',
   disclosure:'实时场景编辑由第三方 API 提供，相关费用及生成内容与本站无关。',
   description:'从较场口顺着青石梯坎往下走，穿过改建前的老十八梯，去往下半城。',
-  local:'跟随本地时间',date:'日期',time:'时间',hours:'时',minutes:'分',month:'月',day:'日',
+  local:'跟随本地时间',date:'日期',time:'时间（24 小时制）',hours:'时',minutes:'分',month:'月',day:'日',
   resolution:'分辨率',auto:'自动',unsupported:'不可用',people:'行人',retry:'重试',
 }
 const en={
-  apiSettings:'API settings',map:'Shibati map',north:'N',
-  calendar:'Date & time',previous:'Previous month',next:'Next month',play:'Play time',pause:'Pause time',timeSpeed:'Time speed',
-  tracing:'Ray tracing',fps:'Frame limit',sound:'Ambient sound',volume:'Volume',sensitivity:'Look sensitivity',bob:'Walking motion',
+  apiSettings:'API settings',reset:'Reset scene',map:'Shibati map',north:'N',
+  calendar:'Date & time',previous:'Previous month',next:'Next month',play:'Play',pause:'Pause',timeSpeed:'Time speed',
+  tracing:'Ray tracing',fps:'Frame limit',sound:'Ambient sound',sensitivity:'Look sensitivity',bob:'Walking motion',
   credit:'Built using GPT-6.3 Astra',repository:'GitHub',
   title:'Shibati',aboutTitle:'Shibati',info:'About',settings:'Settings',language:'Language',close:'Close',move:'Move',
   disclosure:'A third-party API provides real-time scene editing. This site is not responsible for its charges or generated content.',
@@ -44,7 +44,6 @@ export function preferences(){
     fps:read('fps')==='60'?60:30,
     playing:false,
     sensitivity:Math.max(.4,Math.min(1.8,Number(read('sensitivity'))||1)),
-    volume:Math.max(0,Math.min(1,Number(read('volume')??.55))),
     bob:read('bob')===null?!matchMedia('(prefers-reduced-motion: reduce)').matches:read('bob')==='true',
     people:read('people')!=='false',
     local:true
@@ -84,7 +83,7 @@ export function menu(settings,callback){
     date=calendar(m,d,h*60+i)
     const chinese=settings.lang==='zh'
     get('date').textContent=chinese?m+1+'月'+d+'日':months[m]+' '+d
-    get('hour').textContent=pad(h)+':'+pad(i)
+    get('hour').textContent=clockText(h,i,settings.lang)
     get('hour').dateTime=pad(h)+':'+pad(i)
     picker.sync(date)
     if(!force)callback.date(date)
@@ -134,21 +133,14 @@ export function menu(settings,callback){
     callback.people()
   }
   const audio=callback.audio
-  const sound=get('sound'),volume=get('volume'),row=get('gainRow')
+  const sound=get('sound')
   sound.checked=false
   sound.disabled=!audio.supported
   get('noAudio').hidden=audio.supported
-  volume.value=Math.round(settings.volume*100)
-  audio.setVolume(settings.volume)
   sound.onchange=async()=>{
     sound.disabled=true
     sound.checked=await audio.enable(sound.checked)
-    row.hidden=!sound.checked
     sound.disabled=false
-  }
-  volume.oninput=()=>{
-    write('volume',settings.volume=Number(volume.value)/100)
-    audio.setVolume(settings.volume)
   }
   const sensitivity=get('sensitivity'),bob=get('bob'),fps=get('fps')
   sensitivity.value=settings.sensitivity*100

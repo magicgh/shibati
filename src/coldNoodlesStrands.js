@@ -51,9 +51,9 @@ function tongs(f){
   for(const side of [-1,1]){
     const point=(j,h,w=0)=>{
       const t=j/18,z=.184-.384*t
-      const rise=.045*max(0,1-(z/.134)**2)**1.7
+      const rise=.051*max(0,1-(z/.132)**2)**1.64
       const jaw=max(0,(t-.79)/.21)
-      return [.216+side*(.009+.012*t-.009*jaw+w),.087+rise+h*(.012+.006*jaw),z]
+      return [.216+side*(.009+.012*t-.009*jaw+w),.085+rise+h*(.012+.006*jaw),z]
     }
     for(let j=0;j<18;j++){
       f.face(point(j,0),point(j+1,0),point(j+1,1),point(j,1),M.glass,
@@ -68,7 +68,7 @@ function tongs(f){
         M.glass,col,[.68,.73,1.05,1])
     }
   }
-  const arc=(j,h)=>[.216+.009*cos(j*PI/8),.087+h,.184+.009*sin(j*PI/8)]
+  const arc=(j,h)=>[.216+.009*cos(j*PI/8),.085+h,.184+.009*sin(j*PI/8)]
   for(let i=0;i<8;i++)f.face(arc(i,0),arc(i+1,0),arc(i+1,.012),arc(i,.012),M.glass,col)
 }
 
@@ -106,18 +106,21 @@ export function noodles(f,radius,base,height,seed,signs,bowl=false){
     const q=clamp(x*x+z*z),u=x*7+phase,v=z*6-phase
     const rounds=.694+.093*sin(u)*cos(v)+.087*sin(1.4*u+v)+.071*cos(v*1.8-u*.31)
     const pile=.21*exp(-9*((x+.426)**2+(z-.267)**2))+.308*exp(-15*((x-.31)**2+(z+.19)**2))
-    const hollow=.286*exp(-12*((x-.27)**2+(z-.51)**2))
-    return base+height*(1-q)**.548*(rounds+pile-hollow)
+    const hollow=.351*exp(-12*((x-.27)**2+(z-.51)**2))
+    const fold=.101*sin(5.3*x-6.1*z+phase)*sin(11.6*x+4.3*z)
+    return base+height*(1-q)**.548*(rounds+pile-hollow+fold)
   }
   if(!bowl)turned(f,0,0,0,[[.022,radius*.984,.68],[base,radius,.79]],0xb08339,M.cloth,38)
   grid(f,bowl?25:38,bowl?8:12,uv?M.sticker:M.plain,uv?0xffffff:0xdeaa43,(u,v)=>{
     const a=TAU*u,x=v*cos(a),z=v*sin(a)
     const h=surface(x,z)
-    const row=[x*radius,h,z*radius,(bowl?.763:.903)-.247*v**6+.047*cos(a*11+v*8)*v]
+    // Strands below the top layer stay in shadow where a serving was lifted.
+    const warmth=(bowl?.76:.827)-.193*v**6+.061*cos(a*11+v*8)*v
+    const row=[x*radius,h,z*radius,warmth+.096*sin(x*9-phase)*cos(z*6+phase)]
     if(uv){row[6]=uv[0]+(.5+.496*x)*uv[2];row[7]=uv[1]+(.5+.496*z)*uv[3]}
     return row
   },false,[0,1,0])
-  const palette=bowl?[0xd37720,0xc45618,0xe9af4b,0xe79329]:[0xe8b245,0xebbf55,0xe5b54c,0xe8bf56,0xe3b74b]
+  const palette=bowl?[0xd37720,0xc45618,0xe9af4b,0xe79329]:[0xe8b245,0xf2cd6b,0xc69646,0xe0af51,0xd3a546]
   f.w.detail(2,()=>{
     const bundles=bowl?9:17
     for(let j=0;j<bundles;j++){
@@ -128,13 +131,13 @@ export function noodles(f,radius,base,height,seed,signs,bowl=false){
       const steps=bowl?22:31
       const start=r(-PI,PI)
       for(let k=0;k<4;k++){
-        const offset=(k-1.5)*.00446/radius
+        const offset=(k-1.5)*(.0041+.00127*sin(j*3.29)) / radius
         const path=[]
         for(let i=0;i<=steps;i++){
           const u=i/steps,t=start+5.729*u+.069*k
-          const wave=.038*sin(3.9*t+a)+.021*sin(6.31*t+k*.753)
+          const wave=.037*sin(3.9*t+a)+.031*sin(6.31*t+k*.753)
           const l=(length+offset)*cos(t)+wave+.028*cos(2.27*t)
-          const w=(breadth+offset)*sin(t)+.089*sin(t*1.94+a)+.006*cos(i*1.17+k)
+          const w=(breadth+offset)*sin(t)+.089*sin(t*1.94+a)+.014*cos(i*.791+k)
           const x=cx+c*l-s*w,z=cz+c*w+s*l,q=hypot(x,z)
           const squeeze=q>.881?(.881+.084*(1-exp(-12*(q-.881))))/q:1
           const X=x*squeeze,Z=z*squeeze
@@ -151,14 +154,21 @@ export function noodles(f,radius,base,height,seed,signs,bowl=false){
 
 // Translucent blanched mung-bean stems, pale split cotyledons and thin
 // hooked tips. The cooked stems show through between the dressed noodles.
-export function sprouts(f,y,radius,count,seed){
+export function sprouts(f,y,radius,count,seed,under){
   const r=rng(seed)
   const palette=[0xefe6c5,0xece2bd,0xeaddb2,0xeee0a9]
-  if(count>30){
+  const bed=under||((x,z)=>{
+    const u=x/radius,v=z/radius
+    return y-.005+.022*max(0,1-u*u-v*v)*(1+.27*sin(8*u+11*v))
+  })
+  if(!under){
+    // Fill all the way to the inside glaze. The sloped rim hides the
+    // lower edge when most of the bean sprouts have sold.
+    turned(f,0,0,0,[[.024,.063,.56],[.055,.097,.69],[y-.005,radius,.78]],0xb7a976,M.plain,19)
     grid(f,19,5,M.plain,0xb7a976,(u,v)=>{
       const x=v*cos(TAU*u),z=v*sin(TAU*u)
-      return [x*radius,y+.021*(1-v*v)-.005+.003*sin(12*x+9*z),z*radius,
-        .899+.222*cos(47*x)*sin(21*z)]
+      return [x*radius,bed(x*radius,z*radius),z*radius,
+        .865+.222*cos(47*x)*sin(21*z)]
     },false,[0,1,0])
   }
   f.w.detail(2,()=>{
@@ -171,9 +181,9 @@ export function sprouts(f,y,radius,count,seed){
         const u=j/6
         const l=(u-.5)*length,k=sin(u*PI+.68*i)*curvature-.01*max(0,u-.71)
         const X=x+dx*l-dz*k,Z=z+dz*l+dx*k
-        const fix=min(1,radius*1.02/max(.001,hypot(X,Z)))
-        const h=count>30?.021*(1-(X*X+Z*Z)/(radius*radius)):.003
-        path.push([X*fix,y+h+.005*sin(4.89*u+i)+.0017*(i%4),Z*fix])
+        const fix=min(1,(radius-.0045)/max(.001,hypot(X,Z)))
+        const h=bed(X*fix,Z*fix)+.0032+.0034*sin(4.89*u+i)+.00142*(i%4)
+        path.push([X*fix,h-.0094*(1-u)**4,Z*fix])
       }
       strand(f,path,.00239,palette[i%4])
       const [X,Y,Z]=path.at(-1)

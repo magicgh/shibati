@@ -1,3 +1,4 @@
+import { houciService as serviceLines } from './poleHouci.js'
 import { M, PI, rng, mix, sin, cos, tint, min, max } from './math.js'
 import { register, building } from './lots.js'
 import { streetEnamel } from './streetEnamel.js'
@@ -75,33 +76,6 @@ function drainage(f,l,r){
   for(const x of [-.06,.16])vine(g,x,.356,.09,.57,8)
 }
 
-function serviceLines(f){
-  const r=rng(53221)
-  const ties=[[-23,5.5,-2.16],[-14.9,5.87,-2.22],[-6.69,6.78,-2.07],[7.01,5.96,-2.06],[17.82,5.53,-2.18],[23.7,6.26,-1.96]]
-  for(let i=0;i<ties.length;i++){
-    const [x,y,z]=ties[i]
-    const p=f.child(x,0,z)
-    p.barrier(0,0,.269,.269)
-    p.bar([0,-.081,0],[0,y+.327,0],.132,M.concrete,0x918d7b,9,.072,1)
-    p.bar([0,-.005,0],[0,.258,0],.183,M.block,0x726c61,8,.15,1)
-    for(const u of [0,-1.02]){
-      p.box(0,y+u,0,.088,.085,1.24,M.metal,0x61584b,.96,4)
-      p.box(0,y+u-.056,0,.21,.146,.198,M.metal,0x5c5247,.85)
-      for(const s of [-1,1])p.bar([0,y+u-.43,0],[0,y+u,s*.52],.019,M.metal,0x776654,4)
-      for(const t of [-.49,0,.49]){
-        p.bar([0,y+u,t],[0,y+u+.162,t],.031,M.metal,0x453e35,6)
-        for(let j=0;j<2;j++)p.bar([0,y+u+.09+j*.055,t],[0,y+u+.114+j*.055,t],.056,M.glass,0x9d9e8f,7,.041,1)
-        if(i>0){
-          const [a,b,c]=ties[i-1]
-          f.wire([a,b+u+.129,c+t],[x,y+u+.129,z+t],r(.24,.62),u?.011:.008,0x322c26,11)
-        }
-      }
-    }
-  }
-}
-
-// Houci runs across the foot of the stairs. The street level and scale are
-// reconstructed from the corner views, not surveyed building boundaries.
 export function lowerMarket(w){
   const base=w.landings.at(-1)
   const f=w.root.child(0,base.y,base.z2)

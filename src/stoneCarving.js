@@ -1,67 +1,137 @@
-import { M, min, max, mix, clamp, tint, sin, cos, PI, TAU } from './math.js'
+import { M, min, max, mix, clamp, tint, sin, cos, PI, TAU, sub, blend, cross, unit } from './math.js'
 
-// Cut faults and pockets through the original surface. All terraces share the
-// same material coordinates across a break, including the lip and its return.
-// The intact exterior stays on the old joints, so no daylight shows through.
-const rim=[[0,0],[.5,0],[1,0],[1,.5],[1,1],[.5,1],[0,1],[0,.5]]
-
+// A pocket is cut into a single warped paving face. The four original
+// corners are its entire boundary. No T joints are left along the stone.
 export function carve(f,points,col,shades,tex,r,fault,vertical=false,repair=false) {
   const [a,b,c,d]=points, [u,v,w,h]=tex
-  const length=b[0]-a[0],depth=vertical?c[1]-b[1]:c[2]-b[2]
-  const interp=(A,B,C,D,s,t)=>mix(mix(A,B,s),mix(D,C,s),t)
-  const extent=vertical?2:1
-  function pt(s,t,cut=0,light=1){
-    const p=[0,0,0]
-    for(let j=0;j<3;j++)p[j]=interp(a[j],b[j],c[j],d[j],s,t)
-    p[extent]-=cut
-    return [p,interp(...shades,s,t)*light,u+w*s,v+h*t]
+  const axis=vertical?2:1,along=vertical?1:2
+  const length=(b[0]-a[0]+c[0]-d[0])*.5
+  const depth=(c[along]-b[along]+d[along]-a[along])*.5
+  const ds0=sub(b,a),ds1=sub(c,d),dt0=sub(d,a),dt1=sub(c,b)
+
+  // Derivatives of the parent surface plus the slopes of the eroded
+  // profile. The same point, normal, grain and light are shared by all
+  // adjacent quads, including the paired triangles on the floor.
+  function pt(s,t,cut=0,light=1,dx=0,dy=0){
+    const p=blend(blend(a,b,s),blend(d,c,s),t)
+    const ds=blend(ds0,ds1,t),dt=blend(dt0,dt1,s)
+    p[axis]-=cut
+    ds[axis]+=dx
+    dt[axis]+=dy
+    const shade=mix(mix(shades[0],shades[1],s),mix(shades[3],shades[2],s),t)
+    return [f.at(...p),shade*light,u+w*s,v+h*t,f.dir(unit(cross(dt,ds))),p[0],p[along]]
   }
-  function quad(p,q,t,k,tone=1,material=M.stone){
-    f.face(p[0],q[0],t[0],k[0],material,tint(col,tone),[p[1],q[1],t[1],k[1]],
-      [p[2],p[3],q[2],q[3],t[2],t[3],k[2],k[3]])
+  function quad(p,q,t,k,color=col,material=M.stone){
+    f.w.emit(p[0],q[0],t[0],k[0],material,color,[p[1],q[1],t[1],k[1]],
+      [p[2],p[3],q[2],q[3],t[2],t[3],k[2],k[3]],[p[4],q[4],t[4],k[4]])
+  }
+  // At an off-centre pocket a side quad can become concave. Choose its
+  // diagonal in the actual stone plane to avoid inverted or sliver triangles.
+  const area=(a,b,c)=>(b[5]-a[5])*(c[6]-a[6])-(c[5]-a[5])*(b[6]-a[6])
+  function shoulder(p,q,t,k){
+    const first=min(area(p,q,t),area(p,t,k))
+    const second=min(area(q,t,k),area(q,k,p))
+    if(first>=second)quad(p,q,t,k)
+    else quad(q,t,k,p)
   }
   if(fault){
-    // Staggered shear through a flagstone. Use changing widths down the
-    // crack, with a lifted flake on the loaded side and silt at the bottom.
+    // Water opens one end of a seam. Its other end fills with fine grit
+    // and narrows into a hairline. Keep the sides below the old arris.
+    const x0=r(.21,.79),slant=r(-.31,.29),n=vertical?3:4
+    const open=r(.003,.017),cut=r(.65,1.44)
     let last
-    const x0=r(.21,.79),slant=r(-.31,.29),n=vertical?3:5
-    const open=r(.004,.023),cut=min(vertical?.047:.039,open*r(1.6,4.8))
     for(let i=0;i<=n;i++){
       const y=i/n
-      const x=clamp(x0+slant*(y-.5)+r(-.11,.11)+(i%2?-.042:.022),.123,.877)
-      const s=min(.077,open*r(.48,1.32)/length)
+      const x=clamp(x0+slant*(y-.5)+r(-.056,.056)+(i%2?-.023:.018),.123,.877)
+      const wear=vertical?1:r(.85,1.08)
+      const width=open*r(.64,1.28)*wear*(.21+.9*(x0<.5?y:1-y))
+      const s=min(.087,width/length)
+      const join=i===0||i===n
+      const rise=r(.0002,.0016)*(join?0:1)
+      const fall=min(vertical?.022:.015,width*cut*r(.66,1.19))*(join?0:1)
       const row=[
-        pt(0,y),pt(x-s,y,-.0014,r(.91,1.12)),pt(x-s*.14,y,cut*r(.42,1),.38),
-        pt(x+s*.66,y,r(.001,.009),.78),pt(1,y)]
-      if(last)for(let j=0;j<4;j++)quad(last[j],last[j+1],row[j+1],row[j],j===2?.696:j===1?.811:1)
+        pt(0,y),pt(x-s,y,-rise,1.056,-.23*fall/s),
+        pt(x-s*.09,y,fall,join?.64:.32+.19*(1-wear),.08*fall/s),
+        pt(x+s*.78,y,fall*r(.05,.31),.85,.36*fall/s),pt(1,y)]
+      if(last)for(let j=0;j<4;j++)quad(last[j],last[j+1],row[j+1],row[j],j===2?tint(col,.92):col)
       last=row
     }
     return
   }
-  const sx=r(.3,.7),sy=r(.28,.74),wide=r()<.44
-  const rx=min(.8*min(sx,1-sx),r(.034,wide?.181:.092)/length)
-  const ry=min(.82*min(sy,1-sy),r(.021,wide?.129:.083)/depth)
-  const angle=r(-.33,.33),hard=r(.65,1.19)
-  const loss=repair?.004:min(vertical?.082:.046,max(.012,min(rx*length,ry*depth)*hard))
-  const outside=[],crust=[],inner=[]
+
+  // Elongate the heel hollow down the tread. A chipped riser, in contrast,
+  // is wider across the grain. On larger flags keep a mix of both shapes.
+  const sx=r(.28,.72),sy=r(.27,.73),broad=r()<.47
+  const walk=!vertical&&!repair&&depth<.4
+  const rx=min(.742*min(sx,1-sx),r(.037,broad?(walk?.107:.17):.09)/length)
+  const ry=min(.752*min(sy,1-sy),r(walk?.061:.032,broad?(walk?.168:.132):.096)/depth)
+  const phase=r(0,TAU),abraded=r()
+  const radius=min(rx*length,ry*depth)
+  const loss=repair?.003:min(vertical?.043:walk?.036:.04,
+    radius*(vertical?.47+.34*abraded:.218+.424*abraded**1.47))
+  // Eight correlated samples describe rounded lobes, small landslips and
+  // the exposed, pale layer. The random stream is independent of tessellation.
+  const knots=[]
   for(let i=0;i<8;i++){
-    const [x,y]=rim[i]
-    outside.push(pt(x,y))
-    const k=TAU*(i/8-.375)+r(-.183,.183)+angle
-    const extent=r(.68,1.27)
-    const dx=cos(k)*rx*extent,dy=sin(k)*ry*extent
-    const broken=r(.46,.85)
-    crust.push(pt(clamp(sx+dx,.012,.988),clamp(sy+dy,.012,.988),r(-.0024,.0026),r(.85,1.05)))
-    inner.push(pt(sx+dx*broken,sy+dy*broken,loss*r(.62,.92),repair?.99:r(.446,.67)))
+    knots.push({
+      edge:r(-.102,.105),shelf:r(.38,.55),rim:r(-.0011,.0012),
+      fleck:r(-.044,.056),floor:r(.72,.9),silt:repair?.93:r(.607,.812),
+      polish:r(-.018,.055),shale:r(-.14,.14)
+    })
   }
-  const bed=pt(sx,sy,loss,repair?1.11:.476)
-  const tinting=repair?r(.91,1.23):r(.78,1.03)
-  for(let i=0;i<8;i++){
-    const j=(i+1)%8
-    quad(outside[i],outside[j],crust[j],crust[i])
-    quad(crust[i],crust[j],inner[j],inner[i],tinting*r(.86,1.11),repair?M.concrete:M.stone)
-    if(i%2===0)quad(bed,inner[i],inner[j],inner[(i+2)%8],tinting,repair?M.concrete:M.stone)
+  const cast=r(.913,1.032)
+  const material=repair?M.concrete:M.stone
+  const fill=repair?tint(col,.95+abraded*.23):col
+  const outside=[pt(0,0),pt(1,0),pt(1,1),pt(0,1)]
+  const shell=[],inner=[]
+  const bed=pt(sx,sy,loss,repair?1.01:cast*(.432+.167*(1-abraded)))
+  const n=repair?4:8
+  for(let i=0;i<12;i++){
+    const k=i*8/12
+    const h=Math.floor(k),p=knots[h],q=knots[(h+1)%8]
+    const t=k-h
+    const angle=TAU*(i/12-.375)
+    // A slight side drift avoids a centred bullseye while keeping the
+    // radial ordering. The outer four quads always return to the corners.
+    const ca=cos(angle),sa=sin(angle)
+    const lobe=sin(angle*3+phase)
+    const scale=1+mix(p.edge,q.edge,t)+.041*lobe+.052*sin(2*angle-phase)
+    const x=ca+.084*sa*cos(phase),y=sa+.05*ca*sin(phase)
+    const slope=loss*(.26+.124*abraded+.06*lobe)
+    const edge=mix(p.rim,q.rim,t)
+    const flake=clamp(.37+.68*sin(angle+phase)+.29*lobe)
+    const light=1+mix(p.fleck,q.fleck,t)+mix(p.polish,q.polish,t)+.114*flake
+    shell.push(pt(sx+rx*x*scale,sy+ry*y*scale,edge,light,ca*slope/rx,sa*slope/ry))
   }
+  for(let i=0;i<n;i++){
+    const p=knots[i*8/n],angle=TAU*(i/n-.375)
+    const ca=cos(angle),sa=sin(angle)
+    const s=p.shelf+.038*sin(angle+phase)
+    const slope=loss*(1.32+p.shale+.17*cos(3*angle-phase))
+    inner.push(pt(sx+rx*ca*s,sy+ry*sa*s,p.floor*loss,p.silt*cast,ca*slope/rx,sa*slope/ry))
+  }
+
+  // Pair adjacent triangles across the 4 -> 12 -> 8 -> centre transition.
+  // A small flush mortar repair only needs four samples inside the rim.
+  const E=i=>shell[(i+12)%12],I=i=>inner[i%n]
+  for(let j=0;j<4;j++){
+    const p=outside[j],q=outside[(j+1)%4],i=j*3
+    quad(p,E(i+1),E(i),E(i-1))
+    shoulder(p,q,E(i+2),E(i+1))
+    if(repair){
+      quad(I(j),E(i-1),E(i),E(i+1),fill,material)
+      quad(E(i+1),E(i+2),I(j+1),I(j),fill,material)
+    }
+  }
+  if(!repair)for(const i of [0,6]){
+    const j=i*2/3
+    quad(E(i+1),I(j+1),I(j),E(i))
+    quad(E(i+2),I(j+2),I(j+1),E(i+1))
+    quad(I(j+2),E(i+2),E(i+3),E(i+4))
+    quad(E(i+4),E(i+5),I(j+3),I(j+2))
+    quad(E(i+5),E(i+6),I(j+4),I(j+3))
+  }
+  for(let i=0;i<n;i+=2)quad(bed,I(i),I(i+1),I(i+2),fill,material)
 }
 
 // Large shell-shaped spalls remove part of the nose itself. Closely spaced
@@ -73,13 +143,31 @@ export function scars(l,r,d,rand,step){
     const x=i?rand(l,r):rand()<(step?.45:.68)?(rand()<.5?l:r):rand(l,r)
     const major=step&&rand()<.49
     const w=min(span*.44,major?rand(.082,.38):rand(.034,.142))
-    const retreat=min(d*.53,major?rand(.061,.194):rand(.019,.087))
+    const retreat=min(d*.49,major?rand(.061,.194):rand(.019,.087))
     const L=rand(.55,.99)*w,R=rand(.51,1.27)*w
     const from=x-L,to=x+R
     const points=[
       [from,0],[x-L*rand(.52,.84),rand(.17,.88)],[x-L*rand(.07,.37),rand(.61,1)],
       [x,rand(.68,1.14)],[x+R*rand(.21,.75),rand(.53,.96)],[to,0]]
-    cuts.push({points,retreat,major,from,to})
+    // The broken nose is scalloped between the six measured stations.
+    // Keep some of the raw flake on the down-slope side, easing the
+    // shoulders into the surviving edge. Deep chips cannot turn into
+    // thin triangular spikes even when two stations nearly coincide.
+    const peak=points[3][1]
+    for(const p of points){
+      const t=(p[0]-x)/(p[0]<x?L:R)
+      p[1]=retreat*mix(peak*(.5+.5*cos(PI*t)),p[1],major?.31:.46)
+    }
+    const slope=(major?.89:1.14)+peak*.33
+    for(let j=1;j<points.length;j++){
+      const q=points[j-1],p=points[j]
+      p[1]=min(p[1],q[1]+(p[0]-q[0])*slope)
+    }
+    for(let j=points.length-2;j>=0;j--){
+      const q=points[j+1],p=points[j]
+      p[1]=min(p[1],q[1]+(q[0]-p[0])*slope)
+    }
+    cuts.push({points,from,to})
   }
   const stations=[]
   for(const cut of cuts)for(const [x] of cut.points)if(x>l+.008&&x<r-.008)stations.push(x)
@@ -91,7 +179,8 @@ export function scars(l,r,d,rand,step){
       for(let i=1;i<path.length;i++){
         if(x>path[i][0])continue
         const [l,a]=path[i-1],[r,b]=path[i]
-        loss=max(loss,cut.retreat*mix(a,b,(x-l)/(r-l)))
+        const t=(x-l)/(r-l)
+        loss=max(loss,mix(a,b,mix(t,t*t*(3-2*t),.31)))
         break
       }
     }

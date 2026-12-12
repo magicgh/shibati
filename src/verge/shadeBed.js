@@ -15,11 +15,11 @@ function fissure(site,r){
         while(t<=hi&&open(t))t+=.002
         const centre=(near+t-.002)*.5,cost=abs(centre-origin)
         if(t-near<.022&&(!gap||cost<gap.cost))
-          gap={across,cost,centre}
+          gap={across,cost,centre,span:t-near}
       }
     }
-    scan(true,-.092,.092,x)
-    scan(false,-.016,.063,z)
+    scan(true,-.157,.157,x)
+    scan(false,-.044,.078,z)
   }
   const across=gap?.across===true
   const d=gap?.centre??z,centre=across?z:x
@@ -32,11 +32,33 @@ function fissure(site,r){
     const v=d+w+(gap?0:(u-centre)*slope+.0043*sin(8*t+phase)+.0023*sin(21*t-phase))
     return across?[v,u]:[u,v]
   }
-  return {line,natural:!!gap,across}
+  return {line,span:gap?.span,across}
 }
 
-function seam(f,site,line,r,natural){
-  const n=natural?6:11
+function seam(f,site,line,r,span){
+  // Joint sampling returns the surface of an adjacent slab while standing
+  // over a void. Bank the two rims in old silt so a new plant can emerge
+  // from the actual opening and has a visible footing from a grazing angle.
+  if(span){
+    const n=10
+    let prev
+    for(let i=0;i<=n;i++){
+      const t=i===0?-1:i===n?1:2*(i+r(-.28,.28))/n-1
+      const breadth=(span*.5+.0041)*(.99+.16*sin(i*2.3))
+      const edge=d=>site.project(...line(t,d*breadth),-.0017)
+      const l=edge(-1),u=edge(1)
+      const crest=site.project(...line(t,r(-.0018,.0017)),.00046-(t**6)*.009)
+      if(prev){
+        const moss=r()<.31
+        const soil=moss?0x536037:0x54422b
+        f.face(prev.l,l,crest,prev.crest,M.bark,soil,[.52,.75,1.08,.97],[i*.06,0,.06,.064])
+        f.face(prev.crest,crest,u,prev.u,M.detail,soil,[.86,.71,.45,.56],[i*.13,.55,.11,.07])
+      }
+      prev={l,u,crest}
+    }
+    return
+  }
+  const n=11
   const width=r(.0021,.0053)
   let prev
   const ground=(t,s,h)=>site.project(...line(t,s),h)
@@ -48,7 +70,7 @@ function seam(f,site,line,r,natural){
     const right=ground(t,w*r(.67,1.48),.00082)
     if(prev){
       f.face(prev.left,left,right,prev.right,M.detail,0x564a32,[.83,1.03,.62,.75],[r(),r(),.18,.057])
-      if(!natural&&r()<.53){
+      if(r()<.53){
         const corner=ground(t,r(1.82,2.43)*w,.00062)
         f.face(prev.right,right,corner,corner,M.detail,0x7e7458,[.65,.84,1.24,1.15],[r(),r(),.12,.021])
       }
@@ -97,8 +119,8 @@ function capsules(f,site,r,x,z){
 
 export default function bed(f,site,seed,green,damp,season,ferns){
   const r=rng(seed^0x61127f7)
-  const {line,natural,across}=fissure(site,r)
-  seam(f,site,line,r,natural)
+  const {line,span,across}=fissure(site,r)
+  seam(f,site,line,r,span)
   const count=floor((ferns?4:10)+r(3,8)*damp)
   const scale=.73+.31*damp
   for(let i=0;i<count;i++){

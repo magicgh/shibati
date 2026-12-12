@@ -50,18 +50,31 @@ function rack(f,s){
   g.bar([-.235,0,0],[.384,0,0],.009,M.metal,rust,5)
   g.bar([-.181,-.014,0],[0,-.181,.016],.006,M.metal,0x877256,4)
   g.bar([0,-.151,.024],[.302,0,0],.006,M.metal,0x877256,4)
-  for(const x of [-.193,-.087,.135,.243,.339]){
+  for(const [x,label] of [[-.193,'手机套'],[-.087,'贴膜'],[.135,'配件'],[.243,'电池'],[.339,'手机套']]){
     const a=g.child(x,-.094-.011*sin(x*12),-.016,sin(94*x)*.148)
     const color=x>.3?0xa67436:x<-.14?0x8c4034:x>0?0x426679:0x7a855e
     const pack=x<-.14?0x6b4d3e:x<.23?0x3a3333:0x835142
     a.bar([0,.105,.016],[.003,.06,0],.003,M.metal,0x786043,3)
     a.box(0,0,0,.093,.154,.009,M.cloth,0xb7a985)
     a.panel(0,.056,-.005,.094,.035,M.cloth,color)
-    a.panel(.003,.05,-.006,.074,.008,M.plain,0xe4d2a8)
+    a.sign(.001,.055,-.006,.067,.021,label,color,0xf0e2c7,'number')
     a.panel(-.011,.026,-.007,.056,.004,M.plain,color)
     a.box(0,-.024,-.007,.067,.091,.009,M.plain,pack)
     a.panel(.018,.002,-.012,.017,.018,M.glass,0xab986e)
     a.panel(-.023,-.02,-.012,.004,.074,M.glass,0x7d7061)
+    if(x<-.15||x>.3){
+      a.panel(.015,.002,-.0128,.012,.011,M.plain,0x25272a)
+      a.panel(.015,.002,-.0132,.008,.006,M.glass,0x6b635a)
+      for(let k=0;k<6;k++)a.panel((k-2.5)*.004,-.057,-.013,.002,.005,M.plain,0x221e1c)
+    }else if(x<0){
+      a.panel(.002,-.018,-.0124,.049,.071,M.glass,0x394748)
+      a.face([-.022,-.016,-.013],[.019,.009,-.013],[.026,.003,-.013],[-.02,-.023,-.013],M.glass,0x878e87)
+      a.panel(.017,-.047,-.014,.012,.017,M.cloth,0xbc5a37)
+    }else{
+      a.panel(.003,-.029,-.0127,.045,.053,M.cloth,0xb9b191)
+      for(let k=0;k<5;k++)a.panel(0,-.013-.006*k,-.0131,.033-.003*k,.002,M.plain,0x31261c)
+      for(let k=0;k<3;k++)a.panel(.009*k-.017,.011,-.0129,.005,.008,M.metal,0xc3aa76)
+    }
     a.box(0,.075,.004,.023,.013,.016,M.metal,0x5e5741)
   }
   // Salvaged leads with worn ties and plastic plugs.
@@ -202,7 +215,7 @@ function chopsticks(g,r){
 function condiment(g,index,r){
   const ceramic=index===0?0xa28f6f:0xc8bfa8
   const filling=[0x7f2115,0x452416,0x68813b][index]
-  g.bar([0,.006,0],[0,.036,0],.046,M.plain,ceramic,12,.058)
+  g.bar([0,.004,0],[0,.036,0],.046,M.plain,ceramic,12,.058)
   g.bar([0,.036,0],[0,.071,0],.058,M.plain,ceramic,12,.058)
   g.bar([0,.069,0],[0,.074,0],.06,M.plain,0x445258,12,.06)
   g.bar([0,.061,0],[0,.064,0],.058,M.glass,filling,13,.058,1)
@@ -233,11 +246,10 @@ export function servingKit(f,s){
       condiment(q,i,r)
     }
     chopsticks(f.child(.524,.002,-.232,-.1),r)
-    for(let i=0;i<6;i++){
-      const paper=f.child(.214+r(-.012,.014),.003+i*.004,-.237+r(-.008,.008),r(-.091,.118))
-      paper.box(0,0,0,.213,.004,.153,M.cloth,tint(0xdcc8a6,r(.87,1.05)),.95,4)
+    for(let i=0;i<5;i++){
+      const paper=f.child(.398+r(-.005,.005),.003+i*.004,-.241+r(-.008,.008),r(-.081,.097))
+      paper.box(0,0,0,.079,.004,.147,M.cloth,tint(0xdcc8a6,r(.87,1.05)),.95,4)
     }
-    f.bar([.112,.03,-.228],[.319,.03,-.234],.007,M.wood,0x926744,6,.007,true)
   })
 }
 

@@ -1,4 +1,4 @@
-import { M, TAU, PI, cos, sin, tint, rng, blend } from '../math.js'
+import { M, TAU, PI, cos, sin, tint, rng, blend, clamp } from '../math.js'
 import { foliage } from './potsFoliage.js'
 import { onShelves } from './potsBalcony.js'
 
@@ -55,20 +55,9 @@ function planter(p,seed,radius,h,foot,wet,metal,shallow,stoneware){
     }
     p.face(a.edge[7],b.edge[7],b.soil,a.soil,M.bark,dirt,[.53,.55,b.tone,a.tone])
     p.face(a.soil,b.soil,apex,apex,M.bark,dirt,[a.tone,b.tone,.72,.72])
-    // Mineral marks follow the sloping outer wall, including dry runs from
-    // water that escaped over the lip. The lower stain never floats in air.
-    if(i>=n*.48&&r()>.28)p.w.detail(3,()=>{
-      const point=(t,s)=>{
-        const A=blend(a.edge[1],a.edge[2],t),B=blend(b.edge[1],b.edge[2],t)
-        const [x,y,z]=blend(A,B,s)
-        return [x*1.0047,y,z*1.0047]
-      }
-      const t0=r(.049,.41),t1=r(.62,.98),s=r(.18,.72),d=r(.018,.093)
-      const stain=metal?pick(r,[0x845037,0x704536,0xa57752]):tint(base,r(.59,.78))
-      p.face(point(t0,s),point(t0+.093,s+d),point(t1,s+d*1.68),point(t1,s-d),mat,stain,.96)
-      p.face(point(.068,.079),point(.037,.787),point(t0,.73),point(.128,.128),mat,tint(base,.79),.93)
-      const m=metal?0x6d4830:0xb99b7a
-      p.face(point(t1-.057,s-d),point(t1-.083,s+d*.57),point(t1,s+d),point(t1+.01,s-d*1.21),mat,m,.97)
+    if(i>=n*.48)p.w.detail(3,()=>{
+      const age=rng(seed^Math.imul(i+1,0x437b63))
+      if(age()<(metal?.84:stoneware?.49:.73))runoff(p,age,a,b,base,metal,stoneware)
     })
     if(stoneware&&i!==chip){
       const at=(q,t)=>{
@@ -97,6 +86,41 @@ function planter(p,seed,radius,h,foot,wet,metal,shallow,stoneware){
   })
 }
 
+// Chips form under the rim of enamel pails. Runoff leaves a broken rusty
+// track below the chip, or a much paler mineral deposit on fired clay.
+function runoff(p,r,a,b,base,metal,stoneware){
+  const point=(t,s,layer=.0047)=>{
+    const A=blend(a.edge[1],a.edge[2],t),B=blend(b.edge[1],b.edge[2],t)
+    const [x,y,z]=blend(A,B,s)
+    return [x*(1+layer),y,z*(1+layer)]
+  }
+  const stain=metal?pick(r,[0x965e42,0x885b42,0xa97b54]):tint(base,r(.81,.95))
+  const ring=metal?0x57473a:stoneware?0xb4a583:0xc2a881
+  const s=r(.21,.77),width=r(.04,.139)
+  const y=metal?r(.62,.97):r(.27,.77)
+  const bottom=y*r(.043,.75),k=r(.17,.48)
+  let previous
+  for(let j=0;j<=7;j++){
+    const t=j/7
+    const w=width*(t<.68?k+.29*(1-t)**7:.95)*r(.48,1.18)
+    const m=s+r(-.018,.018)
+    const h=bottom+(y-bottom)*t
+    const row=[point(h,m-w),point(h+r(-.004,.01),m+w)]
+    if(previous&&(j>=6||r()<.89)){
+      const col=metal&&j===7?ring:stain
+      p.face(...previous,row[1],row[0],M.plain,col,[.83,.98,.94,1.02])
+    }
+    previous=row
+  }
+  // Islands of exposed clay or iron around the main chip. Keep the
+  // pigment continuous with the vessel even on its tapered lower wall.
+  for(let j=0;j<4;j++){
+    const z=s+r(-.13,.137),t=y+r(-.063,.012),w=r(.013,.043),h=r(.006,.019)
+    p.face(point(t,z-w,.006),point(t-h,z,.006),point(t,z+w,.006),point(t+h,z,.006),
+      M.plain,r()>.4?ring:stain,[.75,.96,1.06,.91])
+  }
+}
+
 // A retired enamel pail gets one bent wire handle. The ends disappear
 // under the two lugs while gravity brings its worn centre close to the foot.
 function handle(p,R,h,base){
@@ -106,10 +130,13 @@ function handle(p,R,h,base){
     p.bar(a,b,R*.054,M.metal,tint(base,.72),5,R*.053,1)
   }
   let previous
-  for(let i=0;i<=8;i++){
-    const t=i*PI/8
+  for(let i=0;i<=14;i++){
+    const t=i*PI/14
     const q=[R*1.022*cos(t),h*(.838-.609*sin(t)),-R*1.016*sin(t)]
-    if(previous)p.bar(previous,q,R*.015,M.metal,wire,4)
+    if(previous){
+      p.bar(previous,q,R*.015,M.metal,wire,4)
+      if(i===7||i===8)p.bar(previous,q,R*.033,M.wood,0x796348,6,R*.033,true)
+    }
     previous=q
   }
 }
@@ -164,6 +191,48 @@ export function plantType(site,seed=site.seed){
   return Math.abs(Math.imul(seed^0x62d673b,38117))%5
 }
 
+// A seed suggests a position in a doorway. Move along that same wall only
+// when the base would span a joint or rest on a high corner of the paving.
+// Retain the stable seat in every season, independent of plant growth.
+function seat(site,ground,x,z,radius,foot,w,d){
+  const test=(u,v)=>{
+    let hi=ground(u,v),lo=hi
+    let split=site.joint?.(u,v)?1:0
+    for(let i=0;i<24;i++){
+      const radius=foot*(i<16?1:.56)
+      const t=i*TAU/(i<16?16:8)
+      const a=u+radius*cos(t),b=v+radius*sin(t),h=ground(a,b)
+      hi=Math.max(hi,h);lo=Math.min(lo,h)
+      if(site.joint?.(a,b))split++
+    }
+    // A hairline joint can pass between two contact samples. Check the
+    // two diameters against the paving seams as well as the foot ring.
+    if(site.joint&&!split){
+      const n=Math.ceil(foot/.0026)
+      for(let i=-n;i<=n;i++){
+        const step=foot*i/n
+        if(site.joint(u+step,v)||site.joint(u,v+step)){
+          split++
+          break
+        }
+      }
+    }
+    const shift=Math.abs(u-x)+Math.abs(v-z)
+    return {x:u,y:hi+.00076,z:v,loss:hi-lo+split*.013+shift*.009}
+  }
+  let best=test(x,z)
+  if(best.loss<.0028||!site.joint)return best
+  const dx=Math.max(0,w*.5-radius*1.38)
+  const dz=Math.max(0,d*.5-radius*1.06)
+  for(const k of [0,-.18,.18,-.36,.36,-.57,.57,-.82,.82,-1,1]){
+    for(const m of [0,1,-1]){
+      const next=test(clamp(x+dx*k,-dx,dx),m?dz*m:z)
+      if(next.loss<best.loss)best=next
+    }
+  }
+  return best
+}
+
 export default function pots(f,seed,c,site={}){
   const r=rng((seed^0x39d775ab)|0)
   const lift=site.lift||0
@@ -176,11 +245,9 @@ export default function pots(f,seed,c,site={}){
   const stoneware=!metal&&((species===1&&site.kind==='pots')||(species===0&&lift>0))
   const shallow=(species===1||species===2)&&!metal
   const h=radius*(metal?r(1.19,1.47):shallow?r(.86,1.101):r(1.16,1.53))
-  const x=(w/2-radius*1.4)*r(-.36,.36),z=(d/2-radius*1.03)*r(-.19,.11)
+  const u=(w/2-radius*1.4)*r(-.36,.36),v=(d/2-radius*1.03)*r(-.19,.11)
   const footRadius=radius*(metal?.842:shallow?.697:.668)
-  let y=ground(x,z)
-  for(let i=0;i<16;i++)y=Math.max(y,ground(x+footRadius*cos(TAU*i/16),z+footRadius*sin(TAU*i/16)))
-  y+=.00076
+  const {x,y,z}=seat(site,ground,u,v,radius,footRadius,w,d)
   const p=f.child(x,y+lift,z),foot=(u,v)=>Math.min(-.00018,ground(x+u,z+v)-y)
   const wet=site.moisture??.5
   f.w.detail(2,()=>{

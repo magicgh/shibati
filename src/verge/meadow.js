@@ -1,4 +1,5 @@
 import { TAU, M, sin, cos, floor, clamp, min, max, mix, blend, tint, rng, cross, unit, sub } from '../math.js'
+import { flex } from './leafFlex.js'
 
 // Each call occupies a single joint. The root positions and local variation
 // belong to the paving, independent of changes to the hourly stock and sun.
@@ -18,7 +19,7 @@ function edge(p,a,w,roll=0){
 // A stem, bristles, petioles and petals all sample the same wind field.
 // Height measured from their own root is the bending weight, even for a
 // lodged stem. Sample the centre of the leaf material, inside the cutout.
-const bend=(f,p)=>.010+max(0,p[1]-f.base)*1.64
+const bend=(f,p)=>flex(.010+max(0,p[1]-f.base)*1.64,.22,.116,[p],.003)
 function leaf(f,a,b,c,d,col,shade,t=.021){
   f.frame.face(a,b,c,d,M.leaf,col,shade,
     [.5-t,bend(f,a),.5+t,bend(f,b),.5+t,bend(f,c),.5-t,bend(f,d)])
@@ -175,13 +176,17 @@ function rosette(f,p,r,scale,major){
     const v=edge(root,a,w*.81),u=edge(mid,a+k,w*1.17),t=edge(tip,a+1.36*k,w*.81)
     const petiole=edge(p,a,.00119),neck=edge(root,a,.00137)
     strip(f,petiole,neck,dye(color,0xa0ac65,.21),.39,.92)
-    const start=bend(f,root)
+    const start=flex(bend(f,root),.22,.116,[root,...v])
+    const middle=flex(.51,.22,.116,[mid,...u])
+    const end=flex(.99,.22,.116,[tip,...t])
     for(let side=0;side<2;side++){
       const tone=side ? .96:1.13
       v[side][1]-=.00132
       u[side][1]-=w*r(.06,.31)
       t[side][1]-=w*r(-.21,.21)
       const off=side ? .48:-.48
+      // The tip stays tapered even when shelter reduces its UV lever.
+      if(end<.95)t[side]=blend(tip,t[side],.09+.24*end)
       // Let the serrated cutout trim the rim. The inward lengthwise fold
       // follows the midrib and the root shares the petiole's wind weight.
       if(divided&&i%3!==1){
@@ -190,11 +195,13 @@ function rosette(f,p,r,scale,major){
         const node=blend(root,mid,.35),cleft=blend(root,mid,.53)
         const wing=blend(v[side],u[side],.35)
         const slit=blend(cleft,blend(v[side],u[side],.53),side ? .43:.57)
-        f.frame.face(root,v[side],wing,node,M.leaf,color,[.76,.65,.95*tone,.92],[.5,start,off,.219-start])
-        f.frame.face(node,wing,slit,cleft,M.leaf,color,[.92,.95*tone,.77*tone,1],[.5,.219,off,.079])
-        f.frame.face(cleft,slit,u[side],mid,M.leaf,color,[1,.77*tone,.88*tone,1.15],[.5,.298,off,.212])
-      }else f.frame.face(root,v[side],u[side],mid,M.leaf,color,[.76,.68,.88*tone,1.15],[.5,start,off,.51-start])
-      f.frame.face(mid,u[side],t[side],tip,M.leaf,color,[1.15,.88*tone,tone,1.03],[.5,.51,off,.48])
+        // Common section weights keep the two halves joined at the vein.
+        const wingV=mix(start,middle,.35),cleftV=mix(start,middle,.53)
+        f.frame.face(root,v[side],wing,node,M.leaf,color,[.76,.65,.95*tone,.92],[.5,start,off,wingV-start])
+        f.frame.face(node,wing,slit,cleft,M.leaf,color,[.92,.95*tone,.77*tone,1],[.5,wingV,off,cleftV-wingV])
+        f.frame.face(cleft,slit,u[side],mid,M.leaf,color,[1,.77*tone,.88*tone,1.15],[.5,cleftV,off,middle-cleftV])
+      }else f.frame.face(root,v[side],u[side],mid,M.leaf,color,[.76,.68,.88*tone,1.15],[.5,start,off,middle-start])
+      f.frame.face(mid,u[side],t[side],tip,M.leaf,color,[1.15,.88*tone,tone,1.03],[.5,middle,off,end-middle])
     }
   }
   if(!major)return
@@ -324,11 +331,28 @@ function sorrel(f,p,r,scale){
 function joint(site,frame,r,span){
   const z=r(-.008,.039)
   let centre=r(-.029,.037),signal=.00217
+  // Probe tightly enough to resolve even a two-millimetre joint. Where the
+  // flagstones part, cluster several shoots along the same cut instead of
+  // drawing a new fracture across two otherwise sound stones.
+  if(site.joint)for(let x=-.159;x<.16;x+=.002){
+    if(!site.joint(x,z))continue
+    const left=x
+    while(x<.17&&site.joint(x,z))x+=.002
+    if(x-left>.023)continue
+    const group=[]
+    for(const v of [z,z-.048,z+.042]){
+      let a=left,b=x
+      while(a>-.17&&site.joint(a,v))a-=.002
+      while(b<.175&&site.joint(b,v))b+=.002
+      const u=site.ground(a,v)<site.ground(b,v)?a-.002:b+.002
+      group.push(site.project(u,v,-.0026))
+    }
+    return group
+  }
   for(let i=-8;i<=8;i++){
     const x=i*.0146
     const y=site.ground(x,z)
-    const recess=site.joint?.(x,z)
-    const drop=recess ? .016:min(site.ground(x-.021,z),site.ground(x+.021,z))-y
+    const drop=min(site.ground(x-.021,z),site.ground(x+.021,z))-y
     if(drop>signal&&drop<.021){signal=drop;centre=x}
   }
   const split=signal>.00217,run=split?span*.67:span

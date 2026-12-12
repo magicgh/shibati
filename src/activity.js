@@ -1,3 +1,4 @@
+import { dryingLaundry } from './laundry.js'
 import {service as parlorService,blades as parlorBlades} from './parlor/index.js'
 import { counter } from './footOfHill.js'
 import { doufunaoStock } from './doufunao.js'
@@ -9,7 +10,7 @@ import { coolService } from './coolCart.js'
 import { ticking, handAngles } from './timepieces.js'
 import { calendarPage } from "./provisionCalendar.js"
 import { provisionService } from "./provisionService.js"
-import { refreshNoodleShop } from "./noodleService.js"
+import { refreshNoodleShop, boilingWater } from "./noodleService.js"
 import { hotpotService } from "./hotpotService.js"
 import { television } from './crt.js'
 import { fallenLeaves, driftingLeaves } from "./phenology.js"
@@ -64,7 +65,17 @@ function folded(f,a) {
 
 function stall(f,a,choice,c,steam) {
   const open=isOpen(a.trade,c.hour)
-  sunshade(f,a,open)
+  sunshade(f,a,open,c)
+  if(a.landing===9)return fruitStand(f,a,choice,c,open)
+  if(a.landing===16)return vegetables(f,a,choice,c,open)
+  if(a.trade==='snacks'){
+    snackCart(f,a,choice,c,steam,open)
+    if(!open){
+      if(a.landing===18)folded(f.child(-.386,.003,-.04),{...a,width:.697,depth:.53})
+      else folded(f.child(.216,.002,0),{...a,width:.941})
+    }
+    return
+  }
   if(!open){
     if(a.trade==='bread') {
       f.bar([.376,.352,.044],[.376,.361,.044],.23,M.metal,0x817762,20,.23,true)
@@ -75,17 +86,12 @@ function stall(f,a,choice,c,steam) {
     }else folded(f,a)
     return
   }
-  if(a.trade==='greens')vegetables(f,a,choice)
-  if(a.trade==='fruit')fruitStand(f,a,choice)
+  if(a.trade==='greens')vegetables(f,a,choice,c)
+  if(a.trade==='fruit')fruitStand(f,a,choice,c)
   if(a.trade==='phone')phoneStall(f,c)
   if(a.trade==='bread'){
     flatbread(f.child(-.279,0,0,-.034),choice)
     steam.push({pos:f.at(.376,.357,.044),radius:.087,weight:.38})
-    f.bar([.376,.351,.044],[.376,.352,.044],.13,M.night,0x9d411b,15,.11,1)
-  }
-  if(a.trade==='snacks'){
-    snackCart(f,choice)
-    if(choice.snack!=='jelly')steam.push({pos:f.at(0,.33,.043),radius:.162,weight:.57})
   }
 }
 
@@ -176,6 +182,7 @@ export function inventory(state){
   entrances(inside,world,{...service,hotpotExit},state.signs)
   const edges=seasonalGroups(state,lightGroups)
   fallenLeaves(world,shelf,c)
+  dryingLaundry(world,shelf,service)
   shelf.finish();inside.finish()
   lightGroups(shelf.groups,world.lamps,.61)
   lightGroups(inside.groups,world.lamps,.11)
@@ -197,6 +204,7 @@ export function household(state,t,eye) {
   if(stock.cartOpen&&state.people?.length)coolVendor(state,world.coolCart,t,eye)
   tendHeat(stock.steam,c,state.clockSecond,t)
   const moving=new World(4)
+  boilingWater(moving,stock,t,eye)
   if(world.coldNoodles&&near(world.coldNoodles)){
     const {pos,angle}=world.coldNoodles
     coldNoodleFan(moving.root.child(...pos,angle),stock.noodleOpen?t:0)

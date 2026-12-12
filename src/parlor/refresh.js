@@ -2,6 +2,7 @@ import { M, PI, TAU, cos, sin, tint, rng } from '../math.js'
 import { cylinder, pipe, turned } from '../interiorProps.js'
 import { painted, sunflower } from '../routines/teaGlaze.js'
 import { oval } from '../model.js'
+import { gaiwan } from './gaiwan.js'
 
 // Small contact falloff for things which move between the cupboard and the
 // felt. Its edge is confined to the baize, including the rotated table.
@@ -12,16 +13,21 @@ function shadow(f,r,col){
   }
 }
 
-function tea(f,signs,steam,c,seed,glass,ground){
+function tea(f,signs,steam,c,seed,glass,ground,lidded){
   const r=rng(seed)
   const phase=(Math.floor(c.hour*2)+seed)%4
   const level=[.91,.77,.49,.23][phase]
   const kind=c.month>=2&&c.month<5?0:(seed+c.day)%3
+  if(lidded){
+    shadow(f,.057,ground)
+    gaiwan(f,signs,c,seed,phase,kind,steam)
+    return
+  }
   const brew=[0xba802c,0x994926,0x966724][kind]
   const height=glass?.128:.103
   const base=glass?.029:.039,rim=glass?.04:.045
   const surface=height*level,rad=base+(rim-base)*level
-  const body=glass?0xa1ac9b:seed%2?0xe7debf:0xc6d4ca
+  const body=glass?0xb2bda9:seed%2?0xe7debf:0xc6d4ca
   const stripe=seed%3?0x234772:0x943524
   shadow(f,base*1.43,ground)
   if(glass){
@@ -29,7 +35,27 @@ function tea(f,signs,steam,c,seed,glass,ground){
     // tea instead of filling the entire glass after a drink.
     cylinder(f,0,0,0,base,.008,0xb3b0a1,M.glass,12,base)
     cylinder(f,0,.008,0,base,surface-.008,tint(brew,.91),M.glass,12,rad,false)
-    cylinder(f,0,surface,0,rad,height-surface,0xbec1af,M.glass,12,rim,false)
+    cylinder(f,0,surface,0,rad,height-surface,0xabb8ac,M.glass,12,rim,false)
+    // Rolled glass rim, an amber meniscus and the heavy base. Facet angles
+    // follow the twelve flats pressed into the sides of the tumbler.
+    const edge=(i,y,w)=>[w*cos(i*TAU/12),y,w*sin(i*TAU/12)]
+    for(let j=0;j<12;j++){
+      const shine=j===4||j===11
+      f.face(edge(j,height+.002,rim+.001),edge(j+1,height+.002,rim+.001),
+        edge(j+1,height+.001,rim-.001),edge(j,height+.001,rim-.001),
+        M.glass,shine?0xf6efce:0xccd2c6,.91+.15*sin(2*j))
+      f.face(edge(j,.002,base+.00032),edge(j+1,.002,base+.00032),
+        edge(j+1,.006,base+.00032),edge(j,.006,base+.00032),
+        M.glass,shine?0xe2e1c9:0x757565)
+      f.face(edge(j,surface-.004,rad+.00018),edge(j+1,surface-.004,rad+.00018),
+        edge(j+1,surface+.00035,rad+.00034),edge(j,surface+.00035,rad+.00034),
+        M.glass,tint(brew,shine?1.38:.77))
+      if(shine){
+        const v=(i,w,y)=>edge(i,y,base+.00047+(rim-base)*w)
+        f.face(v(j,.081,.011),v(j+.068,.081,.011),v(j+.122,.972,.124),v(j,.972,.124),
+          M.glass,0xdcd6be,[.81,.86,1.21,1.11])
+      }
+    }
     for(let i=0;i<6;i++){
       const a=TAU*(i+.08)/6
       const edge=(w,y,x)=>[(w+.0005)*cos(a+x),y,(w+.0005)*sin(a+x)]
@@ -49,7 +75,7 @@ function tea(f,signs,steam,c,seed,glass,ground){
     }
     f.bar([0,.059,-.041],[0,.059,-.044],.004,M.plain,0xb5814a,7,.004,1)
   }
-  cylinder(f,0,height-.003,0,rim+.0014,.005,glass?0xe4dbcd:stripe,glass?M.glass:M.plain,13,rim+.001,false)
+  cylinder(f,0,height-.003,0,rim+.0014,.005,glass?0xe4dbcd:stripe,glass?M.glass:M.plain,12,rim+.001,false)
   cylinder(f,0,surface-.001,0,rad-.002,height-surface+.002,tint(body,.81),glass?M.glass:M.plain,12,rim-.001,false)
   painted(f,signs,'brew'+kind,[[surface,rad-.001,.93],[surface,0,.94]],12,brew,r(0,TAU))
   for(let i=0;i<7;i++){
@@ -68,13 +94,39 @@ function sunflowerDish(f,signs,seed,ground,hour){
   const count=Math.max(6,30-Math.floor(hour*2)%4*6)
   for(let i=0;i<count;i++){
     const a=i*2.4,d=.031*Math.sqrt((i%19)/18)
-    const p=f.child(d*cos(a),i>=19?.012:.0086,d*sin(a),a+r(-.83,.77))
+    const p=f.child(d*cos(a),i>=19?.0116:.008,d*sin(a),a+r(-.83,.77))
     sunflower(p,signs,r(.008,.012),r(.0032,.0043),.0038,r(.78,1.17))
   }
   for(let j=0;j<Math.floor(hour*2)%4;j++){
-    const p=f.child(.012+j*.017,.0007,-.067+r(-.008,.003),r(.15,1.72))
+    const p=f.child(.012+j*.017,0,-.067+r(-.008,.003),r(.15,1.72))
     sunflower(p,signs,.009,.003,.0021,.97)
   }
+}
+
+// A ruled scrap and a worn pencil between morning and evening play.
+// The ink records groups of five strokes in the shape of 正. The fourth
+// corner must be clear once the third drink comes to the table.
+function scoreSheet(f,seed,hour){
+  const r=rng(seed)
+  f.box(0,.0012,0,.086,.0024,.108,M.cloth,0xcab78e,.92)
+  const g=f.child(.001,.0024,-.001,.018)
+  g.box(0,.00045,0,.086,.0009,.108,M.cloth,0xe6d7b3)
+  for(let j=0;j<6;j++)g.floor(0,.0011,.046-.018*j,.081,.00046,M.plain,0x818779)
+  g.floor(-.031,.00115,0,.00062,.098,M.plain,0xb76b54)
+  const strokes=[[-5,5,5,5],[0,5,0,-5],[0,.5,4,1],[-3,1,-3,-5],[-5,-5,5,-5]]
+  for(let j=0;j<4;j++){
+    const n=1+(seed+j*7+Math.floor(hour*2))%13
+    for(let i=0;i<n;i++){
+      const x=-.022+.014*Math.floor(i/5),z=-.035+.018*j
+      const [a,b,c,d]=strokes[i%5],k=r(.00086,.00105)
+      const v=(u,w,t)=>[x+u*k+(b-d)*t,.00134,z+w*k+(c-a)*t]
+      g.face(v(a,b,-.000048),v(c,d,-.000048),v(c,d,.000048),v(a,b,.000048),M.plain,0x384657)
+    }
+  }
+  const p=g.child(.029,.00428,-.001,.128)
+  p.bar([0,0,-.043],[0,0,.028],.0039,M.wood,0x396348,6,.0039,true)
+  p.bar([0,0,.028],[0,0,.04],.0039,M.wood,0xb89259,6,.001)
+  p.bar([0,0,.04],[0,0,.043],.001,M.plain,0x352f2b,6,.00024,1)
 }
 
 export function drinks(t,c,ready,signs,steam){
@@ -86,7 +138,14 @@ export function drinks(t,c,ready,signs,steam){
     const corner=t.f.child(0,t.height,0,(first+2*i+(i===2?1:0))*PI/2)
     const s=seed+i*307
     const cup=corner.child(edge+.006*cos(s),0,-edge+.009*sin(s),.81+.27*sin(s*1.19))
-    tea(cup,signs,steam,c,s,s%2===0,ground)
+    // The hand table usually gets porcelain. The machine regulars switch
+    // to their tall glasses on hot days. Mugs stay with their owners.
+    const lidded=i===0&&(!t.automatic||c.temp<18)
+    tea(cup,signs,steam,c,s,s%2===0,ground,lidded)
+  }
+  if(!ready&&!t.automatic&&count===2&&c.hour>=10){
+    const p=t.f.child(0,t.height,0,(first+1)*PI/2)
+    scoreSheet(p.child(.316,0,-.314,.106*sin(seed)),seed,c.hour)
   }
   if(!ready&&c.hour>=10&&c.hour<21){
     const p=t.f.child(0,t.height,0,(first+3)*PI/2)

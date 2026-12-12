@@ -182,9 +182,9 @@ export function fridgePaper(f){
   curl(label,service(label),.151,.195,.006,.014)
   tape(label,-.013,.094,-.009,.091,.023,-.009)
   tape(label,.058,-.071,-.012,.056,.016,.02,0xb09966)
-  const offer=f.child(-.091,1.125,-.018)
-  curl(offer,large(offer),.25,.172,-.017,.012)
-  for(const s of [-1,1])tape(offer,.089*s,.086-.007*s,-.007,.052,.021,.008*s)
+  const offer=f.child(-.127,1.155,-.018)
+  curl(offer,large(offer),.207,.145,-.017,.012)
+  for(const s of [-1,1])tape(offer,.076*s,.072-.007*s,-.007,.052,.021,.008*s)
   f.panel(.174,.698,-.018,.181,.104,M.metal,0x857e6e)
   f.panel(.174,.698,-.02,.174,.098,M.sign,0xffffff,1,model(f))
   for(const x of [.087,.261])for(const y of [.655,.741]){

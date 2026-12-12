@@ -1,4 +1,5 @@
 import { M, sin, cos, TAU, rng, tint, clamp } from '../math.js'
+import { drift } from './drainSilt.js'
 import cover from './drainCover.js'
 import inlet from './drainGrate.js'
 import { crown, chip, glass } from './drainDebris.js'
@@ -93,7 +94,9 @@ export default function drain(f,seed,c,site){
   if(type==='inlet')return inlet(f,r,site)
   const side=r()<.5?1:-1
   if(type==='silt'){
-    fringe(f,r,site,c.season,r(-.106,-.069),r(.028,.107))
+    const uphill=site.side>0?1:-1
+    fringe(f,r,site,c.season,uphill>0?.065:-.107,uphill>0?.107:-.065)
+    drift(f,seed,c,site)
     return
   }
   if(type==='cap'){

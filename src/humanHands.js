@@ -1,4 +1,4 @@
-import { M, TAU, clamp, cos, cross, dot, max, min, plus, sin, sub, times, tint, unit } from './math.js'
+import { M, TAU, clamp, cos, cross, dot, max, min, plus, sin, sub, times, unit } from './math.js'
 import { colorMix, grid } from './humanMesh.js'
 import { oval, rings } from './model.js'
 
@@ -18,7 +18,8 @@ function chestGrip(p,sign){
   const y=pack?.299:.306
   const mass=.56+.44*p.build
   const fill=p.coat?.018:p.jacket?.01:0
-  const z=(p.feminine?.144:.13)*mass+fill+(pack?.001:.027)
+  const belly=max(0,p.belly??0)
+  const z=(p.feminine?.144:.13)*mass+fill+(pack?.002:.027)+belly*.43
   const axis=unit(pack?[-.09*sign,1,-.047]:[.912*sign,1,-.098])
   return {point:[x,y,z],axis}
 }
@@ -74,6 +75,14 @@ function hand(f,p,lod,i,joined=false){
     [-.012,0,0,.024,.03,.981],[0,0,0,.024,.029,.986],
     [.009,0,0,.023,.026,.976],[.016,0,0,.017,.02,.92],[.024,0,0,.003,.004,.81]
   ].map(([y,x,z,r,w,shade])=>[x*a,y<0&&held?y*.812:y,z,r*width,w*width,shade])
+  if(held){
+    // A closed hand ends at the row of knuckles. Extending the open
+    // palm beyond them would poke a wedge between each curled finger.
+    palm.splice(0,4,[-.001*a,-.059,.001,.004*width,.018*width,.81],
+      [-.002*a,-.055,.001,.01*width,.029*width,.93],
+      [-.003*a,-.051,.001,.015*width,.035*width,.982],
+      [-.003*a,-.046,.001,.019*width,.039*width,.982])
+  }
   if(lod===0){
     const pink=colorMix(skin,0xe8a586,.33)
     const darker=colorMix(skin,0x783427,.26)
@@ -103,7 +112,7 @@ function hand(f,p,lod,i,joined=false){
       if(held){
         const center=.017+held.r,R=held.r+r*.978
         const reach=[.88,.974,1,.958][j]
-        row.push([-.002*a,-.036,z,.012,r,.93])
+        row.push([-.002*a,-.033,z*.868,.012,r,.93])
         for(let k=0;k<=9;k++){
           const t=k/9,angle=3.032+t*(held.r>.018?3.04:3.52)*reach
           const bulge=[1.14,1.03,1.09,.97,.91,.972,.82,.81,.614,.12][k]

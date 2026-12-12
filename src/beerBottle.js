@@ -8,8 +8,8 @@ const glass=M.bottle??M.glass
 // transmitted through the extra glass at the heel, shoulder and finish.
 const moulds={
   cq:{
-    size:[.928,.867],drink:0xe0a133,refill:0x737967,rim:0xb5b8a6,metal:0xc49746,
-    body:[.104,.376,2.87],back:[.122,.401,1.83],neck:[.688,.928],
+    size:[.928,.867],drink:0xe8a930,refill:0x839084,rim:0xb5c1b8,metal:0x352723,
+    body:[.104,.37,2.87],back:[.122,.394,1.83],neck:[.693,.922],
     profile:[
       [0,.781,.38],[.004,.893,.81],[.015,.965,1.06],[.024,.984,.49],
       [.033,.983,1.12],[.042,.975,.65],[.052,.972,.94],[.069,.968,1.06],
@@ -20,9 +20,24 @@ const moulds={
     ],
     coarse:[0,2,4,7,9,11,13,15,17,18,19]
   },
+  // A second local returnable. This one has a long straight label panel,
+  // a short concave shoulder and a silver collar, rather than the waisted
+  // Guobin mould. Heights exclude the table's stock layer.
+  cq08:{
+    size:[.918,.905],drink:0xe9bd4f,refill:0x8d9b8e,rim:0xb6cac5,metal:0x281e1b,
+    body:[.129,.498,2.46],back:[.157,.436,1.94],neck:[.716,.923],
+    profile:[
+      [0,.786,.45],[.005,.884,.74],[.017,.955,1.06],[.024,.978,.57],
+      [.031,.98,1.08],[.045,.976,.73],[.062,.95,.99],[.08,.945,.94],
+      [.504,.927,.99],[.521,.938,.96],[.54,.962,1.07],[.56,.963,1.06],
+      [.585,.927,.9],[.603,.869,.96],[.63,.742,1.08],[.661,.611,.91],
+      [.684,.558,1.02],[.704,.539,1.08],[.93,.358,.93],[.94,.357,1.04]
+    ],
+    coarse:[0,2,4,7,8,11,13,15,17,18,19]
+  },
   snow:{
     size:[.911,.943],drink:0xd8bb56,refill:0x778276,rim:0xa8bdae,metal:0xb6baba,
-    body:[.108,.524,2.43],back:[.114,.424,1.98],neck:[.746,.938],
+    body:[.108,.524,2.43],back:[.114,.424,1.98],neck:[.748,.925],
     profile:[
       [0,.807,.45],[.006,.891,.72],[.016,.955,1.23],[.032,.979,.62],
       [.042,.981,.86],[.046,.978,1.13],[.056,.971,.79],[.074,.964,.92],
@@ -111,7 +126,8 @@ function blown(s,model,open,near,rand){
     const [y,d,shade]=shell[j],a=shell[Math.max(0,j-1)],b=shell[Math.min(j+1,shell.length-1)]
     const slope=(a[1]-b[1])*r/((b[0]-a[0])*h)
     const row=ring(t=>point(t,y,d,shade,slope))
-    const color=y<=liquidLine+.001?model.drink:y>.926?model.rim:model.refill
+    const filled=y<=liquidLine+.001||(!near&&!open&&a[0]<model.neck[0])
+    const color=filled?model.drink:y>.926?model.rim:model.refill
     if(previous)strip(previous,row,glass,color)
     previous=row
   }
@@ -123,12 +139,17 @@ function blown(s,model,open,near,rand){
   strip(inner,deep,glass,tint(model.rim,.45))
   disk(s,.958,.268,M.plain,0x171e16)
   if(near){
-    // The residual head adheres to the inside of the glass as a broken line.
-    const film=(t,j)=>{
-      const y=liquidLine+.0007*sin(7*t+.1)+j*(.0016+.00072*cos(t*11)+.00047*sin(t*6))
-      return point(t,y,s.facet(t,y)+.003,j?.89:.63,.3)
+    // A little foam clings in separate arcs. Projecting a continuous white
+    // band here made even a nearly empty green bottle look cut across.
+    const remnant=rng(Math.floor(liquidLine*1e7))
+    const foam=model===moulds.tsingtao?0x8b993b:0xe5cf92
+    for(let i=0;i<s.n;i++){
+      if(remnant()<.59)continue
+      const a=i*s.step,b=a+s.step*remnant(.38,1)
+      const y=liquidLine+.0008*sin(7*a+.1),height=remnant(.0006,.0021)
+      const p=(t,v)=>point(t,v,s.facet(t,v)+.002,.83,.3)
+      s.quad(p(a,y),p(b,y),p(b,y+height*.4),p(a,y+height),glass,foam)
     }
-    strip(ring(t=>film(t,0)),ring(t=>film(t,1)),M.plain,0xe7d7a5)
   }
   return liquidLine
 }
@@ -148,20 +169,34 @@ function crown(s,model,near,print,rand){
   const {n,ring,strip,point}=s,teeth=near?42:n
   const paint=tint(model.metal,rand(.94,1.02))
   const ridges=near?
-    [[.969,.426,.57,.043],[.974,.429,.89,.041],[.987,.404,.76,.021],
-      [.995,.389,1.16,.008],[1,.349,1,0]]:
-    [[.965,.443,.65,0],[.99,.422,1,0],[1,.351,1.1,0]]
-  let previous
+    [[.969,.407,.57,.034],[.973,.415,.89,.032],[.987,.396,.76,.017],
+      [.996,.378,1.16,.006],[1,.349,1,0]]:
+    [[.966,.408,.65,0],[.99,.392,1,0],[1,.351,1.1,0]]
+  // Fold the bottom edge back into the neck. A different crimp phase on
+  // each bottle keeps the 21 flutes independent of the paper and logo.
+  const phase=near?rand(0,TAU/21):0
+  let previous=ring(t=>point(t+phase,near?.971:.966,near?.366:.36,.48,-3),teeth)
   for(const [y,d,light,tooth] of ridges){
     const row=ring((t,i)=>{
       const peak=i%2===1
-      const slope=y>.997?2.8:y>.99?.72:.12
-      return point(t,y+(peak?tooth*.038:0),d+(peak?tooth:0),light*(peak?1:.78),slope,peak?.15:-.12)
+      const slope=y>.997?2.8:y>.99?.72:y<.97?-.71:.12
+      return point(t+phase,y+(peak?tooth*.038:0),d+(peak?tooth:0),light*(peak?1:.78),slope,peak?.15:-.12)
     },teeth)
-    if(previous)strip(previous,row,M.metal,paint)
+    strip(previous,row,M.metal,paint)
     previous=row
   }
-  disk(s,1,.351,print?M.sign:M.metal,paint,print?.lid)
+  if(!near){
+    // Narrow stamped folds catch a sliver of light even in a dark cooler.
+    // They end inside the lower rim and need no separate material or alpha.
+    const p=(a,y,d,k,side)=>point(a,y,d,k,.06,side)
+    for(let i=0;i<21;i++){
+      const t=i*TAU/21
+      const toe=p(t,.967,.437,.96,-.14),tip=p(t,.988,.405,1.07,.22)
+      s.quad(p(t-.119,.968,.395,.53,-.61),toe,tip,p(t-.065,.989,.381,.59,-.52),M.metal,paint)
+      s.quad(toe,p(t+.117,.968,.395,.75,.54),p(t+.067,.989,.381,.81,.48),tip,M.metal,tint(paint,1.43))
+    }
+  }
+  disk(s,1,near?.353:.351,print?M.sign:M.metal,paint,print?.lid)
 }
 
 function wrap(s,part,window,profile,offset,tilt,near,rand,capsule=false){
@@ -178,24 +213,35 @@ function wrap(s,part,window,profile,offset,tilt,near,rand,capsule=false){
   const [x,y,w,l]=window??[0,0,1,1]
   const color=part==='neck'?0xc3a65e:0xeddfc2
   const samples=[]
+  // Insert a row where the die-cut goes across the Guobin waist. Without
+  // this break the paper bridges the recess, leaving daylight at its edge.
+  const waist=near&&part==='back'&&profile===moulds.cq.back
+  const curl=rand(-PI,PI)
   for(const u of columns){
     const t=left+width*u
     const edge=Math.abs(2*u-1)
     const cut=capsule?.305*(1-sqrt(Math.max(0,1-edge*edge))):
       neck?0:Math.max(0,edge-.963)*.41
     const skew=neck?tilt*sin(t):tilt*(u-.5)
-    const lift=near&&!neck?.005*Math.max(0,edge*14-13):0
-    function printed(v,lip){
-      const j=bottom+length*v+skew
+    const lift=near&&!neck?.009*Math.max(0,edge*14-13):0
+    function printed(v,lip=0){
+      const j=bottom+length*v+skew+(near?.00037*sin(17*t+curl)+.00018*cos(29*t-curl):0)
       const m=(facet(t,j-.001)-facet(t,j+.001))*r/(.002*h)
-      return point(t,j,facet(t,j)+(lip?.002:.008+lift),lip?.51:.994,
-        lip?-.78:m,0,x+w*u,y+l*v)
+      const d=lift*(.61+.39*sin(curl+8*t+3*v))
+      return point(t,j,facet(t,j)+(lip?.001:.005+d),lip?.57:.994,
+        lip||m,0,x+w*u,y+l*v)
     }
-    samples.push([printed(cut,false),printed(1-cut,false),near?printed(cut,true):null])
+    samples.push([printed(cut),printed(1-cut),near?printed(cut,-.9):null,
+      near?printed(1-cut,1.2):null,waist?printed((.366-bottom-skew)/length):null])
   }
-  const base=samples.map(a=>a[0])
-  strip(base,samples.map(a=>a[1]),window?M.sign:M.plain,color)
-  if(near)strip(samples.map(a=>a[2]),base,M.plain,0xb39a64)
+  const base=samples.map(a=>a[0]),head=samples.map(a=>a[1])
+  const row=waist?samples.map(a=>a[4]):base
+  if(waist)strip(base,row,window?M.sign:M.plain,color)
+  strip(row,head,window?M.sign:M.plain,color)
+  if(near){
+    strip(samples.map(a=>a[2]),base,M.plain,0x8d744d)
+    strip(head,samples.map(a=>a[3]),M.plain,neck?0xc8bd9f:0xe3d5b7)
+  }
   const speck=rng(rand(1,2147483647))
   if(!near)return
   // Chips vary between individual returns. Keep the substrate underneath
@@ -216,11 +262,14 @@ function wrap(s,part,window,profile,offset,tilt,near,rand,capsule=false){
 
 /**
  * Bottle base on the origin of f, principal label towards local -z.
- * r/h bound the largest (600 mL) bottle. All three prints use one atlas.
+ * r/h bound the largest (600 mL) bottle. All prints use one atlas.
  */
 export function beerBottle(f,brand,open,r,h,signs,near=true){
-  const model=moulds[brand]
   const seed=(Math.round(f.x*1000)*73856093)^(Math.round(f.z*1000)*19349663)^(Math.round(f.y*1000)*83492791)
+  // Mix the older clear longneck among the sealed cooler stock. Keep
+  // explicit service orders and pre-packed single-brand atlases intact.
+  if(brand==='cq'&&!open&&!near&&!signs&&(seed>>>4)%3===1)brand='cq08'
+  const model=moulds[brand]
   const rand=rng(seed)
   const profile=near?model.profile:model.coarse.map(i=>model.profile[i])
   const s=bottleSurface(f,r*model.size[0],h*model.size[1],profile,near?28:14)
@@ -229,11 +278,15 @@ export function beerBottle(f,brand,open,r,h,signs,near=true){
   const fill=blown(s,model,open,near,rand)
   // Dark contact below the rounded heel and raised punt.
   disk(s,0,model.profile[0][1],M.plain,0x211b11)
-  const footEdge=s.ring(t=>s.point(t,.00082,.946,1.04,12))
-  const footInside=s.ring(t=>s.point(t,.00082,.767,.47,12))
-  s.strip(footInside,footEdge,M.plain,0x493325)
+  // Only the glass bearing ring should touch the table. A wide opaque
+  // flange at this height used to stick out beyond the rounded heel.
+  if(near){
+    const footEdge=s.ring(t=>s.point(t,.0049,s.facet(t,.0049)+.002,1.02,-.91))
+    const footInside=s.ring(t=>s.point(t,.0001,s.facet(t,.0001)+.002,.64,-1.8))
+    s.strip(footInside,footEdge,glass,tint(model.rim,.69))
+  }
   if(!open)crown(s,model,near,print,rand)
-  wrap(s,'body',print?.body,model.body,yaw,tilt,near,rand,brand==='tsingtao')
+  wrap(s,'body',print?.body,model.body,yaw,tilt,near,rand,brand==='tsingtao'||brand==='cq08')
   wrap(s,'back',print?.back,model.back,PI+rand(-.052,.052),rand(-.006,.006),near,rand)
   wrap(s,'neck',print?.neck,model.neck,yaw+rand(-.059,.059),tilt*.34,near,rand)
   if(near)bottleWear(s,brand,model,rand,fill)

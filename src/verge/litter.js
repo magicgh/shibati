@@ -2,6 +2,11 @@ import {M, PI, TAU, cos, sin, rng, tint} from '../math.js'
 import {folded,packet,carrier} from './litterFold.js'
 import {crease} from './litterShade.js'
 import {rind,cane,melon} from './litterFruit.js'
+import {cup,ticket,carton,sleeve} from './litterGoods.js'
+import {tie,wire,thread,stick,twist,china} from './litterSweep.js'
+import {greens,scallion,garlic,tea,peel} from './litterGreens.js'
+
+const discarded={cup,ticket,crate:carton,sleeve,tie,wire,thread,stick,twist,china,greens,scallion,garlic,tea}
 
 // Coordinates for an individual fragment are in millimetres, in its own
 // rotated plane. Project only after rotating back to the site's local axes.
@@ -118,7 +123,12 @@ const mix={
   bread:['paper','paper','scrap','seeds','cane','paper','butt']
 }
 function select(r,site,season){
-  if(site.stairs)return r()<.32?'scrap':r()<.31?'butt':'seeds'
+  if(site.item==='fruit'||site.item==='food')return ['rind','cane','melon','rind'][season]
+  if(site.item==='snack')return ['cane','rind','stick','twist'][season]
+  if(site.item==='wrapper')return 'paper'
+  if(site.item==='grease')return 'scrap'
+  if(site.item)return site.item
+  if(site.stairs)return ['scrap','butt','seeds','twist','seeds','ticket','butt','stick'][Math.floor(r(0,8))]
   const menu=Object.hasOwn(mix,site.trade)?mix[site.trade]:mix.all
   const k=menu[Math.floor(r(0,menu.length))]
   if(k==='pack'&&r()<.45)return r()<.5?'paper':'seeds'
@@ -132,6 +142,8 @@ function paperStock(site,kind,seed,r){
   // Small scraps can be a torn spice packet, sweet wrapper or newsprint.
   // Select independently of the random decision to put a scrap on a step.
   if(site.stairs)return [4,5,3][(seed>>>0)%3]
+  if(site.item==='wrapper')return 1
+  if(site.item==='grease')return ['houci','noodles','cooked','coldNoodles'].includes(site.trade)?4:1
   if(site.trade==='bread')return 1
   if(kind==='paper')return r()<.49?0:3
   if(r()<.43)return 5
@@ -145,7 +157,26 @@ export default function litter(f,seed,c={},site={}){
   const spread=site.stairs ? .31 : site.density??.61
   const area=slot(r(-35,-13)*sign,r(-13,9),r(-.55,.6)+r(-.2,.2)+(r()<.5?PI:0))
   f.w.detail(2,()=>{
-    if(kind==='carrier'){
+    if(kind==='garlic'&&site.trade==='houci'){
+      // Near the wheeled bin the sweepings collect in a couple of clumps,
+      // instead of one equally spaced clipping per patch of stone.
+      garlic(f,r,site,slot(-91,31,r(-.31,.2)),season)
+      const sheet=slot(60,-14,r(-.12,.11))
+      folded(f,{...site,moisture:.87},r,(x,z,h)=>sheet(x*1.28,z*1.11,h),3)
+      husks(f,r,site,-102,-51,5)
+    }else if(kind==='greens'){
+      const nearBin=site.trade==='houci',market=site.trade==='greengrocer'
+      const center=nearBin?-63:market?34:r(-23,24)
+      greens(f,r,site,slot(center,r(-12,8),r(-.29,.31)+(sign>0?PI:0)),season)
+      if(nearBin||market){
+        peel(f,r,site,slot(nearBin?89:-97,nearBin?-16:18,r(-.37,.18)),season)
+      }
+    }else if(Object.hasOwn(discarded,kind)){
+      const long=['crate','sleeve','scallion'].includes(kind)
+      const phi=long?r(-.23,.23):r(-.82,.82)
+      const fragment=slot(r(-26,19),r(-7,7),phi+(r()<.5?PI:0))
+      discarded[kind](f,r,site,fragment,season)
+    }else if(kind==='carrier'){
       carrier(f,r,slot(r(-35,32),r(-7,8),r(-.19,.19)+(r()<.5?PI:0)))
     }else if(kind==='pack'){
       packet(f,site,r,area)

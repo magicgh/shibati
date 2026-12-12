@@ -1,4 +1,4 @@
-import { cabinetBottle } from './hotpotLabels.js'
+import soda from './brands/soda.js'
 import { beerBottle } from './beerBottle.js'
 import weiyi from './brands/weiyi.js'
 import tianfu from './brands/sodaTianfu.js'
@@ -10,23 +10,25 @@ const enamel=0xb6bca2,rubber=0x242e26,green=0x335647
 
 function shelf(q,y,row){
   const r=rng(4573+row)
-  q.box(0,y-.013,.139,.619,.026,.238,M.metal,0x7e8578)
+  q.box(0,y-.013,.092,.619,.026,.144,M.metal,0x7e8578)
   q.panel(0,y-.012,.018,.593,.015,M.glass,0x9caea3)
   const beer=row!==2
   for(let i=-3;i<=3;i++){
-    if(row===0&&i===2)continue
-    // Two vacant bays, preserving the original sequence of all other bottles.
-    if((row===2&&i===-1)||(row===3&&i===1)){
-      tianfu(q.child(i*.084,y,.068,row===2?-.08:.126),{long:row===3,lite:true,seed:61263+row})
+    if((row===0&&i===2)||(row===1&&i===-2)||(row===3&&i===0))continue
+    // Returnables occupy gaps between cases of bottled drinks.
+    if((row===2&&i===2)||(row===3&&i===1)){
+      tianfu(q.child(i*.084,y,.068,row===2?.286:.126),{long:row===3,lite:true,seed:61263+row})
       continue
     }
     const x=i*.084+r(-.004,.004),z=.09+r(-.031,.031)
-    const p=q.child(x,y,z,r(-.54,.59)+(i===row-3||i===3&&row===0?3.172:0))
+    const back=i===row-3||i===3&&row===0||i===-3&&row===3
+    const quarterTurn=row===1&&i===2||row===3&&i===-1
+    const p=q.child(x,y,z,r(-.54,.59)+(back?3.172:quarterTurn?1.161:0))
     if(beer){
-      const brand=['cq','snow','tsingtao'][[0,1,0,2][row]]
+      const brand=['cq','snow',null,'tsingtao'][row]
       beerBottle(p,brand,false,.037,.285,null,false)
-    }else if(i<2)weiyi(p,{w:.064,lite:true,seed:445+i})
-    else cabinetBottle(p,1,.037,.227)
+    }else if(i!==-1&&i!==3)weiyi(p,{w:.064,lite:true,seed:445+i})
+    else soda(p,{lite:true,seed:803+i})
   }
 }
 
@@ -73,10 +75,11 @@ export function drinksCooler(f){
     q.panel(.168,.268,-.056,.063,.023,M.plain,0x722515)
     q.panel(.217,.268,-.057,.011,.011,M.night,0xe76631)
     fridgePaper(q)
-    q.wire([-.311,1.944,.331],[-.452,2.331,.422],.216,.006,0x544933,11)
+    q.wire([-.311,1.867,.331],[-.452,2.331,.422],.216,.006,0x544933,11)
     // Empty cardboard case with two flaps folded out on the top of the unit.
     const p=f.child(-.031,1.871,-.015,-.119)
     const tan=0xa77c43
+    p.box(0,.0005,0,.512,.006,.35,M.render,0x966532)
     for(const s of [-1,1]){
       p.box(0,.121,s*.172,.508,.235,.006,M.render,tan)
       p.box(s*.253,.121,0,.006,.235,.343,M.render,tan)

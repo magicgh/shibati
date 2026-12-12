@@ -172,7 +172,9 @@ const gold=0xb99863,steel=0x726b59,oxide=0x693d29
 // Straps and paper overlap in different ways on each package. The tied
 // packages receive a smaller ticket slipped under the binding.
 export function packageTag(g,row,j,d,h,bias){
-  const name=['mill','carton','shop'][(row*2+j)%3]
+  // In this street the upper shelf has gaps. Stagger the bundles so a
+  // missing carton doesn't leave three identical tickets side by side.
+  const name=['mill','carton','shop'][(row*2+j+Math.floor(j/5))%3]
   if(bias===null){
     const radius=d*.441
     label(g,'check',0,h*.46,-radius,d*.505,min(.077,h*.405))
@@ -245,12 +247,27 @@ function nails(f,i,r){
   f.box(0,.075,-.163,.107,.053,.005,M.cloth,0xbca679,.89,1)
   label(f,'inch'+(i+1),0,.075,-.166,.106,.052)
   const length=(i+1)*.033
-  for(let j=0;j<5;j++){
-    const n=f.child((j-2)*.031+r(-.004,.004),.134+r(0,.0015),r(-.049,.037),r(-.333,.378)+j*.032)
-    const c=tint(j%3?steel:oxide,r(.917,1.45)),u=-length*.5
-    n.face([-.0028,0,u],[.0029,0,u],[.002,.001,-u],[.0001,.001,-u+.005],M.metal,c)
-    n.face([.0029,0,u],[.0004,.002,u],[.0001,.001,-u+.005],[.002,.001,-u],M.glass,c)
-    n.panel(0,0,u-.0005,.009,.008,M.glass,tint(c,1.13))
+  // Nail bundles run roughly along a bin, but the upper handful has
+  // rolled off at different angles. The worn heads catch the alley light.
+  const count=32-i*4
+  for(let j=0;j<count;j++){
+    const y=.0953+Math.floor(j/9)*.0043
+    const x=r(-.059,.059),z=r(-.136+length*.5,.131-length*.5)
+    const angle=r(-.46,.49)+(j%2?Math.PI:0)
+    const g=f.child(x,y,z,angle)
+    const a=length*r(.443,.498),radius=.00136+i*.00036
+    const c=tint(j%7?steel:oxide,r(.72,1.33))
+    const l=[0,-radius,-a],p=[0,radius,-a],q=[radius,0,-a],s=[-radius,0,-a]
+    const u=[radius,0,a-.008],v=[0,radius,a-.008],b=[-radius,0,a-.008],tip=[0,0,a]
+    g.face(q,p,v,u,M.metal,c)
+    g.face(p,s,b,v,M.glass,c)
+    g.face(u,v,tip,tip,M.metal,c)
+    g.face(v,b,tip,tip,M.glass,c)
+    g.face(l,q,u,tip,M.metal,c,.8)
+    g.face(l,s,b,tip,M.metal,c,.69)
+    const h=radius*1.95
+    g.face([-h,-h,-a],[h,-h,-a],[h,h,-a],[-h,h,-a],M.metal,c)
+    g.face([-h,h,-a],[h,h,-a],[h,h,-a-.002],[-h,h,-a-.002],M.glass,tint(c,1.13))
   }
 }
 

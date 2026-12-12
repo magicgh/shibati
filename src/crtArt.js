@@ -37,11 +37,9 @@ function oval(ctx, x, y, rx, ry, color, width = 0, angle = 0) {
 
 // Letterforms for small broadcast identifiers, independent of installed fonts.
 const strokes = {
-  重:'M3 4L19 2 M1 7H23 M5 10H19V17H5Z M5 13.5H19 M3 20H21 M1 23H23 M12 3V23',
-  庆:'M10 1L14 4 M23 5H4V12Q4 19 1 23 M6 12H23 M14 6Q14 19 6 23 M14 12Q17 20 23 23',
-  电:'M3 17V5H21V16H3 M3 10.5H21 M12 1V20Q12 22 15 22H20Q23 22 23 18',
-  视:'M4 1L7 4 M1 6H9Q6 12 1 15 M6 10V23 M6 12L10 16 M12 16V3H21V16 M17 6V12Q17 20 9 23 M17 14V20Q17 22 19 22H21Q23 22 23 18',
-  台:'M10 1L3 10L20 9 M16 4L22 11 M5 23V14H19V23 M5 22H19',
+  长:'M7 2V23L14 20 M2 11H23 M19 2L12 8 M11 11Q14 20 23 22',
+  索:'M3 4H21 M12 1V7 M2 11V7H22V11 M10 8L6 12H13 M16 10L5 16L19 15 M16 13L21 17 M12 16V23H9 M7 18L2 22 M17 18L22 22',
+  道:'M2 2L5 5 M1 10H5V18L2 22 M5 18Q7 23 23 22 M10 1L12 4 M19 1L17 4 M7 5H23 M15 5L13 8 M9 19V8H21V19H9Z M9 12H21 M9 15H21',
   山:'M12 1V20 M3 7V22 M3 20H21 M21 7V22',
   城:'M1 8H9 M5 3V18 M1 20L8 17 M7 23Q11 18 10 6H23 M10 11H14L13 17H11 M16 1Q17 22 22 23L23 18 M21 10Q19 18 13 23 M19 2L21 4',
   气:'M6 1Q4 6 1 9 M5 4H22 M5 8H20 M2 12H17Q17 21 22 23L23 18',
@@ -66,14 +64,26 @@ function word(ctx, text, x, y, size, color, tracking = 2) {
 }
 
 function station(ctx) {
-  // Twin wakes meeting at Chaotianmen, with a compact enamel-red channel bug.
+  // Blue local-service flag and silver channel tab from the SD era.
   ctx.save()
-  ctx.translate(33,29)
-  oval(ctx,26,17,26,15,'#17375bc4',0,-.34)
-  shape(ctx,'M0 23Q8 -3 42 2Q17 6 0 23Z M2 26Q23 10 50 7Q32 40 2 26Z','#f24925','#ffd798',1.3)
-  shape(ctx,'M5 24Q34 12 45 10Q36 22 5 24','#fff1db')
-  word(ctx,'重庆电视台',64,9,20,'#132635ca')
-  word(ctx,'重庆电视台',62,7,20,'#f3f3df')
+  ctx.translate(34,29)
+  ctx.fillStyle='#06122583';ctx.fillRect(1,2,149,32)
+  ctx.fillStyle=gradient(ctx,0,0,0,32,['#218dd2','#00559b','#03224f'])
+  ctx.fillRect(0,0,92,32)
+  ctx.fillStyle=gradient(ctx,0,0,0,32,['#818287','#383e42','#090c11'])
+  ctx.fillRect(92,0,57,32)
+  shape(ctx,'M0 0H92V9L16 5L0 1Z','#c5fcff45')
+  const silver=gradient(ctx,0,0,0,32,['#fffffe','#eef5fc','#b2bdcc'])
+  shape(ctx,'M34 12A14 14 0 1 0 34 20M31 13A10.6 10.6 0 1 0 31 19',null,silver,2.5)
+  const world=ctx.createRadialGradient(17,11,1,20,16,8)
+  world.addColorStop(0,'#ffbfa2');world.addColorStop(.46,'#d9473a');world.addColorStop(1,'#bb031a')
+  oval(ctx,20.2,16,8,8,world)
+  shape(ctx,'M15 10L22 8L19 12L17 11L16 16L20 22L17 22L13 17L13 13Z','#f2ecd7ba')
+  shape(ctx,'M34 5H64L74 21L84 5H87L74 26L62 7H35Z M36 9H46V30H43.7V11.4H37Z M48 30V9H61L74 29L88 5H91L75.4 31H72.6L60 11.4H50.5V30Z',silver)
+  const news='M103 4V6M96 7H110M99 9L100 13M107 9L106 13M96 14H110M103 15V28M96 18H110M99 20L97 27M107 20L109 27M120 5H113V18L112 28M113 12H121M118 12V28 M123 11V28M123 5L126 6M128 6H145V27H141 M127 10H141 M129 11V23 M139 11V27M129 14H139M129 18H139M127 23H141'
+  ctx.lineJoin='bevel'
+  ctx.lineCap='square'
+  shape(ctx,news,null,silver,2.2)
   ctx.restore()
 }
 
@@ -170,61 +180,78 @@ function city(ctx, night) {
   }
 }
 
+// Broadcast graphics for the 4:3, standard-definition news channel. The
+// aluminium letter faces, sides and rims use separate lighting directions.
+const tian='M4 4H101V23H62V37H109V56H68Q78 79 113 87L104 108Q70 99 53 70Q39 97 4 108L-4 87Q28 79 38 56H-2V37H42V23H4Z'
+// A single casting prevents dark seams at the joins of the 6, 3 and 0.
+const figures='M86 -6Q41 -7 19 27Q1 54 5 95Q9 131 47 134Q80 138 89 107L94 123Q123 120 125 137Q128 154 111 158Q96 163 84 144L64 159Q83 189 116 182Q158 174 145 125Q156 135 175 136C226 133 222 50 172 48Q151 48 139 63Q121 28 81 57Q63 44 38 51Q48 24 88 19Z ' +
+  'M46 71Q66 69 67 90Q68 110 48 111Q30 110 29 91Q28 75 46 71Z ' +
+  'M94 100Q96 84 92 75Q102 61 111 66Q121 70 119 81Q118 100 94 100Z ' +
+  'M173 72C194 72 198 112 175 112C154 112 153 72 173 72Z'
+
+function cast(ctx,path,x,y,s,d){
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.transform(s,.018*s,-.022*s,s,0,0)
+  const shine=gradient(ctx,-12,0,88,109,['#a0adb4','#fffffd','#fcf9f0','#929ea8','#f7f9fe','#bec8cc'])
+  const edge=gradient(ctx,0,0,0,178,['#8da8c8','#182741','#bac7d2','#4f5262','#131e34','#a3a9b0','#373746'])
+  for(let i=d;i>0;i-=1.5){
+    ctx.save()
+    ctx.translate(-i*.58,i)
+    shape(ctx,path,edge,i>d-2?'#13234b':edge,1.7)
+    ctx.restore()
+  }
+  shape(ctx,path,shine,'#eeeae2',1.1)
+  ctx.restore()
+}
+
+function headline(ctx){
+  ctx.save()
+  ctx.transform(1,.045,0,1,18,-17)
+  cast(ctx,tian,38,166,1.045,9)
+  cast(ctx,tian,181,176,1.045,10)
+  cast(ctx,figures,319,143,1.20,9)
+  ctx.restore()
+}
+
 function title(ctx) {
-  ctx.fillStyle=gradient(ctx,0,0,0,480,['#13254f','#246eb3','#91c9cf','#265ea1','#172746'])
+  ctx.fillStyle=gradient(ctx,0,0,0,480,['#101434','#102562','#10245a','#111739'])
   ctx.fillRect(0,0,640,480)
-  const halo=ctx.createRadialGradient(287,221,5,287,221,308)
-  halo.addColorStop(0,'#ffffff')
-  halo.addColorStop(.51,'#b7f7fe99')
-  halo.addColorStop(1,'#a9dbfd00')
+  const halo=ctx.createRadialGradient(281,267,3,277,241,316)
+  halo.addColorStop(0,'#217aee')
+  halo.addColorStop(.49,'#0738af9b')
+  halo.addColorStop(1,'#05061b80')
   ctx.fillStyle=halo
   ctx.fillRect(0,0,640,480)
-  for(let i=0;i<4;i++) {
-    oval(ctx,332,230,344+i*27,55+i*23,'#c5ffff66',2.2,-.41)
-    oval(ctx,350,246,415+i*41,99+i*19,'#fdf1cea0',1.8,.09)
+  const r=rng(6746)
+  for(let k=0;k<13;k++){
+    const x=k*54-23, y=r(-48,400)
+    const line='M'+x+' -4l'+r(-17,34)+' 502'
+    shape(ctx,line,null,'#5685f966',r(.6,1.2))
+    shape(ctx,line,null,'#3074eb18',r(5,15))
+    ctx.fillStyle=gradient(ctx,x,y,x,y+104,['#72baff00','#8cdfff42','#4288f500'])
+    ctx.fillRect(x,y,r(3,85),r(43,135))
   }
-  // The 6:30 clock forms a dark counterweight to the raised vermilion figures.
-  ctx.save()
-  ctx.translate(325,237)
-  oval(ctx,0,0,173,173,'#20446c66')
-  for(let i=0;i<60;i++) {
-    ctx.rotate(TAU/60)
-    ctx.fillStyle=i%5?'#b3eefb':'#ffe594'
-    ctx.fillRect(-1.8,145,i%5?2.3:5,i%5?8:15)
+  for(const p of ['M-10 34L648 149','M-15 90L659 182','M-3 290L643 338','M-6 387L656 416',
+    'M187 0L179 480','M283 -8L274 489','M465 -4L477 480','M32 368H87V293H160V336H237',
+    'M508 241H565V366H644','M151 433H364V372H278']){
+    for(const [n,col] of [[14,'#1761ff29'],[6,'#6593ed62'],[1.5,'#bbddfcde']])shape(ctx,p,null,col,n)
   }
-  oval(ctx,0,0,168,168,'#c6edff',2)
-  oval(ctx,0,0,175,175,'#0a3977',4)
-  ctx.restore()
-  shape(ctx,'M-12 291Q154 412 695 197L647 285Q217 411 -12 340Z','#1d448588')
-  shape(ctx,'M-12 302Q196 422 707 237Q363 424 -12 330Z','#fff7ca')
-  shape(ctx,'M-12 319Q182 425 677 258Q312 445 -12 346Z','#efa83a')
-  const tian='M10 7H96L93 22H59L57 39H103L100 55H65Q73 77 99 87L86 104Q63 95 50 69Q39 94 9 104L2 89Q30 77 37 55H1L4 39H41L43 22H7Z'
-  const six='M103 1H63C29 30 5 70 6 105Q7 153 60 153Q110 153 113 102C114 72 95 50 61 54Q73 35 103 1ZM79 99C79 71 42 72 41 101C40 131 79 129 79 99Z'
-  const three='M125 8Q169 -5 198 9C229 26 221 60 199 72C222 79 228 115 206 139Q178 164 121 146L122 116C160 133 188 122 183 102Q180 88 143 91V63Q184 65 184 45Q183 25 126 39Z'
-  const zero='M281 1C205 1 201 153 280 154C363 154 363 1 281 1ZM281 32C311 32 311 123 280 123C252 123 253 32 281 32Z'
-  const enamel=gradient(ctx,0,4,0,157,['#fff3ab','#f68e16','#dc4112','#a21611'])
-  const gold=gradient(ctx,0,1,0,101,['#fff9f0','#fff4b7','#ffcb6c'])
-  const logo=(x,y,s,path,fill)=>{
+  for(const p of ['M3 295H62V119H138','M243 357H133V300','M517 322H580V377H647']){
+    shape(ctx,p,null,'#fbce407d',9)
+    shape(ctx,p,null,'#ffe391',2.3)
+  }
+  for(const [x,y] of [[281,85],[564,366],[135,302],[276,370],[183,123]]){
     ctx.save()
     ctx.translate(x,y)
-    ctx.transform(s,-.087,-.178,s,0,0)
-    for(let k=9;k>=0;k-=3){
-      ctx.save()
-      ctx.translate(k*.73,k)
-      shape(ctx,path,k?'#861923':fill,k?'#511b31':'#fff3c0',k?5:3)
-      ctx.restore()
-    }
+    const glint=ctx.createRadialGradient(0,0,0,0,0,31)
+    glint.addColorStop(0,'#ffffdb');glint.addColorStop(1,'#53cbff00')
+    ctx.fillStyle=glint
+    ctx.fillRect(-31,-31,62,62)
+    shape(ctx,'M-35 0L-2 -2L0 -35L2 -2L31 0L2 2L0 45L-2 2Z','#d3ecffb3')
     ctx.restore()
   }
-  logo(57,198,.86,tian,gold)
-  logo(150,191,.86,tian,gold)
-  logo(252,163,1.04,six+three+zero,enamel)
-  for(const [x,y] of [[110,198],[345,152],[560,249]]) {
-    ctx.save()
-    ctx.translate(x,y)
-    shape(ctx,'M-24 0L-3 -2L0 -18L2 -2L25 0L2 2L0 26L-3 2Z','#fff9cf')
-    ctx.restore()
-  }
+  headline(ctx)
 }
 
 function finish(ctx,w,h) {
@@ -235,17 +262,19 @@ function finish(ctx,w,h) {
   vignette.addColorStop(1,'#0b152997')
   ctx.fillStyle=vignette
   ctx.fillRect(0,0,640,480)
-  shape(ctx,'M12 28L46 21L24 216L10 235Z M52 21L66 17L36 199L29 206Z','#e3e5ce33')
+  shape(ctx,'M14 33Q30 26 45 24Q30 104 28 159L10 173Q9 94 14 33Z M49 23L64 20Q47 104 45 149L32 157Q33 109 49 23Z M10 182L27 166L26 211L10 232Z M32 161L45 154L41 191L30 206Z','#e3e5ce30')
   shape(ctx,'M72 14Q330 -26 530 18L420 38Q329 6 72 18Z','#f1fbfe25')
   ctx.setTransform(1,0,0,1,0,0)
   ctx.fillStyle='#090d2225'
   for(let j=0;j<h;j+=3)ctx.fillRect(0,j,w,1)
-  ctx.fillStyle='#52baff11'
-  for(let i=0;i<w;i+=3)ctx.fillRect(i,0,1,h)
+  for(const [n,ink] of ['#e96d5a0c','#9bc96a0c','#52baff13'].entries()){
+    ctx.fillStyle=ink
+    for(let i=n;i<w;i+=3)ctx.fillRect(i,0,1,h)
+  }
 }
 
-function channel(name,draw) {
-  addCard('crt-'+name,448,336,(ctx,w,h)=>{
+function channel(name,draw,width=448) {
+  addCard('crt-'+name,width,width*3/4,(ctx,w,h)=>{
     ctx.save()
     ctx.scale(w/640,h/480)
     draw(ctx)
@@ -257,6 +286,54 @@ function channel(name,draw) {
 
 channel('news',title)
 channel('night',ctx=>city(ctx,true))
+
+// The guide ropes and trolley use the same quadratic sag in picture space.
+export function cableHeight(x) {
+  const u=x/640
+  return 86+107*u+35*u*(1-u)
+}
+
+channel('field',ctx=>{
+  city(ctx,false)
+  for(const offset of [-5,0,10]) {
+    let rope=''
+    for(let x=0;x<=640;x+=32)rope+=(x?'L':'M')+x+' '+(cableHeight(x)+offset)
+    shape(ctx,rope,null,'#242b35',offset?1.85:3.5)
+  }
+  shape(ctx,'M32 382H610L592 439H29Z',gradient(ctx,0,382,0,439,['#4b86d8','#0e4686','#12205b']))
+  shape(ctx,'M30 437H592L591 442H30Z M32 378H609L608 382H32Z','#dec597')
+  shape(ctx,'M30 374H194L174 440H30Z',gradient(ctx,30,382,157,445,['#2a65b9','#102566','#002279']))
+  shape(ctx,'M194 374L174 440',null,'#ffe5b1',3)
+  ctx.save()
+  ctx.translate(34,352)
+  ctx.scale(.233,.226)
+  headline(ctx)
+  ctx.restore()
+  word(ctx,'长江索道',215,394,31,'#fff4de',10)
+},352)
+
+// One printed cabin body. The moving hanger is attached separately in crt.js.
+addCard('crt-cabin',112,56,ctx=>{
+  ctx.fillStyle=gradient(ctx,0,0,0,56,['#a39b8c','#fff6c9','#cfbda1','#776858'])
+  ctx.fillRect(0,0,112,56)
+  ctx.fillStyle=gradient(ctx,0,35,0,56,['#e37d3f','#b33423','#782619'])
+  ctx.fillRect(0,34,112,22)
+  const glass=gradient(ctx,0,8,0,32,['#22313d','#6b939f','#233944'])
+  for(let i=0;i<7;i++) {
+    const x=3+i*15.3
+    ctx.fillStyle=glass
+    ctx.fillRect(x,8,13.2,23)
+    ctx.fillStyle='#202b36'
+    ctx.fillRect(x,16,13.2,1.5)
+    if(i===3 || i===5)continue
+    const cx=x+5+2*sin(i*2.2)
+    oval(ctx,cx,21+i%3,2.8,3.6,'#1b2834')
+    oval(ctx,cx,28,4.9,3.3,'#1b2834')
+  }
+  shape(ctx,'M0 2H112 M0 53H112 M29 5V52 M47 5V52 M64 5V52',null,'#3d342c',2)
+  shape(ctx,'M0 37H112 M0 41H112',null,'#f6d79a',1.75)
+  shape(ctx,'M91 45H95V50H91Z M98 45L102 49L98 50',null,'#efd199',1.2)
+})
 
 function weatherDesk(ctx) {
   city(ctx,false)

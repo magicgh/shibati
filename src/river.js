@@ -1,4 +1,5 @@
 import {M, rng, sin, cos, tint, abs, min, floor, unit, sub, cross, smooth, mix} from './math.js'
+import { southBankLights } from './skyline/waterfront.js'
 
 // Origin on the Yuzhong waterline. x runs along the river, z points to Nan'an.
 // The long UV axis follows the current, the short one crosses it.
@@ -137,18 +138,21 @@ function nanshan(f,r){
     f.panel(x,12.44,616.31,1.4,1.95,M.concrete,0xaca596)
     if(i%2===0)f.panel(x,14.11,616.4,1.6,.43,M.light,0xffc577,.78)
   }
+  const plots=[]
   for(let j=0;j<2;j++){
     for(let i=0;i<25;i++){
       const x=i*34-409+r(-4,4),z=j*53+650+r(1,11)
       const h=r(13,27)+8*j,y=12+12*j,w=r(12,31)
       if(sin(x*.037+j)>.74)continue
       const p=f.child(x,y,z,r(-.35,.35))
+      plots.push({p,x,w,h,row:j})
       const color=tint([0xa49789,0xc4b8a8,0xcbb5a2,0xa6a5a0,0xb1ac98][i%5],r(.85,1.04))
       p.box(0,(h-y)/2,0,w,h+y,12,M.skyline,color,1,4)
       p.box(0,h+.47,0,w+.56,1,12.5,M.concrete,0x79766c,.97,5)
       if(i%3===0)p.box(w*.15,h+1.97,0,6,2.4,5,M.skyline,0xb9b5a7,1,5)
     }
   }
+  southBankLights(f,plots)
   for(let i=0;i<62;i++){
     const x=-424+i*13.85+r(-1.8,1.8),z=r(625,629),w=r(5,10),h=r(19,25)
     const col=tint(0x405340,r(.86,1.25))

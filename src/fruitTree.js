@@ -14,9 +14,13 @@ const fruit={
   plum:[.034,.99,0x96ae41,0x467c3e],
   melon:[.121,1.035,0x729441,0x94ae58],
   tomato:[.045,.832,0xc6321c,0xe55323],
+  pomelo:[.087,1.08,0xe1c253,0xb4bb42],
+  apple:[.044,.949,0xb72923,0xea7243],
 }
 const regular=[[-1,.004],[-.78,.639],[-.31,.976],[.24,.991],[.675,.8],[.924,.416],[.968,.199],[.821,.003]]
 const profiles={
+  apple:[[-.899,.006],[-.993,.38],[-.79,.654],[-.321,.89],[.251,1],[.713,.894],[.979,.581],[.902,.273],[.711,.012]],
+  pomelo:[[-1,.009],[-.933,.494],[-.658,.874],[-.26,1],[.188,.944],[.571,.709],[.857,.43],[1.046,.216],[1.07,.008]],
   orange:[[-1,.005],[-.866,.581],[-.48,.908],[-.06,1],[.432,.946],[.79,.674],[.947,.326],[.926,.146],[.834,.003]],
   plum:regular,
   tomato:[[-1,.006],[-.827,.66],[-.25,1],[.36,.968],[.758,.818],[.927,.51],[.89,.217],[.693,.004]],
@@ -112,7 +116,7 @@ function calyx(f,kind,r,point,stemHeight,rich,rand){
       }
     }
   }
-  const twig=pear||cherry||rand()<.3
+  const twig=pear||cherry||kind==='apple'||rand()<.3
   const len=cherry?rand(.023,.047):pear?rand(.014,.029):twig?rand(.012,.026):rand(.003,.008)
   const stemBase=point(.014,stemHeight+.013,0)
   const s=cherry?.00094:tomato?.0037:orange?.00268:.00197
@@ -143,6 +147,7 @@ function whole(f,item,kind,shape,cut){
   const rand=rng(item.seed),radius=item.r
   const yaw=cut?PI*.5+rand(-.14,.13):rand(-PI,PI)
   const angle=cut?rand(.715,.859):kind==='melon'?rand(-1.43,1.44):
+    kind==='pomelo'?rand(-.36,.44):kind==='apple'?rand(-.47,.49):
     kind==='loquat'?rand(.7,2.69):kind==='pear'?rand(-.54,.54):rand(-1.16,1.16)
   const c=cos(yaw),s=sin(yaw),u=cos(angle),v=sin(angle)
   const point=(x,y,z)=>{
@@ -185,6 +190,8 @@ function whole(f,item,kind,shape,cut){
     let col=base
     const warmth=smooth(-.61,.93,cos(a-sun)*k+mark*.37+h*.181)
     if(peach)col=colorMix(col,0xd93d3b,warmth*.83)
+    else if(kind==='apple')col=colorMix(col,0xf3c866,.56*warmth+.096*cos(5*a+h*.4))
+    else if(kind==='pomelo')col=colorMix(col,0x94ab3f,.34*warmth)
     else if(kind==='plum')col=colorMix(col,0xcfc354,warmth*.67)
     else if(kind==='cherry')col=colorMix(col,0xff7e36,warmth*.41)
     else if(kind==='orange'){
@@ -231,6 +238,17 @@ function punnet(f,rad,seed,fill){
     const a=r(0,TAU)
     leaf(pan.child(.74*rad*sin(a),rim+.002,.74*rad*cos(a),a-PI),.069,.029,r(-.24,.12),r)
   }
+}
+
+// The two halves of the bamboo carrying pole need round packing. Set the
+// support plane once, then remove fruit from the top without rearranging it.
+export function basketFruit(f,kind,radius,fill,seed){
+  const [r,shape]=fruit[kind]
+  const load=kind==='pomelo'?.346+.418*fill:.495+.612*fill
+  const amount=max(4,Math.round((radius/r)**2*load))
+  const pieces=pile(2*radius,2*radius,r,shape,amount,seed,true)
+  const g=f.child(0,-.036,0)
+  for(const item of pieces)whole(g,item,kind,shape,false)
 }
 
 export function fruitLoad(f,kind,width,depth,fill,seed){

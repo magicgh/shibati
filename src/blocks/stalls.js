@@ -480,6 +480,7 @@ function barber(f,w,r){
   // Rectangular enamel-framed mirror, with a desilvered edge and window glint.
   const span=min(w*.554,1.013)
   f.box(x,1.511,.976,span+.091,.99,.088,M.wood,0x525d50,.87,1)
+  f.mirror(x,1.511,.924,span,.9)
   f.panel(x,1.511,.928,span,.9,M.glass,tintGlass,[.73,.55,1.22,.93])
   for(const u of [-.284,.076]){
     const dx=x+u
