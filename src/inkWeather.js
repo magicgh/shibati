@@ -30,7 +30,10 @@ function teaCup(ctx,x,y,w,h){
 
 function ornament(ctx,card,spare){
   const {widthPx:W,heightPx:H,kind,label}=card
-  if(kind!=='shop'||spare<.083*W)return
+  // Hand-painted layouts fill their own margins. Without an explicit
+  // measurement the canvas would ignore the NaN transforms and draw
+  // full-size corner strokes over the first and last characters.
+  if(kind!=='shop'||!Number.isFinite(spare)||spare<.083*W)return
   const k=W/clamp(card.w/card.h,1,16)
   if(label==='梯坎茶馆'&&spare>.15*W){
     const w=min(k*.94,spare*.67)
