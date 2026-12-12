@@ -164,7 +164,7 @@ function actors(scene,time,eye,refresh=false){
     const [x,y,z]=pose.center
     const distance=hypot(x-eye.x,y+1-eye.y,z-eye.z)
     if(distance>35)continue
-    const group=humanGroup(person,pose,distance,w.lamps)
+    const group=humanGroup(person,pose,distance,w.lamps,scene.gpuSkin)
     w.groups.push(group)
     soles.push(...group.soles)
     feet.push([x,y,z,person.scale])

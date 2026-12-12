@@ -90,6 +90,6 @@ export function animals(state,t,eye) {
       cache.set(home,entry)
     }
     const rig=entry.rigs[lod]??=new AnimalRig(home,lod,night?1:0)
-    world.groups.push(rig.move(t,sky.climate,world.lamps))
+    world.groups.push(rig.move(t,sky.climate,world.lamps,state.gpuSkin))
   }
 }

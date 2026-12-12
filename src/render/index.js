@@ -1,3 +1,4 @@
+import { crowdSkin } from './skin.js'
 import { pathLight } from './trace.js'
 import { foliage } from './canopy.js'
 import { sunPass } from './sun.js'
@@ -35,6 +36,7 @@ export async function view(state,gpu=false) {
   const material=districtMaterial(u,maps)
   const world=streetscape(scene,state.world,material)
   const trees=foliage(scene,u,maps,state.world)
+  const skin=crowdSkin(renderer,scene,material)
   const walkers=new MovingBatch(scene,material)
   const dome=new Mesh(new SphereGeometry(261,32,16),skyMaterial(u,maps))
   dome.frustumCulled=false
@@ -47,7 +49,7 @@ export async function view(state,gpu=false) {
   const backend=renderer.backend.isWebGPUBackend?'webgpu':'webgl'
   canvas.dataset.backend=backend
   return {
-    canvas,backend,trace:trace?.info,
+    canvas,backend,trace:trace?.info,skin,
     resize(quality) {
       const [w,h]=bufferSize(innerWidth,innerHeight,quality)
       renderer.setSize(w,h,false)
@@ -90,7 +92,13 @@ export async function view(state,gpu=false) {
       world.cull(eye)
       trees.cull(eye)
       display?.cull(eye)
-      if(update)walkers.upload(state.world.groups.slice(state.staticCount))
+      if(update){
+        const groups=state.world.groups.slice(state.staticCount)
+        if(skin){
+          skin.upload(groups.filter(g=>g.rig))
+          walkers.upload(groups.filter(g=>!g.rig))
+        }else walkers.upload(groups)
+      }
       air.draw(state,t,eye)
       sunlight.render(renderer,scene,eye,state.sky)
       post.render(renderer,scene,camera,eye)
@@ -99,6 +107,7 @@ export async function view(state,gpu=false) {
       post.dispose()
       sunlight.dispose()
       walkers.dispose()
+      skin?.dispose()
       trees.dispose()
       air.dispose()
       world.dispose()

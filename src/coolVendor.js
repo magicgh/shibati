@@ -148,7 +148,7 @@ export function coolVendor(state,cart,t,eye){
   }
   const person=item.person
   const pose=frame(person,center,angle+PI,t,hour+(state.clockSecond||0)/3600,pos[1]-groundY)
-  const group=humanGroup(person,pose,distance,world.lamps)
+  const group=humanGroup(person,pose,distance,world.lamps,state.gpuSkin)
   world.groups.push(group)
   feet.push([...center,person.scale])
   soles.push(...group.soles)

@@ -58,12 +58,19 @@ function cornerReuse(values,parts) {
   const vertices=values.length/stride
   const count=2**Math.ceil(Math.log2(vertices*1.5))
   const cache=new Int32Array(count).fill(-1),prior=new Int32Array(vertices).fill(-1)
-  for(const {start,end} of parts)for(let k=start;k<end;k+=stride){
+  // When a dog's mouth is shut, two different lip edges can coincide.
+  // They only share a transform if their open positions and normals also match.
+  function sameMorph(target,a,b){
+    for(let i=0;i<6;i++)if(target[a+i]!==target[b+i])return false
+    return true
+  }
+  for(const {start,end,target} of parts)for(let k=start;k<end;k+=stride){
     const sample=Math.imul(bits[k],59)^Math.imul(bits[k+1],373)^Math.imul(bits[k+2],2797)
     const key=(sample^(sample>>>16))&(count-1)
     const prev=cache[key]
     if(prev>=start&&bits[prev]===bits[k]&&bits[prev+1]===bits[k+1]&&bits[prev+2]===bits[k+2]&&
-      bits[prev+3]===bits[k+3]&&bits[prev+4]===bits[k+4]&&bits[prev+5]===bits[k+5]){
+      bits[prev+3]===bits[k+3]&&bits[prev+4]===bits[k+4]&&bits[prev+5]===bits[k+5]&&
+      (!target||sameMorph(target,k-start,prev-start))){
       prior[k/stride]=prev
     }else cache[key]=k
   }
@@ -124,11 +131,22 @@ export class AnimalRig {
     }
     this.group={animal:true,lod:0,x,z,n:g.n,buffer:this.rest.slice(),minY:y-.262,maxY:y+.55}
   }
-  move(time,climate,lamps) {
+  move(time,climate,lamps,gpu=false) {
     const frames=poseFor(this.home,time,climate)
     const {x,y,z,cat}=this.home
     const mesh=this.group.buffer,rest=this.rest
     const near=lamps.filter(l=>(x-l.p[0])**2+(z-l.p[2])**2<(l.r+.6)**2)
+    if(gpu){
+      const skeleton={}
+      for(const {name} of this.parts){
+        const b=attach(this.base,frames[name])
+        b.p=plus([x,y,z],times(b.p,.001))
+        b.x=times(b.x,.001);b.y=times(b.y,.001);b.z=times(b.z,.001)
+        b.amount=frames[name].amount||0
+        skeleton[name]=b
+      }
+      return {rig:this,animal:true,n:this.group.n,x,z,center:[x,y,z],skeleton,lamps:near,scale:.001,shade:1}
+    }
     for(const {name,start,end,target} of this.parts){
       const frame=frames[name],b=attach(this.base,frame)
       const amount=frame.amount||0,X=b.x,Y=b.y,Z=b.z

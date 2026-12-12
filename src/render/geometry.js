@@ -9,7 +9,7 @@ const layouts = [
   ['pigment', 3, 9], ['occlusion', 4, 12]
 ]
 
-function geometry(data, dynamic) {
+export function geometry(data, dynamic) {
   const geo = new BufferGeometry()
   const verts = new InterleavedBuffer(data, stride)
   if (dynamic) verts.setUsage(DynamicDrawUsage)
@@ -27,7 +27,7 @@ function geometry(data, dynamic) {
 }
 
 // Model coordinates use positive z down the steps. Three uses negative z in front.
-function makeMesh(geo, material) {
+export function makeMesh(geo, material) {
   const mesh = new Mesh(geo, material)
   mesh.scale.z = -1
   mesh.layers.enable(1)

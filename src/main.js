@@ -26,7 +26,8 @@ async function boot() {
     const now=state.sky.climate
     refresh ||= index!==now.index||Math.floor(hour)!==Math.floor(now.hour)||(rain>.045)!==(now.rain>.045)
   }
-  function pose(){
+  function pose(engine=graphics){
+    state.gpuSkin=engine?.skin?.ready??false
     state.tracing=settings.tracing
     state.seconds=time
     state.clockSecond=ui.second
@@ -53,7 +54,7 @@ async function boot() {
     try {
       next=await view(state,useGPU)
       next.resize(settings.quality)
-      next.draw(pose(),time)
+      next.draw(pose(next),time)
     }catch(error){
       console.warn('Renderer initialization failed',error)
       next?.dispose()
@@ -64,7 +65,7 @@ async function boot() {
       }else next=null
       if(!next)next=software(state)
       next.resize(settings.quality)
-      next.draw(pose(),time)
+      next.draw(pose(next),time)
     }
     scene.replaceChildren(next.canvas)
     graphics?.dispose()

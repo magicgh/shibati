@@ -1,5 +1,5 @@
 import { min, max, stride } from './math.js'
-import { Rig } from './humanRig.js'
+import { Rig, frameFor } from './humanRig.js'
 import { build } from './humanBuilder.js'
 
 // A single optional worker bakes the next detail level while a person
@@ -76,7 +76,7 @@ if(import.meta.hot)import.meta.hot.dispose(()=>{
 // Mesh buffers live as long as the corresponding visitor profile. A change
 // of date, weather or visit creates a fresh profile and releases the old rig.
 const cache=new WeakMap()
-function humanGroup(person,pose,distance,lamps=[]){
+function humanGroup(person,pose,distance,lamps=[],gpu=false){
   const lod=distance<4.5?0:distance<10.8?1:distance<19?2:3
   let levels=cache.get(person)
   if(!levels)cache.set(person,levels=[])
@@ -91,7 +91,16 @@ function humanGroup(person,pose,distance,lamps=[]){
     }else levels[lod]=new Rig(person,lod,build)
   }
   prewarm(person,levels,lod,distance)
-  return levels[lod].animate(person,pose,lamps)
+  const rig=levels[lod]
+  if(gpu){
+    const skeleton=pose.bones??frameFor(person,pose)
+    const [x,y,z]=pose.center,scale=person.scale
+    const nearby=lamps.filter(l=>Math.abs(l.p[0]-x)<l.r+1&&Math.abs(l.p[2]-z)<l.r+1)
+    return {rig,n:rig.group.n,npc:true,lod:0,x,z,minY:y-.24,maxY:y+2.3,
+      center:pose.center,scale,lamps:nearby,skeleton,shade:person.gear===3?.76:1,
+      soles:[[...skeleton.shoe0.p,scale],[...skeleton.shoe1.p,scale]]}
+  }
+  return rig.animate(person,pose,lamps)
 }
 
 // Preserve the immediate-mode builder for static previews.
