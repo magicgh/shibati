@@ -6,6 +6,7 @@ import {posePart} from '../live/parts.js'
 import {blocked} from '../terrain.js'
 import {footprint} from '../live/placement.js'
 import {World} from '../world.js'
+import {Walker} from '../nav.js'
 import {lightGroups} from '../activity.js'
 import {motionProof,place,kinds} from '../live/details.js'
 
@@ -147,21 +148,47 @@ export function validLayer(state,layer,eye){
   if(!layer)return
   walkingProof(state,layer,eye)
   if(blocked(layer,eye.x,eye.z,.215)||blocked({solids:layer.movingSolids??[]},eye.x,eye.z,.215))throw Error('position')
-  // Preserve the clear passage across every existing interior threshold.
-  for(const room of state.world.interiors??[]){
-    if(!room.pos||!Number.isFinite(room.angle))continue
-    const [x,,z]=room.pos,s=Math.sin(room.angle),c=Math.cos(room.angle)
-    const half=Math.min(.81,room.width*.5-.38)
-    let free=false
-    for(let u=-half;u<=half+.001;u+=.12){
-      const clear=[-.26,0,.26].every(v=>{
-        const a=x+u*c+v*s,b=z-u*s+v*c
-        return !blocked(layer,a,b,.223)
-      })
-      if(clear){free=true;break}
-    }
-    if(!free&&half>0)throw Error('collision')
+  // A gap between two additions is useless when it lies inside a jamb
+  // or ends at a table. Check the full approach with the player's radius.
+  if(!layer.solids.length)return
+  const world=state.world
+  const base={...world,solids:world.baseSolids??world.solids,movingSolids:[],platforms:[],carriers:[]}
+  const walker=base.patches?.length?new Walker(base):null
+  for(const room of world.interiors??[]){
+    if(!room.pos||!Number.isFinite(room.angle)||!Number.isFinite(room.width))continue
+    const [x,,z]=room.pos,reach=room.width*.5+1
+    if(!layer.solids.some(b=>x+reach>b.x1&&x-reach<b.x2&&z+reach>b.z1&&z-reach<b.z2))continue
+    if(!passage(room,walker,layer)&&passage(room,walker,null))throw Error('collision')
   }
+}
+
+// Flood across the rotated threshold in five-centimetre increments. This
+// allows a sidestep between the chairs without cutting across their corners.
+function passage(room,walker,layer){
+  const [x,,z]=room.pos,s=Math.sin(room.angle),c=Math.cos(room.angle)
+  const half=Math.floor((room.width*.5-.215)/.05)
+  if(half<0)return false
+  const cols=2*half+1,rows=29
+  const open=new Uint8Array(cols*rows),queue=[]
+  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+    const u=(i-half)*.05,v=(j-12)*.05
+    const a=x+u*c+v*s,b=z-u*s+v*c
+    if(walker&&!walker.valid(a,b)||layer&&blocked(layer,a,b,.215))continue
+    if(!j)queue.push(i)
+    else open[j*cols+i]=1
+  }
+  function visit(i){
+    if(open[i]){open[i]=0;queue.push(i)}
+  }
+  for(let k=0;k<queue.length;k++){
+    const i=queue[k]
+    if(i>=open.length-cols)return true
+    if(i%cols)visit(i-1)
+    if(i%cols<cols-1)visit(i+1)
+    visit(i-cols)
+    visit(i+cols)
+  }
+  return false
 }
 export function attach(state,layer){
   const w=state.world

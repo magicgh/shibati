@@ -1,3 +1,4 @@
+import { grid } from '../humanMesh.js'
 import { M, PI, TAU, sin, cos, max, min, clamp, rng, tint, unit, sub, cross } from '../math.js'
 
 // The sauce sits lower on a bowl of ganliu, but a bed of mixed noodles
@@ -7,7 +8,7 @@ export function noodles(f,seed,dry){
   const palette=dry?[0xd98a32,0xc2681c,0xf2ac56,0xd38528,0xe79c3f]:
     [0xf2d790,0xebb457,0xf1c779,0xffdf9c,0xecbd72]
   const soup=dry?.054:.071
-  const cap=(x,z)=>.087-.028*clamp((x*x+z*z)/.0072)
+  const cap=(x,z)=>.087-.019*clamp((x*x+z*z)/.0072)
   if(dry){
     const at=(j,u)=>{
       const t=j*TAU/24
@@ -21,27 +22,27 @@ export function noodles(f,seed,dry){
       f.face(at(j,b),at(j+1,b),at(j+1,a),at(j,a),M.plain,color,[.6,.71,.79,.73])
     }
   }
-  for(let j=0;j<(dry?9:8);j++){
+  for(let j=0;j<(dry?13:14);j++){
     const t0=rand(-PI,PI),turn=rand(4.65,6.57)
     const dx=rand(-.006,.006),dz=rand(-.005,.005)
     const p=f.child(0,0,0,j*2.56+rand(-.53,.42))
-    const reach=j<4?rand(.071,.079):rand(.048,.068)
-    const spread=j<4?rand(.042,.064):j<6?rand(.026,.039):rand(.007,.016)
+    const reach=j<4?rand(.071,.079):rand(.053,.083)
+    const spread=j<4?rand(.042,.064):j<9?rand(.026,.054):rand(.012,.035)
     const phase=rand(0,TAU)
     for(let k=0;k<3;k++){
       const offset=(k-1)*.00345
       const points=[]
-      const width=rand(.00139,.00184)
-      const n=j===8?16:j%2===0?22:18
+      const width=rand(.00121,.00161)
+      const n=(f.w.compact?30:46)+(j%4)*3
       for(let i=0;i<=n;i++){
         const u=i/n,t=t0+u*turn+.024*k
         const u0=dx+(reach+offset)*cos(t)+.0043*sin(t*3+phase)+.0014*cos(t*5+.67*k)
         const v0=dz+(spread+offset)*sin(t)+.0076*sin(3*t+phase)+.0021*cos(t*4+.61*k)
         const rim=min(1,(dry?.083:.094)/max(.001,Math.hypot(u0,v0)))
         const x=u0*rim,z=v0*rim
-        const height=max(soup-.002,cap(x,z))+.0047*sin(t*3.21+j)+.0022*cos(t*5.1+.73*k)+.00103*j
+        const height=max(soup-.001,cap(x,z))+.0047*sin(t*3.21+j)+.0022*cos(t*5.1+.73*k)+.00053*j
         const floor=soup-.005
-        points.push([x,floor+(height-floor)*sin(PI*u)**.29,z])
+        points.push([x,floor+(height-floor)*sin(PI*u)**.16,z])
       }
       let old
       const color=palette[(3*j+k)%5]
@@ -102,7 +103,7 @@ export function greens(f,seed,dry){
 // soft side. The lower ring is embedded in the sauce.
 export function yellowPeas(f,seed,dry,egg){
   const rand=rng(seed*24617+1313)
-  const count=egg?14:27
+  const count=egg?12:24
   for(let j=0;j<count;j++){
     const t=j*2.399+rand(-.19,.19)
     const radial=Math.sqrt((j+.4)/count)
@@ -110,17 +111,15 @@ export function yellowPeas(f,seed,dry,egg){
     const z=(egg?.032:.029)+radial*sin(t)*(egg?.019:.023)
     const r=rand(.0044,.0063),rise=rand(.82,1.19)
     const h=egg?.078+.007*(1-radial):.085+.009*(1-radial)-(dry?.0013:0)
-    const at=(i,v,s)=>{
-      const a=TAU*i/5
-      return [x+r*s*cos(a),h+r*rise*v,z+r*s*sin(a)]
-    }
-    const top=[x+.0006,h+r*.98*rise,z]
-    const base=j%3?0xd39f53:0xe4bc78
-    for(let i=0;i<5;i++){
-      const a=at(i,.34,.91),b=at(i+1,.34,.91)
-      f.face(at(i,-1.2,.68),at(i+1,-1.2,.68),b,a,M.plain,base,[.476,.499,1.02,1])
-      f.face(a,b,top,top,M.plain,tint(base,(i+j)%5===1?.91:1.132),[.879,.978,1.08,1.08])
-    }
+    const q=f.child(x,h,z,rand(0,TAU))
+    const base=j%3?0xe0aa49:0xf6ce79
+    // Soft, flattened split peas with a shallow seam on the exposed crown.
+    grid(q,8,4,M.plain,base,(u,v)=>{
+      const t=TAU*u,a=v*2.28-.71,k=cos(a)
+      const crease=Math.exp(-24*(k*cos(t))**2)*v
+      return [r*k*cos(t),r*rise*(sin(a)-.19*crease),r*k*sin(t)*1.13,
+        .56+.62*v-.26*crease,tint(base,1+.09*cos(t))]
+    },true)
   }
 }
 

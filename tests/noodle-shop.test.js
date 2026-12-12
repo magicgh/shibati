@@ -80,3 +80,22 @@ test('noodle-shop labels resolve to inline SVG, including the model plate, handw
     assert.doesNotMatch(artwork, /<text /)
   }
 })
+
+test('the mobile noodle service keeps the fine strands on both lunch tables and clears them at closing',()=>{
+  const w=new World(1812,true)
+  canteen(w.root,4.48,3.94,false,'noodles')
+  w.finish()
+  const {tableX,tableY,front,back}=w.timeProps.find(p=>p.kind==='noodleService')
+  const state={world:w,sky:{}}
+  for(const hour of [12,0]){
+    state.sky.climate=weather(calendar(7,4,hour*60))
+    const stock=inventory(state)
+    for(const [x,z] of [[tableX-.078,front+.027],[tableX-.132,back-.031]]){
+      let vertices=0
+      for(const {buffer:b} of stock.groups)for(let j=0;j<b.length;j+=16){
+        if(b[j+1]>tableY+.065&&b[j+1]<tableY+.109&&Math.hypot(b[j]-x,b[j+2]-z)<.089)vertices++
+      }
+      assert.ok(hour?vertices>4000:vertices===0,'hour '+hour+' had '+vertices+' vertices')
+    }
+  }
+})

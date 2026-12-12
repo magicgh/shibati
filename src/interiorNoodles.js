@@ -216,7 +216,7 @@ function kitchen(f,a,d){
 
 export function noodles(f,a,d){
   kitchenTiles(f,a,d)
-  cookline(f,a)
+  f.w.intact(()=>cookline(f,a))
   kitchen(f,a,d)
   workLamp(f,a)
   fluorescent(f,.071,2.615,2.202,1.31,.142,2.14)

@@ -1,3 +1,4 @@
+import { grid } from './humanMesh.js'
 import { chargeBoiler } from './noodleBoil.js'
 export { boilingWater } from './noodleBoil.js'
 import { noodles, greens, yellowPeas, oilEdge } from './routines/noodleBowl.js'
@@ -93,37 +94,33 @@ function beef(f,seed){
   const random=rng(821+seed)
   // Cut faces have a grain and a thin, lighter seam of tendon. Round the
   // edges softened by stewing and bury each piece in the bed of noodles.
-  const cuts=[[-.014,.011],[.012,.034],[.048,.029],[.055,-.002],[.006,-.017]]
+  const cuts=[[-.043,.019],[-.016,.038],[.019,.036],[.048,.016],[-.011,.004]]
   for(const [i,[x,z]] of cuts.entries()){
-    const g=f.child(x,.068,z,random(0,TAU))
-    const w=random(.0134,.0192),d=random(.0103,.0139),h=random(.025,.037)
-    const lean=[0x703119,0x854124,0x873819,0x702c19,0x9d4520][i]
-    const bend=random(-.0023,.0022),tilt=random(-.003,.003)
-    const at=(u,v,t)=>[w*u+t*bend,t*h+u*tilt+.0017*sin(4*v+i)*t*t,d*v+.0013*t*sin(i)]
-    const edge=q=>Math.sign(q)*Math.abs(q)**.59
-    const ring=[],mid=[],crown=[]
-    for(let k=0;k<10;k++){
-      const a=k*TAU/10,u=edge(cos(a))*random(.93,1.04),v=edge(sin(a))*random(.94,1.05)
-      ring.push(at(.92*u,.96*v,0))
-      mid.push(at(u,v,random(.721,.874)))
-      crown.push(at(.837*u,.803*v,random(.91,1)))
+    const g=f.child(x,.089,z,random(-.63,.63)+i*.49)
+    const w=random(.015,.022),d=random(.009,.014),h=random(.011,.014)
+    const lean=[0x963811,0x8a300e,0xa73f12,0x79300e,0x993510][i]
+    const phase=random(0,TAU)
+    const edge=q=>Math.sign(q)*Math.abs(q)**.56
+    const point=(u,v)=>{
+      const a=TAU*u,t=v*3.07-1.5
+      const k=edge(cos(t))*(1+.086*cos(3*a+phase)+.045*sin(7*a))
+      const X=k*edge(cos(a)),Z=k*edge(sin(a))
+      const seam=.38+.09*sin(5*X+phase)-Z
+      const fat=i%2===0&&Math.abs(seam)<.155
+      const grain=sin(35*Z+2*X+phase)
+      const c=fat?0xe19b54:tint(lean,1+.17*grain+.1*sin(11*X+phase))
+      return [X*w,h*edge(sin(t))+.002*X+.0006*grain,Z*d,.62+.61*v,c]
     }
-    const center=at(.046,-.04,1.048)
-    for(let j=0;j<10;j++){
-      const k=(j+1)%10,vein=i%2===0&&j>=6&&j<=7
-      g.face(ring[j],ring[k],mid[k],mid[j],M.plain,lean,[.49,.62,.984,.821])
-      g.face(mid[j],mid[k],crown[k],crown[j],M.glass,vein?0xbf773d:lean,[.94,.873,1.25,1.151])
-      g.face(center,crown[j],crown[k],crown[k],M.plain,tint(lean,random(.98,1.31)),[1.121,.984,1.18,1.18])
-      // Interpolate between the actual corners so the fibres stay on
-      // the cooked surface at any viewing angle.
-      const strip=(s,t)=>mid[j].map((v,axis)=>
-        (1-s)*((1-t)*v+t*ring[j][axis])+s*((1-t)*mid[k][axis]+t*ring[k][axis]))
-      for(const u of [.31,.74]){
-        const a=random(.023,.35),b=random(.44,.77)
-        const out=(s,t)=>strip(s,t).map((v,index)=>index===1?v:v*1.024)
-        g.face(out(u,a),out(u+.092,a),out(u+.143,b),out(u+.082,b),M.plain,
-          vein?0xc28a50:tint(lean,random(.63,1.68)),[1.19,1.17,.72,.68])
+    grid(g,24,10,M.plain,lean,point,true)
+    // Thin strands follow the braise across the cut face.
+    for(let j=0;j<8;j++){
+      const z0=random(-.68,.68),length=random(.29,.72)
+      const strand=(u,v)=>{
+        const X=(u-.5)*2*length,Z=z0+.046*sin(5*X+j)+v*.045
+        return [X*w,h+.002*X+.0006*sin(35*Z+2*X+phase)+.00045,Z*d]
       }
+      for(let k=0;k<6;k++)g.face(strand(k/6,0),strand((k+1)/6,0),
+        strand((k+1)/6,1),strand(k/6,1),M.plain,j%3?0xb75827:0xda883f)
     }
   }
 }

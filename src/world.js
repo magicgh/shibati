@@ -29,6 +29,13 @@ class World {
     return group
   }
   detail(lod,fn){let old=this.lod;this.lod=max(old,lod);fn();this.lod=old}
+  // For selected close-up objects, cull the whole batch by distance.
+  // Per-face size filtering would punch holes in finely tessellated food.
+  intact(fn){
+    const before=this.keepFaces
+    this.keepFaces=true
+    try{return fn()}finally{this.keepFaces=before}
+  }
   seeded(seed, fn){
     const original=this.random
     this.random=rng(seed)
@@ -60,7 +67,7 @@ class World {
   emit(a,b,c,d,mat,color,shade=1,uv,normals){
     // Omit fine relief before allocating buffers. Keep readable surfaces,
     // foliage and the full topology of tread tops, even at small scales.
-    if(this.compact&&mat!==M.sign&&mat!==M.sticker&&mat!==M.leaf&&mat!==M.ivy&&mat!==M.creeper){
+    if(this.compact&&!this.keepFaces&&mat!==M.sign&&mat!==M.sticker&&mat!==M.leaf&&mat!==M.ivy&&mat!==M.creeper){
       const lod=this.lod
       const limit=lod<0?3.5:lod>1?.55:lod===1?.18:.055
       if(lod>=3||max(abs(a[0]-c[0]),abs(a[1]-c[1]),abs(a[2]-c[2]),
@@ -151,7 +158,7 @@ class Frame {
     this.face([l,y,b],[r,y,b],[r,y,t],[l,y,t],m,col,shade,uv||[l/scales[m],b/scales[m],w/scales[m],d/scales[m]])
   }
   box(x,y,z,w,h,d,m,col,shade=1,open=0){
-    if(this.w.compact){
+    if(this.w.compact&&!this.w.keepFaces){
       const lod=this.w.lod,thin=lod<0?1.2:lod>0?.075:.036
       if((w<thin&&d<thin||w<thin&&h<thin||d<thin&&h<thin)&&max(w,h,d)<(lod<0?44:lod>0?4:1.1))return
     }
@@ -167,7 +174,7 @@ class Frame {
     }
   }
   bar(a,b,r,m,col,segments=6,endRadius=r,caps=false,shade=1){
-    if(this.w.compact){
+    if(this.w.compact&&!this.w.keepFaces){
       const radius=max(r,endRadius)
       const limit=this.w.lod<0?.24:this.w.lod>0?.035:.016
       if(radius<limit&&max(abs(a[0]-b[0]),abs(a[1]-b[1]),abs(a[2]-b[2]))<1.35)return

@@ -10,14 +10,14 @@ const stock={
   coolCart:['cup','twist','stick'],coldNoodles:['sleeve','scallion','grease'],
   doufunao:['grease','scallion','cup'],noodles:['sleeve','garlic','grease'],
   tea:['tea','china','ticket'],parlor:['tea','twist','china'],home:['ticket','garlic'],
-  hotpot:['garlic','sleeve','scallion'],supplies:['crate','tie','twist'],
-  greengrocer:['greens','scallion','crate'],houci:['garlic','greens','grease'],
+  hotpot:['garlic','sleeve','scallion'],supplies:['crate','carrier','pack','tie','twist'],
+  greengrocer:['greens','carrier','scallion','crate'],houci:['garlic','greens','grease'],
   buns:['wrapper','ticket'],skewers:['skewer','sleeve','garlic'],
   wash:['ticket','thread'],cinema:['ticket','twist'],charred:['crate','wire'],
   repair:['wire','crate'],shine:['thread','ticket'],well:['greens','tie'],
   tailor:['thread','ticket'],hardware:['wire','crate'],ice:['stick','twist'],
   cooked:['grease','tie'],water:['ticket','stick'],
-  yard:['ticket','thread','wire','crate','twist','garlic','tie','scrap','seeds','butt','food','paper','stick']
+  yard:['carrier','paper','pack','ticket','thread','wire','crate','twist','garlic','tie','scrap','seeds','butt','food','paper','stick']
 }
 const entries={6:'cooked',8:'hardware',9:'ice',10:'tailor',11:'water'}
 

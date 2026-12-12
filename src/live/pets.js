@@ -1,5 +1,5 @@
 import {region,blocked,surfaceHeight,polygon} from '../terrain.js'
-import {pugLocation} from '../pugMotion.js'
+import {pugLocation,sleepingPug} from '../pugMotion.js'
 import {cos,sin,PI,abs,min} from '../math.js'
 
 function outline(p){
@@ -51,6 +51,12 @@ export function walkingSpace(state,layer,p){
 export function movingPets(state,layer,t,eye,out){
   for(const p of layer.animals??[]){
     if(!p.walk||p.kind!=='pug')continue
+    // Restart at the bed after a night, even if the world clock jumped.
+    // Breathing and blinking still use the running simulation time.
+    if(sleepingPug(state.sky.climate)){
+      p.placed??=p.start??t
+      p.start=t
+    }
     const dt=Math.max(0,min(t-p.lastTime,.25))
     const next=pugLocation(p,t,state.sky.climate)
     const prev=pugLocation(p,t-dt,state.sky.climate)

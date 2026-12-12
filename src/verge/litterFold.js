@@ -6,9 +6,9 @@ import {printFragment} from './litterPrint.js'
 // boundary, not just its colour. Wet paper lies flatter and darkens.
 export function folded(f,site,r,p,index){
   const moisture=site.moisture??.46
-  const small=index===5||site.stairs
-  const scale=r(.77,1)*(site.stairs?.45:small?.66:1)
-  const w=r(76,104)*scale,d=r(74,111)*scale
+  const small=index===5
+  const scale=r(.82,1)*(site.stairs?1.07:small?.92:1.24)
+  const w=r(104,148)*scale,d=r(77,108)*scale
   const wet=1-.48*moisture
   const corner=r(0,1)<.5?1:-1
   const skew=r(-.06,.048),ridge=r(.29,.7),dogear=r(.86,1.58)

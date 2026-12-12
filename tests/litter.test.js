@@ -87,3 +87,20 @@ test('Houci litter stays clear of stall legs, survives mesh transfer, and never 
     assert.ok(p.x<3.83||p.x>4.96||p.z<5.055)
   }
 })
+
+test('large discards read at walking distance while stair paper stays inside the tread',()=>{
+  for(const [item,stairs,minimum] of [['carrier',false,.25],['cup',false,.09],['crate',false,.125],['paper',true,.08],['paper',false,.10],['pack',false,.12]]){
+    for(let i=0;i<96;i++){
+      const w=new World()
+      litter(w.root,i*317,{season:i%4},{item,stairs,moisture:.31,density:.27,signs})
+      let left=Infinity,right=-Infinity,near=Infinity,far=-Infinity
+      for(const {buffer:v} of w.finish().groups)for(let j=0;j<v.length;j+=stride){
+        left=Math.min(left,v[j]);right=Math.max(right,v[j])
+        near=Math.min(near,v[j+2]);far=Math.max(far,v[j+2])
+        assert.ok(v[j+1]>=0&&v[j+1]<.075,item)
+      }
+      assert.ok(Math.max(right-left,far-near)>minimum,item)
+      assert.ok(left>-.17&&right<.17&&near>-.105&&far<.105,item)
+    }
+  }
+})

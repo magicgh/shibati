@@ -163,7 +163,7 @@ export function inventory(state){
     else if(a.kind==='homeRoutine'||a.kind==='teaRoutine')domestic(inside,a,service,isOpen(a.interior,c.hour),steam,state.signs)
     else if(a.kind==='hotpotTable')hotpotService(inside.root.child(...a.pos,a.angle),a.table,service,isOpen('hotpot',c.hour),steam,state.signs)
     else if(a.kind==='provisionService')provisionService(inside.root.child(...a.pos,a.angle),a,service,isOpen('supplies',c.hour),state.signs)
-    else if(a.kind==='noodleService')refreshNoodleShop(inside.root.child(...a.pos,a.angle),a,service,isOpen('noodles',c.hour),steam,state.signs)
+    else if(a.kind==='noodleService')inside.intact(()=>refreshNoodleShop(inside.root.child(...a.pos,a.angle),a,service,isOpen('noodles',c.hour),steam,state.signs))
     // The noodle service now controls both stockpots and the served bowls.
     else if(a.kind==='steam'&&a.interior!=='noodles'){
       if(isOpen(a.interior,c.hour)&&(a.radius!==.105||c.hour<11)){

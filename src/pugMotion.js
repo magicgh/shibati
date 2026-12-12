@@ -16,17 +16,22 @@ function travel(t,duration,ease){
 // A home is the centre of the starting stance. Its heading points along the
 // clear strip reserved by the editor. No path depends on the viewer and no
 // accumulated animation state is required when a dog re-enters the frame.
+export function sleepingPug(c){
+  return rest(c)>.998
+}
+const rest=c=>clamp(smooth(21.1,23.56,c?.hour??13)+smooth(5.28,3.4,c?.hour??13))
+
 function clock(p,t,c){
   const length=Number.isFinite(p.walk)?clamp(p.walk,0,2.5):0
   const phase=p.phase??0
   const walk=length>.04?.423+length/.411:2.618
   const turn=.24+walk+4.072,back=turn+2.608,home=back+walk
   const period=home+8.441
-  const night=clamp(smooth(21.1,23.56,c?.hour??13)+smooth(5.28,3.4,c?.hour??13))
+  const night=rest(c)
   const elapsed=max(0,t-(p.start??0))
-  const u=night>.998?min(elapsed,period-.716):elapsed%period
+  const u=night>.998?period-.716:elapsed%period
   const sign=sin(phase+1)>0?1:-1
-  return {length,walk,turn,back,home,night,u,sign,t:elapsed,phase}
+  return {length,walk,turn,back,home,night,u,sign,t:p.placed===undefined?elapsed:max(0,t-p.placed),phase}
 }
 
 function sample(clock,t){

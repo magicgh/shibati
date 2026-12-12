@@ -128,7 +128,7 @@ function select(r,site,season){
   if(site.item==='wrapper')return 'paper'
   if(site.item==='grease')return 'scrap'
   if(site.item)return site.item
-  if(site.stairs)return ['scrap','butt','seeds','twist','seeds','ticket','butt','stick'][Math.floor(r(0,8))]
+  if(site.stairs)return ['scrap','butt','paper','twist','seeds','ticket','scrap','stick'][Math.floor(r(0,8))]
   const menu=Object.hasOwn(mix,site.trade)?mix[site.trade]:mix.all
   const k=menu[Math.floor(r(0,menu.length))]
   if(k==='pack'&&r()<.45)return r()<.5?'paper':'seeds'
@@ -155,14 +155,17 @@ export default function litter(f,seed,c={},site={}){
   const season=c.season??0,kind=select(r,site,season)
   const sign=r()<.5?1:-1
   const spread=site.stairs ? .31 : site.density??.61
-  const area=slot(r(-35,-13)*sign,r(-13,9),r(-.55,.6)+r(-.2,.2)+(r()<.5?PI:0))
+  const wrapper=kind==='paper'||kind==='scrap'||kind==='pack'
+  const dx=r(-35,-13)*sign,dz=r(-13,9),angle=r(-.55,.6)+r(-.2,.2)
+  const area=slot(wrapper?dx*.62:dx,wrapper?dz*.41:dz,
+    angle*(wrapper?.29:1)+(r()<.5?PI:0))
   f.w.detail(2,()=>{
     if(kind==='garlic'&&site.trade==='houci'){
       // Near the wheeled bin the sweepings collect in a couple of clumps,
       // instead of one equally spaced clipping per patch of stone.
       garlic(f,r,site,slot(-91,31,r(-.31,.2)),season)
-      const sheet=slot(60,-14,r(-.12,.11))
-      folded(f,{...site,moisture:.87},r,(x,z,h)=>sheet(x*1.28,z*1.11,h),3)
+      const sheet=slot(54,-10,r(-.12,.11))
+      folded(f,{...site,moisture:.87},r,(x,z,h)=>sheet(x*.96,z*.96,h),3)
       husks(f,r,site,-102,-51,5)
     }else if(kind==='greens'){
       const nearBin=site.trade==='houci',market=site.trade==='greengrocer'
@@ -172,14 +175,16 @@ export default function litter(f,seed,c={},site={}){
         peel(f,r,site,slot(nearBin?89:-97,nearBin?-16:18,r(-.37,.18)),season)
       }
     }else if(Object.hasOwn(discarded,kind)){
-      const long=['crate','sleeve','scallion'].includes(kind)
+      const long=['crate','sleeve','scallion','cup'].includes(kind)
       const phi=long?r(-.23,.23):r(-.82,.82)
       const fragment=slot(r(-26,19),r(-7,7),phi+(r()<.5?PI:0))
-      discarded[kind](f,r,site,fragment,season)
+      const size=kind==='cup'?1.24:kind==='crate'?1.52:kind==='ticket'?1.42:kind==='sleeve'?1.12:1
+      discarded[kind](f,r,site,(x,z,h=.8)=>fragment(x*size,z*size,h*Math.min(1.25,size)),season)
     }else if(kind==='carrier'){
-      carrier(f,r,slot(r(-35,32),r(-7,8),r(-.19,.19)+(r()<.5?PI:0)))
+      const bag=slot(r(-9,9),r(-4,4),r(-.09,.09)+(r()<.5?PI:0))
+      carrier(f,r,(x,z,h=.8)=>bag(1.58*x,1.42*z,1.65*h))
     }else if(kind==='pack'){
-      packet(f,site,r,area)
+      packet(f,site,r,(x,z,h=.8)=>area(x*1.51,z*1.54,h*1.36))
       if(spread>.45)butt(f,r,slot(r(76,126)*sign,r(-45,55),r(0,TAU)))
     }else if(kind==='paper'||kind==='scrap'){
       const id=paperStock(site,kind,seed,r)

@@ -214,8 +214,10 @@ function fridge(f,a,d){
 
 export function dining(f,a,d){
   const tableX=a-.533,tableY=.748,front=1.096,back=2.288
-  diningTable(f,tableX,front,tableY,false)
-  diningTable(f,tableX,back,tableY,true)
+  f.w.intact(()=>{
+    diningTable(f,tableX,front,tableY,false)
+    diningTable(f,tableX,back,tableY,true)
+  })
   menu(f.child(a-.044,1.861,1.503,PI/2))
   fridge(f,a,d)
   return {tableX,front,back,tableY}
