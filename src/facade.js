@@ -1,10 +1,16 @@
 import { blessing } from './fortune.js'
-import { M, tint, abs, PI, cos, sin } from "./math.js"
+import { M, tint, abs, PI, cos, sin, rng, min, max } from "./math.js"
+import { wearCard } from "./wallMasks.js"
 import { pot, creeper } from "./plants.js"
 import { railing, air as condenser } from "./props.js"
 import { panes } from "./windowPanes.js"
 import { guardDetails, guardFinish, fittings } from "./windowFittings.js"
 import { compressorDetails } from "./windowAir.js"
+import { facade as decay } from "./east/facade.js"
+
+// Every window, door, balcony and unit set into a front is noted on its
+// frame, so the weathering laid over the wall later keeps clear of them.
+const hole=(f,l,r,b,t)=>(f.holes??=[]).push([l,r,b,t])
 
 const walls=[
   [M.peel,0xb0a78e],[M.brick,0x9a6951],[M.render,0xaaa389],[M.plank,0x6b503c],
@@ -21,6 +27,7 @@ const trades=[
 ]
 function windowBay(f,x,y,z,width,h,type='wood',guard=false){
   const w=f.w,r=w.random
+  hole(f,x-width/2-.07,x+width/2+.07,y-h/2-.16,y+h/2+.08)
   if(y>3.4&&width>1.24){
     const anchors=w.laundryAnchors??=[]
     anchors.push({f,x,y:y+.24,z:z-(guard?1.03:.89),width:width+.21,guard})
@@ -34,7 +41,18 @@ function windowBay(f,x,y,z,width,h,type='wood',guard=false){
   const boards = Array.from({length:n},()=>r()<.3?
     lit?0xd6bc8a:w.pick([0x596668,0x272a26,0x635a49,0x2c3436,0x2e3433]):null)
   const bay=f.child(x,y,z)
-  panes(bay,width,h,old,guard,lit,tone,boards,c,y)
+  // Decay that is the household's, not the glazier's: a room bricked up
+  // behind its old frame, a light papered or boarded, a pane left broken,
+  // rust run from the sill and a welded cage on an upper floor. A stream
+  // of the window's own keeps the shared draws where they were.
+  const [wx,wy,wz]=f.at(x,y,z)
+  const q=rng(Math.imul(Math.floor(wx*577)+11,0x45d9f3b)^Math.imul(Math.floor(wz*613)+5,0x119de1f3)^Math.floor(wy*97))
+  const bricked=!lit&&q()<(y>3.4?.08:.04)
+  if(bricked){
+    const block=q()<.45
+    bay.panel(0,0,-.1,width+.01,h+.01,block?M.block:M.brick,block?tint(0x8d8a80,q(.85,1.05)):tint(0x7d5341,q(.85,1.1)),.88)
+    w.detail(1,()=>wearCard(bay,q(-.15,.15)*width,q(-.15,.1)*h,-.103,width*q(.5,.9),h*q(.4,.8),M.wallLime,0x8f8b80,.85))
+  }else panes(bay,width,h,old,guard,lit,tone,boards,c,y)
   for(let i=0;i<=n;i++)
     f.box(x-width/2+s*i,y,z-.119,old?.052:.035,h+.08,.055,trim,c,.87,7)
   for(let k of [-.5,old?.036:.23,.5])f.box(x,y+k*h,z-.126,width+.092,.048,.062,trim,c,.95,1)
@@ -43,6 +61,25 @@ function windowBay(f,x,y,z,width,h,type='wood',guard=false){
   if(sill<1.8&&!guard)f.barrier(x,z-.084,width+.33,.32)
   f.box(x,sill,z-.084,width+.33,.094,.31,M.concrete,0x827e6d)
   fittings(bay,width,h,c,old,guard,y)
+  if(!bricked&&!lit){
+    const roll=q(),k=Math.floor(q(0,n)),px=-width/2+s*(k+.5)
+    if(roll<.24){
+      const paper=q()<.5
+      bay.panel(px+q(-.02,.02),q(-.12,.05)*h,-.107,s*q(.62,.92),h*q(.32,.62),M.cloth,
+        paper?tint(0xcfc6ae,q(.85,1)):tint(0xa58a5f,q(.85,1.05)),.85)
+    }else if(roll<.33){
+      bay.panel(px,-h*.22,-.105,s*.9,h*.46,M.plain,0x0c0d0c,.7)
+      bay.face([px-s*.45,-h*.44,-.107],[px-s*.3,-h*.3,-.107],[px-s*.05,0,-.107],[px-s*.45,0,-.107],M.glass,0x56625e,.8)
+    }
+  }
+  // Rust from the sill brackets, soot over the head of an upper window.
+  const run=min(1.3,y-h/2-.3)
+  if(run>.36&&q()<.4){
+    const len=q(.35,run)
+    wearCard(f,x+q(-.35,.35)*width,y-h/2-.15-len/2,z-.004,q(.12,.3),len,M.wallLeak,q()<.5?0x5b4636:0x3a3631,.9)
+  }
+  if(y>2.6&&q()<.3)wearCard(f,x+q(-.2,.2)*width,y+h/2+.32,z-.0042,width*q(.6,1.05),q(.3,.6),M.wallLeak,0x2f2d2a,.9)
+  if(!guard&&!w.compact&&y>3&&q()<.16)cage(bay,width,h,q)
   if(guard){
     const h1=h*1.13,d=.24,steel=guardFinish(bay)
     if(y-h1/2<1.8)f.barrier(x,z-d,width+.23,d*2+.03)
@@ -53,6 +90,9 @@ function windowBay(f,x,y,z,width,h,type='wood',guard=false){
 }
 function gate(f,x,y,width,h,roller=false){
   const w=f.w,r=w.random
+  hole(f,x-width/2-.16,x+width/2+.16,y-.1,y+h+.42)
+  // Planting keeps the approach to every doorway clear.
+  ;(w.doorways??=[]).push({p:f.at(x,y,0),out:f.dir([0,0,-1]),width,roller})
   const c=w.pick(roller?[0x587774,0x667673,0x786d5e,0x557485,0x898576,0x75443c,0x34585e]:[0x624632,0x66432e,0x30594f,0x532d24,0x735241])
   f.box(x,y+h/2,-.072,width+.18,h+.19,.16,M.wood,0x413327,.9,1)
   if(roller){
@@ -111,6 +151,7 @@ function roof(f,width,depth,y,flat=false){
 }
 function balcony(f,x,y,width){
   const w=f.w,r=w.random
+  hole(f,x-width/2-.05,x+width/2+.05,y-.3,y+1.2)
   f.box(x,y,-.447,width,.151,.985,M.concrete,0x8a8174)
   let col=w.pick([0x49504e,0x695240,0x52635f,0x3c4741])
   railing(f,x,y+.09,-.893,width,.91,col)
@@ -133,8 +174,40 @@ function balcony(f,x,y,width){
 }
 
 function air(f,x,y,z=0) {
+  hole(f,x-.55,x+.55,y-.8,y+.4)
   condenser(f,x,y,z)
   compressorDetails(f,x,y,z)
+  // The tray drips: a dark tongue down the wall under every unit.
+  const [wx,,wz]=f.at(x,y,z),q=rng(Math.imul(Math.floor(wx*431)+3,0x2c1b3c6d)^Math.floor(wz*829))
+  const len=min(y-.4,q(.8,1.8))
+  if(len>.3)wearCard(f,x+q(-.2,.2),y-.3-len/2,z-.003,q(.22,.4),len,M.wallLeak,tint(0x34312c,q(.9,1.1)),.9)
+}
+// A welded cage stands proud of an upper window, for pots and a rack.
+function cage(g,w,h,q){
+  const c=tint(q()<.6?0x6b3f2c:0x4f4a42,q(.8,1.15)),d=q(.2,.32),y0=-h/2-.08,y1=h/2+.08
+  const W=w+.16
+  for(const y of [y0,y1])g.box(0,y,-d/2-.12,W,.025,d,M.metal,c)
+  const n=Math.max(5,Math.ceil(W/.12))
+  for(let j=0;j<=n;j++){
+    const x=-W/2+W*j/n
+    g.bar([x,y0,-d-.12],[x,y1,-d-.12],.007,M.metal,j%3?c:tint(c,.8),4)
+  }
+  for(const s of [-1,1])for(const y of [y0,y1])g.bar([s*W/2,y,-.12],[s*W/2,y,-d-.12],.008,M.metal,c,4)
+  g.bar([-W/2,0,-d-.12],[W/2,0,-d-.12],.007,M.metal,c,4)
 }
 
-export { walls, trades, windowBay, gate, roof, balcony, air }
+// The lane's wear on a house front, laid around what the house set into
+// it: a black wet base, render lost to the brick, eaves streaks, chipped
+// corners, a stove flue, a meter board and units that drip. A shop or an
+// open room keeps its ground floor as built.
+function weather(f,width,levels,kind,opt={}){
+  const [mat,colour]=walls[kind],frame=kind===3||kind===11
+  const level=frame?2.68:2.8,ground=(opt.shop??-1)>=0||!!opt.open
+  const openings=f.holes??[]
+  if(ground)openings.push([-width/2-1,width/2+1,-1,3.6])
+  const seed=Math.imul(Math.floor(f.x*997)+5,0x2c1b3c6d)^Math.imul(Math.floor(f.z*991)+3,0x297a2d39)
+  f.w.detail(1,()=>decay(f,{width,height:3.1+level*(levels-1),storeys:levels,level,mat,colour,
+    timber:mat===M.plank,openings,H:()=>0,seed,skirt:!ground,scale:.62,tries:30,hung:false}))
+}
+
+export { walls, trades, windowBay, gate, roof, balcony, air, weather }

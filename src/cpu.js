@@ -4,6 +4,22 @@ import { shadowAt } from "./lighting.js"
 import { mix, smooth, PI, sin, cos, max, min, floor, abs, M, stride, clamp, sqrt, pow, exp } from "./math.js"
 import { skyTime } from "./solar.js"
 
+// The software path follows the GPU night look: walls away from the lit
+// lanes get only the dim, warm city glow, lit skyline cells show a room,
+// and a distant lamp keeps a forward-scattered glow in the mist.
+function cityShade(x,z,dayMix){
+  const box=(cx,cz,w,d)=>Math.hypot(max(0,abs(x-cx)-w),max(0,abs(z-cz)-d))
+  const outside=smooth(8,70,min(box(2,123,30,145),box(-103,100,75,88)))*(1-smooth(.05,.6,dayMix))
+  return [1-.58*outside,1-.73*outside,1-.81*outside]
+}
+const hash=(p,k)=>{const s=Math.sin(p+k)*43758.5453;return s-floor(s)}
+function roomTint(u,v,r,g,b){
+  const seed=floor(u*5)*12.9898+floor(v*5)*78.233+r*311.7+g*127.1+b*74.7
+  const pick=hash(seed,0),level=hash(seed,17.3)*.62+.5
+  const c=pick<.36?[.66,.79,.86]:pick<.62?[.95,.6,.29]:pick<.78?[.9,.74,.5]:pick<.86?[.34,.45,.78]:pick>.93?[.84,.52,.5]:[.9,.42,.24]
+  return [c[0]*level,c[1]*level,c[2]*level]
+}
+
 // A second, deterministic rasterizer for devices without WebGL. It draws the same triangles.
 function fovFor(aspect){
   return mix(79,63,smooth(.55,1.76,aspect))*PI/180
@@ -170,9 +186,10 @@ function raster(scene,eye,w,h,fast=false){
       const ambient=.073+sky*(.32+.14*ny)+.049*ny
       const power=skyColor.power?.[Math.round((buf[off+8]-mat)*1024)]??1
       const base=tone*tone*ao;orange*=lampGain*power;mint*=lampGain*power
-      R=r*r*base*(env[0]*ambient+sunPower[0]*sunlight+1.85*orange+.54*mint)
-      G=g*g*base*(env[1]*ambient+sunPower[1]*sunlight+.74*orange+1.05*mint)
-      B=b*b*base*(env[2]*ambient+sunPower[2]*sunlight+.29*orange+.94*mint)
+      const town=cityShade(X,Z,dayMix)
+      R=r*r*base*(env[0]*ambient*town[0]+sunPower[0]*sunlight+1.85*orange+.54*mint)
+      G=g*g*base*(env[1]*ambient*town[1]+sunPower[1]*sunlight+.74*orange+1.05*mint)
+      B=b*b*base*(env[2]*ambient*town[2]+sunPower[2]*sunlight+.29*orange+.94*mint)
       const wet=flat&&mat===M.stone
       if(mat===M.stoneware){
         const peak=pow(max(0,2*nd*nl+vx*sun[0]+vy*sun[1]+vz*sun[2]),72)*lit*flux
@@ -197,12 +214,14 @@ function raster(scene,eye,w,h,fast=false){
         const visibility=max(.14,1-shade)
         R*=visibility;G*=visibility;B*=visibility
       }
-      let glow=mat===M.light?max(.1,shade)*2.5:mat===M.night?.72:letter?max(0,shade-1):0
-      if(mat===M.skyline&&stain>.85)glow=(1-dayMix)*.62
-      if(glow){glow*=sqrt(lampGain)*power;R+=glow*r*r*tone;G+=glow*g*g*tone;B+=glow*b*b*tone}
       const fog=1-exp(-range*skyColor.climate.mist-.0018*min(43,range))
+      let glow=mat===M.light?max(.1,shade)*2.5:mat===M.night?.72*clamp(pow(max(1-fog,.00001),-.55),1,60):letter?max(0,shade-1):0
+      let lr=r*r,lg=g*g,lb=b*b
+      if(mat===M.skyline&&stain>.85){glow=(1-dayMix)*.62;[lr,lg,lb]=roomTint(u,v,r,g,b)}
+      if(glow){glow*=sqrt(lampGain)*power;R+=glow*lr*tone;G+=glow*lg*tone;B+=glow*lb*tone}
       const warmth=forward**4,scat=(warmth*(.41+.006*range)+lit*.052)*flux
-      R=mix(R,haze[0]+scat,fog);G=mix(G,haze[1]+scat*(.72-.23*amber),fog);B=mix(B,haze[2]+scat*(.47-.34*amber),fog)
+      const veil=mix(.65-.571*smooth(-.044,.43,vy),1,smooth(-.206,-.063,sun[1]))
+      R=mix(R,haze[0]*veil+scat,fog);G=mix(G,haze[1]*veil+scat*(.72-.23*amber),fog);B=mix(B,haze[2]*veil+scat*(.47-.34*amber),fog)
     }
     linear[p*3]=R;linear[p*3+1]=G;linear[p*3+2]=B
   }

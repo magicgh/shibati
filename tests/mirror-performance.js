@@ -97,7 +97,8 @@ try{
     if(visible){
       assert.ok(row.mirrorCalls>0&&row.mirrorTriangles>0)
       assert.ok(row.far>2000,'Sky dome must be inside the far plane')
-      assert.equal(row.height,620)
+      // mirrorRows sizes the target in 64-row steps from the glass's height on screen.
+      assert.ok(row.height%64===0&&row.height>=192&&row.height<=768,'mirror rows '+row.height)
       if(process.env.MIRROR_FPS)assert.ok(row.fps>=Number(process.env.MIRROR_FPS))
     }
     if(mode==='moving')assert.ok(row.moved)

@@ -4,6 +4,7 @@ import { workshopSign } from './workshopInk.js'
 // The shop is a shallow display, fully backed by the old party walls.
 import { M, PI, TAU, cos, sin, floor, min, max, rng, tint, mix, hypot, unit, exp } from '../math.js'
 import { finishCounter, finishForge, finishScale, packageTag, repairWok } from './hardwareInk.js'
+import { closure } from '../routines/closures.js'
 
 const soot=0x272522,iron=0x494945,rust=0x754734,pine=0x775339,beam=0x47372b,zinc=0x9d9b89
 const pick=(r,a)=>a[floor(r(0,a.length))]
@@ -455,6 +456,9 @@ function shop(f,w,r){
   const span=counterEnd-counterStart
   hearth(f.child(fire,0,0),r)
   sundries(f.child(counter,0,0),span,r)
+  // Boards close the forge bay at the wall line and stand in front of the
+  // counter, with a return at each end back to the wall.
+  closure(f,'repair',[[-a+.37,counterStart,.12,2.69,-.005],[counterStart,a-1.5425,.12,2.69,-.2,.195]])
   f.w.detail(2,()=>{
     finishForge(f.child(fire,0,0))
     finishCounter(f.child(counter,0,0),span)

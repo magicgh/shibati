@@ -23,17 +23,19 @@ function wares(f,c){
   for(let i=0;i<n;i++){
     if(i===5-sold||i===7-sold)continue
     const x=-1.041+i*(summer?.094:.152)
-    if(summer)softDrink(f,x,1.2,.128,['clear','lemonade','orange'][i%3],r(-.32,.33),.25,.035,.86)
-    else tin(f,x,1.2,.117,i%2?'powder':'jasmine',.061,.181,r(-.26,.15))
+    // 唯怡豆奶 and 天府可乐 lead; one cold 山城啤酒 in summer, malt tins in winter.
+    const id=summer?['weiyi','cola','orange','weiyi','cola','clear','weiyi','beer'][i]:['weiyi','powder','weiyi','cola','powder'][i]
+    if(id==='powder')tin(f,x,1.2,.117,id,.061,.181,r(-.26,.15))
+    else softDrink(f,x,1.2,.128,id,r(-.32,.33),.25,.035,.86)
   }
   for(let i=0;i<5;i++){
     const x=.413+.148*i
-    const packet=c.month===8?'moon':summer?i<2?'tea':'biscuits':i%2?'sesame':'haw'
+    const packet=c.month===8?'moon':(summer?['tea','cake','tea','gift','haw']:['cake','haw','gift','haw','tea'])[i]
     carton(f,x,.973,.109,.131,r(.098,.158),.081,packet,r(-.098,.1))
   }
   for(let i=0;i<4;i++){
     const x=-.905+.146*i
-    parcel(f,x,.973,.143,.134,r(.131,.177),.091,i<2?'sugar':'suds',.072*i)
+    parcel(f,x,.973,.143,.134,r(.131,.177),.091,['sugar','salt','doubanBag','suds'][i],.072*i)
   }
   // A strip of sachets hangs by the sealed edge. Wire and clips stay
   // inside the recess so the night shutter clears the full display.
@@ -42,7 +44,7 @@ function wares(f,c){
   for(let j=0;j<3;j++){
     const y=1.403+j*.184
     if(j===0&&c.hour>17)continue
-    const id=['plum','dougan','chips'][(j+c.index)%3]
+    const id=['plum','dougan','fava'][(j+c.index)%3]
     parcel(f,x,y,.024,.14,.18,.043,id,r(-.08,.14))
     f.box(x,y+.176,.018,.016,.029,.029,M.metal,0x988469)
   }

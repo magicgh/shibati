@@ -93,9 +93,10 @@ export function contactScan(w){
       triangle(g.buffer,k,k+stride*2,k+stride*3)
     }
   }
-  function finish(solids){
+  // Existing street barriers can cover a cell without being revalidated.
+  function finish(solids,cover){
     if(solids.length>4000||!solids.every(checked))throw Error('collision')
-    const manual={solids},boxes=[],ends=new Map()
+    const manual={solids:cover?cover.concat(solids):solids},boxes=[],ends=new Map()
     for(const [j,row] of [...rows].sort(([a],[b])=>a-b)){
       const z1=j*cell,z2=z1+cell
       // Keep intentional, precise hand-authored footprints. Repair a
@@ -120,6 +121,7 @@ export function contactScan(w){
       box.z1=max(front,box.z1);box.z2=min(back,box.z2)
     }
     solids.push(...boxes)
+    if(cover)manual.solids.push(...boxes)
     for(const [j,row] of rows)for(const i of row){
       if(!blocked(manual,(i+.5)*cell,(j+.5)*cell,.053))throw Error('collision')
     }
@@ -215,4 +217,76 @@ export function movingFootprint(world,part,group){
     if(deck&&ride===deck&&frame!==deck.frame&&!deck.beltX&&!deck.beltZ)return Infinity
     return nearbyFaces(world,part,group,ranges,x,z,ride,limit)
   }}
+}
+
+// A change to an existing street module rebuilds the whole district, which
+// is deterministic. Faces absent from the original street are exactly the
+// geometry that the change added or moved, whatever code emitted them.
+const bits=new Float32Array(1),word=new Uint32Array(bits.buffer)
+function positions(g){
+  const packed=g.packed?.xyzuv
+  const data=packed??g.buffer,step=packed?6:stride
+  return data&&data.length>=g.n/stride*step?{data,step}:null
+}
+function faceHash(data,at,step){
+  let h=2166136261
+  for(let j=0;j<4;j++)for(let a=0;a<3;a++){
+    bits[0]=data[at+j*step+a]
+    h=Math.imul(h^word[0],16777619)
+  }
+  return h>>>0
+}
+function hashes(groups){
+  const list=[],sums=new Map()
+  for(const g of groups){
+    const source=positions(g)
+    if(!source)continue
+    const n=g.n/(4*stride),values=new Uint32Array(n),key=g.lod+'/'+g.x+'/'+g.z
+    let sum=sums.get(key)??0
+    for(let f=0;f<n;f++){
+      values[f]=faceHash(source.data,f*4*source.step,source.step)
+      sum=(sum+values[f])>>>0
+    }
+    sums.set(key,sum)
+    list.push({key,values,...source})
+  }
+  return {list,sums}
+}
+export function faceTable(groups){
+  const {list,sums}=hashes(groups)
+  const faces=new Uint32Array(list.reduce((n,g)=>n+g.values.length,0))
+  let m=0
+  for(const {values} of list){faces.set(values,m);m+=values.length}
+  return {faces:faces.sort(),batches:sums}
+}
+function listed(sorted,h){
+  let lo=0,hi=sorted.length
+  while(lo<hi){
+    const mid=(lo+hi)>>>1
+    if(sorted[mid]<h)lo=mid+1
+    else hi=mid
+  }
+  return sorted[lo]===h
+}
+export function editedContacts(world,table,limit=60000){
+  const {list,sums}=hashes(world.groups.slice(0,world.staticCount??world.groups.length))
+  const found=[]
+  for(const {key,values,data,step} of list){
+    if(table.batches.get(key)===sums.get(key))continue
+    for(let f=0;f<values.length;f++){
+      if(listed(table.faces,values[f]))continue
+      if(found.length>=limit)return null
+      found.push(data,f*4*step,step)
+    }
+  }
+  if(!found.length)return []
+  const buffer=new Float32Array(found.length/3*4*stride)
+  for(let i=0,k=0;i<found.length;i+=3,k+=4*stride){
+    const data=found[i],at=found[i+1],step=found[i+2]
+    for(let j=0;j<4;j++)for(let a=0;a<3;a++)buffer[k+j*stride+a]=data[at+j*step+a]
+  }
+  const scan=contactScan(world),boxes=[]
+  scan.inspect({buffer,n:buffer.length})
+  scan.finish(boxes,world.solids)
+  return boxes
 }

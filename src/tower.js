@@ -2,6 +2,7 @@ import { M, PI, TAU, rng, tint, mix, min, max, floor, cos, sin } from './math.js
 import { apartments } from './skyline/apartments.js'
 import { archedHall, offices } from './skyline/commercial.js'
 import { hillside, substructure } from './skyline/hillside.js'
+import { finish, mediaFacade } from './skyline/rooftops.js'
 
 // View uphill from the steps. The old inner-city skyline includes small-tile
 // offices, deep residential galleries, and first-generation curtain walls.
@@ -216,7 +217,7 @@ function elevation(p,L,side,cut,y,start,n,pitch,t,r,jacket,compact,accents){
     if(r()<.29){
       const shade=r()<.83
       const mat=shade?M.glass:M.night
-      const c=shade?(r()<.5?0x45565b:0x7d877f):(r()<.45?0xa49074:0x939990)
+      const c=shade?(r()<.5?0x45565b:0x7d877f):(r()<.45?0xdcaa6c:0xc3d3d8)
       const span=module*.58,h=(upper-low)*.71
       accents.push([1,()=>p.panel(x,(low+upper)/2,reveal-.089,span,h,mat,c,[.89,.87,.63,.69])])
     }
@@ -336,6 +337,7 @@ export default function tower(plot,width,depth,height,seed){
   const batch=world.cell(f.x,f.z)
   world.cell=()=>batch
   f.w=world
+  finish(world,seed|0)
   const accents=[]
   try{
     const key=seed|0,r=rng(Math.imul(key,0x85ebca6b)^0x71a3cb49)
@@ -379,5 +381,6 @@ export default function tower(plot,width,depth,height,seed){
     // Fit optional glazing changes and whole AC units after the envelope.
     // Reserve structural features even for an unusually dense random seed.
     for(const [cost,draw] of accents)if(world.faces+cost<=1400)draw()
+    if(index===62)mediaFacade(f,w,d,plinth,(floors-step)*pitch,pitch,index,.7,-.45)
   }finally{ plot.w.faces+=world.faces }
 }

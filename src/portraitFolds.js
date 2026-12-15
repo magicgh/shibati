@@ -8,6 +8,9 @@ export function folds(f,h){
   const age=smooth(.28,.955,h.age)
   if(age<.07)return
   const loose=age*age
+  // Past about .6 the same creases press deeper. Which creases exist, and
+  // so the vertex count, does not change.
+  const deeper=1+.5*smooth(.6,.9,h.age)
   const random=rng(floor(h.variant*0x7fffffff)^0x335733)
   const tone=colorMix(h.skin,0x8f4a34,.477)
   for(const side of [-1,1]){
@@ -28,7 +31,7 @@ export function folds(f,h){
         const offset=(.317*sin(13.3*t+phase)+.183*sin(t*29+phase*3.17)+drift*t)*k
         const x=a[0]*s*s*s+3*(b[0]*s+c[0]*t)*s*t+d[0]*t*t*t+offset*nx
         const y=a[1]*s*s*s+3*(b[1]*s+c[1]*t)*s*t+d[1]*t*t*t+offset*ny
-        const pressure=k*strength*(.767+.216*sin(11*t+phase)+.153*cos(17*t+phase*1.6))
+        const pressure=k*strength*(.767+.216*sin(11*t+phase)+.153*cos(17*t+phase*1.6))*deeper
         rows.push({x,y,nx,ny,k,pressure})
       }
       grid(f,n,4,M.skin,h.skin,(u,v,i,j)=>{

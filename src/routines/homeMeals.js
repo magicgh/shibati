@@ -60,8 +60,11 @@ function disk(f,h,r,c,m=M.plain,n=16){
   for(let i=0;i<n;i+=2)f.face(center,edge(i),edge(i+1),edge(i+2),m,c,[1,.92,.92,.92])
 }
 
+// The pressed foot ring of an enamelled basin is chipped to the black steel
+// where it bears on the table. The base inside it is recessed and enamelled.
 function basin(f,rim=blue,n=16){
-  porcelain(f,[[0,.037,ivory,.54],[.012,.041,ivory,.69],[.026,.06,ivory,.81],
+  porcelain(f,[[.006,0,ivory,.45],[.006,.026,ivory,.47],[.0015,.03,ivory,.5],[0,.033,0x3a3632,.5],
+    [0,.037,0x3a3632,.52],[.012,.041,ivory,.69],[.026,.06,ivory,.81],
     [.049,.080,ivory],[.079,.097,ivory],[.085,.102,rim],[.088,.098,rim],[.085,.096,rim],
     [.059,.084,ivory],[.036,.064,ivory,.89],[.017,.04,ivory,.77]],n)
   disk(f,.017,.04,0xccc3aa,M.plain,n)
@@ -74,7 +77,8 @@ function basin(f,rim=blue,n=16){
 
 function sidePlate(f,s){
   const rim=s>.8?0x984334:0x396859
-  porcelain(f,[[0,.061*s,ivory,.57],[.009*s,.072*s,ivory,.81],[.028*s,.128*s,ivory],
+  porcelain(f,[[.004*s,0,ivory,.47],[.004*s,.052*s,ivory,.5],[0,.056*s,0xc3b79a,.52],
+    [0,.061*s,0xc3b79a,.57],[.009*s,.072*s,ivory,.81],[.028*s,.128*s,ivory],
     [.035*s,.127*s,rim],[.035*s,.12*s,rim],[.028*s,.111*s,ivory],[.015*s,.085*s,ivory,.82]],16)
   disk(f,.015*s,.085*s,0xd2c6ad)
   return .015*s

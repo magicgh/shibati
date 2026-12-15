@@ -1,6 +1,12 @@
 import { mineralLayer, gritLayer } from '../mineral.js'
 import { M } from '../math.js'
-import { vec2, vec3, select, dot, max, float, int, clamp, smoothstep, mix, texture, abs, min, fract, floor, sin, If } from 'three/tsl'
+import { grime } from './grime.js'
+import { vec2, vec3, select, dot, max, float, int, clamp, smoothstep, mix, texture, abs, min, fract, floor, sin, If, uniformArray } from 'three/tsl'
+
+// The brick scan offsets every course by the same hash as mineral.js, so
+// a shader can name the brick under a fragment and age it on its own.
+const hash=(x,y)=>{let t=Math.imul(x,36793)^Math.imul(y,72373);t=Math.imul(t^(t>>>13),0x5bd1e995);return ((t^(t>>>16))>>>0)/4294967296}
+const courses=uniformArray(Array.from({length:32},(_,row)=>hash(row,12)*.23),'float')
 
 // Pores up to a millimetre across must stay in place as the camera passes a
 // repaired joint. Use continuous world coordinates for the two fine bands,
@@ -61,6 +67,35 @@ export function patina(u,maps,is,weathered,stain,UV,grain,facing,ray,range,altit
     const slope=bevel.mul(bare).mul(.161)
     lipNormal.assign(select(realWidth.lessThan(abs(dy)),vec2(dx.mul(-48),0),vec2(0,dy.mul(-14))).mul(slope))
   })
+  // A bed is one texel of the brick scan, which filtering spreads into a
+  // faint blur. Thresholding the face channel restores a hard arris, and
+  // decades of rain have washed the lime out of the joint to leave a
+  // dark recess behind each brick edge.
+  If(is(M.brick),()=>{
+    const close=smoothstep(4,15,range).oneMinus()
+    const gap=smoothstep(.16,.3,stain).oneMinus()
+    const arris=smoothstep(.26,.4,stain).oneMinus().sub(gap)
+    value.mulAssign(float(1).sub(gap.mul(.36).add(arris.mul(.09)).mul(close)))
+    pigment.assign(mix(pigment,vec3(.3,.28,.245),gap.mul(.5).mul(close)))
+    // A few soft or underfired bricks have lost their face, some are black
+    // from a flue or a stove pipe, a few carry salt, and the odd one has
+    // been knocked out of the wall altogether.
+    const row=floor(UV.y.mul(32))
+    const ring=row.sub(floor(row.div(32)).mul(32))
+    const col=floor(UV.x.mul(10).add(ring.mul(.5)).add(courses.element(int(ring))))
+    const id=fract(sin(row.mul(12.9898).add(col.mul(78.233))).mul(43758.5453))
+    const face=gap.oneMinus().mul(smoothstep(30,60,range).oneMinus())
+    const spalled=select(id.lessThan(.075),face,0)
+    const sooty=select(id.greaterThan(.075).and(id.lessThan(.125)),face,0)
+    const salty=select(id.greaterThan(.125).and(id.lessThan(.155)),face,0)
+    const lost=select(id.greaterThan(.155).and(id.lessThan(.168)),face,0)
+    const crumble=sand.r.sub(.5).mul(.9).add(quartz.r.sub(.5).mul(.6))
+    value.mulAssign(float(1).sub(spalled.mul(crumble.mul(.25).add(.17))).sub(sooty.mul(.2)).sub(lost.mul(.62))
+      .add(salty.mul(.1)).add(fract(id.mul(7.13)).sub(.5).mul(.16).mul(face)))
+    pigment.assign(mix(pigment,vec3(.43,.33,.27),spalled.mul(.45)))
+    pigment.assign(mix(pigment,vec3(.17,.16,.15),sooty.mul(.66).add(lost.mul(.8))))
+    pigment.assign(mix(pigment,vec3(.78,.76,.69),salty.mul(.55)))
+  })
   const salt=smoothstep(.55,.86,geode.b).mul(macro.mul(.45).add(.65))
   const wick=smoothstep(.18,.48,geode.b).oneMinus().mul(shelter.add(.37))
   const growth=select(rock,geode.g,geode.a).mul(shelter)
@@ -72,6 +107,7 @@ export function patina(u,maps,is,weathered,stain,UV,grain,facing,ray,range,altit
   value.mulAssign(float(1).add(grind).add(influence.mul(bleaching.sub(soot).sub(growth.mul(.147)))))
   const mineralColor=select(wall,mix(pigment,vec3(.77,.737,.635),salt.mul(.362)),pigment)
   pigment.assign(mix(pigment,mix(mineralColor,vec3(.285,.339,.187),clamp(growth.mul(.69))),influence))
+  grime(u,maps,is,wall,grain,facing,range,altitude,open,dirt,value,pigment)
   const slopes=sand.ba.sub(128/255).mul(1.27)
   const fines=quartz.ba.sub(128/255)
   const grainNormal=vec2(dot(fines,vec2(.807,-.591)),dot(fines,matrix))

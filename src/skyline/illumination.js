@@ -1,4 +1,4 @@
-import { M, PI, TAU, abs, cos, floor, min, max, rng, sin, tint } from '../math.js'
+import { M, PI, TAU, abs, cos, floor, hypot, min, max, rng, sin, tint } from '../math.js'
 import { windowCircuit } from '../circuits.js'
 
 // Each fixture uses the same explicit power channels, depth and atmospheric
@@ -27,10 +27,14 @@ export function windowLight(f,x,y,z,w,h,color,circuit=windowCircuit(...f.at(x,y,
   emitter(f,x,y,z,w,h,color,5,circuit)
 }
 
+// Coloured LED accents belong to the commercial core around Jiefangbei.
+// Ordinary towers elsewhere had white or warm outline lighting.
+export const jiefangbei=(x,z)=>hypot(x-110,z+560)<235
+
 // Paired circular roofs near the top of the stair. Only the upper ring
 // has a luminous face. Its fitted segments follow the actual steel cage.
 export function ringLights(f,h,index){
-  const col=index===0?0x26d6f0:0xe77abe
+  const col=index===0?0xf2d6a2:0xe3eaee
   const radius=.597,level=h+4.827
   function rim(i,k){
     const a=TAU*i/32
@@ -78,9 +82,16 @@ export function tradeLights(f,w,side){
   tube(f,0,235.63,-1.47,w*.779,.938,0x659eb7)
 }
 
-// A few larger rooms share a fluorescent strip. Others have separate
-// reading lamps or the cooler spill from a television behind a curtain.
-const domestic=[0xd1a475,0xb67f56,0xca9962,0xd9b783,0xd09769,0x8da499,0x6d9ab3]
+// Lit rooms seen from outside. Fluorescent tubes were the usual light in
+// flats of this period, then bare bulbs and warm compact lamps. A curtain
+// or a television tints a few. Any choice uses a single random draw.
+export const rooms=[
+  0xd6e3e6,0xc8dadf,0xdde7dc,0xc2d3df,0xd0dcd6,0xbcd0d8,
+  0xefbb76,0xe3a05c,0xf0c487,0xe9ad6b,0xdc9a58,
+  0xf0d3a0,0xe8cb98,
+  0xd9714f,0xe2924f,0xd9908a,
+  0x86a0d8
+]
 export function stairLights(e,y,n,pitch,offset,width){
   const {p}=e
   const r=rng(floor((p.x*91.27+p.z*24.89)*1147))
@@ -96,8 +107,9 @@ export function apartmentCrown(e,y,index){
   const {p,visible,length:l,kind}=e
   if(!visible||kind==='return')return
   if(index<2){
-    const color=index===0?0x18cedf:0xda61b7
-    tube(p,0,y+.207,-.591,l,.867,color)
+    // Warm and cool white outline lighting, as on most residential towers.
+    const color=index===0?0xf0d09a:0xdce5ec
+    tube(p,0,y+.207,-.591,l,.45,tint(color,.85))
     if(kind==='shaft'){
       for(const s of [-1,1]){
         const x=s*l*.409
@@ -106,10 +118,10 @@ export function apartmentCrown(e,y,index){
         const lengths=index===0?[17.6,11.7,8.65,2.78]:[12.2,8.9,5.71]
         let drop=.38
         for(const [j,h] of lengths.entries()){
-          tube(p,x,y-drop-h*.5,-.248,.895-j*.056,h,tint(color,.961-j*.079))
+          tube(p,x,y-drop-h*.5,-.248,.45-j*.03,h,tint(color,.78-j*.07))
           drop+=h+.31
         }
-        wash(p,x*.72,y-5.2,-.225,l*.49,10.4,color)
+        wash(p,x*.72,y-5.2,-.225,l*.49,10.4,tint(color,.4))
       }
     }
     if(kind==='corner'&&l>.86){
@@ -117,9 +129,8 @@ export function apartmentCrown(e,y,index){
     }
   }else if(index===5||index===6){
     if(kind==='shaft'){
-      const tone=index===5?0xe29a49:0x83addf
-      wash(p,0,y-3,-.29,l,5.9,tone)
-      tube(p,0,y-.289,-.483,l,.55,tone)
+      // A plain lamp line along the parapet of the lift and stair core.
+      tube(p,0,y-.289,-.483,l,.55,index===5?0xd9a25f:0xb9c9d3)
     }
   }else if(index===11||index===9){
     tube(p,0,y+.289,-.453,l,.176,index===11?0xbd8652:0x677ba7)
@@ -130,13 +141,13 @@ export function officeCrown(e,y,top,index,k){
   const {p,visible,length:l,kind}=e
   if(!visible)return
   const classic=index===512,round=index===8
-  const glass=round?0xba70df:classic?0xf4a04e:0x518ee3
+  const glass=round?0x9fbbe6:classic?0xf4a04e:0xcfdcea
   if(k>0||round||kind!=='windows'){
     tube(p,0,top-.189,-.449,l,classic?.812:.493,tint(glass,k===0?.79:.965))
   }
   if(k===0&&kind==='rib'&&l>.66){
     const height=min(19.61,.46*(top-y))
-    wash(p,0,top-height*.53,-.418,l*.913,height,round?0xa78cb2:classic?0xecab65:0x98accf)
+    wash(p,0,top-height*.53,-.418,l*.913,height,round?0xc7d3e3:classic?0xecab65:0xd5dde6)
     if(l>1.9)bulb(p,0,top-height,-.439,round?.51:classic?1.43:.761,glass)
   }
   if(kind==='corner'||l<2.5)return
@@ -148,10 +159,10 @@ export function officeCrown(e,y,top,index,k){
 }
 
 export function distantCrown(f,w,d,y,h,index,model){
-  const r=rng(91325+2371*index)
+  const r=rng(91325+2371*index),district=jiefangbei(f.x,f.z)
   if(model===2){
     const radius=min(w,d)*.407
-    const color=index%2===0?0xbe6c95:0x5c9cba
+    const color=district?(index%2===0?0xd0589c:0x3f9fd0):(index%2===0?0xe8cf9e:0xd7e1e6)
     const ring=(i,d)=>[radius*sin(i*PI/6),y+h*.536+d,radius*cos(i*PI/6)]
     switched(f,1,()=>{
       for(let i=0;i<12;i++)f.face(ring(i,-.208),ring(i+1,-.208),ring(i+1,.208),ring(i,.208),
@@ -165,7 +176,7 @@ export function distantCrown(f,w,d,y,h,index,model){
       tube(p,0,y+h*.294,-d*.353,w*.67,.491,0xab6b4d)
     }
   }else if(r()<.55)return
-  const color=[0x638499,0xb59053,0x8b76b3,0x609da2,0xa27189][floor(r(0,5))]
+  const color=(district?[0x3fa6d8,0xb35fd0,0xe0569a,0x46c2b8,0xe2a64a]:[0xe6cf9f,0xd5dfe4,0xd9a15e,0xc9d4cf,0xe2b77c])[floor(r(0,5))]
   for(let side=0;side<4;side++){
     const l=(side%2?d:w)*.717
     const p=f.child(0,0,0,side*PI*.5).child(0,0,-(side%2?w:d)*.5-.186)
@@ -178,7 +189,7 @@ export function distantCrown(f,w,d,y,h,index,model){
     const count=floor(r(2,5))
     for(let i=0;i<count;i++){
       const k=floor(r(2,8)),x=l*(k/10-.5)
-      windowLight(p,x,y-3.1*floor(r(2,9)),-.23,1.36,1.38,domestic[floor(r(0,7))])
+      windowLight(p,x,y-3.1*floor(r(2,9)),-.23,1.36,1.38,rooms[floor(r(0,rooms.length))])
     }
   }
 }

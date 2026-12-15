@@ -1,5 +1,5 @@
 import {region,blocked,surfaceHeight,polygon} from '../terrain.js'
-import {pugLocation,sleepingPug} from '../pugMotion.js'
+import {homeward,pugLocation,sleepingPug} from '../pugMotion.js'
 import {cos,sin,PI,abs,min} from '../math.js'
 
 function outline(p){
@@ -49,21 +49,30 @@ export function walkingSpace(state,layer,p){
 }
 
 export function movingPets(state,layer,t,eye,out){
+  const c=state.sky.climate,clock={...c,hour:(c.hour+(state.clockSecond||0)/3600)%24}
   for(const p of layer.animals??[]){
     if(!p.walk||p.kind!=='pug')continue
-    // Restart at the bed after a night, even if the world clock jumped.
-    // Breathing and blinking still use the running simulation time.
-    if(sleepingPug(state.sky.climate)){
-      p.placed??=p.start??t
-      p.start=t
+    // A dog out on its round at bedtime walks it home first. Then restart at
+    // the bed after a night, even if the world clock jumped. Breathing and
+    // blinking still use the running simulation time.
+    if(sleepingPug(clock,p)){
+      p.homeward=(p.homeward||p.awake)&&homeward(p,t,clock)
+      p.awake=false
+      if(!p.homeward){
+        p.placed??=p.start??t
+        p.start=t
+      }
+    }else{
+      p.homeward=false
+      p.awake=true
     }
     const dt=Math.max(0,min(t-p.lastTime,.25))
-    const next=pugLocation(p,t,state.sky.climate)
-    const prev=pugLocation(p,t-dt,state.sky.climate)
+    const next=pugLocation(p,t,clock)
+    const prev=pugLocation(p,t-dt,clock)
     const near=body=>Math.hypot(next.x-body.x,next.z-body.z)<.643&&
       Math.hypot(next.x-body.x,next.z-body.z)<Math.hypot(prev.x-body.x,prev.z-body.z)
     if(near(eye)||state.walker?.crowd?.some(near)||blocked(state.world,next.x,next.z,.316))p.start+=dt
-    out.push(petFootprint(p,t,state.sky.climate))
+    out.push(petFootprint(p,t,clock))
     p.lastTime=t
   }
 }

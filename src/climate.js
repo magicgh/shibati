@@ -37,7 +37,11 @@ function weather(date){
   const interval=precipitation(index,hour)
   const {rain,dryHours}=interval
   const humidity=average(C.humidity)*.01
-  let cloud=clamp(1-.014*average(C.sunshine)+r(-.32,.18))
+  // An overcast day lets through almost no sun, and the other days in the
+  // basin average about half the possible hours. Each month's sunshine
+  // fraction sets its share of overcast days, some two hundred a year.
+  const overcast=clamp(1-.02*average(C.sunshine)),u=r()
+  let cloud=u>1-overcast?.87+.13*(u+overcast-1)/overcast:.18+.56*u/(1-overcast)
   // Broken clouds move in bands over the basin. The phases continue
   // through midnight and wrap across the same 365-day calendar.
   const dayTime=(index+hour/24)/365

@@ -1,6 +1,6 @@
 import { Vector4 } from 'three/webgpu'
 import { If, clamp, cross, dot, exp, float, int, length, max, mix,
-  normalize, smoothstep, sqrt, texture, uniform, vec2, vec3 } from 'three/tsl'
+  normalize, pow, smoothstep, sqrt, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { M } from '../math.js'
 import { toward } from '../geography.js'
 import { lunarPosition } from '../lunar.js'
@@ -50,6 +50,27 @@ function layers(u,ray,grain,maps){
   return {horizon,coverage,body,thickness,ridge,veil}
 }
 
+// At night the remaining city glow is concentrated near the skyline. Fog in
+// front of a building cannot be brighter than the sky in the same direction.
+export function nightGlow(u,y){
+  const daylight=smoothstep(-.206,-.063,u.sun.y)
+  const dome=smoothstep(-.044,.43,y)
+  return mix(float(1),mix(float(.65),float(.079),dome),daylight.oneMinus())
+}
+
+// Sodium street lighting below the Jiefangbei towers and along the far
+// bank lights the mist and the cloud base over them. The glow lies low
+// over the two lit districts and grows with the depth of the river fog.
+export function cityGlow(u,dir){
+  const night=smoothstep(.1,.24,u.sun.y.negate())
+  const flat=dir.xz.div(max(length(dir.xz),.001))
+  const south=max(0,dot(flat,vec2(-.34,.94))),north=max(0,dot(flat,vec2(.1,-.995)))
+  const lobe=pow(south,5).add(pow(north,7).mul(.72))
+  const low=exp(max(dir.y,0).mul(-15))
+  const mist=smoothstep(.0015,.012,u.air.x.add(u.air.y.mul(.6))).mul(.55).add(u.orbit.z.mul(.3)).add(.25)
+  return vec3(.0046,.0024,.001).mul(lobe.mul(low).mul(mist).mul(night))
+}
+
 function disc(distance,radius,pixel){
   return smoothstep(radius.sub(pixel),radius.add(pixel),distance).oneMinus()
 }
@@ -95,15 +116,13 @@ export function celestial(u,ray,grain,background,maps){
   const highSky=mix(background,blue,smoothstep(.028,.617,ray.y).mul(day).mul(clear).mul(.943))
   const dayCloud=mix(vec3(1.18,1.212,1.241),vec3(1.36,1.132,.951),u.amber)
     .mul(thickness.oneMinus()).add(sunset.mul(ridge).mul(sunNear.add(.114)).mul(.682))
-  // At night the remaining city glow is concentrated near the skyline.
-  // Apply this to the sky and cloud decks before adding the two discs.
-  const daylight=smoothstep(-.206,-.063,u.sun.y)
+  // Apply the night glow to the sky and cloud decks before adding the two discs.
   const dome=smoothstep(-.044,.43,ray.y)
-  const skyGlow=mix(float(1),mix(float(.65),float(.079),dome),daylight.oneMinus())
+  const skyGlow=nightGlow(u,ray.y)
   const nightCloud=mix(u.haze,vec3(.004,.0053,.008),dome)
     .mul(thickness.oneMinus()).add(vec3(.0021,.0011,.0006).mul(body))
   const cloudTint=mix(nightCloud,dayCloud,day)
-  const color=mix(highSky,cloudTint,coverage.mul(horizon)).mul(skyGlow).toVar()
+  const color=mix(highSky,cloudTint,coverage.mul(horizon)).mul(skyGlow).add(cityGlow(u,ray)).toVar()
 
   // Forward scattering, a diffuse halo and the limb-darkened solar surface
   // have separate scales, so changing resolution never enlarges the sun.

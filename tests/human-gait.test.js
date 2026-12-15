@@ -119,6 +119,36 @@ test('ascent leans into the hill, descent lands toe first, joints remain continu
   assert.ok(down.pitch>up.pitch+.21&&up.lean>down.lean+.065)
 })
 
+test('flights slow each footfall and a climbing elder steadies the leading thigh',()=>{
+  const p={...visitor,age:.95,scale:.93,rhythm:0,pace:1.4,arrival:0}
+  p.path=footpath(street,null,.55).reverse()
+  const rising=i=>[-2,-1,0,1].every(k=>p.path[i+k][1]<p.path[i+k+1][1])
+  const flight=contacts(p.path).find(rising)
+  const level=p.path.findIndex((q,i)=>i>1&&[-2,-1,1,2].every(k=>p.path[i+k]?.[1]===q[1]))
+  p.at=level
+  assert.equal(gait(p,0).cadence,1)
+  p.at=flight+.2
+  const a=gait(p,0),b=gait(p,.1)
+  assert.ok(a.cadence<.8)
+  assert.ok(Math.abs(b.phase-a.phase-.1*p.pace*a.cadence)<1e-6)
+  const near=gear=>{
+    let count=0
+    for(let k=0;k<40;k++){
+      p.at=flight+k*.05
+      const bones=frameFor({...p,gear},gait(p,0))
+      for(const side of [0,1]){
+        const shoulder=bones['upper'+side].p,elbow=at(bones['lower'+side],[0,-humerus,0])
+        assert.ok(Math.abs(distance(shoulder,elbow)/p.scale-humerus)<.0005)
+        assert.ok(Math.abs(distance(elbow,bones['hand'+side].p)/p.scale-forearm)<.0005)
+        if(distance(bones['hand'+side].p,at(bones['shin'+side],[0,-thigh,0]))<.3*p.scale)count++
+      }
+    }
+    return count
+  }
+  assert.ok(near(0)>=20,'No hand on the thigh')
+  assert.equal(near(5),0)
+})
+
 test('one removal porter walks the main street by day within the original headcount',()=>{
   const wardrobes=new Set(),locations=new Set()
   for(const hour of [2,7,11,16,18,22])for(const rain of [0,.39])for(const seed of [8,32,481]){

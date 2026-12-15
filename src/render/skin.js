@@ -1,6 +1,7 @@
 import { Sphere, Vector3 } from 'three/webgpu'
 import { geometry, makeMesh } from './geometry.js'
-import { stride } from '../math.js'
+import { clamp, stride } from '../math.js'
+import { visible } from '../faceExpression.js'
 import kernel from './skin.wgsl?raw'
 
 const MAX_LIGHTS=24,header=28+MAX_LIGHTS*8
@@ -13,33 +14,51 @@ function frame(target,k,bone,x=0,y=0,z=0,p=0){
 
 // Keep a resident copy of each rig at rest. Blink targets use the same
 // vertex format, appended once, so animating a person only uploads matrices.
+// Facial shape keys follow as records of two keys (position and normal
+// deltas) in the same format. A keyed vertex points at its first record and
+// the part's weights travel in the joint after its own.
 function resident(device,rig){
   let n=rig.rest.length
-  const parts=rig.parts.map(({name,second,from,to,start,end,target})=>{
+  const parts=rig.parts.map(({name,second,from,to,start,end,target,keys})=>{
     const offset=n
-    if(target)n+=target.length
-    return {name,second,start:from??start,end:to??end,target,offset}
+    if(target&&!keys?.blink)n+=target.length
+    return {name,second,start:from??start,end:to??end,target,keys,offset}
   })
+  for(const part of parts)if(part.keys){
+    const s=part.keys,count=s.keys+(s.blink?1:0)
+    part.records=Math.ceil(count/2)
+    part.base=n/stride
+    n+=s.delta.length/(count*6)*part.records*stride
+  }
   const raw=device.createBuffer({size:n*4,usage:GPUBufferUsage.STORAGE,mappedAtCreation:true,label:'Rest geometry'})
   const vertices=new Float32Array(raw.getMappedRange())
   vertices.set(rig.rest)
   let joint=0
   for(const part of parts){
-    const {name,second,start,end,target,offset}=part
-    if(target)vertices.set(target,offset)
+    const {name,second,start,end,target,keys,offset}=part
+    if(target&&!keys?.blink)vertices.set(target,offset)
+    if(keys){
+      const delta=keys.delta,span=(keys.keys+(keys.blink?1:0))*6,total=delta.length/span
+      for(let r=0,o=part.base*stride;r<total;r++,o+=part.records*stride)
+        for(let j=0,from=r*span;j<span;j++)vertices[o+(j/12|0)*stride+j%12]=delta[from+j]
+    }
     part.primary=joint++
+    if(keys)part.weights=joint++
     part.other=second?joint++:0
     part.tuck=Number(!!rig.waist&&(name.startsWith('thigh')||name==='hip'))
     for(let i=start;i<end;i+=stride){
       if(!second)vertices[i+13]=0
       vertices[i+14]=part.primary
-      vertices[i+15]=target?(offset+i-start)/stride:part.other
+      if(keys){
+        const v=(i-start)/stride,slot=v<keys.count?keys.slot[v]:-1
+        vertices[i+15]=slot<0?-1:part.base+slot*part.records
+      }else vertices[i+15]=target?(offset+i-start)/stride:part.other
     }
   }
   raw.unmap()
   const pose=new Float32Array(header+16*joint)
   const bones=device.createBuffer({size:pose.byteLength,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST,label:'Joint palette'})
-  return {raw,pose,parts,bones,tick:0,dispose(){raw.destroy();bones.destroy()}}
+  return {raw,pose,parts,bones,tick:0,keys:rig.keys,dispose(){raw.destroy();bones.destroy()}}
 }
 
 function update(record,group,offset){
@@ -60,8 +79,18 @@ function update(record,group,offset){
     pose[k+4]=b.warm*b.strength
     pose[k+5]=(1-b.warm)*b.strength
   }
-  for(const {name,primary,second,other,target,tuck} of parts){
+  for(const {name,primary,second,other,target,tuck,keys,weights} of parts){
     const b=skeleton[name]
+    if(keys){
+      // A negative count selects the key records in the kernel.
+      frame(pose,header+16*primary,b,tuck,-(keys.keys+(keys.blink?1:0)),shade,0)
+      const k=header+16*weights
+      pose.fill(0,k,k+16)
+      const blink=keys.blink?b.blink||0:0,open=1-clamp(blink,0,1)
+      if(group.keys)for(let i=0;i<keys.keys;i++)pose[k+i]=visible(group.keys[i]??0)*open
+      if(keys.blink)pose[k+keys.keys]=blink
+      continue
+    }
     frame(pose,header+16*primary,b,tuck,Number(name==='eyes'&&group.animal),name==='canopy'?1:shade,
       target?(b.amount||b.blink||0):0)
     if(second)frame(pose,header+16*other,skeleton[second])
@@ -89,7 +118,9 @@ export function crowdSkin(renderer,scene,material,onlyLayer){
     const limit=Math.floor(max/(stride*4*4))*4
     if(size>limit)throw new RangeError('Crowd storage limit')
     remove()
-    capacity=Math.min(limit,Math.max(16384,2**Math.ceil(Math.log2(size))))
+    // The street crowd starts with room for a close face and the people
+    // around it, so the first close approach does not reallocate mid-walk.
+    capacity=Math.min(limit,Math.max(onlyLayer===undefined?262144:16384,2**Math.ceil(Math.log2(size))))
     const geo=geometry(new Float32Array(capacity*stride),false)
     geo.boundingSphere=new Sphere(new Vector3(),1024)
     mesh=makeMesh(geo,material)
@@ -121,6 +152,11 @@ export function crowdSkin(renderer,scene,material,onlyLayer){
     let offset=0,upload=0
     for(const g of groups){
       let record=cache.get(g.rig)
+      // Keys that arrive for a rig already resident need a fresh copy.
+      if(record&&record.keys!==g.rig.keys){
+        record.dispose()
+        record=null
+      }
       if(!record){
         record=resident(device,g.rig)
         cache.set(g.rig,record)

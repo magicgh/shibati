@@ -1,6 +1,7 @@
-import { M, PI, min, max, floor, abs, sin, cos, tint, rng } from '../math.js'
+import { M, PI, min, max, floor, abs, sin, cos, tint, rng, hypot } from '../math.js'
 import { plan, section, belt, deck, cover } from './section.js'
 import { bulb, distantCrown, windowLight } from './illumination.js'
+import { balconies, mediaFacade, roofKit, rooftopSign, streaks } from './rooftops.js'
 
 // On a hillside the entrance level and the foot of a building need not be
 // the same. The side and back walls continue below the shop apron. No floor
@@ -68,7 +69,7 @@ function fireStair(p,l,y,h,n,wall,trim){
 // Four-storey ribbons in less exposed sections use the same façade grid as
 // the neighbouring individual casements. Piers, balconies and curved fins
 // change the outline without adding thousands of concealed window frames.
-function skin(e,y,h,n,c,r,model){
+function skin(e,y,h,n,c,r,model,look){
   const {p,length:l,kind,visible}=e
   const [pale,wall,window,trim]=c
   const pitch=h/n
@@ -84,7 +85,7 @@ function skin(e,y,h,n,c,r,model){
     }
     return
   }
-  const module=curtain?1.43:hotel?2.087:1.884
+  const module=(curtain?1.43:hotel?2.087:1.884)*look.beat
   const columns=max(1,Math.round(l/module))
   const tone=kind==='corner'?tint(window,.87):window
   const k=visible?6:n
@@ -109,7 +110,7 @@ function skin(e,y,h,n,c,r,model){
     p.panel(0,y+pitch*j+lip*.5,-.183,l,lip,curtain?M.metal:M.tile,ledge,[.72,.74,.926,.96])
     if(l>5.2&&j>2&&r()<(curtain?.19:.34)){
       const x=(floor(r(0,columns))+.5-columns*.5)*l/columns
-      const col=r()<.605?0xbea180:0x968d77
+      const col=r()<.605?0xd8a86e:0xbccdd2
       p.panel(x,y+(j+.56)*pitch,-.057,l*.55/columns,pitch*.437,M.night,col,.83)
     }
     if(model===3&&j%6===0&&l>5.6){
@@ -117,12 +118,15 @@ function skin(e,y,h,n,c,r,model){
       p.box(x,y+(j+.302)*pitch,-.239,l*.307,.87,.513,M.concrete,pale,.88,1)
     }
   }
+  if(kind==='corner'||l<4)return
+  streaks(p,l,y,h,pale,look.seed+floor(p.x*7.3+p.z*3.1))
+  if(look.annex)balconies(p,l,y,h,n,columns,pale,look.seed+floor(p.x*5.9-p.z*2.3),look.units)
 }
 
-function shaft(f,w,d,y,h,model,r,c){
+function shaft(f,w,d,y,h,model,r,c,look){
   const round=model===2,hotel=model===1,folded=model===4
   const bevel=min(w,d)*(round?.412:hotel?.137:folded?.208:.045)
-  const n=max(2,Math.round(h/(round||folded?3.826:hotel?3.52:3.006)))
+  const n=max(2,Math.round(h/((round||folded?3.826:hotel?3.52:3.006)*look.storey)))
   const edges=section(f,plan(w,d,bevel,round?4:1,(point,a,i)=>{
     if(round||i%2&&model===3)point(-a,0,i%2?'blind':'windows')
     else if(folded||hotel&&i%2===0){
@@ -138,7 +142,7 @@ function shaft(f,w,d,y,h,model,r,c){
     }else point(-a,0)
   }))
   for(const e of edges){
-    skin(e,y,h,n,c,r,model)
+    skin(e,y,h,n,c,r,model,look)
     belt(e,y+h-.493,.493,e.visible?.23:0,M.tile,c[0],.987,e.visible)
   }
   deck(edges,y+h,0x77786a)
@@ -268,10 +272,20 @@ function worksite(f,w,d,y,h,r){
   crane(f.child(0,topY,0,.319),rise)
 }
 
+// Names on the roofs of a few rectangular towers, by plot.
+const signs={57:0,52:1,67:2,60:3,55:4,27:5,22:6,14:7,40:8,45:9,37:10,19:11}
+const glazing=[0x415e69,0x7b8582,0x99918a,0x6d929d,0x84857a,0x5f5a52]
+
 export function hillside(f,w,d,y,h,index,r){
   if(index===25)return worksite(f,w,d,y,h,r)
-  const model=({12:4,13:2,14:3,15:0,17:1,19:3})[index]??floor(r(0,5))
-  const c=palettes[model]
+  // Neighbours in the city grid never share a model, and so never share a
+  // crown, a window module or a storey height.
+  const k=index-20
+  const model=({12:4,13:2,14:3,15:0,17:1,19:3})[index]??(k>=0?(r(),(k%12+2*floor(k/12)+1)%5):floor(r(0,5)))
+  const v=rng(index*7717+911)
+  const look={beat:v(.8,1.3),storey:v(.95,1.07),seed:index*131+7,annex:model===3||model===0||v()<.25,
+    units:hypot(f.x,f.z-120)<330?10:3,setback:v()<.45,lift:v(.72,.86),narrow:v(.7,.88),slab:v()<.3}
+  const c=palettes[model].map((col,i)=>i===2?glazing[floor(v(0,glazing.length))]:col)
   if(model===0){
     const x=w>d?f:f.child(0,0,0,PI/2)
     const l=max(w,d),b=min(w,d)
@@ -282,18 +296,24 @@ export function hillside(f,w,d,y,h,index,r){
       const p=x.child(.261*l*s,0,b*s*.069)
       const high=s<0?h:h*r(.79,.946)
       const roof=r(3.1,5.96)
-      shaft(p,span,b*.825,y,high-roof-y,3,r,[0xb4ad9d,0xac977d,0x8c8d85,0x766759])
+      shaft(p,span,b*.825,y,high-roof-y,3,r,[0xb4ad9d,0xac977d,0x8c8d85,0x766759],look)
       top(p,span,b*.825,high-roof,roof,0,c,r)
+      roofKit(p,span,b*.825,high-roof,c[0],look.seed+s)
     }
     return
   }
   const roof=min(h*.12,[6,7.833,12.1,5.3,11.872][model])
   const diff=h-roof-y
-  const terrace=model===4||model===1
-  const lift=terrace?diff*.812:diff
-  shaft(f,w,d,y,lift,model,r,c)
-  const a=w*(terrace?.859:1),b=d*(terrace?.767:1)
-  if(terrace)shaft(f,a,b,y+lift,diff-lift,model,r,c)
+  const plain=model===3,terrace=model===4||model===1||plain&&look.setback
+  const lift=terrace?diff*(plain?look.lift:.812):diff
+  // Some plain blocks are thin slabs, others step back below the roof.
+  const D=plain&&look.slab?d*.64:d
+  shaft(f,w,D,y,lift,model,r,c,look)
+  const a=w*(terrace?plain?look.narrow:.859:1),b=D*(terrace?plain?look.narrow:.767:1)
+  if(terrace)shaft(f,a,b,y+lift,diff-lift,model,r,c,look)
   top(f,a,b,h-roof,roof,model,c,r)
   distantCrown(f,a,b,h-roof,roof,index,model)
+  if(model===1||plain)roofKit(f,a,b,h-roof,c[0],look.seed+77)
+  if(signs[index]!==undefined)rooftopSign(f,a,b,h-roof,signs[index])
+  if(index===60)mediaFacade(f,w,D,y,lift,3.4,index)
 }

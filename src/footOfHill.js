@@ -74,6 +74,8 @@ function drainage(f,l,r){
     const y=-.65-.159*j,z=.46+j*.48
     g.box(0,y-.08,z,w,.16,.49,M.stone,0x746d61,.78,4)
   }
+  // Solid ground under the flight, down to the footings of the houses.
+  g.box(0,-8.89,4.3,w-.15,11.07,8.17,M.block,c,.74)
   for(const x of [-.06,.16])vine(g,x,.356,.09,.57,8)
 }
 
@@ -83,7 +85,11 @@ export function lowerMarket(w){
   const a=3.63,b=9.21,left=-24,right=24
   w.mapPins.push({x:-9.81,z:base.z2+(a+b)/2,name:'厚慈街',kind:1,side:-1})
   // The wall below the houses ties into the sloping ground at the river.
-  f.box(0,-7.31,7.8,58,14.23,15.73,M.block,0x686252,.78)
+  // Behind the street it carries only the houses, and each service passage
+  // stays open so that its steps fall away between their footings.
+  const wall=(l,r,z1,z2)=>f.box((l+r)/2,-7.31,(z1+z2)/2,r-l,14.23,z2-z1,M.block,0x686252,.78)
+  const passages=[]
+  wall(-29,29,-.065,b+.234)
   for(const sign of [-1,1]){
     const edge=sign===1?base.x2:base.x1
     const lo=edge+sign*2.62,hi=sign*24
@@ -112,7 +118,10 @@ export function lowerMarket(w){
   ]
   let end=left
   for(const [key,seed,x] of row){
-    if(x-end>1)drainage(street,end,x+.454)
+    if(x-end>1){
+      drainage(street,end,x+.454)
+      passages.push([end+.075,x+.379])
+    }
     else if(x>end)street.box((x+end)/2,1.14,.41,x-end+.18,3.04,.692,M.brick,0x815f4a,.77)
     const width=shops[key].size[0]
     if(quarter(street.child(x+width/2,0,0),key,seed)===false){end=x+width;continue}
@@ -129,6 +138,11 @@ export function lowerMarket(w){
     end=x+width
   }
   building(street.child((end+right)/2,0,0),brick,right-end,5.58,7314)
+  let from=-29
+  for(const [l,r] of [...passages,[29,29]]){
+    if(l-from>.01)wall(from,l,b+.234,15.665)
+    from=r
+  }
   serviceLines(f.child(0,0,(a+b)/2))
   streetEnamel(f.child(-4.011,.005,a+.48,.127),'厚慈街')
 }

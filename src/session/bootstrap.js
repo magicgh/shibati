@@ -33,17 +33,28 @@ addEventListener('message',async function boot(event){
   const scene=document.getElementById('scene')
   const pictures=new Map(Object.entries(images).map(([key,data])=>[key,blob([data],'image/svg+xml')]))
   globalThis.__ink=path=>pictures.get(path.replace(/^\.\//,'').split('?')[0])??path
-  const failures=new Set(['position','unwired','still','lighting','detail','transport','walking','collision','floor','start','motion','frame'])
+  const failures=new Set(['position','unwired','still','lighting','weather','detail','transport','walking','collision','floor','start','motion','frame'])
   const reason=e=>failures.has(e?.message)?e.message:'runtime'
-  let live,trial,base,job=0,building=false
+  let live,trial,base,original,job=0,building=false
   const lost=()=>send({status:'lost'})
   addEventListener('unhandledrejection',lost)
   addEventListener('error',lost)
-  function workers(overrides){
+  // A worker's own error handler chooses its fallback. An error it left
+  // uncancelled would also reach this window and end the whole preview.
+  globalThis.Worker=class extends Worker{
+    constructor(...args){
+      super(...args)
+      this.addEventListener('error',event=>event.preventDefault())
+    }
+  }
+  // Every worker module in the registry (lights, people, animals and birds,
+  // mirror wear) runs here as a classic script over the same registry and
+  // the current patch.
+  function workers(overrides,table){
     const urls={}
-    for(const kind of ['lights','human']){
-      urls[kind]=script(['importScripts(',JSON.stringify(vendor),',',JSON.stringify(baseline),');\n',
-        'Object.assign(globalThis.__street,',overrides,');\n(',loader.toString(),')(globalThis.__street)("src/'+kind+'.worker.js");'])
+    for(const path of Object.keys(table).filter(key=>key.endsWith('.worker.js'))){
+      urls[path]=script(['importScripts(',JSON.stringify(vendor),',',JSON.stringify(baseline),');\n',
+        'Object.assign(globalThis.__street,',overrides,');\n(',loader.toString(),')(globalThis.__street)(',JSON.stringify(path),');'])
     }
     return urls
   }
@@ -125,12 +136,12 @@ addEventListener('message',async function boot(event){
     let patch
     try{patch=(await import(path)).default}finally{URL.revokeObjectURL(path)}
     const table={...base,...patch},load=loader(table)
-    trial={id,changes,global,load,urls:hot?live.urls:workers(overrides)}
+    trial={id,changes,global,load,urls:hot?live.urls:workers(overrides,table)}
     globalThis.__workers=trial.urls
     if(hot)trial.walk=live.walk
     else{
       const preview=load('src/session/preview.js')
-      trial.walk=await preview.start(options)
+      trial.walk=await preview.start({...options,baseline:original})
       scene.append(trial.walk.graphics.canvas)
     }
     if(job!==id)throw Error('cancel')
@@ -147,14 +158,15 @@ addEventListener('message',async function boot(event){
         visit(new URL(dep,'https://scene.invalid/'+key).pathname.slice(1))
       }
     }
-    for(const kind of ['lights','human'])visit('src/'+kind+'.worker.js')
+    for(const path of Object.keys(trial.urls))visit(path)
     if(hot)for(const path of live.used??[])if(Object.hasOwn(base,path))reached.add(path)
     trial.used=reached
     for(const path of options.changed)if(!reached.has(path))throw Error('unwired')
     const stats=await verify(trial.walk)
     if(job!==id)throw Error('cancel')
     const {generated=0,contacts=0}=layer?.physical??{}
-    send({status:'ready',id,...stats,generated,contacts,hot:!!hot})
+    const derived=trial.walk.state.world.globalSolids?.length??0
+    send({status:'ready',id,...stats,generated:generated+derived,contacts,hot:!!hot})
   }
   port.onmessage=async({data})=>{
     if(data.kind==='poses'){
@@ -185,7 +197,9 @@ addEventListener('message',async function boot(event){
       }catch(e){revert();send({id:data.id,status:'error',reason:reason(e)})}
       return
     }
-    if(data.kind!=='stage'||building)return
+    if(data.kind!=='stage')return
+    original=data.baseline??original
+    if(building)return
     building=true
     job=data.id
     try{await stage(data)}

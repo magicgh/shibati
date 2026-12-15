@@ -3,6 +3,8 @@ import { scuff } from '../signWear.js'
 // A downstairs tea hatch with a patched lime-and-timber dwelling above it.
 // The tenant hung a flour-sack banner from the shade instead of a fascia.
 import { M, PI, TAU, cos, sin, min, max, rng, tint, exp, unit, scales } from '../math.js'
+import { closure, wares } from '../routines/closures.js'
+import { cardUV } from '../inkAtlas.js'
 
 const beam=0x503c2e, black=0x29251f, iron=0x514939, glaze=0xe2dec5, blue=0x324563
 const pick=(r,list)=>list[Math.floor(r(0,list.length))]
@@ -175,17 +177,26 @@ function labelID(f,spec) {
   labels.push(spec)
   return labels.length-1
 }
+// Goods set out in the hourly layer find their labels in the printed atlas.
+function printed(f,key){
+  const a=f.w.printed&&cardUV(f.w.printed,key)
+  return a&&((u,v,du,dv)=>[a[0]+a[2]*u,a[1]+a[3]*v,a[2]*du,a[3]*dv])
+}
 function card(f,type,w,h) {
   const [label,widthPx,heightPx]=[['手搓冰粉',272,690],['红糖冰粉二元 老荫茶五角 少糖先说',520,256],
     ['老荫茶',304,110],['牡丹',176,112]][type]
+  const area=printed(f,'ice:'+type)
+  if(area)return (u=0,v=0,du=1,dv=1)=>area(u,v,du,dv)
   const id=labelID(f,{label,key:'ice:'+type,kind:'ink',bg:0xddd3ac,fg:0x91332a,
     w,h,widthPx,heightPx,paint:paintCard(type)})
   return (u=0,v=0,du=1,dv=1)=>[id+.001+.998*u,.001+.998*v,.998*du,.998*dv]
 }
 function strip(f,index){
+  const x=(index%4)*112+2,y=91*Math.floor(index/4)+2,w=108,h=index<8?87:62
+  const area=printed(f,'ice:preserves')
+  if(area)return (u,du)=>area((x+w*u)/448,(248-y-h)/248,w*du/448,h/248)
   const id=labelID(f,{key:'ice:preserves',label:supplies.join(' '),kind:'ink',bg:0xdaccaa,fg:0x8b2e26,
     w:.448,h:.248,widthPx:448,heightPx:248,paint:preserves})
-  const x=(index%4)*112+2,y=91*Math.floor(index/4)+2,w=108,h=index<8?87:62
   return (u,du)=>[id+(x+w*u)/448,(248-y-h)/248,w*du/448,h/248]
 }
 // Press the label against the same local facets that form the bottle.
@@ -839,23 +850,37 @@ export default function ice(f,width,depth,seed=0) {
   const contacts=[[-u,-.079,.212,.91],[-.166,-.088,.168,.84],[.268,.015,.101,.86],
     [.515,-.321,.112,.84],[u,.109,.144,.8],[-u-.29,-.24,.119,.9]]
   counter(g,bay-.111,r,contacts)
+  // The hatch boards rest on the back of the counter, behind the urns. The
+  // shop keeps the snack hours all year; only the street cart is seasonal.
+  closure(g,'snacks',[[-(bay*.5-.158),bay*.5-.158,.845,2.14,.37]])
   const t=g.child(0,.841,0)
-  urn(t.child(-u,0,-.079,-.095))
-  jelly(t.child(-.166,0,-.088),r)
+  // The labels are printed with the building; the goods that carry them are
+  // taken in behind the boards at night and only a rag stays on the nosing.
+  card(t,2,.244,.087);card(t,3,.158,.101);strip(t,0)
   t.w.detail(1,()=>{
-    syrup(t.child(.268,0,.015,.163))
-    bowls(t.child(u,0,.109,.021))
-    serving(t.child(.515,0,-.321,-.114),r)
     rag(t.child(-.508,.002,-.468),r)
-    cup(t.child(-u-.292,0,-.236,.279))
     t.w.detail(2,()=>{
       rings(t,r)
       for(const jar of jars)labelledJar(...jar)
       contact(t,.54,.062,.123)
       contact(t,u+.257,-.131,.113)
-      glints(t)
-      peanutTin(t.child(.54,0,.062,-.181))
-      utensils(t.child(u+.257,0,-.131,-.221))
+    })
+  })
+  wares(t,'snacks',(t,open)=>{
+    if(!open)return
+    const r=rng(Math.imul(27987+seed,0x2c1b3c6d)^0x5f356495)
+    urn(t.child(-u,0,-.079,-.095))
+    jelly(t.child(-.166,0,-.088),r)
+    t.w.detail(1,()=>{
+      syrup(t.child(.268,0,.015,.163))
+      bowls(t.child(u,0,.109,.021))
+      serving(t.child(.515,0,-.321,-.114),r)
+      cup(t.child(-u-.292,0,-.236,.279))
+      t.w.detail(2,()=>{
+        glints(t)
+        peanutTin(t.child(.54,0,.062,-.181))
+        utensils(t.child(u+.257,0,-.131,-.221))
+      })
     })
   })
 }

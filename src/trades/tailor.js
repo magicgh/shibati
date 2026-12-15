@@ -1,13 +1,14 @@
 import {tailored,trouserDetails,foldedLength} from './tailorWear.js'
 // Timber shop with a treadle table drawn onto the lane.
 // The recessed display, shop counter and stair door share one masonry shell.
-import { rng, M, floor, min, max, sin, cos, TAU, PI, mix, tint } from '../math.js'
+import { rng, M, floor, min, max, sin, cos, TAU, PI, mix, tint, clamp, abs } from '../math.js'
 import { addCard, cardUV } from '../inkAtlas.js'
 import { lettering as impression } from '../handwriting.js'
 import { scuff } from '../signWear.js'
 import { wearCard } from '../wallMasks.js'
 import benchNotes from './tailorBench.js'
 import {darningStand, mendingBay, cabinet, cottonSpool} from './darning.js'
+import { closure, wares, drape } from '../routines/closures.js'
 
 const iron=0x35312a, brass=0xb98e52, pine=0x795337, teal=0x506657
 const fabric=[0x36516b,0x685b6e,0xb36955,0xac996b,0x853e40,0x72847a,0x38555a,0xc7b99d]
@@ -36,22 +37,23 @@ function plaque(key,label,bg,fg,w,h,service=false){
      g.beginPath();g.arc(9,-1,3.11,0,TAU);g.fillStyle='#463b28';g.fill()
      g.restore()
    }
-   // A sign painter's regular brush leaves 纟 and the 夂/辶 components
+   // The owner had the board lettered in a plain, full-bodied kai hand, not
+   // a calligrapher's display brush. 纟 and the 夂/辶 components stay
    // separate even at street distance. The service sheet is written in pen.
-   const hand=service?'pen':'paint'
+   const hand=service?'pen':'kai'
    const rw=rng(service?654:1874)
    g.fillStyle=fg
    for(let i=0;i<label.length;i++){
      const x=service?W*(i<3?.734:.257):W*(.17+.813*(i+.5)/4)
      const y=service?H*((i%3)+.5)/3:H*.506
-     const width=service?W*.416:W*.167
-     const height=service?H*.264:H*.799
+     const width=service?W*.416:W*.181
+     const height=service?H*.264:H*.83
      g.save()
      g.translate(x+rw(-2,2),y+rw(-2.5,2.5))
      g.rotate(rw(-.028,.033))
      g.globalAlpha=rw(.89,1)
-     impression(g,label[i],hand,width*rw(.94,1.04),height*rw(.968,1.031),
-       service?.004:.0042,hand,153+132*i)
+     impression(g,label[i],service?'pen':'paint',width*rw(.94,1.04),height*rw(.968,1.031),
+       service?.004:.0105,hand,153+132*i)
      g.restore()
    }
    const wash=g.createLinearGradient(0,0,0,H)
@@ -659,12 +661,25 @@ export default function tailor(f,width,depth,seed){
  }
  const {rack,side,tagged}=goods(f.child(center,0,0),span,r)
  door(f.child((split+end)/2,0,0),end-split-.153,r)
+ closure(f,'repair',[[start-.013,split-.079,.156,2.42,.056]])
  // One adult table, canted slightly toward the lane. The contact strip
  // follows its four feet, leaving the domestic doorway unencumbered.
  const table=f.child(center+.042,0,-.237,.054)
  table.barrier(.044,-.006,1.143,.521)
  f.w.detail(1,()=>{treadle(table); darningStand(table)})
  f.w.detail(2,()=>cutting(table,r))
+ // The machine stays out on its stand. At night an old sheet goes over the
+ // head and the job left under the foot, down past the card on the apron.
+ wares(table,'repair',(t,open)=>{
+   if(open)return
+   // It rises over the head and the wheel, the folded lengths at the back
+   // left and the spools beside them, and falls to the board elsewhere.
+   const head=x=>.325*clamp(min((x+.33)/.16,(.53-x)/.17))
+   const hump=(x,z,x0,x1,z0,z1,h)=>h-1.3*Math.hypot(max(0,x0-x,x-x1),max(0,z0-z,z-z1))
+   const top=(x,z)=>max(.796+.004*sin(x*17+z*13),.79+head(x)-1.65*max(0,abs(z)-.05),
+     hump(x,z,-.535,-.25,.06,.25,.915),hump(x,z,-.5,-.35,-.09,.04,.853))
+   drape(t,-.548,.636,-.305,.25,top,(x,z)=>z>.1?.62:.27,0x5f7480,seed|0,[.03,.026,0,.022],20,8)
+ })
  const title=f.child(center-.191,2.766,-.076,-.012)
  title.box(0,0,0,1.997,.401,.116,M.wood,0x60472e,.91)
  lettering(title,0,0,-.061,1.955,.361,shop)

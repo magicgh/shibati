@@ -79,12 +79,23 @@ export function carve(f,points,col,shades,tex,r,fault,vertical=false,repair=fals
       polish:r(-.018,.055),shale:r(-.14,.14)
     })
   }
+  // Generations of soles and drips round a hollow in a tread into a
+  // shallow saucer: an even, polished lip, gently falling sides and most
+  // of the depth near the middle, where a film of silt stays damp.
+  const worn=!vertical&&!repair
+  if(worn)for(const k of knots){
+    k.edge*=.52
+    k.shelf=mix(k.shelf,.58,.62)
+    k.floor=.55+.67*(k.floor-.72)
+    k.silt=.72+.8*(k.silt-.607)
+    k.polish+=.034
+  }
   const cast=r(.913,1.032)
   const material=repair?M.concrete:M.stone
   const fill=repair?tint(col,.95+abraded*.23):col
   const outside=[pt(0,0),pt(1,0),pt(1,1),pt(0,1)]
   const shell=[],inner=[]
-  const bed=pt(sx,sy,loss,repair?1.01:cast*(.432+.167*(1-abraded)))
+  const bed=pt(sx,sy,loss,repair?1.01:cast*(worn?.6+.15*(1-abraded):.432+.167*(1-abraded)))
   const n=repair?4:8
   for(let i=0;i<12;i++){
     const k=i*8/12
@@ -97,7 +108,7 @@ export function carve(f,points,col,shades,tex,r,fault,vertical=false,repair=fals
     const lobe=sin(angle*3+phase)
     const scale=1+mix(p.edge,q.edge,t)+.041*lobe+.052*sin(2*angle-phase)
     const x=ca+.084*sa*cos(phase),y=sa+.05*ca*sin(phase)
-    const slope=loss*(.26+.124*abraded+.06*lobe)
+    const slope=loss*(.26+.124*abraded+.06*lobe)*(worn?.62:1)
     const edge=mix(p.rim,q.rim,t)
     const flake=clamp(.37+.68*sin(angle+phase)+.29*lobe)
     const light=1+mix(p.fleck,q.fleck,t)+mix(p.polish,q.polish,t)+.114*flake

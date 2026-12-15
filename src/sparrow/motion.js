@@ -92,8 +92,8 @@ export function pose(track,id,t,climate,rest){
   const glance=span(x,.46,.528,1.81,1.92)-.825*span(x,2.31,2.392,4.712,4.801)
     +.61*span(x,5.117,5.353,6.107,6.193)-.39*span(x,8.25,8.31,8.75,8.82)
   const feed=(s+id)%9.7
-  const peck=still*awake*(1-jump)*(turn?0:1)*max(span(feed,1.73,1.905,1.956,2.115),span(feed,2.23,2.412,2.489,2.65),span(feed,7.6,7.747,7.856,8.086))
-  const side=(feed<2.17||feed>5?1:-1)*(id%2===0?1:-1)
+  const peck=track.peck??still*awake*(1-jump)*(turn?0:1)*max(span(feed,1.73,1.905,1.956,2.115),span(feed,2.23,2.412,2.489,2.65),span(feed,7.6,7.747,7.856,8.086))
+  const side=track.side??(feed<2.17||feed>5?1:-1)*(id%2===0?1:-1)
   const scan=still*awake*(1-peck)
   const yaw=scan*(.98*glance+.098*sin(2.12*s)+.097*sin(3.691*s))
   const breath=sin(4.18*s+.15*sin(2.48*s))
@@ -111,8 +111,12 @@ export function pose(track,id,t,climate,rest){
   if(peck>.2){
     // The last few millimetres of neck flexion put the tip against the
     // line. Peck to one side of the planted toes, never through the feet.
-    const [y,z]=wireSurface(wire.shape,.17,sign)
-    const target=rotate(root,[27.6*side,y+.2,z])
+    // On paving it picks crumbs just ahead of the feet instead.
+    let target=rotate(root,[7*side,7.4,36])
+    if(wire.shape){
+      const [y,z]=wireSurface(wire.shape,.17,sign)
+      target=rotate(root,[27.6*side,y+.2,z])
+    }
     const tip=rotate(head,[0,-4.15,28])
     head.p=blend(head.p,sub(target,tip),smooth(.2,1,peck)**2)
   }

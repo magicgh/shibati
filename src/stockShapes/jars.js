@@ -1,33 +1,33 @@
-import { M, TAU, min, cos, sin, rng } from '../math.js'
-import { vessel, reducedProfile } from './vessel.js'
+import { M, TAU, min, cos, rng } from '../math.js'
+import { vessel, reducedProfile, ridges } from './vessel.js'
 
 const P=M.plain,G=M.glass,T=M.metal
 const tin=0xb99659,red=0xc42413
 const jars={
-  // The upper, narrower red step is moulded into the lid. Below the
-  // tamper ring the oil is much clearer than the settled mash at the heel.
+  // 1 kg 鹃城牌 tub: thin clear PET that widens a little toward the mouth,
+  // a stacking bead under the label and an opaque red snap lid over the
+  // full mouth. The paste shows through the plastic above and below the paper.
   broad:{
-    size:[94,128],glass:0x751c0a,
-    bands:[[.295,.64,'broad','broadBack']],
-    rows:[[0,.705,.44],[.021,.759,1.08],[.087,.853],[.19,.952],[.26,1,.94],[.28,1,1.13],
-      [.295,.979],[.64,.975],[.662,1,1.11],[.696,.985,.87],[.734,.912,1.17],
-      [.767,.771,1.34,G,0x8a3014],[.776,.752,.77,G,0xaf6342],[.788,.807,1.14,G,0xcda488],
-      [.8,.773,.76,G,0x973a1b],[.825,.779,1.15,G,0xc39973],[.829,.834,.72,P,red],
-      [.844,.829,1.17,P,red],[.849,.814,.78,P,red],[.922,.816,1,P,red],[.931,.787,1.15,P,red],
-      [.934,.645,1.22,P,red],[.983,.641,1.01,P,red],[1,.596,1.21,P,red]]
+    size:[104,110],glass:0x7b2210,
+    bands:[[.17,.695,'broad','broadBack']],
+    rows:[[0,.86,.42],[.01,.915,.7],[.028,.944,1.08],[.05,.94,.86],[.066,.952,1.12],
+      [.17,.958],[.695,.985],[.712,.99,1.08],[.726,.993,.94,G,0x8c3216],[.738,.999,1.16,G,0xb0603a],
+      [.747,.996,.8,G,0x5e1e0f],[.752,1.03,.58,P,0x7a1510],[.762,1.044,1.02,P,red],
+      [.785,1.047,1.14,P,red],[.93,1.047,.97,P,red],[.948,1.041,1.17,P,0xd0301f],
+      [.975,1.017,1.2,P,red],[.99,.962,1.08,P,red],[1,.9,1.03,P,red]]
   },
-  // The two fluted rings protect the printed label on reused glass.
+  // 280 g 风味豆豉: a squat straight-sided jar, a short rounded shoulder
+  // and a wide lug-cap finish. The label wraps the whole body. Black beans
+  // and chilli settle at the heel, with clearer red oil above them.
   chilli:{
-    size:[66,119],glass:0x41170d,
-    bands:[[.182,.646,'chilli','oilInfo']],
-    rows:[[0,.708,.49],[.018,.818,1.06,G,0x829080],[.042,.893,1.12],[.086,.977],
-      [.128,1,.88],[.162,.956],[.182,.893],[.646,.891],[.694,.919],[.734,.994],
-      [.767,1,1.18],[.796,.962],[.825,.875,.92],[.836,.871,.91,G,0x86542c],
-      [.854,.92,1.21,G,0xcb8b3b],[.868,.899,.71,G,0xad651b],[.892,.938,.91,G,0xc69953],
-      [.899,.944,.66,P,0x701914],[.909,1,.91,P,red],[.969,.996,1.06,P,red],
-      [.986,.972,1.23,P,red],[1,.928,1.22,P,red],[.996,.811,.84,P,0xae1b0a]],
-    form:(a,y)=>y>=.05&&y<=.165||y>=.72&&y<=.803?
-      [.973+.027*cos(10*a),0,-.27*sin(10*a)]:[1,0,0]
+    size:[76,106],glass:0x3a110a,lug:true,
+    bands:[[.135,.655,'chilli','chilliBack']],
+    rows:[[0,.79,.45],[.008,.9,.72],[.022,.965,1.06,G,0x4a160c],[.045,.995,.95],[.07,1,1.05],
+      [.135,1],[.655,1],[.684,.99,1.06],[.713,.957,1.1,G,0x6b2110],[.738,.9,.98,G,0x8a3415],
+      [.757,.85,.9,G,0xa8582a],[.767,.842,1.04,G,0x9a5a34],[.781,.858,1.17,G,0xc39466],
+      [.793,.845,.82,G,0x8f6140],[.8,.872,.6,P,0x6f130d],[.809,.888,1.04,P,red],
+      [.83,.891,1.13,P,red],[.948,.891,.98,P,red],[.966,.887,1.16,P,0xd03020],
+      [.986,.866,1.22,P,red],[1,.832,1.12,P,red],[.996,.76,.86,P,0xae1b0a]]
   },
   pickles:{
     size:[78,132],glass:0x68451b,material:M.stoneware,
@@ -49,13 +49,15 @@ function seasoning(q,point,id,n){
   const paste=id==='broad',green=id==='pickles'
   const colors=paste?[0xdc7924,0xaf3316,0x400d06,0x9d2f0b,0x58130b,0xb33e13]:
     green?[0xb87c2a,0x4f5622,0x896026,0x767322]:[0xbd5513,0x2b1009,0x370d04,0x84240f]
+  // Only the clear glass above and below the paper shows the contents.
+  const [start,end]=jars[id].bands[0]
   const step=TAU/n
   for(let k=0;k<(paste?36:18);k++){
     const i=Math.floor(rand(-n/3,n/3))
     const a=(i+rand(.24,.76))*step
     const w=rand(.053,.222)*step
     const top=k%4===0
-    const y=top?rand(.665,.712):rand(.048,paste?.253:.124),h=rand(.004,.017)
+    const y=top?rand(end+.008,end+.05):rand(.04,start-.012),h=rand(.004,.012)
     const x=rand(-.7,.7)*w
     const spot=(t,k)=>point(t,k,.00014)
     q.face(spot(a+x,y-h),spot(a+w,y-h*.26),spot(a-x,y+h),spot(a-w,y+h*.24),
@@ -77,7 +79,11 @@ export function sauceJar(f,x,y,z,id,angle,radius,height){
   const q=f.child(x,base,z,angle)
   const n=f.w.lod>=2?id==='chilli'?20:16:12
   const point=vessel(q,{...model,r,h,n,rows:n>12?model.rows:model.rear})
-  if(n>12)seasoning(q,point,id,n)
+  if(n>12){
+    seasoning(q,point,id,n)
+    // Pressed lugs and the fine knurl on the red twist cap.
+    if(model.lug)ridges(q,point,.812,.945,0xc42413,28)
+  }
 }
 
 // Pressed tinplate, different double seams and closures. No additional

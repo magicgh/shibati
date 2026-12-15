@@ -1,8 +1,9 @@
 import { M, rng } from './math.js'
 import { jot } from './handwriting.js'
 
-// The one narrow course sign among the stalls. Lettering and the exposed
-// primer beneath it share a pen path, down to the small baseline movements.
+// The one narrow course sign among the stalls, for an invented local school.
+// Lettering and the exposed primer beneath it share a pen path, down to the
+// small baseline movements.
 function paintedCard(ctx, width, height) {
   const r = rng(15842)
   ctx.save()
@@ -23,7 +24,7 @@ function paintedCard(ctx, width, height) {
     if (edge) jot(ctx, s, x, y, w, h, '#ecd8af', 'pen', seed, .064, 'pen')
     jot(ctx, s, x, y, w, h, fg, 'pen', seed, edge ? .031 : .012, 'pen')
   }
-  text('新东方学校', 9, 12, 196, 46, '#e5ce6a', 2925)
+  text('振华职校', 9, 12, 196, 46, '#e5ce6a', 2925)
   text('电脑培训班', 25, 67, 165, 28, '#dbdbca', 81)
   text('电脑', 18, 104, 182, 93, '#ae342d', 530, true)
   text('会计', 15, 201, 185, 88, '#b13c2c', 322, true)
@@ -55,7 +56,7 @@ export function coursePlacard(p) {
   const board = g.child(-side * .284, y, p.centre(y) - .065, side * .51)
   const id = w.labels.length
   w.labels.push({
-    kind:'paper', key:'pole:training', label:'新东方学校电脑会计培训', w:width, h:height,
+    kind:'paper', key:'pole:training', label:'振华职校电脑会计培训', w:width, h:height,
     bg:0x305480, fg:0xe4c483, widthPx:216, heightPx:466, paint:paintedCard,
   })
   board.box(0, 0, 0, width + .009, height + .011, .018, M.metal, 0x61432c)

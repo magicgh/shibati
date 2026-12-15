@@ -1,6 +1,7 @@
 import { wearCard } from '../wallMasks.js'
 import { blessing } from '../fortune.js'
 import { household } from './householdTraces.js'
+import { facade } from '../east/facade.js'
 import {M, PI, TAU, cos, sin, rng, tint, min, max, floor, mix, cross, unit, sub} from '../math.js'
 
 // The roof garden above the shop roofs in the old neighbourhood: groups of
@@ -528,6 +529,20 @@ export default function terrace(f,width,depth,seed=0) {
   const direction=r()<.5?-1:1
   const doorwayIndex=r()<.26?floor(bays/2):direction<0?0:bays-1
   elevation(f,r,width,bays,floors,paint,doorwayIndex,household(seed,false))
+  {
+    // The street face takes the lane's decay around the same openings.
+    const bay=width/bays,glass=min(bay*.529,1.427),perch=doorwayIndex===0?bays-1:0,holes=[]
+    for(let k=0;k<floors.length-1;k++){
+      const y=floors[k]+(k===0?.075:0),top=floors[k+1]
+      for(let i=0;i<bays;i++){
+        const door=k===0&&i===doorwayIndex,balcony=k===1&&i===perch,x=(i+.5)*bay-width/2
+        const w=door?min(bay*.63,1.58):glass+(balcony?.135:0)
+        holes.push([x-w/2-.05,x+w/2+.05,door?y:y+(balcony?.079:.882),door?2.558:top-.557])
+      }
+    }
+    f.w.detail(1,()=>facade(f,{width,height,storeys:floors.length-1,level:floors[2]-floors[1],mat:M.render,colour:paint,
+      timber:false,openings:holes,H:()=>0,seed:seed^0x2e77,hung:false}))
+  }
   for(const side of [-1,1]){
     const wall=f.child(side*width/2,0,depth/2,-side*PI/2)
     elevation(wall,r,depth,depth>6.7?2:1,floors,tint(paint,.81))

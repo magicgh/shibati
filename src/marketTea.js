@@ -1,6 +1,6 @@
-import { M, PI, TAU, cos, sin, rng, tint } from './math.js'
+import { M, PI, TAU, cos, sin, rng, tint, clamp } from './math.js'
 import { aluminium, cylinder, turned, pipe } from './interiorProps.js'
-import { bowl, bowlStack, spoon, garnish, oilDrops, contact } from './noodlePottery.js'
+import { bowl, bowlStack, spoon, garnish, oilDrops, contact, innerRadius } from './noodlePottery.js'
 import { hamper } from './marketWeave.js'
 
 const potX=-.45,potZ=.05
@@ -84,8 +84,10 @@ function crisps(f,R,base,height,r,portioned=false){
   })
 }
 
-function rice(g,y,R,hot,r){
-  cylinder(g,0,y-.008,0,R,.008,hot?0xe2c898:0xf1e5c7,M.skin,28)
+// A helping meets the glaze of the bowl it is ladled into.
+const brim=y=>innerRadius((y-.001)/(.103*.737),.22,.103*.737)*.103-.0004
+function rice(g,y,R,hot,r,base=R){
+  cylinder(g,0,y-.008,0,base,.008,hot?0xe2c898:0xf1e5c7,M.skin,28,R)
   g.w.detail(2,()=>{
     for(let i=0;i<104;i++){
       const a=TAU*.382*i,k=.954*R*Math.sqrt(i/104)
@@ -100,7 +102,7 @@ function help(f,x,z,hot,r,phase){
   const g=f.child(x,0,z,phase)
   contact(g,0,.001,0,.077,0x827a64)
   bowl(g,0,.001,0,.103,'blue',.22,.71)
-  rice(g,.066,.095,hot,r)
+  rice(g,.066,brim(.066),hot,r,brim(.058))
   if(hot){
     oilDrops(g,0,.067,0,.081,phase)
     crisps(g,.063,.068,.021,r,true)
@@ -120,16 +122,20 @@ function help(f,x,z,hot,r,phase){
   spoon(g,-.052,.063,.029,-.36,.148)
 }
 
-export function teaStock(f,c,remaining,open,steam){
+// A breakfast stand: the urn opens at half past six and is scraped low by
+// half past ten. 油茶 is served from the urn; plain 稀饭 with 芽菜 goes out
+// beside it through the rush.
+export function teaStock(f,c,_,open,steam){
   const g=f.child(potX,0,potZ)
   if(!open){
     aluminium(g,[[.421,.172,.79],[.427,.181,1.23],[.433,.16,.78],[.444,.128,1.08],[.445,.001,.96]],0xb3b7af,24)
     pipe(g,[[-.053,.444,0],[-.046,.478,0],[.049,.478,0],[.053,.444,0]],.009,0x4f382b,M.wood,6)
     return
   }
-  const r=rng(1314+91*c.index),hot=c.hour<11||c.hour>=15&&c.hour<17.5
+  const r=rng(1314+91*c.index)
+  const remaining=clamp(1.07-(c.hour-6.5)*.2+(c.day%3)*.035,.24,1)
   const y=.362+.038*remaining
-  rice(g,y,.164,hot,r)
+  rice(g,y,.164,true,r)
   steam.push({pos:g.at(.033,y,0),radius:.102,weight:.43,heat:'stove'})
   pipe(g,[[.05,y-.02,-.037],[.15,.432,-.073],[.263,.554,-.095]],.008,0x918970,M.glass,7)
   g.bar([.219,.51,-.088],[.303,.595,-.104],.015,M.wood,0x6f4631,9,.017,1)
@@ -139,9 +145,9 @@ export function teaStock(f,c,remaining,open,steam){
   crisps(sieve,.178,.082,.042+.049*remaining,r)
   const bowls=3+Math.ceil(remaining*4)
   bowlStack(f,.505,.001,.127,bowls,.108,'blue',1.2)
-  help(f,.238,-.191,hot,r,-.287)
+  help(f,.238,-.191,true,r,-.287)
   steam.push({pos:f.at(.238,.078,-.191),radius:.046,weight:.19,heat:'bowl',offset:6})
-  if(c.hour<10.5||c.hour>=17&&c.hour<19.5)help(f,.283,.091,hot,r,.41)
+  if(c.hour<9.5)help(f,.283,.091,false,r,.41)
   else bowlStack(f,.291,0,.128,2,.086,'cream',.745)
   f.w.detail(2,()=>{
     for(let j=0;j<58;j++){

@@ -8,9 +8,9 @@ import { friedEgg } from './routines/noodleEgg.js'
 import { dryingBowls, spentBowl, splash, spiceJar, tableTraces } from './routines/noodlePass.js'
 import { freshBundle, rinsedGreens, choppedShallots } from './routines/noodlePrep.js'
 import { art, pen } from './noodleInk.js'
-import { M, TAU, PI, sin, cos, rng, ink, floor, tint } from './math.js'
-import { cylinder, pipe, turned } from './interiorProps.js'
-import { bowl, bowlStack, chiliOil, contact, garnish, spoon } from './noodlePottery.js'
+import { M, TAU, PI, sin, cos, rng, ink, floor, tint, unit, max, exp, smooth } from './math.js'
+import { pipe } from './interiorProps.js'
+import { bowl, bowlStack, chiliOil, contact, garnish, spoon, lathe, innerRadius } from './noodlePottery.js'
 
 const steel=0xacaba0
 function wireBasket(p){
@@ -64,10 +64,150 @@ function broth(p,plan,steam){
   }
 }
 
-function lid(p,y,r){
-  turned(p,0,y,0,[[0,r,.68],[.006,r*1.021,1.07],[.011,r*.977,.79],[.025,r*.851,.99],[.038,.039,.81]],steel,M.glass,24)
-  cylinder(p,0,y+.035,0,.045,.004,0x938e7a,M.metal,12)
-  pipe(p,[[-.039,y+.038,0],[-.036,y+.064,0],[.034,y+.064,0],[.038,y+.038,0]],.007,ink,M.plain,6)
+// A spun stainless lid for the 60 cm boiler. Its hem is rolled down just
+// outside the bead of the pot, the flange bears on the rim and a shallow
+// crown rises 4.4 cm. A bent strap handle is riveted through the crown.
+// Spinning leaves rings round the centre, so the texture follows the radius
+// alone. Over the rings the work lamp draws one soft radial highlight, on
+// the side the room sees it from. Two old knocks dimple the crown. Hard water
+// has dried in chalky rings, most of them low on the sheet as it leans,
+// where the condensate runs down to the hem. Fresh drips and beads only
+// show while it stands off a working pot.
+// `q` only needs `w`, `at` and `dir`, so the same sheet can lean on the pot.
+const sphere=(.292**2+.044**2)/.088
+const crown=r=>.0016+Math.sqrt(sphere*sphere-r*r)-(sphere-.044)
+const spun=r=>[.3+36*r,.5]
+const fall=-PI/2,sheet=0x8c9eaa
+function lid(q,glow,wet){
+  const n=q.w.compact?40:64,random=rng(5303)
+  const pits=[[.165,2.2,.0048,.022],[.228,-1.15,.0032,.016]]
+    .map(([d,a,depth,s])=>[d*cos(glow+a),d*sin(glow+a),depth,s])
+  const height=(x,z)=>{
+    let y=crown(Math.hypot(x,z))
+    for(const [u,v,d,s] of pits)y-=d*exp(-((x-u)**2+(z-v)**2)/(2*s*s))
+    return y
+  }
+  const at=(x,z,lift=0)=>q.at(x,height(x,z)+lift,z)
+  const up=(x,z)=>{
+    const e=.001,gx=(height(x+e,z)-height(x-e,z))/(2*e),gz=(height(x,z+e)-height(x,z-e))/(2*e)
+    return q.dir(unit([-gx,1,-gz]))
+  }
+  // A dent turns its far wall to the lamp and shades the near one.
+  const shine=(r,t)=>{
+    const c=cos(t-glow),fade=smooth(.03,.11,r)*(1-.5*smooth(.25,.292,r))
+    const x=r*cos(t),z=r*sin(t),e=.002,dent=(u,v)=>height(u,v)-crown(Math.hypot(u,v))
+    const slope=(dent(x+e*cos(glow),z+e*sin(glow))-dent(x-e*cos(glow),z-e*sin(glow)))/(2*e)
+    return .8+.1*(1-r/.292)**2+.14*max(0,c)**2+fade*(1.05*max(0,c)**60+.5*max(0,-c)**60)-2.4*slope
+  }
+  const radii=[.292,.281,.27,.258,.246,.234,.222,.21,.198,.186,.174,.162,.15,.138,.126,.113,.1,.086,.072,
+    .057,.042,.027,.013,0]
+  for(let i=1;i<radii.length;i++){
+    const ring=[[radii[i-1],i%2?1.03:.97],[radii[i],i%2?.97:1.03]]
+    for(let j=0;j<n;j++){
+      const corners=[[0,j],[0,j+1],[1,j+1],[1,j]].map(([k,s])=>{
+        const [r,band]=ring[k],t=TAU*s/n
+        return [r,t,r*cos(t),r*sin(t),band]
+      })
+      q.w.emit(...corners.map(([,,x,z])=>at(x,z)),M.glass,sheet,corners.map(([r,t,,,b])=>shine(r,t)*b),
+        corners.flatMap(([r])=>spun(r)),corners.map(([,,x,z])=>up(x,z)))
+    }
+  }
+  const bead=s=>j=>s*(1+.6*max(0,cos(TAU*j/n-glow))**8)
+  lathe(q,[[-.0058,.3127,.6],[-.0046,.3163,.7],[-.0012,.318,bead(.9)],[.0022,.3166,bead(1)],
+    [.0036,.313,bead(.94)],[.0024,.309,.84],[.0009,.303,.8],[.0008,.297,.84],[.0016,.292,.9]],
+    0x9aa9b2,n,M.glass,undefined,spun)
+  // Strap: two feet follow the crown, then the bend rises to a flat grip.
+  const path=[[-.079,crown(.079)+.0014],[-.064,crown(.064)+.0014],[-.05,crown(.05)+.0014],[-.045,.0475],
+    [-.041,.053],[-.037,.0615],[-.033,.0695],[-.028,.0758],[-.021,.0802],[-.012,.0822],[0,.0828]]
+  for(let i=path.length-2;i>=0;i--)path.push([-path[i][0],path[i][1]])
+  const normal=i=>{
+    const [a,b]=path[Math.max(0,i-1)],[c,d]=path[Math.min(path.length-1,i+1)]
+    return unit([b-d,c-a,0])
+  }
+  const half=.011,thick=.00125,metal=0x95a3ab
+  for(let i=1;i<path.length;i++){
+    const [N,P]=[normal(i-1),normal(i)]
+    const at=(k,side,z)=>{
+      const [x,y]=path[k],v=k===i?P:N
+      return q.at(x+side*thick*v[0],y+side*thick*v[1],z)
+    }
+    for(const side of [1,-1]){
+      const v=[N,P].map(u=>q.dir([u[0]*side,u[1]*side,0]))
+      q.w.emit(at(i-1,side,-half),at(i,side,-half),at(i,side,half),at(i-1,side,half),M.glass,metal,
+        side>0?1.04:.72,undefined,[v[0],v[1],v[1],v[0]])
+      const e=q.dir([0,0,side])
+      q.w.emit(at(i-1,1,side*half),at(i,1,side*half),at(i,-1,side*half),at(i-1,-1,side*half),
+        M.glass,tint(metal,.86),.9,undefined,[e,e,e,e])
+    }
+  }
+  for(const x of [-.066,.066]){
+    const y=crown(.066)+.0014+thick,head={w:q.w,at:(a,b,c)=>q.at(x+a,y+b,c),dir:q.dir.bind(q)}
+    lathe(head,[[0,.0058,.8],[.0012,.0052,.95],[.0022,.0036,1.1],[.0028,0,1.15]],0x93a0a7,10,M.glass)
+  }
+  // Each dried drop leaves its minerals in a ring at the edge it shrank from.
+  // Where the condensate pools against the hem the scale has built a ragged
+  // chalky tide line.
+  for(let i=0;i<16;i++){
+    const low=i<11,t=fall+random(-1,1)*(low?.9:2.6),d=low?random(.2,.27):random(.06,.26)
+    const x=d*cos(t),z=d*sin(t),rad=random(.0016,.0046),turn=random(0,TAU)
+    const p=(k,s)=>{
+      const a=turn+TAU*k/6,w=rad*s*(1+.18*sin(3*a+i))
+      return at(x+w*cos(a),z+w*sin(a),.0004)
+    }
+    for(let k=0;k<6;k++)q.w.emit(p(k,.55),p(k,1),p(k+1,1),p(k+1,.55),M.plain,0xbdbeb6,[.84,.98,.98,.84])
+  }
+  const tide=(k,v)=>{
+    const t=fall+(k/24-.5)*2.1,r=.2838-v*(.0016+.0011*sin(k*2.7)+.0007*sin(k*6.1))*smooth(0,.25,1-Math.abs(k/12-1))
+    return [r*cos(t),r*sin(t)]
+  }
+  for(let k=0;k<24;k++){
+    const c=[tide(k,0),tide(k+1,0),tide(k+1,1),tide(k,1)]
+    q.w.emit(...c.map(([x,z])=>at(x,z,.0004)),M.plain,0xbab9af,[.98,.98,.86,.86],undefined,c.map(([x,z])=>up(x,z)))
+  }
+  if(!wet)return
+  // Condensate from the underside has run round the hem and down the face.
+  // Wet steel looks darker, with a glint along each run and on the bead
+  // that gathers where it meets the hem.
+  const glint=(x,z,rad,lift)=>{
+    const p=k=>at(x+rad*cos(TAU*k/6),z+rad*sin(TAU*k/6),.0005)
+    for(let k=0;k<6;k++)q.w.emit(at(x,z,lift),p(k),p(k+1),p(k+1),M.glass,0x9fb0ba,[1.5,.62,.62,.62])
+  }
+  for(let i=0;i<5;i++){
+    const x0=random(-.13,.13),z0=-Math.sqrt(.2**2-x0*x0)+random(-.02,.035),z1=-Math.sqrt(.286**2-x0*x0)
+    const point=(u,s)=>{
+      const z=z0+(z1-z0)*u,x=x0+.004*sin(u*5+i)+s*(.0011+.0009*u)
+      return at(x,z,.0005)
+    }
+    for(let k=0;k<4;k++)for(const s of [-1,1])q.w.emit(point(k/4,s),point(k/4,0),point((k+1)/4,0),
+      point((k+1)/4,s),M.glass,0x7b8b95,[.82,1.18,1.18,.82])
+    glint(x0+.004*sin(5+i),z1,.0032,.0019)
+  }
+  for(let i=0;i<8;i++){
+    const t=fall+random(-.8,.8),r=.3172,c=cos(t),s=sin(t),rad=random(.0016,.003)
+    const p=k=>{
+      const a=TAU*k/6
+      return q.at(c*r-s*rad*cos(a),-.002+rad*sin(a),s*r+c*rad*cos(a))
+    }
+    const tip=q.at(c*(r+rad*.8),-.002,s*(r+rad*.8))
+    for(let k=0;k<6;k++)q.w.emit(tip,p(k),p(k+1),p(k+1),M.glass,0x9fb0ba,[1.5,.66,.66,.66])
+  }
+}
+
+// Off the pot it leans on the side away from the trolley: the hem stands
+// on the tiles and the top of the rim rests against the steel below the
+// side handles. The convex face with the strap points into the room, so
+// the lamp above lights the upper half of the sheet.
+function leaningLid(pot){
+  const a=.62,tilt=.21,out=[cos(a),0,sin(a)]
+  const X=[-sin(a),0,cos(a)]
+  const Y=[out[0]*cos(tilt),sin(tilt),out[2]*cos(tilt)]
+  const Z=[-out[0]*sin(tilt),cos(tilt),-out[2]*sin(tilt)]
+  const o=[out[0]*.367,.3248,out[2]*.367]
+  const turn=([x,y,z])=>[x*X[0]+y*Y[0]+z*Z[0],x*X[1]+y*Y[1]+z*Z[1],x*X[2]+y*Y[2]+z*Z[2]]
+  lid({w:pot.w,at:(x,y,z)=>{
+    const v=turn([x,y,z])
+    return pot.at(o[0]+v[0],o[1]+v[1],o[2]+v[2])
+  },dir:v=>pot.dir(turn(v))},PI/2,true)
 }
 
 function toppings(f,c,plan){
@@ -156,10 +296,10 @@ function serve(f,kind,phase,signs){
 }
 
 function prepared(g,x,y,z,i){
-  const r=.093
+  const r=.093,h=r*.737
   contact(g,x,y-.0002,z,.063,0x756a5e)
-  bowl(g,x,y,z,r,'enamel',.206,i*.52)
-  const low=i%3===1,liquid=low?.022:.0265,reach=low?.051:.056
+  bowl(g,x,y,z,r,'enamel',.206,i*.52,24)
+  const low=i%3===1,liquid=low?.022:.0265,reach=r*innerRadius(liquid/h,.206,h)
   const p=g.child(x,y,z,i*.748)
   chiliOil(p,liquid,reach,i%4?0x79260e:0x583110)
   garnish(p,0,liquid,0,reach*.93,'oil',i+120,low?17:27)
@@ -193,13 +333,13 @@ function cutEnds(p,day,level){
 
 function prepFood(f,a,c,plan){
   const q=f.child(-a.half+.817,.859,a.depth-.373)
-  rinsedGreens(q.child(1.662,.001,-.054),plan.greens,c.index,c.season)
+  rinsedGreens(q.child(1.662,0,-.054),plan.greens,c.index,c.season)
   const p=q.child(1.128,.06878,-.078,-.604)
   choppedShallots(p,2+floor(7*plan.level),c.index)
   cutEnds(p,c.index,plan.level)
-  const dish=q.child(.588,.002,-.139)
-  const level=.026+.03*plan.level
-  chiliOil(dish,level,.045+.036*plan.level,0x80270f)
+  const dish=q.child(.588,0,-.139)
+  const level=.026+.03*plan.level,h=.088*.737
+  chiliOil(dish,level,.088*innerRadius(level/h,.18,h),0x80270f)
   spoon(dish,0,level-.004,-.003,.39,.184,{run:.087,rise:.06975-level})
   splash(q,.588,.00052,-.139,.077,16+c.index,0x754229)
   splash(q,.968,.00051,-.246,.056,61+c.index,0x614632)
@@ -217,7 +357,7 @@ export function refreshNoodleShop(f,a,c,open,steam,signs){
   const {seed,trays,bundles}=plan
   f.w.detail(2,()=>ticketRail(f,shelf,a,plan,signs))
   if(!open){
-    lid(pot,.964,.301)
+    lid(pot.child(0,.964,0,.37),-1.5,false)
     f.w.detail(2,()=>{
       dryingBowls(shelf,plan)
       bowlStack(cart,-.239,.8094,.19,5,.108,'blue',.7)
@@ -226,6 +366,7 @@ export function refreshNoodleShop(f,a,c,open,steam,signs){
     return
   }
   broth(pot,plan,steam)
+  leaningLid(pot)
   f.w.detail(2,()=>{
     prepFood(f,a,c,plan)
     toppings(cart,c,plan)

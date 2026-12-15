@@ -8,6 +8,7 @@ import {calendar} from '../src/climate.js'
 import {measureAdditions} from '../src/live/placement.js'
 import {motion} from '../src/live/parts.js'
 import {updateDetails} from '../src/live/details.js'
+import {faceTable,editedContacts} from '../src/live/collision.js'
 import {carryPedestrian,prepareSupports,updateSupports} from '../src/live/support.js'
 import {blocked} from '../src/terrain.js'
 import {deck as treadHeight,riderPose} from '../src/transport.js'
@@ -263,4 +264,30 @@ test('the raw floor query follows the displayed stair phase when a belt starts m
     updateSupports(s,t)
     assert.ok(Math.abs(s.walker.height(0,2.82,true)-treadHeight(d,2.82,t,true))<1e-6)
   }
+})
+
+test('a change to an existing module gains footprints only for the faces it added',()=>{
+  const build=crate=>{
+    const w=street()
+    w.root.box(-2.5,.6,5,1.2,1.2,.4,M.brick,0x8a5a44)
+    w.root.barrier(-2.5,5,1.2,.4)
+    w.root.box(2.5,.02,5,1,.04,1,M.stone,0x777777)
+    if(crate)w.root.box(crate[0],.44,crate[1],.6,.88,.6,M.wood,0x8b5a2b)
+    w.finish()
+    w.staticCount=w.groups.length
+    return w
+  }
+  const table=faceTable(build().groups)
+  assert.deepEqual(editedContacts(build(),table),[])
+  const w=build([.5,4])
+  const boxes=editedContacts(w,table)
+  assert.equal(boxes.length,1)
+  w.solids.push(...boxes)
+  const a=new Walker(w)
+  assert.ok(!a.valid(.5,4)&&!a.valid(.75,4.25))
+  assert.ok(a.valid(.5,3.2)&&a.valid(1.3,4)&&a.valid(2.5,5))
+  // A displaced object is new geometry. The untouched wall keeps its own barrier.
+  const moved=build([-.5,2])
+  const shifted=editedContacts(moved,table)
+  assert.ok(shifted.every(b=>b.x2<0&&b.z1>1.6&&b.z2<2.4))
 })

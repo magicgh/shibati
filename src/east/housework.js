@@ -36,8 +36,10 @@ export function atHome(f,u,setback,span,H,seed){
   const g=f.child(x,base,-setback*.56,r(-.124,.124))
   const items=f.w.east.homeGoods??=[]
   // Avoid duplicate doorways and repeated piles in sight of each other.
-  const near=items.filter(a=>Math.hypot(a.pos[0]-g.x,a.pos[2]-g.z)<13.7)
-  if(near.some(a=>Math.hypot(a.pos[0]-g.x,a.pos[2]-g.z)<3.97))return
+  // Neighbours keep their things by their own doors, so piles stand a
+  // couple of metres apart and the same kind recurs a few houses along.
+  const near=items.filter(a=>Math.hypot(a.pos[0]-g.x,a.pos[2]-g.z)<5.6)
+  if(near.some(a=>Math.hypot(a.pos[0]-g.x,a.pos[2]-g.z)<1.6))return
   const types=[0,1,2,3,4,5,6,7,8].filter(k=>!near.some(o=>o.kind===k))
   if(!types.length)return
   const kind=types[Math.floor(r(0,types.length))]
@@ -54,6 +56,7 @@ export function atHome(f,u,setback,span,H,seed){
       item.height=.128
     }
   })
+  return [x-.42,x+.42]
 }
 
 function kettle(f,c,steam,variant,heat){

@@ -2,6 +2,7 @@ import { wearCard } from '../wallMasks.js'
 import { blessing } from '../fortune.js'
 import { M, PI, TAU, clamp, cos, floor, min, mix, rng, scales, sin, tint } from '../math.js'
 import { doorLife, letting, meterLife, sillLife } from './doorstep.js'
+import { facade } from '../east/facade.js'
 
 // Exposed load-bearing brick tenement. Each window is a closed recess, so the
 // masonry reveals stay visible at the acute viewing angles of a narrow alley.
@@ -620,6 +621,7 @@ export default function brick(f, width, depth, seed = 1) {
     const offset = flank ? side * run * r(.093,.239) : 0
     const windowWidth = min(1.677, step * r(.493,.596))
     const stone = tint(0x716c60, r(.85,1.05))
+    const holes = []
     g.panel(0, -1.25, 0, length, 2.5, M.block, stone, [.49,.49,.76,.78])
     if (front) {
       const where = (gate + .5) * step - length / 2
@@ -654,6 +656,7 @@ export default function brick(f, width, depth, seed = 1) {
         const sill = base + (door ? 0 : (flank ? 15 : 11) * course)
         const head = base + (i === 0 ? 31 : 30) * course
         const a = x - openingWidth * .5, b = x + openingWidth * .5
+        holes.push([a, b, sill, head])
         wall(l, base, a-l, top-base, cap)
         wall(b, base, e-b, top-base, cap)
         if (!door) wall(a,base,openingWidth,sill-base,[lower,lower,.74,.71])
@@ -694,6 +697,10 @@ export default function brick(f, width, depth, seed = 1) {
       const pier = gate < columns - 1 ? gate + 1 : gate
       const a = g.child(pier * step - length / 2,0,0)
       mementos(a, patina)
+      // The lane's decay on the street face: a black base, patched and
+      // spalled brick, eaves streaks, flue soot, meters and dripping units.
+      g.w.detail(1,()=>facade(g,{width:length,height:eave,storeys:levels,level:storey,mat:M.brick,colour:color,
+        timber:false,openings:holes,H:()=>0,seed:seed^0x6b1d,hung:false}))
     }
     if (front || flank) g.w.detail(2,()=>{
       const count = front ? rows : 2

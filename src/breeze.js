@@ -2,6 +2,20 @@ import { toward } from './geography.js'
 import { region } from './terrain.js'
 import { PI, TAU, sin, cos, smooth, clamp, mix, rng, min, exp } from './math.js'
 
+// Radiation fog fills the river valley on about a quarter of midwinter
+// nights and few summer ones. It usually settles after midnight and lifts
+// in the late morning. Each night draws its own onset and clearing, so the
+// evening before a foggy dawn can still be clear. Rain prevents it.
+function fogBank(index,hour,rain){
+  const evening=hour<14?index-1:index,t=hour<14?hour+24:hour
+  const n=(evening+365)%365,q=rng((n+211)*48271^0x51ed27)
+  const winter=.5+.5*cos(TAU*(n-4)/365)
+  q()
+  if(q()>.03+.22*winter*winter)return 0
+  const onset=19.6+8.6*q()**.8,lift=32.6+1.6*winter+2.2*q()
+  return q(.5,1)*smooth(onset,onset+1.7,t)*(1-smooth(lift-1.6,lift,t))*(1-smooth(.02,.2,rain))
+}
+
 // Apply the bearing of the steps to the local wind. The Yuzhong rail extension survey describes
 // a light northerly flow with a shift to north-west in summer. This is a
 // seasonal distribution for an imaginary year, never an AQI measurement.
@@ -24,10 +38,11 @@ export function atmosphere({index,hour,season,rain,humidity,cloud,dryHours,volum
   // Cloud droplets collect in the cooler air near the river. Weak winds
   // let this layer persist after sunrise while the higher air clears.
   const condensed=(.22+.78*dew)*(.31+.69*calm)*(.3+.7*r())*(.16+.84*early)
-  const riverMist=clamp(condensed*.99+washed*(.09+.32*early)+rain*.46)
-  // Attenuation coefficients in 1/m. A rainy or wintry morning has a much
-  // shorter sightline than a windy summer afternoon after the rain stops.
-  const aerosol=.00064+.00093*cloud+.00048*dew+.0063*smog+.0052*rain
+  const riverMist=clamp(fogBank(index,hour,rain)+condensed*.1+washed*(.01+.03*early)+rain*.46)
+  // Attenuation coefficients in 1/m. Most winter nights keep two to four
+  // kilometres of sight in haze. Particles swell in humid, stagnant air,
+  // so the worst smog closes in to about a kilometre.
+  const aerosol=.00024+.0002*cloud+.0002*dew+.0021*smog+.0032*smog**3+.0052*rain
   const inversionFog=.0165*riverMist
   const mist=aerosol+.48*inversionFog
   return {speed,wind,direction,windPhase:r(0,TAU),smog,riverMist,aerosol,inversionFog,mist,washed}

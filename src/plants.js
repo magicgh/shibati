@@ -1,5 +1,6 @@
 import { plantClearance } from "./plantClearance.js"
 import { afterCrossings } from "./figTree.js"
+import { planter, plantKind, potPlant } from "./potPlants.js"
 import { outside } from "./terrain.js"
 import { TAU, cos, sin, tint, M, floor, blend, rng, clamp, PI, max } from "./math.js"
 
@@ -77,21 +78,20 @@ function pot(f,x,y,z,size=.24,obstacle=false){
   const w=f.w,r=w.random,c=w.pick([0xa76547,0x955238,0x8c4934,0x6c7266,0x637873,0x77604f])
   const h=size*r(1.31,1.88)
   ;(w.pots??=[]).push({p:f.at(x,y,z),radius:size*.69,base:f.y,angle:f.a,local:[x,y,z]})
-  f.bar([x,y,z],[x,y+h,z],size*.69,M.concrete,c,9,size)
-  f.bar([x,y+h*.87,z],[x,y+h*1.03,z],size*1.04,M.concrete,tint(c,1.15),9)
-  // Thick fired lip, recessed soil and a dark inner edge.
-  w.detail(2,()=>{
-    const ring=(a,h0,r0)=>[x+size*r0*cos(a),y+h*h0,z+size*r0*sin(a)]
-    for(let i=0;i<9;i++){
-      const a=TAU*i/9,b=TAU*(i+1)/9
-      const p=ring(a,1.03,1.04),q=ring(b,1.03,1.04)
-      const u=ring(a,1.028,.896),v=ring(b,1.028,.896)
-      f.face(p,q,v,u,M.concrete,tint(c,1.19+.1*cos(i+z)),[.91,.91,.74,.74])
-      f.face(u,v,ring(b,.986,.889),ring(a,.986,.889),M.concrete,c,[.64,.64,.34,.34])
+  const [px,,pz]=f.at(x,y,z)
+  const q=rng(Math.imul(floor(px*331)+7919,0x2c1b3c6d)^Math.imul(floor(pz*347)+104729,0x297a2d39)^floor(y*997))
+  q();q()
+  const box=planter(f,x,y,z,size,h,c,q),kind=plantKind(box,q)
+  w.detail(1,()=>{
+    const spread=size*r(2.2,4),blades=floor(r(8,17))
+    if(kind==='rosette')vine(f,x,box.soil,z,spread,blades)
+    else{
+      // Draw the same numbers the strap rosette used to, so everything
+      // built after this pot keeps its place.
+      for(let i=0;i<=6*blades;i++)r()
+      potPlant(f,x,z,size,box,q,kind)
     }
   })
-  f.bar([x,y+h*.97,z],[x,y+h,z],size*.97,M.stone,0x312921,9,size*.97,1)
-  w.detail(1,()=>vine(f,x,y+h,z,size*r(2.2,4),floor(r(8,17))))
   if(obstacle)f.barrier(x,z,size*1.72,size*1.72)
 }
 function bough(f,pos,radius,count,small=false){
@@ -114,7 +114,7 @@ function bough(f,pos,radius,count,small=false){
     const sc=shrub?seed(.49,.72):clamp(radius*.71*seed(.69,1.21),.66,1.39)
     const root=f.at(...pos)
     const shift=seed(-12,14)
-    list.push({root, yaw, tilt:tilt0, scale:sc, offset:shift, variant:floor(seed(0,4)), tone:seed(.76,1.13)})
+    list.push({root, yaw, tilt:tilt0, scale:sc, offset:shift, variant:floor(seed(0,6)), tone:seed(.76,1.13)})
     if(shrub){
       const g=w.root.child(...root,yaw)
       const p=(x,y)=>[sc*(x*cos(tilt0)-y*sin(tilt0)),sc*(x*sin(tilt0)+y*cos(tilt0)),0]

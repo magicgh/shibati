@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert'
 import test from 'node:test'
-import { applyEdits, requestEdit } from '../src/session/model.js'
+import { readFileSync, existsSync } from 'node:fs'
+import { applyEdits, requestEdit, protectedSettings } from '../src/session/model.js'
+import { settingsRequest } from '../src/session/intent.js'
 
 const path='src/streets.js',anchor='src/additions.js'
 const before='const title = "旧街"',after='const title = "茶铺"'
@@ -179,6 +181,33 @@ test('paths cannot leave the source tree, shadow host files or use prototype pro
     assert.throws(()=>applyEdits({...files,[path]:'old'},[{path,before:'old',after:'new'}],'en'),/3D scene files/,path)
   }
   assert.throws(()=>applyEdits(files,[Object.create(edit)]),/格式/)
+})
+
+test('the clock, weather, device tier and renderer choice are settings, not scene files',()=>{
+  for(const path of ['src/solar.js','src/climate.js','src/lunar.js','src/device.js','src/render/index.js','src/render/fallback.js']){
+    assert.throws(()=>applyEdits({...files,[path]:'old'},[{path,before:'old',after:'new'}],'en'),/3D scene files/,path)
+  }
+  for(const path of ['src/render/shading.js','src/solarPanel.js','src/placed/climateTree.js']){
+    assert.equal(applyEdits({...files,[path]:'old'},[{path,before:'old',after:'new'}],'en')[path],'new',path)
+  }
+})
+
+test('the isolated renderer receives every lettering sheet, since it cannot fetch one',()=>{
+  const list=(file,name)=>JSON.parse(new RegExp('const '+name+'=(\\[[^\\]]*\\])').exec(readFileSync(new URL('../'+file,import.meta.url),'utf8'))[1].replaceAll("'",'"'))
+  const sheets=list('src/session/harness.js','sheets')
+  for(const family of list('src/handwriting.js','families'))assert.ok(sheets.includes(family),family)
+  for(const sheet of sheets)assert.ok(existsSync(new URL('../public/ink/'+sheet+'.svg',import.meta.url)),sheet)
+})
+
+test('requests to change the interface or the clock are answered without a model call',()=>{
+  for(const prompt of ['把界面改成英文','隐藏按钮','关掉声音','把时间调到晚上','调成晚上','让天黑下来','修改API密钥',
+    'change the UI language to English','hide the HUD','turn off the sound','set the time to midnight','make it night'])
+    assert.ok(settingsRequest(prompt),prompt)
+  for(const prompt of ['加一个挂钟','在墙上挂一张地图','给面馆加一块菜单','add a menu board','change the clock tower color to red',
+    'add a wall clock showing the time','把灯笼改成晚上会亮的','把招牌字体改成楷书','修改排水系统','在这里设置一个路障','给电梯加一个按钮'])
+    assert.ok(!settingsRequest(prompt),prompt)
+  assert.match(protectedSettings('zh'),/时钟/)
+  assert.match(protectedSettings('en'),/clock/)
 })
 
 test('ambiguous, overlapping, absent, oversized, empty and destructive edits fail atomically',()=>{

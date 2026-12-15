@@ -85,7 +85,8 @@ export function cutPocket(f,ring,site,step,y,col,uv,origin,z0){
   const loss=min(r(step?.023:.031,step?.043:.059),min(rx,rz)*r(.47,.69))
   const size=step?17:21
   const lobes=floor(r(2,5)),shift=r(0,TAU),wear=r(.84,1.16)
-  const washed=r()<.41,weather=washed?.43:1,grain=r(.01,.12)
+  // Most hollows on an old flight are worn cups rather than fresh flakes.
+  const washed=r()<.66,weather=washed?.31:1,grain=r(.01,.12)
   const ox=x0+width*cx,oz=near+depth*cz
   function surface(x,z){
     let i=a
@@ -123,10 +124,10 @@ export function cutPocket(f,ring,site,step,y,col,uv,origin,z0){
     insert(x,z,r(-.018,.015),1.008+chalk*.49)
     insert(x*shelf,z*shelf,(washed?.294:.202)+.079*edge+r(-.041,.041),.891+chalk)
     const inner=shelf*(.56+.071*edge+weather*r(-.061,.061))
-    insert(x*inner,z*inner,(washed?.705:.797)+r(-.054,.049),wear*(.49+chalk*.72+rim*.122))
+    insert(x*inner,z*inner,(washed?.705:.797)+r(-.054,.049),wear*((washed?.6:.49)+chalk*.72+rim*.122))
     if(j%2===0)insert(x*inner*.523,z*inner*.551,r(.924,.991),wear*r(.396,.604))
   }
-  insert(0,0,1,r(.399,.499)*wear)
+  insert(0,0,1,(washed?r(.53,.62):r(.399,.499))*wear)
   // Tessellate only this bounded patch. Accumulating real area normals
   // softens water-worn stone but retains the broken side of a fresh flake.
   const {triangles:t,halfedges:h}=Delaunator.from(points,p=>p.p[0],p=>p.p[2])

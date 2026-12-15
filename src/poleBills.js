@@ -1,5 +1,6 @@
 import { PI, abs, cos, sin, floor, max, min, rng, tint, M } from './math.js'
 import { writeNotice } from './polePrint.js'
+import { smallAds } from './smallAds.js'
 
 // Each site has its own history. Lists run from the oldest layer to the
 // newest. Width and height are in metres, and the angle is relative to the
@@ -268,6 +269,7 @@ export function poleBills(p) {
   const notes = piles[p.landing / 2] || []
   p.w.detail(2, () => {
     p.w.detail(3, () => pasteScars(p, notes))
+    smallAds(p)
     notes.forEach((bill, layer) => paste(p, bill, layer, layer === notes.length - 1))
   })
 }

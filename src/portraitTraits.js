@@ -1,5 +1,19 @@
 import { clamp, floor, mix, rng, smooth } from './math.js'
 
+// Shape keys rebuild the same face with offsets added to its resting
+// expression. Bounds keep squared terms such as the lip gap on their side.
+const keyLimits={restGap:[0,3.2],parted:[0,3],pull:[0,1.7],knit:[0,2.2],tired:[0,1.5],relaxed:[.42,1.5]}
+function expressed(p,traits){
+  const key=p.faceKey
+  if(!key)return traits
+  for(const name in key){
+    if(!(name in traits))continue
+    const [low,high]=keyLimits[name]??[-Infinity,Infinity]
+    traits[name]=clamp(traits[name]+key[name],low,high)
+  }
+  return traits
+}
+
 // A visitor's scalar seed is shared by the mesh worker, idle poses, eyelid
 // morph targets and every level of detail. All measurements are millimetres.
 export function facialTraits(p){
@@ -60,7 +74,9 @@ export function facialTraits(p){
   const lipHeight=(feminine?1.068:1.024)*(1.181+.18*shape()-.205*mature-.078*pinched)
   const upperVolume=.961+.198*shape()
   const bow=.87+.47*shape()
-  const smile=3.86*shape()+1.36-1.44*mature+2.95*expression
+  // A relaxed mouth: on average the corners sit level with the stomion
+  // and droop with age. Some people still carry a soft smile or a frown.
+  const smile=3.4*shape()+.15-.7*mature+2.4*expression
   const parted=random()<.282?random(.54,1.59)+.44*mature:0
 
   const eye=(feminine?30.2:31.47)+2.34*shape()+1.21*breadth-.21*mature
@@ -137,7 +153,7 @@ export function facialTraits(p){
   // Integral shifts preserve texture wrapping and pack the profile into
   // existing skin coordinates. No new attributes are needed for skinning.
   const faceV=4.5+floor(mature*15+.5)+(feminine?0:16)+32*floor(variant*13)
-  return {age,feminine,variant,skin,mature,lean,mass,height,wide,jaw,chinDepth,chinWidth,
+  return expressed(p,{age,feminine,variant,skin,mature,lean,mass,height,wide,jaw,chinDepth,chinWidth,
     gonion,temporal,cheekWidth,cheekSize,cheekHeight,jawFat,plane,
     nose,noseHeight,projection,skew,tipShape,tipDrop,rootWidth,nostrilHeight,flare,
     mouth,lipWidth,lipHeight,upperVolume,bow,smile,parted,
@@ -147,5 +163,5 @@ export function facialTraits(p){
     lipVolume,pout,iris,orbDepth,eyeBag,upperFold,droop,sideTilt,archApex,browDensity,
     earLevel,earTurn,tone,flush,cartilage,aperture,expression,chinPad,cheekFall,whiskerStyle,
     focus,strain,lift,creaseBias,narrowing,jawHang,philtrum,gaze,innerAngle,pull,knit,tired,
-    alert,roundEye,fullness,browRaise,glabella,restGap,smirk,relaxed}
+    alert,roundEye,fullness,browRaise,glabella,restGap,smirk,relaxed})
 }

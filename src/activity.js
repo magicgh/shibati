@@ -7,7 +7,7 @@ import { domestic, entrances, seasonalGroups, fanAngle, markHeat, tendHeat } fro
 import { calendar, weather } from './climate.js'
 import { coldNoodleStock, coldNoodleFan } from './coldNoodles.js'
 import { coolVendor } from './coolVendor.js'
-import { coolService } from './coolCart.js'
+import { coolService, coolTrading } from './coolCart.js'
 import { ticking, handAngles } from './timepieces.js'
 import { calendarPage } from "./provisionCalendar.js"
 import { provisionService } from "./provisionService.js"
@@ -20,7 +20,10 @@ import { M, TAU, clamp, min, max, cos, sin, abs, tint, ink, stride, floor, PI, s
 import { assortment, fruitStand, groceries, meal, vegetables, snackCart, flatbread } from './produce.js'
 import { sunshade } from './market.js'
 
-import {isOpen} from './circuits.js'
+import {isOpen,serving,latched,stallKind} from './circuits.js'
+import {closures,setOut} from './routines/closures.js'
+import {nightFront} from './routines/shopNight.js'
+import {breakfastStall} from './routines/breakfast.js'
 export {hours,isOpen} from './circuits.js'
 
 function phoneStall(f,c){
@@ -65,7 +68,7 @@ function folded(f,a) {
 }
 
 function stall(f,a,choice,c,steam) {
-  const open=isOpen(a.trade,c.hour)
+  const open=isOpen(stallKind(a),c.hour)
   sunshade(f,a,open,c)
   if(a.landing===9)return fruitStand(f,a,choice,c,open)
   if(a.landing===16)return vegetables(f,a,choice,c,open)
@@ -99,6 +102,8 @@ function stall(f,a,choice,c,steam) {
 export function lightGroups(groups,lamps,daylight=.52){
   for(const g of groups){
     const local=lamps.filter(l=>abs(l.p[0]-g.x)<l.r+8&&abs(l.p[2]-g.z)<l.r+8)
+    // Faces drawn under World.window keep that switch, whichever lamp is nearest.
+    const pinned=g.windows&&new Map(g.windows.flatMap((v,k)=>k%2?[]:[[v,g.windows[k+1]]]))
     const v=g.buffer
     for(let i=0;i<v.length;i+=stride){
       let best=0,channel=0
@@ -113,7 +118,7 @@ export function lightGroups(groups,lamps,daylight=.52){
         v[i+14]+=power*l.warm
         v[i+15]+=power*(1-l.warm)
       }
-      v[i+8]+=channel/1024
+      v[i+8]+=(pinned?.get((i/stride)&~3)??channel)/1024
     }
   }
 }
@@ -123,10 +128,14 @@ export function lightGroups(groups,lamps,daylight=.52){
 export function inventory(state){
   const {world,sky}=state,c=sky.climate
   const choice=assortment(c)
-  const hotpotExit=state.walker?.closeHotpot?.(!isOpen('hotpot',c.hour))??false
-  const cartOpen=isOpen('cool',c.hour)&&c.temp>=17&&(c.month>=3&&c.month<=9)&&c.rain<.51
+  // A visitor still inside at closing time keeps an exit until they leave.
+  const exits={}
+  for(const kind of latched)exits[kind]=state.walker?.closeShop?.(kind,!serving(kind,c.hour))??false
+  const hotpotExit=exits.hotpot
+  const cartOpen=isOpen('cool',c.hour)&&coolTrading(c)
   const noodleOpen=c.hour>=9.5&&c.hour<19.5&&c.temp>14&&c.rain<.63
-  const key=[cartOpen,noodleOpen,c.temp>22,c.index,floor(c.hour*2),choice.snack,choice.meal,c.temp>19,hotpotExit].join('-')
+  const key=[cartOpen,noodleOpen,c.temp>22,c.index,floor(c.hour*2),choice.snack,choice.meal,c.temp>19,
+    latched.map(kind=>+exits[kind]).join('')].join('-')
   if(state.stock?.key===key)return state.stock
   const shelf=new World(9581+c.index,world.compact),inside=new World(744+c.index,world.compact)
   // Snap indoor arrangements to the same calendar half hour on a cold visit
@@ -135,7 +144,7 @@ export function inventory(state){
   const service=c.hour===slot/60?c:weather(calendar(c.month,c.day,slot))
   const portions=service===c?choice:assortment(service)
   const steam=[],items=[]
-  const fans=[],screens=[],clocks=[]
+  const fans=[],screens=[],clocks=[],shut=[]
   if(world.doufunao){
     const {pos,angle}=world.doufunao
     const hot=isOpen('doufunao',c.hour)
@@ -157,6 +166,9 @@ export function inventory(state){
     if(a.kind==='quarter')counter(a,shelf,service,state.signs,steam)
     else if(a.kind==='parlorService')parlorService(inside.root.child(...a.pos,a.angle),a.a,a.d,service,state.signs,steam)
     else if(a.kind==='clock')clocks.push(a)
+    else if(a.kind==='closure')shut.push(a)
+    else if(a.kind==='wares')setOut(shelf,a,c,state.signs)
+    else if(a.kind==='shopfront')nightFront(shelf,a,c)
     else if(a.kind==='fan')fans.push(a)
     else if(a.kind==='tv')screens.push(a)
     else if(a.kind==='calendar')calendarPage(inside.root.child(...a.pos,a.angle),a,c,state.signs)
@@ -171,7 +183,7 @@ export function inventory(state){
       }
     }else if(a.kind==='stall'){
       shelf.seeded(4286+c.index*721+a.landing,()=>stall(shelf.root.child(...a.pos,a.angle),a,choice,c,steam))
-      if(isOpen(a.trade,c.hour))items.push(a.trade)
+      if(isOpen(stallKind(a),c.hour))items.push(a.trade)
     }else if(a.kind==='meal'&&isOpen(a.interior,c.hour)){
       meal(inside.root.child(...a.pos,a.angle),portions)
       if(portions.meal==='noodles')steam.push({...a,radius:.066,weight:.4,heat:'bowl'})
@@ -180,7 +192,9 @@ export function inventory(state){
     }
     if(a.interior&&begin<steam.length)markHeat(steam,begin,a.interior)
   }
-  entrances(inside,world,{...service,hotpotExit},state.signs)
+  entrances(inside,world,{...service,hotpotExit,exits},state.signs)
+  closures(inside,shut,c)
+  breakfastStall(shelf,world,c,steam,state.signs)
   const edges=seasonalGroups(state,lightGroups)
   fallenLeaves(world,shelf,c)
   dryingLaundry(world,shelf,service)

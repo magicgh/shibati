@@ -137,7 +137,7 @@ const snacks=[
   ['plum','佳宝九制话梅',0x551616,0xfce1bd,plum],
 ]
 for(const [id,name,bg,fg,draw] of snacks){
-  art(id,name,196,224,bg,fg,({ctx})=>{
+  art(id,name,168,192,bg,fg,({ctx})=>{
     ctx.save()
     ctx.scale(200/196,200/224)
     draw(ctx,196,224)

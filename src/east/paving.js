@@ -29,7 +29,68 @@ function clip(points,[a,b,c]){
   }
   return out
 }
-function flag(f,points,y,r,shade){
+// Dirt in the joints is patchy and broken: dust and dark soil, with a
+// little blackish olive moss where the joint stays damp. It thickens at
+// the corners and in the quiet margins of a lane and is worn away on the
+// walking line. Colours stay as dull as the moss on the walls. A corner
+// here and there has broken off and filled with earth, and a few blades
+// of grass come up at the crossings.
+// Joint fill renders at about half its tint on this stone: soil, grit
+// and a dusty grey-brown, then dull olive to blackish-green moss.
+const dirt=[0x4a4033,0x3f382d,0x55493a,0x6e6656]
+const moss=[0x585e3e,0x4c5436,0x42482e,0x343a28]
+function joints(f,points,top,k,quiet){
+  const n=points.length
+  let cx=0,cz=0
+  for(const p of top){cx+=p[0];cz+=p[2]}
+  cx/=n;cz/=n
+  f.w.detail(1,()=>{
+    for(let i=0;i<n;i++){
+      const a=top[i],b=top[(i+1)%n],len=Math.hypot(b[0]-a[0],b[2]-a[2])
+      if(len<.12)continue
+      // The inward normal of this edge.
+      let nx=-(b[2]-a[2])/len,nz=(b[0]-a[0])/len
+      if(nx*(cx-a[0])+nz*(cz-a[2])<0){nx=-nx;nz=-nz}
+      const calm=quiet((a[0]+b[0])/2,(a[2]+b[2])/2)
+      const green=k()<calm*.7,palette=green?moss:dirt
+      const p1=k(0,6.3),p2=k(0,6.3),f1=k(7,13),f2=k(17,29),bias=k(-.25,.15)
+      const segs=Math.max(2,Math.round(len/.15))
+      let prev
+      for(let j=0;j<=segs;j++){
+        const t=j/segs,d=t*len
+        const e=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t+.0012,a[2]+(b[2]-a[2])*t]
+        const corner=Math.max(0,1-Math.min(d,len-d)/.16)
+        const wave=.6*sin(f1*d+p1)+.4*sin(f2*d+p2)
+        const w=Math.max(0,wave+bias+corner*.55+calm*.5-.5)*.034
+        const v=[e[0]+nx*w,e[1]+.0004,e[2]+nz*w]
+        if(prev&&(w>.003||prev.w>.003)){
+          const c=tint(palette[Math.floor(k(0,palette.length))],k(.85,1.08))
+          f.face(prev.e,e,v,prev.v,M.stone,c,[.74,.74,.86,.86])
+        }
+        prev={e,v,w}
+      }
+    }
+    if(n===4&&k()<.14){
+      // A broken corner, filled flush with packed earth and grit.
+      const i=Math.floor(k(0,4)),p=top[i],a=top[(i+1)%4],b=top[(i+3)%4]
+      const s=k(.09,.2),t=k(.08,.18)
+      const da=Math.hypot(a[0]-p[0],a[2]-p[2]),db=Math.hypot(b[0]-p[0],b[2]-p[2])
+      const u=[p[0]+(a[0]-p[0])*s/da,p[1]+.002,p[2]+(a[2]-p[2])*s/da]
+      const v=[p[0]+(b[0]-p[0])*t/db,p[1]+.002,p[2]+(b[2]-p[2])*t/db]
+      const m=[(u[0]+v[0])/2+(p[0]-(u[0]+v[0])/2)*.25,p[1]+.002,(u[2]+v[2])/2+(p[2]-(u[2]+v[2])/2)*.25]
+      f.face([p[0],p[1]+.002,p[2]],u,m,v,M.stone,tint(0x3a3328,k(.85,1.1)),.8)
+    }
+  })
+  if(k()<.07*(.5+quiet(cx,cz)))f.w.detail(2,()=>{
+    const p=top[Math.floor(k(0,n))],c=k()<.5?0x4f5f33:0x5a6439
+    for(let j=0;j<5;j++){
+      const a=j*1.26+k(-.3,.3),l=k(.04,.09)
+      f.face([p[0],p[1],p[2]],[p[0]+.008*Math.cos(a+1.6),p[1],p[2]+.008*Math.sin(a+1.6)],
+        [p[0]+l*.4*Math.cos(a),p[1]+l,p[2]+l*.4*Math.sin(a)],[p[0]+l*.4*Math.cos(a),p[1]+l,p[2]+l*.4*Math.sin(a)],M.leaf,c,.85)
+    }
+  })
+}
+function flag(f,points,y,r,shade,quiet=()=>.45){
   const c=stone(r),h=y+r(-.004,.0016)
   let x=0,z=0
   for(const p of points){x+=p[0];z+=p[1]}
@@ -44,9 +105,10 @@ function flag(f,points,y,r,shade){
     const [px,,pz]=f.at(x,h,z)
     const q=rng(Math.floor(px*731321)^Math.floor(pz*9353737))
     const surface=q()
-    if(surface>.286)return false
+    // Phones keep the older, sparser pits: each carved pocket is dense.
+    if(surface>(f.w.compact?.286:.43))return false
     const uv=[u,v,(s-l)/floorScale,(d-a)/floorScale]
-    if(surface<.123){
+    if(surface<(f.w.compact?.123:.185)){
       wornStone(f,l,s,a,d,h,h+q(-.002,.002),h+q(-.002,.002),
         .076,false,c,shade,shade,q(.007,.016),q(.005,.011),uv,l-.61,s+.61,d+.004)
     }else{
@@ -63,7 +125,15 @@ function flag(f,points,y,r,shade){
   const map=([a,,b])=>[a/floorScale+u,b/floorScale+v]
   const bowl=[x,low,z]
   let previous
-  const top=points.map(([x,z])=>[x,h+r(-.002,.002),z])
+  // Settled flags tip a little on their bedding, so neighbours meet at
+  // small lips. Drawn from a stream of their own, like the worn pockets.
+  const [px,,pz]=f.at(x,h,z)
+  const k=rng(Math.imul(Math.floor(px*577)+3,0x45d9f3b)^Math.imul(Math.floor(pz*499)+11,0x119de1f3))
+  // Station floors keep their level: drain covers are bedded on them.
+  const station=Object.values(f.w.east?.stations??{}).some(q=>Math.hypot(q.x-px,q.z-pz)<4.6)
+  const tx=k()<.45&&!station?k(-.024,.024):0,tz=k()<.45&&!station?k(-.02,.02):0
+  const top=points.map(([a,b])=>[a,h+r(-.002,.002)+tx*(a-x)+tz*(b-z),b])
+  joints(f,points,top,k,quiet)
   if(wear(u,v))return
   previous=top.at(-1)
   for(const a of top){
@@ -149,7 +219,8 @@ function road(w,link,r){
         if(steps){
           const focus=link.from==='nw'||link.to==='yard35'||(link.id+i*3)%13===0
           oldFlight(f,u,e,v,h,d,r,focus)
-        }else flag(f,[[u+.004,v+.004],[e-.004,v+.004],[e-.004,v+d-.004],[u+.004,v+d-.004]],h,r,r(.87,1.06))
+        }else flag(f,[[u+.004,v+.004],[e-.004,v+.004],[e-.004,v+d-.004],[u+.004,v+d-.004]],h,r,r(.87,1.06),
+          x=>clamp((Math.abs(x)/wd-.4)/.5))
         u=e
       }
       if(steps){
@@ -192,6 +263,22 @@ function returnWall(f,width,fall,r,h=.166){
     if(i===count-1)f.face(s,Q,[u,b-h-.25,z],[u,b-h-.25,-.041],M.block,colour,.68)
   }
 }
+// A house closes the head of the 善果巷 landing at the middle mouth, and
+// its door runs past the landing's west edge. That mouth's north wall
+// stands back this far, behind a short paved forecourt, so the whole
+// doorway is clear of the wall and can be reached from the landing.
+const recessed={middle:[0,.44]}
+function forecourt(w,q,a,b,back){
+  const x1=q.x-.031-back+.041,x2=q.x+.03
+  const outline=[[x1,a],[x2,a],[x2,b],[x1,b]]
+  w.paving(outline,q.y,0,null,q.name)
+  plane(w.root,outline,q.y-.067,M.block,0x4d493d,.81)
+  const r=rng(0x5a17),n=Math.max(1,Math.round((b-a)/.62))
+  for(let i=0;i<n;i++){
+    const u=a+(b-a)*i/n,v=a+(b-a)*(i+1)/n
+    flag(w.root,[[x1+.004,u+.004],[x2-.004,u+.004],[x2-.004,v-.004],[x1+.004,v-.004]],q.y,r,r(.87,1.02))
+  }
+}
 function bounds(w,net,r){
   const edges=[]
   function edge(f,width,fall,ref,side,options={}){
@@ -202,11 +289,13 @@ function bounds(w,net,r){
   }
   for(const q of Object.values(net.stations)){
     if(!q.r){
-      const {gate:[z1,z2]}=q
+      const {gate:[z1,z2]}=q,back=recessed[q.id]??[0,0]
       const hw=net.links.find(l=>l.a===q.id).half
-      for(const [a,b] of [[z1,q.z-hw],[q.z+hw,z2]]){
-        const f=w.root.child(q.x-.031,q.y,(a+b)/2,-PI/2)
+      for(const [k,[a,b]] of [[z1,q.z-hw],[q.z+hw,z2]].entries()){
+        const f=w.root.child(q.x-.031-back[k],q.y,(a+b)/2,-PI/2)
         edge(f,b-a,0,q.id,0,{mouth:true})
+        // The lane's own frontage wall takes the corner next to the link.
+        if(back[k])forecourt(w,q,k?a+.55:a,k?b:b-.55,back[k])
       }
       continue
     }

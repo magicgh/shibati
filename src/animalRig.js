@@ -1,8 +1,9 @@
-import { clamp, cos, cross, max, mix, M, plus, sin, smooth, sqrt, stride, sub, times, unit } from './math.js'
+import { clamp, cos, cross, max, mix, M, PI, plus, sin, smooth, sqrt, stride, sub, times, unit } from './math.js'
 import { World } from './world.js'
 import { bell, spot } from './animalMesh.js'
 import { buildAnimalHead } from './animalHead.js'
-import { buildAnimalBody } from './animalBody.js'
+import { bindCatTail, buildAnimalBody, catTailFrames, curledHead } from './animalBody.js'
+import { bedtime, catSleep, dogSleep, turnFrame } from './animalSleep.js'
 import { buildPugBody } from './pugBody.js'
 import { buildPugHead } from './pugHead.js'
 import { pugMotion } from './pugMotion.js'
@@ -81,33 +82,58 @@ function pugPose(home,t,c){
 function poseFor(home,t,c){
   if(home.kind==='pug')return pugPose(home,t,c)
   const {cat}=home,r=t+(home.phase||0)+(cat?0:8.9)
-  const breath=sin(r*(cat?2.01:1.71)+.12*sin(.63*r))
-  const rest=clamp(smooth(20.7,23,c.hour)+smooth(5.6,3.3,c.hour)+.61*c.rain)
+  const night=bedtime(home,c)
+  const sleep=cat?catSleep(night):dogSleep(night)
+  const asleep=cat?sleep.curl:clamp(sleep.chin)
+  const deep=cat?sleep.head:asleep
+  // Slower, deeper breaths in sleep, with one long sigh as the dog settles.
+  const breath=mix(sin(r*(cat?2.01:1.71)+.12*sin(.63*r)),1.3*sin(r*(cat?1.42:1.13)+.09*sin(.41*r)),deep)
+    +(sleep.sigh?2.4*sleep.sigh*sin(PI*smooth(25,31,night.t)):0)
+  // Drowsy for the last hour and a half before bed, and lazy in the morning
+  // once the first minutes of being awake have passed.
+  const evening=night.asleep?1:max(smooth(5400,500,night.until),smooth(200,900,night.t)*(1-smooth(1500,4300,night.t)))
+  const rest=clamp(evening+.61*c.rain)
   const glance=span(r%18.4,3.1,4.3,7.6,8.23)-.72*span(r%18.4,14.4,14.98,16.2,17.11)
   const lift=span(r%22.1,2.7,3.38,5.1,6.26)
-  const asleep=clamp(smooth(22.6,23.65,c.hour)+smooth(5.13,4.48,c.hour))
-  const doze=mix(rest*span(r%23.8,5.5,7.8,18.4,21.6),1,asleep)
+  const nod=rest*span(r%23.8,5.5,7.8,18.4,21.6)*(night.asleep?1-smooth(0,2.5,night.t):1)
+  const doze=max(nod,night.asleep?sleep.eyes:0)
   const blink=span((r+.45*sin(r*.37))%5.15,2.1,2.18,2.21,cat?2.54:2.34)
   const raise=cat?.39:.156
-  const yaw=(cat?-.459:.43-.391*asleep)+(glance*(cat?.54:.37)+.051*sin(r*.66))*(1-.98*doze)
-  const pitch=raise+(.036*sin(r*1.08)+lift*.19)*(1-doze)-.39*doze
-  const head=basis(cat?[0,326+breath*1.7,68]:[6*asleep,311+breath*2.1-158*asleep,216+74*asleep],yaw,pitch,.043*cos(.66*r))
+  const alert=(1-.98*doze)*(1-asleep)+sleep.stir*.8
+  const yawn=sleep.yawn??0
+  const yaw=(cat?-.459:.43-.391*asleep)+(glance*(cat?.54:.37)+.051*sin(r*.66))*alert
+  const pitch=raise+(.036*sin(r*1.08)+lift*.19)*alert-.39*doze*(1-asleep)+.21*yawn
+  let head=basis(cat?[0,326+breath*1.7,68]:[6*asleep,311+breath*2.1-158*asleep,216+74*asleep],yaw,pitch,.043*cos(.66*r))
   const body=basis([0,0,0])
-  if(!cat)body.amount=asleep
+  if(cat){
+    const coiled=curledHead(),look=.16*sleep.stir*sin(.7*r)
+    coiled.p=[coiled.p[0],coiled.p[1]+.8*breath,coiled.p[2]]
+    // The head rides on the neck as the body coils, then tucks in.
+    const tuck=basis([0,0,0],look,.35*(1-sleep.head)-.2*sleep.stir,0)
+    head=turnFrame(head,attach(coiled,pivot(tuck,[0,-30,-40])),clamp(asleep))
+  }
+  body.amount=asleep
   body.y[1]+=breath*(cat?.0056:.0094)
   body.x[0]+=breath*(cat?.0091:.0071)
   const ear=(s)=>{
     const twitch=span((r+s*2.3+12)%10.4,4.1,4.24,4.32,4.76)
-    const yaw=s*(.21+(.125*sin(.83*r+s)+.41*twitch)*(1-.97*asleep))
-    const angle=basis([0,0,0],yaw,.09*twitch,-s*.117*twitch)
+    const relax=1-.97*deep
+    const yaw=s*(.21+.18*deep*(cat?1:0)+(.125*sin(.83*r+s)+.41*twitch)*relax)
+    const angle=basis([0,0,0],yaw,.09*twitch*relax+(cat?.2*deep:0),-s*.117*twitch*relax)
     return attach(head,pivot(angle,cat?[38*s,21,-7]:[55*s,33,-7]))
   }
   const curl=cat?.44+.36*sin(r*1.65+.46*sin(.88*r))+.16*sin(.42*r):
     (.4+.34*sin(5.7*r)+.21*sin(3.6*r))*span(r%14.7,1,1.32,5,6.43)
-  const warm=smooth(20,32,c.temp)*(1-doze)
-  return {body,head,eyes:{...head,amount:max(blink,doze)},
-    jaw:{...head,amount:warm*(.83+.154*sin(6.7*r))},
+  const warm=smooth(20,32,c.temp)*(1-doze)*(1-asleep)
+  const frames={body,head,eyes:{...head,amount:max(blink*(1-yawn),nod,sleep.eyes,.8*yawn)},
+    jaw:{...head,amount:max(warm*(.83+.154*sin(6.7*r)),1.12*yawn)},
     left:ear(-1),right:ear(1),tail:{...basis([0,0,0]),amount:curl*(1-.973*doze)}}
+  if(!cat)return frames
+  Object.assign(frames,catTailFrames(.11*sin(.47*r)*alert,curl*(1-.973*doze)*.95,clamp(sleep.tail),asleep,turnFrame))
+  // The whole animal turns about the seat while it stands to settle.
+  const spin=basis([0,0,0],sleep.turn)
+  for(const k of Object.keys(frames))frames[k]={...attach(spin,frames[k]),amount:frames[k].amount}
+  return frames
 }
 
 // The same corner appears in up to four quads. Reuse transformed coordinates
@@ -146,7 +172,7 @@ function occlusion(cat,name,x,y,z,nx,ny,nz){
     const fold=cat?spot(Math.abs(x)-55,y-67,12,78):spot(Math.abs(x)-94,y-96,24,87)
     return lit*feet*(1-.52*neck-.23*fold+.061*chest)
   }
-  if(name==='tail')return lit*(1-.48*bell(y,cat?9:21))
+  if(name.startsWith('tail'))return lit*(1-.48*bell(y,cat?9:21))
   if(name==='left'||name==='right')return lit*(.59+.56*smooth(cat?24:37,cat?69:102,y))
   if(name==='eyes')return 1
   return lit*(1-.37*smooth(cat?-21:-33,cat?-56:-77,y)-.13*smooth(cat?24:37,cat?60:74,y))
@@ -211,7 +237,8 @@ export class AnimalRig {
       fn(w.root,0)
       const end=g.n
       let target=null
-      if(animated){
+      if(typeof animated==='function')target=animated(g.buffer.slice(start,end),start)
+      else if(animated){
         fn(w.root,1)
         if(g.n-end!==end-start)throw Error('Unmatched animal pose')
         target=g.buffer.slice(end,g.n)
@@ -245,6 +272,7 @@ export class AnimalRig {
       }
     }
     if(this.walking)this.parts=bindPug(this.parts,buffer)
+    else if(home.cat)this.parts=bindCatTail(this.parts,buffer,lod)
     for(const p of this.parts){
       for(let k=p.start;k<p.end;k+=stride){
         if(buffer[k+8]!==M.hair&&buffer[k+8]!==M.fur)continue

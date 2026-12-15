@@ -11,6 +11,8 @@ function lookingGlass(f,w,h){
   // red canopy and a green tiled wall face the shop across the first landing.
   const n=36
   const p=(i,k,z)=>[w*k*cos(TAU*i/n),h*k*sin(TAU*i/n),z]
+  // Live reflection in front of the painted bands, inside the bevel.
+  f.mirror(0,0,-.0185,1.82*w,1.82*h,'oval')
   for(let i=0;i<n;i++){
     for(const [a,b,z,t,m,c] of [
       [.91,.94,-.014,-.019,M.glass,0xb9c0ac],

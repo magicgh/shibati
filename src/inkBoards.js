@@ -1,4 +1,4 @@
-import { lettering, handFor } from './handwriting.js'
+import { lettering, writer } from './handwriting.js'
 import { inkPaths } from './glyphs.js'
 import { rng, max, min, floor, clamp, sqrt, mix, PI } from './math.js'
 
@@ -156,17 +156,17 @@ function cell(ctx,ch,mark,w,h,images) {
   return true
 }
 
-function signCharacter(ctx,ch,card,images,native,w,h,writer,variant) {
+function signCharacter(ctx,ch,card,images,native,w,h,hand,variant) {
   const {kind,label}=card
-  // Choose the tool for the entire board. A vertical and a horizontal
-  // panel on a shop share their contours, including isolated characters.
+  // One writer and one tool for the entire board, chosen in paintBoard.
   const painted=kind==='shop'||kind==='vertical'||kind==='seal'
   const note=kind==='paper'||kind==='ink'||kind==='chalk'
   if(painted||note||kind==='number'&&/[\u4e00-\u9fa5]/.test(label)){
     const nib=painted?'paint':kind==='chalk'?'brush':'pen'
-    const hand=kind==='number'?'pen':handFor(nib,writer)
-    const load=(painted?.006:note?.005:.012)*rng(variant^0x8ab123)(.54,1.53)
-    if(lettering(ctx,ch,nib,w,h,load,hand,variant))return
+    const load=(painted?.006:note?.005:.012)*rng(variant^0x8ab123)(.54,1.53)*hand.weight
+    // The writer's own unevenness, except on slate, which is worn separately.
+    const who=kind==='chalk'||kind==='number'?undefined:hand
+    if(lettering(ctx,ch,nib,w,h,load,kind==='number'?'pen':hand.family,variant,who))return
   }
   if(card.kind==='chalk'){
     ch=punctuation[ch]||ch
@@ -274,8 +274,13 @@ export function paintBoard(ctx, card, images, native) {
   let seed=card.bg+card.fg+W*512+H
   for(const ch of label) seed=Math.imul(seed,31)+ch.codePointAt(0)
   const r=rng(seed)
-  let writer=17
-  for(const ch of label)writer=Math.imul(writer,31)+ch.codePointAt(0)
+  // The same words are painted by the same hand, so a shop's horizontal and
+  // vertical boards match. A sign painter, a shopkeeper with a ballpoint and
+  // a waiter with chalk draw from different hands.
+  let author=17
+  for(const ch of label)author=Math.imul(author,31)+ch.codePointAt(0)
+  const painted=kind==='shop'||kind==='vertical'||kind==='seal'
+  const hand=writer(author,painted?'paint':kind==='chalk'?'chalk':'pen',label)
   const slate=kind==='chalk'
   const n=label.length,spare=(W-step*(slate?chalkLength(label):n))*.5
   baseLayer(ctx,card,r,spare)
@@ -293,7 +298,7 @@ export function paintBoard(ctx, card, images, native) {
     glyphs.translate(x,y)
     glyphs.rotate((styles[label]?.[j]||0)+r(-slant,slant)*.62)
     glyphs.transform(1,r(-drift,drift),r(-drift,drift),1,0,0)
-    signCharacter(glyphs,label[j],card,images,native,w*r(1-drift,1+drift),h*r(1-drift,1+drift),writer,seed+j*13717)
+    signCharacter(glyphs,label[j],card,images,native,w*r(1-drift,1+drift),h*r(1-drift,1+drift),hand,seed+j*13717)
     glyphs.restore()
   }
   glyphs.globalCompositeOperation='source-in'

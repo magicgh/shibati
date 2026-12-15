@@ -48,15 +48,13 @@ const strokes = {
 }
 
 const dec=n=>Number(n.toFixed(1))
-// Sample a stroke's centre line to form two edges. Short taps, rounded
-// shoulders and lifted ends have different widths and leave broken tips.
-function nib(stroke,width,r){
+function sample(stroke,line,curve){
   const pts=[]
   for(const item of stroke.match(/[MLQC][^MLQC]*/g)){
     const a=item.slice(1).trim().split(/[ ,]+/).map(Number)
     if(item[0]==='M'){pts.push(a);continue}
     const [x,y]=pts.at(-1)
-    const count=item[0]==='L'?3:7
+    const count=item[0]==='L'?line:curve
     for(let i=1;i<=count;i++){
       const t=i/count,s=1-t
       pts.push([0,1].map(j=>{
@@ -67,6 +65,13 @@ function nib(stroke,width,r){
       }))
     }
   }
+  return pts
+}
+
+// Sample a stroke's centre line to form two edges. Short taps, rounded
+// shoulders and lifted ends have different widths and leave broken tips.
+function nib(stroke,width,r){
+  const pts=sample(stroke,3,7)
   const left=[],right=[],lift=r(.08,.47)
   for(let i=0;i<pts.length;i++){
     const [x,y]=pts[i],a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)]
@@ -100,6 +105,118 @@ export function pen(text,x,y,size,advance,color,seed,weight=6,alpha=.95){
   }
   return '<g opacity="'+alpha+'">'+out+'</g>'
 }
+
+// A slate is written by one person with one stick of chalk. The stick keeps
+// its width whatever the size of the character. It lands as a denser dot,
+// skips where the board is dry and fades as the hand lifts. Figures are
+// dashed off: they lean further, bend more and break more often.
+export function chalkHand(seed){
+  const r=rng(seed)
+  return {r,lean:r(4,9),rise:r(-.03,.012),size:r(.05,.09),drift:r(.03,.055),
+    tilt:r(1.5,4),bend:r(2.4,3.6),shift:r(1.2,2.4)}
+}
+
+// One movement of the stick in board pixels, cut into butt-ended pieces so
+// alpha only doubles in the landing dot.
+function chalkStroke(pts,w,o,fast,r){
+  const n=pts.length,len=[0]
+  for(let i=1;i<n;i++)len.push(len[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]))
+  const total=len[n-1]
+  if(n<2||!(total>.5))return ''
+  const at=t=>{
+    const s=t*total
+    let i=1
+    while(i<n-1&&len[i]<s)i++
+    const f=Math.min(1,Math.max(0,(s-len[i-1])/((len[i]-len[i-1])||1)))
+    return [pts[i-1][0]+(pts[i][0]-pts[i-1][0])*f,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*f]
+  }
+  const piece=(t0,t1,width,alpha)=>{
+    if(t1-t0<.004)return ''
+    const list=[at(t0)]
+    for(let i=1;i<n-1;i++)if(len[i]>t0*total&&len[i]<t1*total)list.push(pts[i])
+    list.push(at(t1))
+    return '<path d="M'+list.map(([x,y])=>dec(x)+' '+dec(y)).join('L')+'" stroke-width="'+dec(width)+'" opacity="'+alpha.toFixed(2)+'"/>'
+  }
+  const [x0,y0]=pts[0]
+  let svg='<path d="M'+dec(x0)+' '+dec(y0)+'h.1" stroke-linecap="round" stroke-width="'+dec(w*r(.96,1.1))+'" opacity="'+(o*.8).toFixed(2)+'"/>'
+  const lift=total<w*2.2?1:1-r(fast?.22:.1,fast?.42:.24)
+  let from=0
+  if(total>w*4&&r()<(fast?.42:.24)){
+    const skip=r(.22,Math.max(.24,lift-.12)),gap=r(.05,.13)
+    svg+=piece(0,skip,w,o)+piece(skip,skip+gap,w*r(.62,.82),o*r(.22,.45))
+    from=skip+gap
+  }
+  const fade=lift+(1-lift)*.5
+  return svg+piece(from,lift,w,o)+piece(lift,fade,w*.8,o*.62)+piece(fade,1,w*.6,o*.36)
+}
+
+// Characters at (x,y), the centre of the first one, each size pixels tall.
+// part(u,v) keeps only the pieces of each stroke inside the 100 unit box
+// where it is true, for figures that were only half wiped off.
+export function chalk(hand,text,x,y,size,advance,{width=8,alpha=.92,part}={}){
+  const r=hand.r
+  let out='',drift=0
+  for(const [i,ch] of Array.from(text).entries()){
+    const fast=/[0-9]/.test(ch)
+    drift=drift*.5+r(-1,1)*hand.drift
+    const k=size*.01*(1+r(-hand.size,hand.size))
+    const cx=x+advance*i+r(-.035,.035)*size,cy=y+(drift+hand.rise*i)*size
+    const turn=r(-hand.tilt,hand.tilt)*Math.PI/180
+    const lean=Math.tan((hand.lean+(fast?r(5,9):r(-2,2)))*Math.PI/180)
+    const bend=hand.bend*(fast?1.35:1),shift=hand.shift*(fast?1.5:1)
+    const a=r(0,6.3),b=r(0,6.3),c=r(-1,1)*bend,d=r(-1,1)*bend
+    const place=(u,v)=>{
+      const p=u+c*sin(v*.047+a)+.4*d*sin(u*.061+b)-50,q=v+d*sin(u*.052+b)+.4*c*cos(v*.058+a)-50
+      const s=p-lean*q
+      return [cx+k*(s*cos(turn)-q*sin(turn)),cy+k*(s*sin(turn)+q*cos(turn))]
+    }
+    for(const stroke of strokes[ch].match(/M[^M]*/g)){
+      // Each movement starts a little off and runs a little long or short.
+      const pts=sample(stroke,5,9),[u0,v0]=pts[0]
+      const du=r(-1,1)*shift,dv=r(-1,1)*shift,spin=r(-.05,.05)*(fast?1.6:1),reach=r(.93,1.07)
+      const moved=pts.map(([u,v])=>{
+        const p=(u-u0)*reach,q=(v-v0)*reach
+        return [u0+du+p*cos(spin)-q*sin(spin),v0+dv+p*sin(spin)+q*cos(spin)]
+      })
+      const weight=width*(fast?.92:1),strength=alpha*r(.84,1.04)
+      let run=[]
+      for(const p of [...moved,null]){
+        if(p&&(!part||part(p[0],p[1]))){run.push(place(...p));continue}
+        if(run.length>1)out+=chalkStroke(run,weight,strength,fast,r)
+        run=[]
+      }
+    }
+  }
+  return out
+}
+
+// A ruled line drawn freehand along the given points.
+export function chalkLine(hand,points,width,alpha,fast=false){
+  const r=hand.r,pts=[]
+  const a=r(0,6.3),wave=r(.6,1.6)
+  for(let j=1;j<points.length;j++){
+    const [x0,y0]=points[j-1],[x1,y1]=points[j]
+    const steps=Math.max(2,Math.ceil(Math.hypot(x1-x0,y1-y0)/24))
+    for(let i=j>1?1:0;i<=steps;i++){
+      const t=i/steps,x=x0+(x1-x0)*t
+      pts.push([x,y0+(y1-y0)*t+wave*sin(x*.021+a)+.5*wave*sin(x*.067+2*a)])
+    }
+  }
+  return chalkStroke(pts,width,alpha,fast,r)
+}
+
+// Shared by every chalk group on a slate: grain from the board's surface,
+// ragged edges and a little dust around fresh strokes.
+export const chalkGrain='<filter id="chalk" color-interpolation-filters="sRGB">'+
+  '<feTurbulence type="fractalNoise" baseFrequency=".46" numOctaves="3" seed="4" result="noise"/>'+
+  '<feColorMatrix in="noise" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 4.6 0 0 0 -1.35" result="grain"/>'+
+  '<feComposite in="SourceGraphic" in2="grain" operator="in" result="specks"/>'+
+  '<feComponentTransfer in="specks" result="body"><feFuncA type="linear" slope="1.6" intercept="-.2"/></feComponentTransfer>'+
+  '<feTurbulence type="fractalNoise" baseFrequency=".2" numOctaves="2" seed="13" result="wave"/>'+
+  '<feDisplacementMap in="body" in2="wave" scale="5" xChannelSelector="R" yChannelSelector="G" result="ragged"/>'+
+  '<feGaussianBlur in="SourceGraphic" stdDeviation="2.8" result="soft"/>'+
+  '<feComponentTransfer in="soft" result="dust"><feFuncA type="linear" slope=".2"/></feComponentTransfer>'+
+  '<feMerge><feMergeNode in="dust"/><feMergeNode in="ragged"/></feMerge></filter>'
 
 export function art(name,width,height,label,background,content){
   const key='noodles/'+name

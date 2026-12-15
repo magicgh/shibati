@@ -1,12 +1,12 @@
-import { celestialUniforms, setCelestial, celestial } from './celestial.js'
+import { celestialUniforms, setCelestial, celestial, nightGlow, cityGlow } from './celestial.js'
 import { shadeWardrobe } from "../wardrobeShader.js"
 import { patina } from './patina.js'
-import { glowSkyline } from '../skyline/luminaire.js'
+import { glowSkyline, cityShade, roomTint } from '../skyline/luminaire.js'
 import { riverLight } from './yangtze.js'
 import { grade, field, lightRect } from '../geography.js'
 import { bottleGlass } from './bottle.js'
 import { rainSlopes, waterMask, reflectWater } from './water.js'
-import { shadePortrait } from "../portraitShader.js"
+import { shadePortrait, skinRelief, skinSky, skinWrap } from "../portraitShader.js"
 import { extinction } from './atmosphere.js'
 import { shadeBroth } from "../hotpotShader.js"
 import { figSeason, balconySeason } from "../phenology.js"
@@ -176,8 +176,9 @@ export function districtMaterial(u,maps){
     If(sign.not().and(leaves.not()),()=>{
       baseColor.mulAssign(vec3(1).sub(vec3(.26,.187,.232).mul(dirt)))
     })
+    // Water in the pores of sandstone traps light: soaked stone loses about two fifths of its albedo.
     If(wet,()=>{
-      baseColor.mulAssign(float(1).sub(damp.mul(.293)))
+      baseColor.mulAssign(float(1).sub(damp.mul(.42)))
     })
     const bump=select(sign.or(is(M.plain)),0,select(is(M.stone),float(1.85).sub(damp.mul(.67)),1.59))
     // A second physical scale breaks up repeating tile edges under close inspection.
@@ -202,25 +203,27 @@ export function districtMaterial(u,maps){
     const uvNormal=select(flat,vec3(normalTex.x,0,normalTex.y),
       select(abs(facing.x).greaterThan(abs(facing.z)),vec3(0,normalTex.yx),vec3(normalTex,0)))
     const normal=normalize(facing.add(uvNormal).add(vec3(0,.00001,0))).toVar()
-    const puddle=float(0).toVar(),slopes=vec2(0).toVar()
-    If(wet.and(u.pools.greaterThan(.005)).and(range.lessThan(49)),()=>{
+    skinRelief(a,pos,normal,range,skin,maps)
+    const puddle=float(0).toVar(),slopes=vec2(0).toVar(),lift=float(0).toVar()
+    If(wet.and(u.pools.greaterThan(.005)).and(range.lessThan(60)),()=>{
       const pools=texture(maps.water,fieldUV).level(0).r
-      const mask=waterMask(u,patch.g,pools,macro,micro.r)
+      const mask=waterMask(u,patch.g,pools,macro,micro.r,range)
       puddle.assign(mask.mul(smoothstep(.81,.974,facing.y)))
-      If(puddle.greaterThan(.003).and(range.lessThan(15)),()=>{
+      lift.assign(pools.mul(puddle).mul(255/14000))
+      If(puddle.greaterThan(.003).and(range.lessThan(18)),()=>{
         slopes.assign(rainSlopes(u,pos,range))
       })
       const topNormal=normalize(vec3(slopes.x.mul(.095),1,slopes.y.mul(.095)))
-      normal.assign(normalize(mix(normal,topNormal,puddle.mul(.957))))
+      normal.assign(normalize(mix(normal,topNormal,smoothstep(0,.55,puddle))))
       baseColor.mulAssign(float(1).sub(puddle.mul(.185)))
     })
     const nd=clamp(dot(normal,dir.negate()),0,1)
     const nl=dot(normal,u.sun)
     const lit=nearShadow(u,maps,pos,facing,nl,solarShadow(u,maps.light,pos,nl))
-    const cosine=select(leaves,abs(nl).mul(.44).add(.52),select(skin,clamp(nl.mul(.8).add(.2),0,1),max(0,nl)))
+    const cosine=select(leaves,abs(nl).mul(.44).add(.52),select(skin,skinWrap(nl),max(0,nl)))
     const base=ac.x.mul(ac.x.mul(.21).add(.79)).mul(value).mul(value)
-    const ambient=normal.y.mul(.157).add(.302).mul(ac.y).add(.079).add(normal.y.mul(.047))
-      .mul(normal.x.mul(.106).add(normal.z.mul(.062)).add(1))
+    const ambient=select(skin,skinSky(normal,ac,u.sun),normal.y.mul(.157).add(.302).mul(ac.y).add(.079).add(normal.y.mul(.047))
+      .mul(normal.x.mul(.106).add(normal.z.mul(.062)).add(1)))
     const lamps=vec3(1.85,.74,.29).mul(ac.z).add(vec3(.54,1.05,.94).mul(ac.w))
     const softLamps=lamps.div(lamps.mul(.21).add(1)).mul(u.lampGain).mul(power)
     const bounce=texture(maps.diffuse,fieldUV).level(0)
@@ -228,7 +231,7 @@ export function districtMaterial(u,maps){
       .mul(smoothstep(.48,.5,max(abs(fieldUV.x.sub(.5)),abs(fieldUV.y.sub(.5)))).oneMinus())
     const occlusion=float(1).sub(bounce.a.mul(traced).mul(.377))
     const indirect=bounce.rgb.mul(traced).mul(vec3(.055,.054,.046))
-    const lighting=u.ambient.mul(ambient.mul(occlusion).add(indirect))
+    const lighting=u.ambient.mul(cityShade(u,pos)).mul(ambient.mul(occlusion).add(indirect))
       .add(u.sunPower.mul(cosine).mul(lit)).add(softLamps)
     const result=baseColor.mul(baseColor).mul(base).mul(lighting).toVar()
     If(u.litCount.greaterThan(0).and(range.lessThan(38)),()=>{
@@ -289,7 +292,7 @@ export function districtMaterial(u,maps){
         .add(select(is(M.glass),ac.y.add(.32).mul(.07).mul(stain.add(.44)),0))
         .mul(u.dayMix.mul(.83).add(.17))
       result.addAssign(vec3(.78,.94,1.07).mul(reflection).add(vec3(1.2,.92,.63).mul(highlight).mul(gloss)))
-      If(wet,()=>{reflectWater(u,result,nd,normal,gloss,puddle,ac.y,range,slopes)})
+      If(wet,()=>{reflectWater(u,result,nd,normal,gloss,puddle,ac.y,range,slopes,dir,pos,reflection,damp)})
     })
     If(leaves,()=>{
       const glow=pow(max(0,dot(dir,u.sun)),2).mul(lit).mul(u.flux)
@@ -338,13 +341,17 @@ export function districtMaterial(u,maps){
     const emission=select(is(M.light),max(.1,ac.x).mul(2.5),
       select(is(M.night),u.dayMix.oneMinus().mul(.66).add(.06),select(sign,max(0,ac.x.sub(1)),
         select(is(M.skyline).and(stain.greaterThan(.85)),u.dayMix.oneMinus().mul(.62),0))))
-    result.addAssign(baseColor.mul(baseColor).mul(value).mul(emission).mul(power).mul(u.lampGain.sqrt()))
-    glowSkyline(u,a,range,power,color,result)
-    If(is(M.river),()=>riverLight(u,pos,dir,color,ac.x,result))
+    const glowing=select(is(M.skyline),roomTint(a,color),baseColor.mul(baseColor))
+    result.addAssign(glowing.mul(value).mul(emission).mul(power).mul(u.lampGain.sqrt()))
     const fog=extinction(u,pos,range)
+    glowSkyline(u,a,range,power,color,result,fog)
+    If(is(M.river),()=>riverLight(u,pos,dir,color,ac.x,result,fog))
     const scatter=pow(max(0,dot(dir,u.sun)),4).mul(min(range,86).mul(.006).add(.41)).add(lit.mul(.052)).mul(u.flux)
-    const air=u.haze.add(vec3(1,float(.72).sub(u.amber.mul(.23)),float(.47).sub(u.amber.mul(.34))).mul(scatter))
-    return vec4(mix(result,air,fog),select(wet.and(puddle.greaterThan(.172)),range.negate(),range))
+    const air=u.haze.mul(nightGlow(u,dir.y)).add(cityGlow(u,dir)).add(vec3(1,float(.72).sub(u.amber.mul(.23)),float(.47).sub(u.amber.mul(.34))).mul(scatter))
+    // Standing water reports the distance to its flat surface, not to the
+    // hollow beneath it, so screen-space occlusion and reflections see a pool.
+    const pool=range.sub(lift.div(max(.05,dir.y.negate())))
+    return vec4(mix(result,air,fog),select(wet.and(puddle.greaterThan(.172)),pool.negate(),range))
   })()
   return mesh
 }

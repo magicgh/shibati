@@ -1,6 +1,7 @@
 import { clamp, floor, stride, M } from './math.js'
 import { specialCards } from './inkAtlas.js'
 import { boardSize, hex, outlinePixels, paintBoard } from './inkBoards.js'
+import { turnPage, closePage } from './handwriting.js'
 
 // Leave six repeated pixels around every tile for texture filtering. At greater
 // distances the small text can fall back to a dim shape without colour bleed.
@@ -103,7 +104,10 @@ export function letters(w,images=new Map()){
       if(paint||key&&images.has(key)){
         ctx.fillStyle=hex(c.bg)
         ctx.fillRect(0,0,sw,sh)
-        if(paint)paint(ctx,sw,sh)
+        if(paint){
+          turnPage()
+          try{paint(ctx,sw,sh)}finally{closePage()}
+        }
         else ctx.drawImage(images.get(key),0,0,sw,sh)
         if(!dst)art=ctx.getImageData(0,0,W,H).data
         if(key)cards.set(key,[(c.x+.5)/width,(c.y+.5)/height,(W-1)/width,(H-1)/height])

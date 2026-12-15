@@ -7,8 +7,9 @@ import drain from './drain.js'
 import pots, { balconies } from './pots.js'
 import salvage from './salvage.js'
 import ivy from './ivy.js'
+import refuse from './refuse.js'
 
-const build={litter,shade,meadow,drain,pots,salvage,ivy}
+const build={litter,shade,meadow,drain,pots,salvage,ivy,heap:refuse}
 export {locations,siteAt}
 export function vergeKey(c){return c.season}
 

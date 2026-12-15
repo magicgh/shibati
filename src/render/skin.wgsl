@@ -18,6 +18,12 @@ struct Frame {
 fn rotate(b:Joint,v:vec3f)->vec3f {
   return b.x.xyz*v.x+b.y.xyz*v.y+b.z.xyz*v.z;
 }
+fn column(b:Joint,i:u32)->vec4f {
+  if i==0u {return b.x;}
+  if i==1u {return b.y;}
+  if i==2u {return b.z;}
+  return b.p;
+}
 @compute @workgroup_size(128)
 fn main(@builtin(global_invocation_id) thread:vec3u){
   let i=thread.x;
@@ -29,7 +35,22 @@ fn main(@builtin(global_invocation_id) thread:vec3u){
   var p=data.a.xyz;
   var n=vec3f(data.a.w,data.b.xy);
   let morph=bone.p.w;
-  if morph!=0.0 {
+  if bone.y.w<0.0 {
+    // Facial shape keys: each record holds the position and normal deltas
+    // of two keys. The weights fill the joint after the part's own.
+    if data.d.w>=0.0 {
+      let weights=frame.joint[u32(data.d.z)+1u];
+      let base=u32(data.d.w);
+      let records=(u32(-bone.y.w)+1u)/2u;
+      for(var r=0u;r<records;r++){
+        let key=rest[base+r];
+        let q=column(weights,r/2u);
+        let w=select(q.xy,q.zw,(r&1u)==1u);
+        p+=key.a.xyz*w.x+vec3f(key.b.zw,key.c.x)*w.y;
+        n+=vec3f(key.a.w,key.b.xy)*w.x+key.c.yzw*w.y;
+      }
+    }
+  }else if morph!=0.0 {
     let other=rest[u32(data.d.w)];
     p=mix(p,other.a.xyz,morph);
     n=mix(n,vec3f(other.a.w,other.b.xy),morph);

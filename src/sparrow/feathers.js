@@ -196,9 +196,11 @@ function wing(f,lod,s,open){
 export function claws(f,lod,shape,sign){
   // Three forward toes, one opposing hind toe. The first pad bears on the
   // top ridge. Each next phalanx follows the wire towards its underside.
+  // Without a wire the toes splay flat on paving 7 mm above the root.
   for(const s of both){
     const x=s*9.42
     const at=(a,w=.61)=>{
+      if(!shape)return [x,7+w,9.6*a]
       const [y,z]=wireSurface(shape,a,sign)
       return [x,y+cos(a)*w,z+sin(a)*w]
     }

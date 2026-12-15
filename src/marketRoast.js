@@ -1,4 +1,4 @@
-import { M, PI, TAU, cos, sin, abs, clamp, tint, rng } from './math.js'
+import { M, PI, TAU, cos, sin, abs, clamp, tint, rng, smooth } from './math.js'
 import { pipe, cylinder, turned } from './interiorProps.js'
 import { grid } from './fruitSurface.js'
 import { colorMix } from './humanMesh.js'
@@ -66,9 +66,14 @@ export function roastFrame(f,s){
   carryingStand(f,1.6,.74,.358,68222,1.453,-.401)
   for(const x of [-.697,-.063])for(const z of [-.243,.247])
     f.box(x,.508,z,.044,.298,.041,M.wood,0x704326)
-  f.box(0,.367,0,1.511,.018,.607,M.plank,0x77523c)
-  f.box(trayX,h-.029,0,.728,.058,.681,M.wood,0x835936)
-  f.box(trayX,h-.122,-.304,.698,.164,.022,M.plank,0x704730)
+  // The plank is notched where the four stand ropes run down past its
+  // corners and the posts rise past its ends. The tray's front left corner
+  // is cut back around the post on that side.
+  f.box(0,.367,0,1.32,.018,.607,M.plank,0x77523c)
+  for(const t of [-1,1])f.box(t*.702,.367,0,.084,.018,.54,M.plank,0x77523c)
+  f.box(trayX+.012,h-.029,0,.704,.058,.681,M.wood,0x835936)
+  f.box(-.738,h-.029,.036,.024,.058,.609,M.wood,0x835936)
+  f.box(trayX+.0045,h-.122,-.304,.689,.164,.022,M.plank,0x704730)
   f.box(trayX,h-.163,.273,.721,.261,.025,M.plank,0x503b29)
   for(const x of [-.705,-.059])f.box(x,h-.161,0,.029,.27,.539,M.wood,0x725340)
   f.w.detail(1,()=>{
@@ -84,32 +89,48 @@ export function roastFrame(f,s){
   barrel(f.child(ovenX,h,ovenZ))
 }
 
+// A sweet potato is an uneven spindle: blunt at the stem, drawn out to a
+// thin root at the other end, lumpy and slightly bent. Raw ones are red-
+// purple with soil in the creases; roasted ones darken and weep sugar.
 function tuber(g,seed,cooked,split=false){
-  const r=rng(seed),L=r(.113,.154),R=r(.035,.046),phase=r(0,TAU)
-  const skin=cooked?colorMix(0xa14a25,0x55291c,r(0,.65)):colorMix(0x975235,0x87323e,r(.18,.78))
-  const rings=[.028,.631,.862,.979,1,.924,.844,.55,.029]
-  const n=14,point=(t,v,k=0)=>{
+  const r=rng(seed),L=r(.14,.18),R=r(.031,.04),phase=r(0,TAU),bend=r(-.2,.2)*R,twist=r(0,TAU)
+  const skin=cooked?colorMix(0x6a2f1f,0x4a2318,r(0,.7)):colorMix(0x76293a,0x8a3f37,r(0,1))
+  const n=12,rows=12
+  const point=(t,v,k=0)=>{
     const a=TAU*t,c=cos(a),s=-sin(a)
-    const low=Math.min(7,Math.floor(v*8))
-    const radius=R*(rings[low]+(rings[low+1]-rings[low])*(8*v-low))
-    const q=radius*(1+.051*cos(a*3+phase+5*v)+.028*sin(a*5+v*19))+k
-    return [q*c+.009*sin(PI*v+phase),R+q*s+.028*(v-.5)**2,(v-.5)*L]
+    const taper=Math.sin(PI*clamp(.015+.97*v,0,1))**(1.15-.55*v)
+    const lump=1+.07*sin(9*v+phase)+.045*cos(2*a+5*v+twist)+.025*sin(a*3+v*13)
+    const q=R*taper*lump+k
+    return [q*c+bend*Math.sin(PI*v),R*.9+.88*q*s+.022*(v-.5)**2,(v-.5)*L]
   }
-  grid(g,n,8,M.skin,skin,(u,v,i,j)=>{
+  grid(g,n,rows,M.skin,skin,(u,v,i,j)=>{
     const p=point(u,v)
-    const shade=.78+.34*(-sin(TAU*u))
-    const black=cooked?clamp(.18+r(-.2,.49)+.16*cos(i*.7+j)):r(.04,.47)
-    const raw=tint(skin,r(.92,1.05)),burn=colorMix(raw,0x28150d,black)
-    return [...p,shade,(j===0||j===8)&&r()<.65?0xdf994b:burn]
+    const up=-sin(TAU*u)
+    const shade=(.72+.36*up)*(j===0||j===rows?.7:1)
+    const streak=.5+.5*sin(TAU*u*5+v*3+phase)
+    let col=tint(skin,.94+.1*streak)
+    if(cooked){
+      // Charred where it lay against the drum, glossy where syrup oozed.
+      const char=clamp(.25+.4*sin(7*v+3*TAU*u+phase)+r(-.2,.25))
+      col=colorMix(colorMix(col,0x1e110b,char*.7),0x3b1a0a,.4*smooth(.6,1,sin(11*v+5*TAU*u+twist)))
+      col=colorMix(col,0x8c8378,.25*smooth(.3,1,up)*smooth(.5,1,sin(5*v-phase)))
+    }else col=colorMix(col,0x6e5a44,.45*smooth(0,-.9,up)+.15*smooth(.6,1,sin(13*v+phase)))
+    return [...p,shade*r(.95,1.04),col]
   },true)
+  // The thin root and the woody stem stub. A root against the side of the
+  // tray must stop short of the liner where it folds over the rail.
+  const root=point(0,0),stem=point(0,1)
+  const tip=[root[0]+r(-.008,.008),root[1]-.004,root[2]-r(.006,.014)]
+  g.bar(root,tip,R*.09,M.wood,cooked?0x2a160e:0x7a3a2e,4,R*.025,1)
+  g.bar(stem,[stem[0],stem[1]+.002,stem[2]+.007],R*.13,M.wood,cooked?0x231208:0x5c3a26,5,R*.1,1)
   g.w.detail(2,()=>{
     const rand=rng(5124+seed)
-    for(let i=0;i<42;i++){
-      const t=rand(.494,.996),v=rand(.08,.852)
-      const p=(a,b)=>point(t+a,v+b,.0012)
-      const w=rand(.005,.037),s=rand(.02,.125)
-      g.face(p(0,0),p(.003,s),p(w,s*.74),p(w*.66,.014),M.skin,
-        cooked?(i%4===0?0xce7730:0x382116):(i%3?0xa86542:0x5d2d23),[.76,.91,1.15,.64])
+    // Root scars on the raw skin, sugar blisters on the roasted.
+    for(let i=0;i<(cooked?16:9);i++){
+      const t=rand(.45,1.05),v=rand(.12,.88)
+      const w=cooked?rand(.008,.02):rand(.004,.007),h=cooked?rand(.02,.05):rand(.008,.014)
+      const p=(a,b)=>point(t+a,v+b,.0006)
+      g.face(p(-w,-h),p(w,-h),p(w,h),p(-w,h),M.skin,cooked?(i%3?0x2b1209:0x6e3512):0x5b2b2d,[.8,.9,1.1,.9])
     }
   })
   if(!split)return

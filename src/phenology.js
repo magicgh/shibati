@@ -3,16 +3,20 @@ import { region, surfaceHeight, inside, near } from './terrain.js'
 import { gust } from './breeze.js'
 import { clamp, smooth, rng, sin, cos, TAU, floor, tint, M } from './math.js'
 
-// The old leaves of Chongqing's Ficus virens persist through winter. Individual
-// crowns drop them in different weeks of spring, alongside coppery new leaves.
+// The old leaves of Chongqing's Ficus virens persist through winter. Each
+// crown keeps its own calendar: its old leaves yellow, fall within about ten
+// days and a week later the new ones break bud. The canopy shader follows
+// the same per-leaf dates; this is the crown average for litter and proxies.
 export function figSeason(c, offset=0){
-  const day=c.index+c.hour/24-offset
-  const turn=smooth(67,100,day)*(1-smooth(102,124,day))
-  const fall=smooth(78,100,day)*(1-smooth(105,127,day))
-  const flush=smooth(92,115,day)*(1-smooth(122,168,day))
-  const density=clamp(.92-.46*fall+.08*smooth(120,168,day)*(1-smooth(264,320,day)))
+  const day=((c.index+c.hour/24-offset)%365+365)%365
+  const turn=smooth(66,84,day)*(1-smooth(88,97,day))
+  const fall=smooth(80,86,day)*(1-smooth(93,100,day))
+  const flush=smooth(89,101,day)*(1-smooth(108,150,day))
+  const density=clamp(1-.86*smooth(84,94,day)*(1-smooth(93,108,day)))
   const winter=smooth(285,331,day)+1-smooth(14,65,day)
-  const litter=.054+.861*fall+.083*winter
+  // Leaves lie in the gutters for a couple of weeks after the drop.
+  const strewn=smooth(82,90,day)*(1-smooth(100,118,day))
+  const litter=.054+.861*Math.max(fall,strewn)+.083*winter
   // The rolling light cycle modulates the angle of thin leaves. Simulated
   // rain makes them weigh down slightly. Leaves never point at the camera.
   const droop=(1-smooth(5.7,8.8,c.hour)+smooth(17.5,20,c.hour))*.135+c.rain*.21

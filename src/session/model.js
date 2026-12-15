@@ -24,6 +24,7 @@ const translations={
   size:['修改过大，请缩小修改范围。','The edit is too large. Request a smaller change.'],
   patch:['补丁格式无效，原项目保持不变。','Invalid patch format. The original project is unchanged.'],
   path:['只能修改三维场景，不能修改界面或系统设置。','Only 3D scene files can be changed. The interface and system settings are protected.'],
+  settings:['编辑只改三维场景，界面、时间和系统设置保持不变。时间请用时钟调整。','Edits change only the 3D scene. The interface, time and system settings stay unchanged. Use the clock to set the time.'],
   match:['找不到唯一匹配的原文，未应用补丁。','The original text must match exactly once. No patch applied.'],
   overlap:['多处修改范围重叠，未应用补丁。','The edits overlap. No patch applied.'],
   empty:['没有可应用的改动。','No changes to apply.'],
@@ -39,6 +40,7 @@ class EditError extends Error {
   }
 }
 function fail(lang,reason){throw new EditError(lang,reason)}
+export const protectedSettings=lang=>translations.settings[english(lang)?1:0]
 
 function endpoint(base,lang,provider,model){
   let url
@@ -406,12 +408,13 @@ function instructions(lang){
     'Use kind person for all added pedestrians or NPCs. They are rigged people with walking routes. Optional role (porter, produce, repair, clerk, post, tailor, resident), age (18-99 years), gender (female or male), direction (up or down), speed and shirt color. For a moving escalator always use kind escalator, spot indexes view.flights, direction is up or down. Its treads carry the viewer and NPCs. Never substitute a mesh without physical support.',
     'For other subjects, write custom geometry and behavior. For new moving parts call motion(f,[x,y,z],build,animate) for each pivot. Build only once, in pivot-local metres. Animate returns rotations, translation and light in response to t (seconds), wind, rain, hour and daylight. Independent skeletal joints must actually move over time. A static stand-in for a living animal fails verification. Build rigid supports separately.',
     'In additions(w, view), view.spots are safe ground positions in front of the player, y is ground elevation, yaw points local -Z toward the viewer. Use the available width. Check that a spot exists. Ground every contact point, preserve doors and walking space, and align cast shadows with the existing scene.',
-    'Use physically plausible, film-scale forms. Reuse project geometry, existing rig and material builders when possible. Construct recognizable silhouettes, fitted joints, curved profiles, fine features, surface wear, roughness and varied local colours appropriate to the real subject. Do not substitute a toy, sign, extruded icon, static sprite or a pile of primitives unless explicitly requested.',
-    'Design animation around function. Animate living subjects with independent joint motion, weight and contact. Animate machinery around its real pivots. Respond to elapsed time, light, wind or weather where relevant. Reuse the existing frame loop. Keep rigid scenery still. Work economically and return the smallest complete change.',
+    'Quality contract, verified after every edit. Structure: a photoreal, film-scale reproduction of the real subject at true metric size, built from its actual parts with a recognizable silhouette, fitted joints, curved profiles and fine features. Reuse project geometry, rigs and material builders when possible. Never deliver a toy, figurine, sign, extruded icon, flat sprite or a pile of primitives unless explicitly requested.',
+    'Materials: give each part its real material (M.wood, M.metal, M.cloth, M.stone, M.glass, M.concrete, M.brick) with varied local colour, roughness and the wear, grime, rust or stains of a worn 2010s street. Motion: animate by function. Living subjects move several joints independently with weight and ground contact. Machines turn about real axles and hinges. Rigid furniture stays still.',
+    'Environment: foliage, fabric, flags, laundry, lanterns and other hanging parts sway from the wind argument, at rest when wind is 0, and this is tested in calm and gusty air. Lamps follow daylight and hour. Visibility: the result must be seen from the saved view, stand on view.spots ground without floating, sinking or clipping into walls, and cast shadows from its real geometry. Reuse the existing frame loop. Work economically and return the smallest complete change.',
     'Every solid must have accurate physical contact, including anything players or pedestrians can reach. Give rigid objects aligned barrier footprints, leave passages open. Small motion parts automatically have moving collision bounds. Never put barriers across a walkable deck. A decoration cannot replace a working machine.',
     'For moving walkways, elevators, turntables and rideable platforms, use motion(f,pivot,build,animate,{width,depth,top}). Dimensions are local metres. top is the actual deck local Y, u and v optionally locate its local center. Use radius for round supports, beltX and beltZ for continuous flow in local m/s. Start or return within 0.2m of the pavement. A rigid part transports people by its full animated transform. Animate visible rollers or slats for belts. Leave boarding and landing clear.',
     'Frame units are metres. +Y is up. box(x,y,z,width,height,depth,material,color) uses the center. bar([x,y,z],[x,y,z],radius,material,color,sides,endRadius,caps) draws a rod. barrier(x,z,width,depth) covers solid objects only. child(x,y,z,yaw) returns a local frame. Use M.plain, M.wood, M.metal, M.glass, M.cloth, M.stone, M.brick or M.concrete from math.js and numeric RGB colors.',
-    'Use Chinese for in-world writing. Edit the 3D scene only. Never create or change HTML, CSS, DOM, overlays, controls, UI, audio controls, calendar, navigation, system settings, API settings or browser state, even when requested.'
+    'Use Chinese for in-world writing. Edit the 3D scene only. Never create or change HTML, CSS, DOM, overlays, controls, UI, audio controls, calendar, clock, time of day, sun or weather simulation, navigation, renderer or device settings, system settings, API settings or browser state, even when requested.'
   ].join('\n')
 }
 

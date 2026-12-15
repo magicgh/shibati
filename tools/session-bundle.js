@@ -1,4 +1,4 @@
-import {sceneFile} from '../src/session/scope.js'
+import {sceneFile,streetFile} from '../src/session/scope.js'
 import {factory,registry} from '../src/session/moduleKit.js'
 import { build, transform } from 'esbuild'
 import { readFile, readdir } from 'node:fs/promises'
@@ -33,8 +33,7 @@ export function sessionBundle(){
       const path='src/session/'+name+'.js'
       files[path]=await readFile(join(root,path),'utf8')
     }
-    const keys=Object.keys(files).filter(path=>sceneFile(path)||
-      /^(?:src\/(?:nav|create|transport|simulation|live\/(?:collision|placement)|session\/(?:layer|preview))\.js)$/.test(path))
+    const keys=Object.keys(files).filter(streetFile)
     const items=[]
     for(let i=0;i<keys.length;i+=24){
       const batch=await Promise.all(keys.slice(i,i+24).map(async path=>[path,await factory(path,files[path],transform)]))

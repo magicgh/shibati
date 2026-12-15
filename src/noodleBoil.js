@@ -46,6 +46,16 @@ function surface(f,side,y,random){
       a=d;b=e
     }
   }
+  // Froth thrown up by the boil gathers in clots around the hanging basket.
+  if(cloudy)for(let i=0;i<13;i++){
+    const [x,z]=open(random)??[-.2,.15]
+    for(let j=0;j<4;j++){
+      const r=random(.0035,.0095),a=random(0,TAU),u=x+random(-.012,.012),v=z+random(-.012,.012)
+      const p=k=>[u+r*cos(a+k*TAU/6),y+.00052,v+r*.82*sin(a+k*TAU/6)]
+      f.face(p(0),p(1),p(2),p(3),M.glass,j%2?0xf0ead4:0xe6dfc4,[1.12,1.04,.97,1.06])
+      f.face(p(3),p(4),p(5),p(0),M.glass,j%2?0xf0ead4:0xe6dfc4,[1.06,.95,1.02,1.12])
+    }
+  }
   const count=cloudy?63:38
   for(let i=0;i<count;i++){
     const t=random(-1.409,1.409),d=i%3&&cloudy?random(.257,.283):random(.091,.268)
@@ -56,6 +66,15 @@ function surface(f,side,y,random){
     const left=point(-1,0),right=point(1,0)
     f.face(left,point(-.6,-.81),point(.52,-.896),right,M.glass,col,[.91,1.16,.93,.86])
     f.face(left,right,point(.6,.84),point(-.45,.923),M.glass,col,[.87,.918,.59,.774])
+  }
+}
+
+// A point of open water on the blanching side, clear of the hanging basket.
+function open(random){
+  for(let i=0;i<5;i++){
+    const d=.05+.21*Math.sqrt(random()),a=(random()-.5)*2.7
+    const x=-max(.036,d*cos(a)),z=d*sin(a)
+    if(Math.hypot(x+.145,z-.008)>.1)return [x,z]
   }
 }
 
@@ -85,11 +104,11 @@ function blanch(f,y,plan){
 // These values live on one existing steam source only. No scene reference
 // or callback is stored. A closed pot has no sources and no moving geometry.
 export function chargeBoiler(f,plan,steam,first){
-  const record={pos:f.at(0,0,0),yaw:f.a,vents:[]}
+  const record={pos:f.at(0,0,0),yaw:f.a,vents:[],glints:[]}
   const r=rng(14259+plan.day*112)
   for(const side of [-1,1]){
     const water=side<0
-    const y=water?.901+.026*plan.level:.861+.046*plan.stock
+    const y=water?plan.water:.861+.046*plan.stock
     basin(f,side,y,water?1.08:.973)
     f.w.detail(2,()=>{
       surface(f,side,y,r)
@@ -98,14 +117,26 @@ export function chargeBoiler(f,plan,steam,first){
     const source=steam[first+(water?0:1)]
     source.pos[1]=f.y+y+.008
     const k=plan.cook*(water?1:.55)
-    const count=Math.round(4+k*(water?21:10))
+    // The noodle water is held at a rolling boil over the ring burner. Its
+    // largest bubbles break nearest the middle, smaller ones near the wall,
+    // and none are spent under the hanging basket. The stock only simmers.
+    const count=Math.round(water?6+26*k:3+8*k)
     for(let i=0;i<count;i++){
-      const d=r(.052,.247),a=r(-1.085,1.085)
-      const x=side*max(.04,d*cos(a)),z=d*sin(a)
+      let d,a,x,z
+      do{
+        d=water?.045+.225*r()**.9:r(.052,.247);a=water?r(-1.3,1.3):r(-1.085,1.085)
+        x=side*max(.04,d*cos(a));z=d*sin(a)
+      }while(water&&Math.hypot(x+.145,z-.008)<.098)
+      const centre=1-d/.3
       record.vents.push({x,y,z,
-        speed:r(.79,1.61)*(.72+.68*k),phase:r(0,1),
-        radius:r(.004,.0126)*(.723+.402*k),stretch:r(.63,1),lean:r(-.33,.33)})
+        speed:r(.85,1.75)*(.74+.66*k),phase:r(0,1),
+        radius:min(.0162,r(.004,water?.0135:.0115)*(.75+.45*k)*(water?.75+.7*centre:1)),
+        stretch:r(.63,1),lean:r(-.33,.33)})
     }
+    // The broken surface of a rolling boil throws back the tube light in
+    // short glints that never stay in one place.
+    if(water)for(let i=0;i<Math.round(8+48*k*k);i++)
+      record.glints.push({y,period:r(.16,.34),phase:r(0,9),size:r(.0035,.0085)})
   }
   steam[first].boiler=record
 }
@@ -127,6 +158,18 @@ export function boilingWater(moving,stock,t,eye){
     if(d>5.1**2)continue
     const g=moving.root.child(x,y,z,b.yaw)
     const detail=1-smooth(2.7**2,5.1**2,d)
+    for(const [i,s] of b.glints.entries()){
+      const cycle=t/s.period+s.phase,n=Math.floor(cycle),life=sin(PI*(cycle-n))
+      const size=s.size*life*detail
+      if(size<.0012)continue
+      let k=0
+      const hash=()=>{const h=sin(i*127.1+n*311.7+(k++)*74.7)*43758.5453;return h-Math.floor(h)}
+      const spot=open(hash)
+      if(!spot)continue
+      const [x,z]=spot,a=hash()*PI,c=cos(a),e=sin(a),w=size*.3
+      g.face([x-size*c,s.y+.0007,z-size*e],[x-w*e,s.y+.0007,z+w*c],[x+size*c,s.y+.0007,z+size*e],
+        [x+w*e,s.y+.0007,z-w*c],M.glass,0xfff4d8,1.45+.3*hash())
+    }
     for(const v of b.vents){
       const a=(t*v.speed+v.phase)%1
       if(a<.054||a>.948)continue
@@ -139,7 +182,7 @@ export function boilingWater(moving,stock,t,eye){
       const radius=min(Math.abs(ox)-.007,.287-Math.hypot(ox,oz))
       const width=min(radius*.752,v.radius*emerge*(1.063+2.89*max(a-.51,0)))
       const hot=v.x<0
-      const color=tint(hot?0xd2c69e:0xbf8b49,1-.249*burst)
+      const color=tint(hot?0xdcd3b0:0xbf8b49,1-.249*burst)
       const cap=[ox+v.lean*width*.47,v.y+h,oz+width*.093]
       const pt=(j,r,rise)=>{
         const [p,q]=rim[j%8]
@@ -161,7 +204,7 @@ export function boilingWater(moving,stock,t,eye){
         const [next,peak,lift]=edge(j)
         const shine=1+.81*max(0,rim[(j+3)%8][0])**4*scale
         if(lift>burst*(.674+.819*(1-settle)))
-          g.face(last,next,peak,inside,M.glass,color,[.71,.78,shine,shine*.934])
+          g.face(last,next,peak,inside,M.glass,color,hot?[.6,.67,shine*1.12,shine*1.05]:[.71,.78,shine,shine*.934])
         last=next;inside=peak
       }
       if(detail>.88&&scale>.4&&burst===0){

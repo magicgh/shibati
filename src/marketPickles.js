@@ -1,4 +1,5 @@
-import { M, PI, TAU, cos, sin, tint, rng, clamp, floor, max, sqrt } from './math.js'
+import { M, PI, TAU, cos, sin, tint, rng, floor, max, sqrt, hypot, smooth } from './math.js'
+import { colorMix } from './humanMesh.js'
 import { grid } from './fruitSurface.js'
 import { bowl, contact } from './noodlePottery.js'
 import { cylinder, turned } from './interiorProps.js'
@@ -22,12 +23,23 @@ function crock(g,R,H,col,seed){
     const u=(k*(1+.007*cos(4*a+seed)+.004*cos(8*a+11*y))*R)+extra
     return [u*cos(a),H*(y+.0027*sin(a*5)*y),u*sin(a)]
   }
+  // Iron glaze breaks to amber where it runs thin over the shoulder rings
+  // and the lip. The foot ring is left as bare buff-red clay.
+  const amber=tint(col,1.9)
   grid(g,n,profile.length-1,M.stoneware,col,(u,v,i,j)=>{
     const [y,k,b]=profile[j],a=u*TAU
     const glaze=.84+.11*cos(3*a+seed)+.095*cos(6*a+y)+.13*max(0,cos(8*a+1.05))**8
-    return [...p(a,y,k),b*glaze,tint(j===0?0xa16745:col,r(.956,1.054)),null,u,y]
+    const thin=j===13||j===14||j===6?.34:j===5||j===12?.16:0
+    const c=j===0?0x7d523a:j===1?0x5a3522:tint(colorMix(col,amber,thin),r(.93,1.07))
+    return [...p(a,y,k),b*glaze,c,null,u,y]
   },true)
-  cylinder(g,0,H*.82,0,R*.63,H*.031,0x513924,M.stoneware,n,R*.638)
+  cylinder(g,0,H*.82,0,R*.63,H*.031,tint(col,.8),M.stoneware,n,R*.638)
+  // Water stands in the seal channel around the rim of the inverted bowl.
+  // It shares the glaze's catchlights, so the crock never reads as glass.
+  grid(g,n,1,M.stoneware,0x1d1914,(u,v)=>{
+    const a=u*TAU,k=R*(.449+.178*v)
+    return [k*cos(a),H*.853,k*sin(a),.72]
+  },true,[0,1,0])
   const ring=(y,k,h,c)=>cylinder(g,0,H*y,0,R*k,h,c,M.stoneware,n,R*k,false)
   for(const [y,k] of [[.471,1.01],[.647,.886],[.661,.858],[.763,.508]])ring(y,k,.0059,tint(col,1.37))
   turned(g,0,0,0,[[.846,.481,.68],[.884,.458,.89],[.947,.353,1.06],
@@ -39,12 +51,13 @@ function crock(g,R,H,col,seed){
       const [h,k]=profile[v],[y,s]=profile[v+1]
       const q=(i,t)=>p(a+w*i,h+(y-h)*t,k+(s-k)*t,.0012)
       g.face(q(.5,r(.06,.473)),q(1,.82),q(.768,.96),q(0,.84),M.stoneware,
-        j%7===0?0x926139:tint(col,r(.785,1.601)))
+        j%7===0?tint(amber,.8):tint(col,r(.78,1.32)))
     }
-    for(let j=0;j<24;j++){
-      const a=r(-3,0),th=r(.009,.078)
-      g.face(p(a,.853,.706),p(a+th,.866,.705),p(a+.042,.872,.668),p(a,.869,.615),
-        M.plain,tint(0xc69b6c,r(.51,.846)))
+    // A pale mineral line marks the top-up level on the channel wall.
+    for(let j=0;j<n;j++){
+      const a=TAU*j/n,b=TAU*(j+1)/n
+      g.face(p(a,.857,.626,-.0006),p(b,.857,.626,-.0006),p(b,.866,.629,-.0006),p(a,.866,.629,-.0006),
+        M.plain,tint(0x9c8d72,r(.62,.9)))
     }
   })
   const neck=R*.512
@@ -91,8 +104,8 @@ function cooper(f,R,H,phase){
 
 export function pickleFrame(f,s){
   const top=f.child(0,s.height,0)
-  crock(top.child(-.621,0,.123,-.09),.23,.598,0x73381b,26831)
-  crock(top.child(-.183,0,.153,.082),.182,.467,0x482717,21651)
+  crock(top.child(-.621,0,.123,-.09),.23,.598,0x3f2416,26831)
+  crock(top.child(-.183,0,.153,.082),.182,.467,0x2a1a10,21651)
   for(let i=0;i<tubs.length;i++){
     const [x,z,r,h]=tubs[i]
     cooper(top.child(x,0,z),r,h,1471+i)
@@ -103,11 +116,16 @@ export function pickleFrame(f,s){
   ticket(post.child(0,.523,-.026),'pickle',.219,.354,-.027,.017,46873)
   for(const y of [.593,.649])post.box(.001,y,-.013,.032,.01,.016,M.wood,0x8d6a41)
   f.w.detail(2,()=>{
+    // Brine dripped from the tongs soaks into the boards as soft dark rounds.
     const drips=rng(811)
-    for(let i=0;i<164;i++){
-      const x=drips(-.793,.82),z=drips(-.319,.277),l=drips(.002,.016),d=drips(.001,.058)
-      top.face([x-l,.0009,z],[x,.0009,z-.003],[x+l,.0009,z],[x,.0009,z+d],
-        M.wood,i%8===0?0x783414:i%6?0x5b381a:0x9c6c42,[.784,.817,.91,.876])
+    for(let i=0;i<52;i++){
+      const x=drips(-.793,.82),z=drips(-.319,.277),s=drips(.004,.013),e=drips(.7,1.3)
+      const c=i%7===0?0x6a3c22:i%3?0x4d3320:0x58391f
+      const q=Array.from({length:8},(_,k)=>{
+        const a=TAU*k/8+i,w=s*(1+.18*sin(k*2.3+i))
+        return [x+w*cos(a),.0009,z+w*e*sin(a)]
+      })
+      for(let k=0;k<8;k+=2)top.face([x,.0009,z],q[k],q[k+1],q[(k+2)%8],M.wood,c,[.8,.86,.86,.86])
     }
     // Stacked bamboo serving chopsticks hang off the rear beam.
     const q=top.child(-.385,-.304,.335,.013)
@@ -117,66 +135,121 @@ export function pickleFrame(f,s){
   })
 }
 
-const mixes={
-  radish:[0xb3653e,0xf4c394,0xf2a981,0xffdaac,0xd58263,0xd98458],
-  pepper:[0x79230c,0xb62c0d,0xd83517,0x9c150b,0xd94a1a,0xb22811],
-  beans:[0x565329,0x768034,0x889339,0x888134,0x725329,0x5e7028],
-  mustard:[0x68260e,0xbe6728,0xd58738,0x802b0c,0xa93711,0xcc7b47]
+// What comes out of the jar on a market morning: cut red radish with skin
+// on one face, mustard stems, coiled long beans and whole chillies. Each
+// heap stands proud of cloudy brine. Pickling turns green skins olive.
+const pickles={
+  radish:{flesh:[0xdcc8a2,0xd2b994,0xe0cdab,0xcbb08a],skin:0x9e3446,brine:0x51492f,size:[.012,.019],chili:.1},
+  mustard:{flesh:[0xb0a253,0xa29545,0xbdb060,0x948b3f],skin:0x66722e,brine:0x4b452b,size:[.009,.015],chili:.08},
+  beans:{flesh:[0x7a7533,0x6d6a2e,0x857e3c,0x625e28],brine:0x4a4429,chili:.12},
+  pepper:{flesh:[0xcf3a17,0xbe2c12,0xda521c,0xb22a10,0xa8a23e,0x9b9737],brine:0x553f26,chili:1}
+}
+const spow=(x,e)=>Math.sign(x)*Math.abs(x)**e
+
+// A cut block with rounded edges, tipped to rest on the heap.
+function chunk(g,x,y,z,s,o,rand,rich,stalk){
+  const n=rich?8:6,m=rich?5:3
+  const a=s*(stalk?rand(1.9,2.6):rand(1,1.7)),b=s*rand(.5,.75),c=s*rand(.65,1.05)
+  const tilt=rand(-.45,.45),roll=rand(-.35,.35),ct=cos(tilt),st=sin(tilt),cr=cos(roll),sr=sin(roll)
+  const flesh=o.flesh[floor(rand(0,o.flesh.length))],skin=rand()<.65,phase=rand(0,TAU)
+  // Knife cuts leave blocks, wedges and half moons rather than cubes.
+  const e1=rand(.3,.7),e2=rand(.38,.7),taper=rand(-.1,.45)
+  grid(g.child(x,y,z,rand(0,TAU)),n,m,M.skin,flesh,(u,v)=>{
+    const t=TAU*u,h=PI*(v-.5),k=spow(cos(h),e2)*(1+.07*sin(3*t+phase))
+    const px=a*k*spow(cos(t),e1),py=b*spow(sin(h),e2)*(1-taper*px/a),pz=c*k*spow(sin(t),e1)
+    const qy=py*ct-pz*st,qz=py*st+pz*ct
+    let col=flesh
+    if(stalk)col=colorMix(flesh,o.skin,smooth(-.2,1,px/a)*.7)
+    else if(skin)col=colorMix(flesh,o.skin,smooth(.15,.9,pz/c)**1.6)
+    return [px*cr-qy*sr,px*sr+qy*cr,qz,.62+.38*smooth(-1,1,(px*sr+qy*cr)/b),col]
+  },true)
 }
 
-function brine(g,z,r,h,kind,seed,full){
-  const rand=rng(seed),colors=mixes[kind],bean=kind==='beans',pepper=kind==='pepper'
-  const m=full?26:18,rows=full?9:7
-  const height=(x,y)=>{
-    const s=clamp(1-(x*x+y*y)/(r*r))
-    const piles=.71+.233*cos(x*33+seed)*sin(y*41+seed)+.091*sin(x*72-y*19)
-    return z+h*s**.711*piles+.0021*sin(x*109+seed)*cos(132*y)
-  }
-  // Salt water is visible in the shallow ring around the day's mound.
-  cylinder(g,0,z-.003,0,r+.002,.004,colors[0],M.glass,m)
-  grid(g,m,rows,M.skin,colors[0],(u,v)=>{
-    const d=r*max(.001,v),a=TAU*u,x=d*cos(a),y=d*sin(a)
-    return [x,height(x,y),y,rand(.568,.807),colors[floor(rand(0,colors.length))]]
+// A whole pickled chilli, curved and tapering from shoulder to tip.
+function chili(g,x,y,z,rand,rich){
+  const len=rand(.05,.082),R=rand(.0055,.0085),red=rand()<.74,{flesh}=pickles.pepper
+  const col=red?flesh[floor(rand(0,4))]:flesh[4+floor(rand(0,2))]
+  const bend=rand(-.22,.22)*len,dip=rand(-.15,.1)*len
+  const radius=[.05,.62,.92,1,.97,.88,.74,.56,.34,.08]
+  const q=g.child(x,y,z,rand(0,TAU))
+  grid(q,rich?6:4,radius.length-1,M.skin,col,(u,v,i,j)=>{
+    const t=j/(radius.length-1),a=TAU*u,r=R*radius[j]
+    const sx=(t-.5)*len,sz=bend*(t*t-.25),sy=dip*t*t
+    return [sx,sy+r*sin(a),sz+r*cos(a),.6+.4*smooth(-1,1,sin(a)),tint(col,.96+.08*sin(a))]
+  },true)
+  q.bar([-.5*len,.0005,-.25*bend],[-.5*len-.011,.004,-.25*bend+.002],R*.32,M.wood,0x6e6a2c,4,R*.25,1)
+}
+
+function heap(g,y0,R,peak,kind,seed,count,rich){
+  const rand=rng(seed),o=pickles[kind]
+  const height=(x,z)=>y0+peak*max(0,1-(x*x+z*z)/(R*R))**.8
+  // The shaded mass between the pieces is the same food, not brine.
+  const mass=tint(o.flesh[0],.44)
+  grid(g,rich?20:12,4,M.skin,mass,(u,v)=>{
+    const a=TAU*u,d=R*.96*(1-v),x=d*cos(a),z=d*sin(a)
+    return [x,height(x,z)-.006,z,.5+.18*v,tint(mass,.9+.1*sin(a*5+seed))]
   },true)
   g.w.detail(1,()=>{
-    const n=full?184:73
-    for(let j=0;j<n;j++){
-      const a=2.3985*j,d=r*.821*sqrt(j/n)
-      const x=d*cos(a),y=d*sin(a),theta=rand(0,TAU),c=cos(theta),s=sin(theta)
-      const color=bean&&j%13===2?0xb92e11:colors[1+floor(rand(0,colors.length-1))]
-      const stripe=rand()<.52
-      const w=bean?.0065:pepper?.011:kind==='mustard'?rand(.004,.009):rand(.008,.014)
-      const length=rand(.014,full?.033:.024),bend=rand(-.012,.014),lift=rand(.003,.009)
-      const p=(i,k,l)=>{
-        const u=length*i,v=bend*(1-i*i)+w*k*(pepper?.946-.46*i:1)
-        const X=x+c*u-s*v,Y=y+s*u+c*v
-        return [X,height(X,Y)+w*l*(1.147-.866*i*i)+lift*max(0,1-i*i),Y]
-      }
-      if(bean||pepper){
-        const body=pepper&&j%5===2?0x7b8628:color
-        for(let i=-2;i<2;i++){
-          const a=i*.5,b=a+.5
-          for(const k of [-1,1])g.face(p(a,k,.01),p(b,k,.02),p(b,0,.903),p(a,0,.94),
-            M.skin,body,k>0?[.64,.72,1,.87]:[.8,.89,1.31,1.23])
+    if(kind==='beans'){
+      // Long beans come out in loose coils. Neighbours run side by side.
+      for(let s=0;s<count*.16;s++){
+        let a=rand(0,TAU),d=R*.8*sqrt(rand()),x=d*cos(a),z=d*sin(a)
+        let dir=rand(0,TAU),curl=rand(-.32,.32)
+        const path=[]
+        for(let k=0;k<11;k++){
+          path.push([x,z,dir])
+          dir+=curl+rand(-.22,.22)
+          x+=.026*cos(dir);z+=.026*sin(dir)
+          const e=hypot(x,z)
+          if(e>R*.9){x*=R*.9/e;z*=R*.9/e;dir+=2.1}
         }
-        if(pepper)g.bar(p(-.953,0,.109),p(-1.21,.2,.01),.0021,M.plain,0x656325,4)
-      }else{
-        const peel=kind==='radish'&&stripe?0xc23522:tint(color,.774)
-        for(const side of [-1,0]){
-          g.face(p(side,-1,.354),p(side+1,-1,.284),p(side+1,1,.495),p(side,1,.507),M.skin,color,[.84,1.17,.963,1])
-          g.face(p(side,-1,-.186),p(side+1,-1,-.273),p(side+1,-1,.284),p(side,-1,.354),M.skin,peel)
-          g.face(p(side,1,.507),p(side+1,1,.495),p(side+1,1,-.317),p(side,1,-.135),M.skin,tint(color,.655))
+        const strands=2+floor(rand(0,3)),lift=s*.0011
+        for(let i=0;i<strands;i++){
+          const col=tint(o.flesh[floor(rand(0,o.flesh.length))],rand(.9,1.08)),r=rand(.0034,.0046)
+          const off=(i-(strands-1)/2)*.0092,start=floor(rand(0,3)),stop=11-floor(rand(0,3))
+          let prev=null
+          for(let k=start;k<stop;k++){
+            const [px,pz,d]=path[k],X=px-off*sin(d),Z=pz+off*cos(d)
+            const p=[X,height(X,Z)+r*.6+lift+.0015*sin(k*1.7+i),Z]
+            if(prev)g.bar(prev,p,r,M.skin,col,rich?5:3)
+            prev=p
+          }
         }
       }
-      if(j%3!==2){
-        const q=p(.083,.089,bean||pepper?.981:.547)
-        const k=j%4?.0023:.005
-        g.face([q[0]-k,q[1],q[2]],[q[0],q[1]+.0006,q[2]-.0017],
-          [q[0]+k,q[1],q[2]],[q[0],q[1]+.001,q[2]+.002],M.plain,
-          j%4?0xf8db88:j%8===0?0x547535:0xbe230f)
+      for(let k=0;k<count*o.chili;k++){
+        const a=rand(0,TAU),d=R*.8*sqrt(rand()),x=d*cos(a),z=d*sin(a)
+        chili(g,x,height(x,z)+.006,z,rand,rich)
+      }
+      return
+    }
+    for(let k=0;k<count;k++){
+      const a=k*2.39996+rand(-.3,.3),d=R*.9*sqrt((k+.5)/count)
+      const x=d*cos(a),z=d*sin(a),sunk=rand(-.012,.003)
+      if(kind==='pepper'||rand()<o.chili)chili(g,x,height(x,z)+.005+sunk*.5,z,rand,rich)
+      else{
+        const s=rand(...o.size)
+        chunk(g,x,height(x,z)+s*.3+sunk,z,s,o,rand,rich,kind==='mustard')
       }
     }
   })
+  return height
+}
+
+// Brine level, a wet band on the staves above it and a pale salt line.
+function brineLevel(g,R,H,y,o,n){
+  const wall=(h,k=0)=>R*(.854+.146*h/H)-.013+k
+  // Seen in the deep tub, the brine is dark. Like the crock glaze it keeps
+  // only narrow catchlights, instead of the grey sheen of a glass sheet.
+  grid(g,n,1,M.stoneware,o.brine,(u,v)=>{
+    const a=TAU*u,d=wall(y,-.0004)*(1-v)
+    return [d*cos(a),y,d*sin(a),.8,o.brine,null,.37,.61]
+  },true,[0,1,0])
+  for(let i=0;i<n;i++){
+    const a=TAU*i/n,b=TAU*(i+1)/n
+    const at=(t,h)=>[wall(h,-.0009)*cos(t),h,wall(h,-.0009)*sin(t)]
+    g.face(at(a,y-.002),at(b,y-.002),at(b,y+.007),at(a,y+.007),M.wood,0x4b3423,[.7,.7,.82,.82])
+    g.face(at(a,y+.007),at(b,y+.007),at(b,y+.0095),at(a,y+.0095),M.plain,0xa79a7c,.86)
+  }
 }
 
 function pincers(g){
@@ -191,7 +264,7 @@ function pincers(g){
 }
 
 export function pickleStock(f,c,remaining,open){
-  const early=c.hour<10.5,hot=c.month>=4&&c.month<=8
+  const early=c.hour<10.5,hot=c.month>=4&&c.month<=8,rich=!f.w.compact
   const selection=hot?['radish','beans','pepper','mustard']:['mustard','radish','beans','pepper']
   for(let j=0;j<tubs.length;j++){
     const [x,z,r,h]=tubs[j],g=f.child(x,0,z)
@@ -201,9 +274,12 @@ export function pickleStock(f,c,remaining,open){
       continue
     }
     const kind=selection[j]
-    const surface=h-.033+remaining*.021
-    brine(g,surface,r-.019,.012+.025*remaining,kind,1571+j+349*c.index,true)
-    pincers(g.child(.068,surface+.012,-.043,j?.805:-.145))
+    // The brine falls through the morning, the heap is sold down with it.
+    const level=h*.6+.035*remaining
+    brineLevel(g,r,h,level,pickles[kind],23)
+    const height=heap(g,level,r*.8,.028+.022*remaining,kind,1571+j+349*c.index,
+      Math.round((rich?150:60)*(.55+.45*remaining)),rich)
+    pincers(g.child(.068,height(.068,-.043)+.006,-.043,j?.805:-.145))
   }
   if(!open)return
   for(let j=0;j<dishes.length;j++){
@@ -212,9 +288,16 @@ export function pickleStock(f,c,remaining,open){
     const kind=selection[(j+2)%4]
     const enamel=j===0||j===3
     const y=bowl(g,0,.001,0,r,enamel?'cream':'blue',.202,1+j*2.48)
-    brine(g,y-.012,r*.907,(early?.019:.01)+.011*remaining,kind,821+j+c.index*79,false)
+    const o=pickles[kind]
+    grid(g,20,1,M.stoneware,tint(o.brine,1.25),(u,v)=>{
+      const a=TAU*u,d=r*.9*(1-v)
+      return [d*cos(a),y-.016,d*sin(a),.78,null,null,.37,.61]
+    },true,[0,1,0])
+    const height=heap(g,y-.016,r*.78,(early?.026:.018)+.012*remaining,kind,821+j+c.index*79,
+      rich?52:24,rich)
     if(j===1||j===3)for(const s of [-1,1]){
-      g.bar([.038+s*.006,y-.012,.024],[.094+s*.013,y+.18,.138],.0036,M.wood,0x8a582c,5,.005,1)
+      const base=height(.038,.024)
+      g.bar([.038+s*.006,base,.024],[.094+s*.013,base+.19,.138],.0036,M.wood,0x8a582c,5,.005,1)
     }
   }
 }

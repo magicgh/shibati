@@ -7,13 +7,29 @@ import {create} from '../create.js'
 import {view} from '../render/index.js'
 import {software} from '../render/fallback.js'
 import {simulate,updateSun} from '../simulation.js'
-import {assemble,validLayer,attach} from './layer.js'
+import {assemble,validLayer,attach,keepEntrances} from './layer.js'
+import {editedContacts} from '../live/collision.js'
 
-export async function start({snapshot,visit,eye,vacancies=[]}){
+// Code added to an existing street module has no barrier unless its author
+// wrote one. Derive the missing footprints from the faces the change added.
+// An oversized rebuild keeps only its declared barriers.
+function protect(state,baseline){
+  let boxes
+  try{boxes=editedContacts(state.world,baseline)}catch{return}
+  if(!boxes?.length)return
+  keepEntrances(state,boxes)
+  state.world.solids.push(...boxes)
+  state.world.globalSolids=boxes
+}
+
+export async function start({snapshot,visit,eye,vacancies=[],global=[],baseline}){
   const state=await create(wallTime(snapshot.date),()=>{},undefined,vacancies)
   if(vacancies.some(id=>!state.world.cleared.has(id))){
     state.dispose()
     throw Error('unwired')
+  }
+  if(global.length&&baseline){
+    try{protect(state,baseline)}catch(error){state.dispose();throw error}
   }
   state.visit=visit
   const walker=state.walker=new Walker(state.world)
@@ -48,9 +64,11 @@ export async function start({snapshot,visit,eye,vacancies=[]}){
     graphics?.dispose()
     graphics=next
   }
-  setEye(eye)
-  update(snapshot)
-  try{await backend()}catch(error){state.dispose();throw error}
+  try{
+    setEye(eye)
+    update(snapshot)
+    await backend()
+  }catch(error){state.dispose();throw error}
   return {
     state,walker,draw,
     get graphics(){return graphics},

@@ -1,4 +1,5 @@
 import { clamp, cos, max, min, mix, PI, sin, smooth, TAU } from './math.js'
+import { bedtime } from './animalSleep.js'
 
 const secondsPerStep=.484, stance=.622
 const span=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t))
@@ -16,9 +17,10 @@ function travel(t,duration,ease){
 // A home is the centre of the starting stance. Its heading points along the
 // clear strip reserved by the editor. No path depends on the viewer and no
 // accumulated animation state is required when a dog re-enters the frame.
-export function sleepingPug(c){
-  return rest(c)>.998
+export function sleepingPug(c,p={}){
+  return bedtime(p,c??{hour:13}).asleep
 }
+// Slow enough to change the breathing rate without a jump in its phase.
 const rest=c=>clamp(smooth(21.1,23.56,c?.hour??13)+smooth(5.28,3.4,c?.hour??13))
 
 function clock(p,t,c){
@@ -27,11 +29,18 @@ function clock(p,t,c){
   const walk=length>.04?.423+length/.411:2.618
   const turn=.24+walk+4.072,back=turn+2.608,home=back+walk
   const period=home+8.441
-  const night=rest(c)
+  const night=rest(c),bed=bedtime(p,c??{hour:13})
   const elapsed=max(0,t-(p.start??0))
-  const u=night>.998?period-.716:elapsed%period
+  // At bedtime the dog finishes the round it is on and only then lies down.
+  const u=bed.asleep&&!p.homeward?period-.716:elapsed%period
   const sign=sin(phase+1)>0?1:-1
-  return {length,walk,turn,back,home,night,u,sign,t:p.placed===undefined?elapsed:max(0,t-p.placed),phase}
+  return {length,walk,turn,back,home,night,asleep:bed.asleep?smooth(0,40,bed.t):0,u,sign,
+    t:p.placed===undefined?elapsed:max(0,t-p.placed),phase}
+}
+// Still out on the round, away from the final standing pause at home.
+export function homeward(p,t,c){
+  const s=clock({...p,homeward:true},t,c)
+  return s.u>.24&&s.u<s.home+7.725
 }
 
 function sample(clock,t){

@@ -1,7 +1,7 @@
-import { M, PI, TAU, sin, cos, tint, ink, rng } from './math.js'
+import { M, PI, TAU, sin, cos, tint, ink, rng, floor } from './math.js'
 import { rings, oval } from './model.js'
 import { basin, cylinder, drape, pipe, turned } from './interiorProps.js'
-import { bowlStack, steelCan, oilDrops } from './noodlePottery.js'
+import { bowlStack, steelCan, oilDrops, lathe } from './noodlePottery.js'
 import { delivery, jarName, cartonLabel } from './noodleLabels.js'
 
 const steel=0x949383
@@ -34,12 +34,31 @@ export function condimentBottle(f,x,y,z,r,h,c,b,name){
   jarName(p,name,0,h*.357,0,r*1.051,h*.161,.119*cos(x*21))
 }
 
-function crock(f,x,y,z,body,lid){
-  const q=f.child(x,y,z)
-  turned(q,0,0,0,[[0,.089,.52],[.026,.111,.77],[.09,.126],[.202,.12],[.237,.082],[.244,.079,.73],[.267,.104],[.296,.104]],body,M.glass,14)
-  cylinder(q,0,.291,0,.111,.019,lid,M.glass,14,.106)
-  cylinder(q,0,.309,0,.065,.029,lid,M.cloth,12,.024)
-  jarName(q,x>0?'酸菜':'芽菜',0,.162,0,.127,.097,-.07)
+// A Sichuan paocai crock in opaque iron glaze, which runs thin and amber over
+// the foot and the edge of the water seal. The lid is an inverted bowl whose
+// rim stands in the moat water, so no air reaches the brine. Brine spilt when
+// the lid comes off leaves the front of the seal and shoulder darker and wet.
+function crock(f,x,y,z,glaze,amber,seed){
+  const q=f.child(x,y,z),clay=0x8c5d40,r=rng(seed),n=f.w.compact?16:24
+  const front=n*(.75+r(-.05,.05)),reach=r(.9,1.6)
+  const wet=(s,depth)=>j=>{
+    const d=Math.abs(((j-front)%n+1.5*n)%n-.5*n),spread=n*(.16-.09*depth)+.6*sin(j*2.7+seed)
+    return s*(1-.55*Math.max(0,Math.min(1,(spread-d)/1.5))*(depth<reach?1:0))
+  }
+  const wall=[[0,.079,.5,clay],[.006,.085,.6,clay],[.016,.089,.72,amber],[.024,.095,.8],[.05,.1095,.88],
+    [.095,.1255,.97],[.135,.128,1],[.18,.1255,1.04],[.215,.1145,wet(1.06,1.4)],[.24,.0995,wet(1.02,1)],
+    [.252,.089,wet(.9,.8)],[.258,.0865,wet(.82,.6)],[.272,.0905,wet(.9,.4)],[.287,.0975,wet(1.04,.2),amber],
+    [.293,.0995,wet(1.1,0),amber],[.297,.0985,wet(1.12,0),amber],[.2975,.0955,1.05],[.293,.0925,.86],
+    [.284,.0895,.74],[.276,.0875,.7]]
+  f.w.intact(()=>{
+    lathe(q,wall,glaze,n,M.stoneware)
+    lathe(q,[[.281,.0889],[.281,.078]],0x231e18,n,M.stoneware)
+    lathe(q,[[.2832,.0889],[.2817,.0885]],0x9c8d72,n,M.plain)
+    lathe(q,[[.277,.0795,.6,amber],[.284,.08,.8,amber],[.296,.0795,.95],[.308,.0765,1.02],[.318,.0705,1.07],
+      [.326,.0615,1.1],[.331,.05,1.08,amber],[.3335,.04,.9,clay],[.334,.0365,.8,clay],[.3375,.0355,.95,clay],
+      [.3378,.032,1,clay],[.3365,.0295,.9,clay],[.3355,.028,.85,clay],[.3358,0,.9]],glaze,n,M.stoneware)
+  })
+  jarName(q,x>0?'酸菜':'芽菜',0,.137,0,.1288,.08,-.07)
 }
 
 // Slender, pitted, open shelving. The two clear work levels receive the bowls
@@ -66,26 +85,27 @@ export function rack(f,a){
     }
   }
   g.w.detail(2,()=>{
-    // A trio of nested strainers sits next to the flour and bean sacks.
-    for(let i=0;i<3;i++)basin(g,-.486,.112+.042*i,-.011,.185,i===0?0x843722:i===1?0x745b3b:0x556a57)
+    // A trio of nested strainers sits next to the flour and bean sacks. Each
+    // rests on the inner wall of the one below, .155 r up, clear of its floor.
+    for(let i=0;i<3;i++)basin(g,-.486,.112+.0288*i,-.011,.185,i===0?0x843722:i===1?0x745b3b:0x556a57)
     sack(g,-.042,.112,-.039,0x968769,-.23)
     sack(g,.402,.112,.008,0xb7a780,.084)
     steelCan(g,-.467,.474,.003,.178,.266,0x787566,16)
-    crock(g,-.095,.475,-.022,0x733c23,0x983721)
-    crock(g,.203,.474,.014,0x463221,0x7a2a1b)
+    crock(g,-.095,.474,-.022,0x3a2214,0x7a4a22,3)
+    crock(g,.203,.474,.014,0x231811,0x6b3f1c,8)
     steelCan(g,.502,.474,.026,.116,.172,0x72695c,14)
-    bowlStack(g,.485,1.241,-.023,6,.111,'blue',.631)
-    bowlStack(g,.192,1.241,-.08,4,.106,'enamel',.22)
-    bowlStack(g,-.053,1.241,-.06,8,.099,'blue',.18)
+    bowlStack(g,.485,1.24,-.023,6,.111,'blue',.631)
+    bowlStack(g,.192,1.24,-.08,4,.106,'enamel',.22)
+    bowlStack(g,-.053,1.24,-.06,8,.099,'blue',.18)
     for(let i=0;i<5;i++){
       const x=-.525+i*.26
       bowlStack(g,x,1.631,-.037+.057*sin(i*4),[6,4,9,6,5][i],.116,i===1?'enamel':'blue',i*.46)
     }
-    for(let i=0;i<4;i++)condimentBottle(g,-.592+i*.116,2.056,.017+.037*cos(i),.049,.267+.042*sin(i),
+    for(let i=0;i<4;i++)condimentBottle(g,-.592+i*.116,2.055,.017+.037*cos(i),.049,.267+.042*sin(i),
       i%3?0x4a2d1b:0x463325,i%3?0xad813a:0x983e21,['椒油','醋','醋','酱油'][i])
-    steelCan(g,.031,2.056,.001,.131,.184)
-    basin(g,.428,2.056,.023,.197,0x833722)
-    basin(g,.431,2.098,.012,.19,0x655040)
+    steelCan(g,.031,2.055,.001,.131,.184)
+    basin(g,.428,2.055,.023,.197,0x833722)
+    basin(g,.431,2.097,.012,.19,0x655040)
     delivery(g,.59,1.5,-.243,2,.164)
     oilDrops(g,.369,.861,-.022,.169,467)
     oilDrops(g,-.451,.861,-.027,.154,484)
@@ -131,8 +151,8 @@ export function prepBench(f,a,d){
       }else sack(q,u+.1,.153,-.059,i===3?0x97856d:0x978066,i*.041)
     }
     for(let i=0;i<3;i++){
-      const u=-1.015+.456*i
-      for(let k=0;k<3;k++)basin(q,u,.475+.035*k,.025,.177+.004*sin(i),[0x77533f,0x74443b,0x586868][(i+k)%3])
+      const u=-1.015+.456*i,r=.177+.004*sin(i)
+      for(let k=0;k<3;k++)basin(q,u,.475+.1555*r*k,.025,r,[0x77533f,0x74443b,0x586868][(i+k)%3])
     }
     for(let i=0;i<5;i++)condimentBottle(q,.165+i*.109,.475,-.067+.081*cos(i),.046,.24+.032*(i%2),
       i%2?0x58351e:0x553219,i%2?0x915638:0xb89545,['酱油','酱油','辣油','椒油','醋'][i])

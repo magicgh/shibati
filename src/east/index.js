@@ -3,6 +3,7 @@ import { conduits } from './conduits.js'
 import { enclosures } from './edges.js'
 import { planLots } from './plots.js'
 import { dwelling } from './houses.js'
+import { lines } from './clutter.js'
 import { oldFigs, landmarks, grates } from './landmarks.js'
 import { eastNetwork } from './network.js'
 import { pave } from './paving.js'
@@ -23,6 +24,7 @@ export function eastDistrict(w){
       const {houses,screens,infill}=planLots(w,net)
       for(const h of houses)dwelling(w,h,screens[h.front])
       for(const h of infill)dwelling(w,h)
+      lines(w,net,houses)
       const posts=enclosures(w,screens,houses)
       conduits(w,net,houses,posts)
       oldFigs(w,net)

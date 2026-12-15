@@ -1,5 +1,5 @@
 import { doubanTitle } from './douban.js'
-import { cream, white, black, type, rule, letters, timeHonored, batch, bars } from './press.js'
+import { cream, white, black, type, rule, timeHonored, batch, bars } from './press.js'
 
 const scarlet=0xd31c24,brass=0xc59136
 // The shoulder and the belly of a classic 430 mL Langzhong bottle have
@@ -110,33 +110,96 @@ export function broadBack(a) {
   batch(a,161,58,36,84,0x6e180e,13)
 }
 
+// 280 g 风味豆豉 paper band, drawn in millimetres on the curved jar so the
+// oval keeps its shape. The founder appears only as a flat, simplified
+// line portrait inside the yellow oval, never as a photograph.
+const lgm=0xd7231c,lgmGold=0xf2c53d,lgmInk=0x1c1310
+function band(a,draw){
+  a.ctx.save()
+  a.ctx.translate(100,0)
+  a.ctx.scale(200/119.4,200/55.1)
+  a.rect(-60,0,120,56,lgm)
+  a.rect(-60,0,120,2.5,white)
+  a.rect(-60,2.5,120,.55,lgmGold)
+  a.rect(-60,50.9,120,.55,lgmGold)
+  a.rect(-60,51.45,120,4,white)
+  draw()
+  a.ctx.restore()
+}
+function founder(a){
+  const {curve,oval,ctx}=a
+  ctx.save()
+  ctx.translate(0,24)
+  const glow=ctx.createRadialGradient(0,-5,1,0,-2,17)
+  glow.addColorStop(0,'#ffe58a');glow.addColorStop(1,'#efbd31')
+  ctx.beginPath();ctx.ellipse(0,0,12.6,16.6,0,0,Math.PI*2)
+  ctx.fillStyle=glow;ctx.fill()
+  // Shoulders and apron end on the oval's own arc.
+  curve('M-10.59 9C-8.6 7.6 -6 7.2 -4.4 7.1L4.4 7.1C6 7.2 8.6 7.6 10.59 9A12.6 16.6 0 0 1 -10.59 9Z',0x2a2421)
+  curve('M-5.6 9.6L5.6 9.6L5.4 15A12.6 16.6 0 0 1 -5.4 15Z',0xf3f0e4)
+  curve('M-8.8 8.6L-5.9 9.7L-5.2 12.6L-8.2 11.4Z M8.8 8.6L5.9 9.7L5.2 12.6L8.2 11.4Z',0xf3f0e4)
+  curve('M-2.4 2.6L2.4 2.6L2.7 7.4L-2.7 7.4Z',0xd99d76)
+  curve('M-3.7 5.8Q0 7.6 3.7 5.8L4.1 8.6Q0 10.2 -4.1 8.6Z',0x4b3e39)
+  oval(-5.5,-2.5,1.05,1.9,0xd59a73)
+  oval(5.5,-2.5,1.05,1.9,0xd59a73)
+  oval(0,-2.8,5.5,7.1,0xe8b48c)
+  oval(-2.2,-.6,1.5,1.1,0xeb9f86)
+  oval(2.2,-.6,1.5,1.1,0xeb9f86)
+  // Short hair parted on her left and swept across the brow.
+  curve('M-6.4 -.8C-7.4 -8.8 -4.3 -11.9 .3 -11.7C5.3 -11.6 7.6 -8.2 6.6 -.9L5.6 -3.6'+
+    'C5.3 -6.4 3.7 -7.8 1.1 -8.2C-1.3 -6.9 -3.8 -6.2 -5.5 -3.9Z',lgmInk)
+  curve('M-6.4 -.8L-6.6 2.4L-5.4 1.9L-5.5 -3.4Z M6.6 -.9L6.7 2.2L5.6 1.8L5.6 -3.4Z',lgmInk)
+  curve('M-3.7 -4.4L-1.4 -4',0x2a1d17,.48)
+  curve('M1.4 -4L3.7 -4.4',0x2a1d17,.48)
+  curve('M-3.3 -2.8L-1.7 -2.8M1.7 -2.8L3.3 -2.8',lgmInk,.55)
+  curve('M-.1 -2.4Q.6 -.6 -.4 .3Q0 .6 .7 .3',0xa96b4c,.34)
+  curve('M-1.8 2.1Q0 1.85 1.8 2.1',0x8b3b2f,.5)
+  ctx.restore()
+}
 export function chilli(a){
-  const {rect,oval,curve}=a
-  rect(0,0,200,200,0xdd2929)
-  const light=a.ctx.createRadialGradient(100,143,1,100,143,68)
-  light.addColorStop(0,'#ffd34d');light.addColorStop(.6,'#ff8a2a77');light.addColorStop(1,'#ff9d3000')
-  a.ctx.fillStyle=light;a.ctx.fillRect(15,68,170,122)
-  rect(0,0,200,22,0x178550)
-  rect(0,180,200,20,0xe75126)
-  batch(a,2,31,22,133,0x881c17,21)
-  batch(a,177,30,21,141,0x851819,22)
-  for(const s of [-1,1])for(let i=0;i<4;i++){
-    const x=100+55*s,y=54+i*33
-    oval(x,y,11.5,14.9,0x792814)
-    oval(x,y,10.2,13.7,0xfac857)
-    type(a,(s<0?'干香可口':'回味悠长')[i],x,y,12,16,black,{serif:true})
-  }
-  // Ink on the oval manufacturer's trademark, not a separate billboard.
-  oval(100,66,24,38,black);oval(100,66,22,36,0xffc96d)
-  curve('M79 72Q95 63 102 71L119 81Q112 102 99 102Q84 100 79 72Z',black)
-  curve('M84 70Q98 86 110 72L116 85Q108 103 99 101Q88 98 84 70Z',white)
-  oval(100,58,13,19,0xffbe87)
-  curve('M86 63Q80 40 98 36C111 34 119 44 113 58L110 48L100 44L93 55Z',black)
-  curve('M93 57L97 56M103 56L107 57M98 67Q100 69 104 66',0x723827,1.4)
-  type(a,'陶华碧',100,92,24,7,black,{serif:true})
-  letters(a,'老干妈',100,117,68,19,black,[[-1,1,-.14],[0,.98,-.02],[1,1.12,.064]],{slant:.13})
-  type(a,'油辣椒',100,151,83,32,0x972118,{slant:.16,serif:true,edge:0xffad4a,stroke:4})
-  type(a,'净含量 210g',100,189,83,11,black)
+  band(a,()=>{
+    const {oval,curve}=a
+    for(let i=0;i<2;i++){
+      const x=i?44:-44
+      a.rect(x-.4,6,.8,41,lgmGold)
+      a.rect(x+(i?1.6:-2.4),6,.8,41,lgmGold)
+    }
+    oval(0,24,14.2,18.2,white)
+    oval(0,24,13.3,17.3,lgmGold)
+    oval(0,24,12.7,16.7,0xf5ca3c)
+    founder(a)
+    type(a,'®',13.4,40.6,2.2,2.2,white)
+    for(const [k,ch] of Array.from('风味豆豉').entries()){
+      const x=k<2?-28.5:28.5,y=k%2?29.5:15.2
+      type(a,ch,x,y,11.4,11.4,white,{serif:true,weight:900,edge:0x4c0806,stroke:11})
+    }
+    type(a,'油制辣椒',-28.5,39.6,15.5,3.8,0xffd65a,{weight:800})
+    type(a,'净含量 280克',28.5,39.6,17,3.4,0xffd65a)
+    curve('M-19.5 42.4Q0 40.6 19.5 42.4L19.5 49.4Q0 47.7 -19.5 49.4Z',white)
+    curve('M-19.5 42.4L-22.6 44.4L-19.5 46ZM19.5 42.4L22.6 44.4L19.5 46Z',0xe9e2d0)
+    type(a,'陶华碧老干妈',0,45.5,33,5.2,lgmInk,{serif:true,weight:900})
+    type(a,'贵阳南明老干妈风味食品有限责任公司',0,53.3,52,2.1,lgm)
+    type(a,'贵州风味',-51.5,4.9,10,1.9,lgm)
+  })
+}
+
+export function chilliBack(a){
+  band(a,()=>{
+    const {rect,curve}=a
+    rect(-40,6.5,80,40.5,0xfff6dc)
+    rect(-40,6.5,80,.5,lgmGold)
+    rect(-40,46.5,80,.5,lgmGold)
+    type(a,'风味豆豉油制辣椒',0,11.2,44,4.6,lgm,{serif:true,weight:900})
+    type(a,'配料：菜籽油 辣椒 豆豉 花椒 食用盐 味精',-4,17.4,62,2.6,lgmInk)
+    batch(a,-36.5,20.4,58,7.4,0x5c3a2c,4)
+    type(a,'食用方法：拌饭 拌面 炒菜 蘸食',-11.6,31.6,46,2.6,lgmInk)
+    type(a,'贮存：开盖后请冷藏，尽快食用',-11.6,35.4,46,2.6,lgmInk)
+    bars(a,24,24,14.5,18,white,lgmInk)
+    curve('M-36 39.6H22',lgm,.35)
+    type(a,'生产日期见瓶盖',-20.4,42.8,22,2.4,lgm)
+    for(const x of [-50,50])Array.from('老干妈').forEach((ch,i)=>
+      type(a,ch,x,15+i*11.5,6.6,7.8,0xffd65a,{serif:true,weight:900}))
+  })
 }
 
 export function sesameOil(a){

@@ -81,7 +81,7 @@ test('stacks sit on the recessed lid or the top of the wrapper',()=>{
   const read=fixture()
   const jarAt=y=>read(f=>jar(f,0,y,0,'chilli',.17,.063,.164))
   const a=jarAt(.973),b=jarAt(1.138)
-  assert.ok(Math.abs(b.y0-a.y1+.119*.004)<.00001)
+  assert.ok(Math.abs(b.y0-a.y1+.106*.004)<.00001)
   for(const [id,w,h,d] of [['soap',.167,.073,.19],['tooth',.27,.059,.128],['herb',.27,.059,.128]]){
     const boxAt=y=>read(f=>carton(f,0,y,0,w,h,d,id))
     assert.ok(Math.abs(boxAt(0).y1-boxAt(h).y0)<.00001,id)

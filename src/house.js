@@ -4,6 +4,7 @@ import { identify } from './tenants.js'
 import { doorstepPot } from './stoop.js'
 import { wallWeather, wornPlaster } from './wallWeather.js'
 import { billWall } from './handbills.js'
+import { couplets } from './fortune.js'
 import { storefront } from "./frontage.js"
 import { walls, windowBay, gate, balcony, roof, air } from "./facade.js"
 import { tint, M, scales, PI, floor, min, steel, rng, abs } from "./math.js"
@@ -107,10 +108,12 @@ function drawHome(f,width,depth,levels,kind,opt){
       }
       if((opt.hanging||r()<.14)&&tenant)advertisement(f,width,3.26,shop,true,tenant)
     }else if(!open){
-      const sign=r()<.5?1:-1,offset=width*.215*sign
-      const w1=min(1.55,width*.39)
+      const sign=r()<.5?1:-1,w1=min(1.55,width*.39)
+      // Between narrower lane walls (opt.span) the door moves in to keep its
+      // frame and hood in view. The window keeps its place and clears it.
+      const shift=opt.span?min(0,opt.span/2-w1/2-.3-width*.215):0,offset=(width*.215+shift)*sign
       gate(f,offset,.065,w1,r(1.94,2.23))
-      windowBay(f,-offset,1.48,0,min(2.04,width*.39),1.31,frame?'wood':'steel',!frame&&r()<.53)
+      windowBay(f,-width*.215*sign,1.48,0,min(2.04,width*.39,shift?2*(width*.43+shift-w1/2-.17):9),1.31,frame?'wood':'steel',!frame&&r()<.53)
       if(r()<.58){
         f.box(offset,2.44,-.35,w1+.56,.109,.89,frame?M.plank:M.concrete,frame?0x64503a:0x969181)
         if(r()<.32)lamp(f,offset+.04,2.38,-.54,.115)
@@ -118,7 +121,7 @@ function drawHome(f,width,depth,levels,kind,opt){
       if(r()<.38)utility(f,-.11*sign,.79,-.051,.275)
       if(opt.number)f.sign(offset,2.267,-.235,.34,.18,String(opt.number),0x225479,0xe0dcc6,'number')
       if(r()<.53){
-        for(let u of [-1,1])f.panel(offset+u*(w1/2+.066),1.37,-.174,.115,1.48,M.peel,0xa73720)
+        couplets(f,offset,w1/2+.066,1.37,-.174,.115,1.48)
       }
     }
     for(let i=1;i<levels;i++){

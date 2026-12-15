@@ -37,17 +37,21 @@ function sample(points,subdivisions) {
 }
 
 const loop=(n,callback)=>Array.from({length:n},(_,i)=>callback(TAU*i/n,i))
+// Phones keep every lacquered face, so they get half the sections and half
+// the facets around each one. Rings closed by a fan keep an even count.
+const every=(f,ring)=>f.w.compact?ring.filter((_,i)=>i%2===0):ring
 
 // Tilt each section into the direction of the next cap and transport its
 // major axis along the curve. This keeps the skin closed at each bend.
 function fold(f,map,control,texture,tone,n=9){
-  const rows=sample(control,2)
+  const thin=f.w.compact
+  const rows=sample(control,thin?1:2)
   let axis=[0,1,0]
   const rings=rows.map((line,i)=>{
     const tangent=unit(sub(rows[i+1]||line,rows[i-1]||line))
     const across=unit(cross(axis,tangent))
     axis=cross(tangent,across)
-    return loop(n,t=>{
+    return loop(thin?Math.max(5,Math.round(n/2)):n,t=>{
       const w=cos(t)*Math.max(line[3],.00018),h=sin(t)*Math.max(line[4]??line[3],.00018)
       const pos=plus(line,plus(times(across,w),times(axis,h)))
       return map(...pos)
@@ -56,10 +60,50 @@ function fold(f,map,control,texture,tone,n=9){
   surface(f,rings,texture,tone,.18,.21,.53,.52)
 }
 
+// The braised neck stays on the bird and the head keeps its bill and knob.
+// Hung, the hook's lower curl passes through the top of the neck and the
+// head droops forward over it. On the pan the neck curls back along a side.
+function neckAndHead(f,map,hang,card,tone,s) {
+  const neck=hang?[
+    [0,.017,.178,.0185,.0165],[0,.01,.2,.0176,.0162],[0,.004,.225,.0168,.0159],
+    [0,.001,.25,.0161,.0154],[.001*s,0,.272,.0155,.015],[.003*s,.006,.287,.0151,.0147],
+    [.009*s,.024,.297,.0149,.0146],[.017*s,.043,.299,.0147,.0145],[.022*s,.054,.293,.0147,.0145]
+  ]:[
+    [0,.017,.178,.0185,.0165],[.006*s,0,.2,.0178,.0168],[.03*s,-.025,.212,.0171,.0164],
+    [.07*s,-.045,.21,.0165,.016],[.108*s,-.053,.186,.016,.0156],[.135*s,-.055,.145,.0156,.0152],
+    [.146*s,-.0555,.1,.0152,.0149],[.151*s,-.0555,.055,.0149,.0147],[.153*s,-.055,.015,.0147,.0146]
+  ]
+  // Phones keep every lacquered face, so the tubes are coarser there.
+  const n=f.w.compact?7:10
+  fold(f,map,neck,card,tone*.93,n)
+  // Skull, eyes, the knob at the base of the bill and the flat bill itself.
+  // 'Across' is the width of the bill. The crown faces out of the case or up.
+  const [ex,ey,ez]=neck.at(-1)
+  const crown=hang?[0,1,0]:[s,0,0]
+  const lift=hang?0:.006
+  const head=[[0,.0146,.0146,0],[.014,.0185,.0195,.0018],[.032,.0205,.0222,.003],
+    [.048,.0168,.0186,.0042],[.057,.0128,.0158,.0066],[.063,.0117,.0088,.0044],
+    [.08,.0107,.0064,.0022],[.092,.0076,.0043,.0006],[.096,.0014,.0011,0]]
+  const point=([t,across,thick,bump])=>{
+    const p=[ex+crown[0]*bump,ey+crown[1]*bump+lift*Math.min(1,t/.02),ez-t]
+    return hang?[...p,across,thick]:[...p,thick,across]
+  }
+  fold(f,map,head.slice(0,5).map(point),card,tone*.9,n)
+  fold(f,map,head.slice(4).map(point),card,tone*.58,n-2)
+  for(const k of [-1,1]){
+    const e=.0026
+    const c=[ex+(hang?k*.0176:crown[0]*.006),ey+(hang?.006:k*.0176+lift),ez-.044]
+    const at=(p,z)=>map(c[0]+(hang?0:p),c[1]+(hang?p:0),c[2]+z)
+    const quad=hang?[at(-e,-e),at(-e,e),at(e,e),at(e,-e)]:[at(-e,-e),at(e,-e),at(e,e),at(-e,e)]
+    if(k<0)quad.reverse()
+    f.face(...quad,M.plain,0x1c0c06,.7)
+  }
+}
+
 // A cleaned whole goose, breast uppermost on the draining tray. The same
 // body can hang by the neck. The hocks follow gravity and the tail cavity
 // remains open in both orientations. Dimensions include the cut shanks.
-function whole(f,scale,hang,card,tone,variation) {
+function whole(f,scale,hang,card,tone,variation,side=1) {
   const map=(x,y,z)=>hang?[x*scale,z*scale,-y*scale]:[x*scale,y*scale,z*scale]
   const profile=[
     [-.166,-.031,.014,.009],[-.155,-.021,.042,.023],[-.132,-.004,.071,.052],
@@ -67,11 +111,11 @@ function whole(f,scale,hang,card,tone,variation) {
     [.071,.009,.087,.076],[.112,.004,.073,.066],[.139,.006,.047,.044],
     [.16,.012,.031,.027],[.178,.016,.025,.023],[.184,.017,.018,.016]
   ]
-  const course=sample(profile,2)
-  const rings=course.map(([z,y,w,h],j)=>loop(22,t=>{
-    const u=cos(t),v=sin(t)
+  const cuts=f.w.compact?1:2,course=sample(profile,cuts)
+  const rings=course.map(([z,y,w,h],i)=>loop(cuts===1?12:22,t=>{
+    const u=cos(t),v=sin(t),j=i*2/cuts
     const skin=1+.013*sin(5*t+.39*j+variation)+.009*cos(3*t-.82*j)
-    const keel=.0074*Math.pow(Math.max(0,v),6)*sin(PI*j/(course.length-1))
+    const keel=.0074*Math.pow(Math.max(0,v),6)*sin(PI*i/(course.length-1))
     const bulge=.0065*sin(19*z+variation)*(1-v*v)
     const x=w*u*skin+bulge
     const b=y+h*v*skin+keel
@@ -90,12 +134,12 @@ function whole(f,scale,hang,card,tone,variation) {
   }
   // A crescent under the tail between the two thighs.
   const recess=loop(14,t=>{
-    const u=.0152*cos(t)*(1+.162*sin(t+variation)),v=.0234*sin(t)
+    const u=.0112*cos(t)*(1+.162*sin(t+variation)),v=.0166*sin(t)
     return map(u+.003*sin(variation),.008+v,-.148+v*.51+Math.abs(u)*.124)
   })
   for(let j=0;j<recess.length;j+=2){
     const a=recess[j],b=recess[j+1],d=recess[(j+2)%recess.length],c=map(0,.007,-.154)
-    f.face(c,a,b,d,M.plain,0x5b250e,[.45,.841,.912,.928])
+    f.face(c,a,b,d,M.plain,0x6a2f12,[.62,.841,.912,.928])
     const rim=p=>plus(c,times(sub(p,c),1.23))
     for(const [l,h] of [[a,b],[b,d]])f.face(l,rim(l),rim(h),h,M.wood,0x88411b,[.526,.91,.931,.76])
   }
@@ -131,6 +175,7 @@ function whole(f,scale,hang,card,tone,variation) {
     fold(f,map,[[.083*s,.021,.074,.002],[.089*s,.013,.047,.004],
       [.092*s,.008,.019,.003],[.086*s,.006,-.011,.001]],card,tone*.738,6)
   }
+  neckAndHead(f,map,hang,card,tone,side)
 }
 
 const wire=0xada895
@@ -138,7 +183,7 @@ const wire=0xada895
 // Vary the rough cuts and the height of the dome along the rib cage. A narrow
 // stripe of golden fat separates the lacquered skin from the paler meat.
 function halfGoose(g,r,card) {
-  const tray=g.child(.109,.0347,.021,.062)
+  const tray=g.child(.134,.0347,.021,.062)
   for(let j=0;j<6;j++) {
     const section=tray.child(r(-.004,.005),0,-.09+j*.0455,r(-.043,.039))
     const w=[.064,.073,.083,.085,.079,.061][j]
@@ -153,7 +198,7 @@ function halfGoose(g,r,card) {
       z+y*.181+.0025*sin(x*33+j*.18)])
     const f=crosscut(-end,.931,.002),a=crosscut(-end+.003,1,0)
     const b=crosscut(end-.003,1,.001),d=crosscut(end,.938,.003)
-    surface(section,[f,a,b,d],card,r(1.034,1.166),.113,.273+j*.044,.691,.107)
+    surface(section,[f,a,b,d].map(p=>every(section,p)),card,r(1.034,1.166),.113,.273+j*.044,.691,.107)
     for(const front of [true,false]){
       const cap=front?f:d
       const center=[0,.388*h,(front?-end:end)+h*.069]
@@ -161,11 +206,11 @@ function halfGoose(g,r,card) {
         const x=cap[i],y=cap[(i+1)%24]
         const lean=(p,k)=>plus(center,times(sub(p,center),k))
         const l=lean(x,r(.839,.92)),u=lean(y,r(.837,.92))
-        section.face(x,y,u,l,M.plain,tint(0xe0ac72,r(.77,1.097)),[.87,.93,.98,.948])
-        section.face(l,u,lean(u,.24),lean(l,.24),M.wood,tint(0xc78c6b,r(.89,1.097)),[.98,.961,.844,.821],
+        section.face(x,y,u,l,M.plain,tint(0xb27a43,r(.77,1.097)),[.87,.93,.98,.948])
+        section.face(l,u,lean(u,.24),lean(l,.24),M.wood,tint(0x8d5d3e,r(.89,1.097)),[.98,.961,.844,.821],
           [.41+i*.011,.36,.013,.061])
         if(i%2===0)section.face(center,lean(x,.264),lean(y,.264),lean(cap[(i+2)%24],.264),
-          M.wood,tint(0x8b5a3b,r(.75,1.109)),.831)
+          M.wood,tint(0x6c4329,r(.75,1.109)),.831)
       }
     }
   }
@@ -192,19 +237,15 @@ function hook(g,x,z,filled) {
     a[2]=z+d
   }
   for(let i=0;i+1<points.length;i++)g.bar(points[i],points[i+1],.0026,M.metal,wire,5)
-  if(filled){
-    for(const s of [-1,1]){
-      g.bar([x,1.526,z],[x+s*.013,1.492,z-.012],.0023,M.metal,0x98855d,6)
-      g.bar([x+s*.013,1.492,z-.012],[x+s*.011,1.462,z-.016],.0026,M.metal,wire,6)
-    }
-  }
+  // A loaded hook pierces the neck: the point shows on the far side.
+  if(filled)g.bar([x+.017,1.533,z],[x+.012,1.541,z+.012],.0022,M.metal,0x98855d,5,.0012)
 }
 
-function seal(f,ring,center,rx,rz,card,light,angle=0) {
+function seal(f,ring,center,rx,rz,card,light,angle=0,[cu,cv,su,sv]=[.492,.49,.403,.403]) {
   const map=p=>{
     const x=(p[0]-center[0])/rx,z=(p[2]-center[2])/rz
     const u=x*cos(angle)-z*sin(angle),v=z*cos(angle)+x*sin(angle)
-    return [card+.492+.403*u,.49+v*.403]
+    return [card+cu+su*u,cv+v*sv]
   }
   const uv=map(center)
   for(let i=0;i<ring.length;i+=2){
@@ -213,37 +254,45 @@ function seal(f,ring,center,rx,rz,card,light,angle=0) {
   }
 }
 
+// The beef card has the braised outside on its left half and one round
+// cross-section on its right. Slices and cut ends map their outline onto it.
+const crossSection=[.75,.5,.2,.4]
 function slice(f,r,card,phase,slope,tone) {
-  const w=r(.052,.066),d=r(.037,.042),height=r(.0044,.0066)
-  const form=(factor,level)=>loop(22,t=>{
+  const w=r(.041,.049),d=r(.029,.034),height=r(.0032,.0047)
+  const form=(factor,level)=>loop(f.w.compact?12:22,t=>{
     const p=1+.059*sin(3*t+phase)+.046*cos(t*5+phase*.69)+.024*sin(t*7)
     const x=cos(t)*w*p*factor,z=sin(t)*d*p*factor
     return [x,level+z*slope+.0017*sin(t*3+phase)+.0011*cos(t*2),z]
   })
   const bottom=form(.961,0),rim=form(1,height*.76),skin=form(.934,height)
-  surface(f,[bottom,rim,skin],card,tone*.62,.21,.28,.57,.287)
-  seal(f,skin,[0,height+.00055,0],w,d,card,tone,phase)
+  surface(f,[bottom,rim,skin],card,tone*.86,.03,.3,.42,.3)
+  seal(f,skin,[0,height+.00055,0],w,d,card,tone,phase,crossSection)
 }
 
-// Braised shank, crosscut on the bias. The tendon on the exposed face runs
-// through the sliced pieces beside it. The darker meat tapers at the far end.
-function shank(f,card,tone,phase) {
-  const rows=sample([[0,.048,.077,.043],[.013,.05,.079,.046],[.056,.054,.084,.051],
-    [.092,.053,.077,.052],[.134,.042,.062,.041],[.161,.035,.045,.03],
-    [.177,.036,.018,.014],[.178,.036,.0003,.0003]],2)
-  const rings=rows.map(([z,y,w,h])=>loop(18,t=>{
-    const value=1+.059*sin(3*t+phase)+.023*sin(7*t)
-    const x=cos(t)*w*value,b=Math.max(.0009,y+sin(t)*h*value)
-    return [x,b,z+(b-.05)*.328]
+// Braised shank (牛腱) keeps the spindle of a single muscle: thick in the
+// middle, tapering to the tendon end, with one deep seam between bundles.
+// The end nearest the slices is crosscut on the bias.
+function shank(f,card,tone,phase,length=.2) {
+  const k=length/.2,s=.6+.4*k,lean=sin(phase*2.3)>0?1:-1,seam=phase*1.31
+  const rows=sample([[0,.035,.045,.033],[.022,.038,.049,.036],[.06,.04,.052,.038],
+    [.105,.037,.047,.035],[.145,.031,.037,.029],[.172,.024,.025,.021],
+    [.19,.019,.013,.012],[.198,.018,.0045,.0042],[.2,.018,.0003,.0003]]
+    .map(([z,y,w,h])=>[z*k,y*s,w*s,h*s]),f.w.compact?1:2)
+  const rings=rows.map(([z,y,w,h],j)=>loop(f.w.compact?10:20,t=>{
+    const groove=Math.exp(-((((t-seam+11*PI)%TAU-PI)/.24)**2))
+    const value=1+.07*sin(3*t+phase)+.034*sin(5*t+phase*1.7+z*31)+.018*sin(9*t+j)-.075*groove
+    const x=cos(t)*w*value+.011*lean*sin(PI*z/length),b=Math.max(.0009,y+sin(t)*h*value)
+    return [x,b,z+(b-.036*s)*.3]
   }))
-  surface(f,rings,card,tone*.613,.046,.024,.888,.829)
-  const ring=rings[0]
-  const center=[0,.048,-.00065],inside=ring.map(p=>[p[0]*.932,.048+(p[1]-.048)*.917,p[2]-.00086])
-  surface(f,[ring,inside],card,tone*.758,.124,.037,.721,.193)
+  surface(f,rings,card,tone*.92,.012,.03,.466,.94)
+  const ring=rings[0],cy=.035*s,w0=.045*s*1.13,h0=.033*s*1.13
+  const center=[0,cy,(cy-.036*s)*.3-.00065]
+  const inside=ring.map(p=>[p[0]*.935,cy+(p[1]-cy)*.92,p[2]-.00086])
+  surface(f,[ring,inside],card,tone*.66,.012,.03,.466,.06)
+  const [cu,cv,su,sv]=crossSection
   const uv=p=>{
-    const x=p[0]*3.941,y=(p[1]-.048)*6.68
-    const t=phase*.973
-    return [card+.493+x*cos(t)-y*sin(t),.489+x*sin(t)+y*cos(t)]
+    const x=p[0]/w0,y=(p[1]-cy)/h0,t=phase*.973
+    return [card+cu+su*(x*cos(t)-y*sin(t)),cv+sv*(x*sin(t)+y*cos(t))]
   }
   for(let i=0;i<inside.length;i+=2){
     const a=inside[i],b=inside[i+1],d=inside[(i+2)%inside.length]
@@ -253,22 +302,22 @@ function shank(f,card,tone,phase) {
 
 function beef(g,r,card) {
   for(let j=0;j<2;j++){
-    const x=j?.122:-.103
-    shank(g.child(x,.035,r(.008,.013),j?-.204:.138),card,r(1.05,1.2),j*3+.7)
+    const x=j?.118:-.1
+    shank(g.child(x,.035,r(-.012,-.006),j?-.204:.138),card,r(.98,1.1),j*3+.7)
   }
   for(let row=0;row<2;row++){
-    const n=row?8:10,base=row?.101:-.124
+    const n=row?9:11,base=row?.098:-.12
     const phase=row?4.63:.634
     const tilt=row?-.467:.279
     for(let i=0;i<n;i++){
-      const z=(i-(n-1)*.5)*(row?.0173:.0154)
-      const x=base+sin(tilt)*z+r(-.0048,.0048)
-      const y=.0563+.0018*sin(i*.61+row)+.00043*i
-      const h=g.child(x,y,-.082+z*cos(tilt),tilt+r(-.041,.04))
-      slice(h,r,card,phase+r(-.204,.108),.456+.039*sin(i*1.749),r(.969,1.143))
+      const z=(i-(n-1)*.5)*(row?.0136:.0124)
+      const x=base+sin(tilt)*z+r(-.004,.004)
+      const y=.0525+.0015*sin(i*.61+row)+.0004*i
+      const h=g.child(x,y,-.084+z*cos(tilt),tilt+r(-.041,.04))
+      slice(h,r,card,phase+r(-.204,.108),.456+.039*sin(i*1.749),r(.95,1.1))
     }
   }
-  for(const s of [-1,1])slice(g.child(.015*s,.043+.003*s,-.149+.012*s,s*.27),r,card,
+  for(const s of [-1,1])slice(g.child(.015*s,.04+.003*s,-.153+.012*s,s*.27),r,card,
     .588+s*.48,-.116,r(.931,1.042))
 }
 
@@ -278,8 +327,8 @@ function bean(f,r,card,tone) {
     const corner=u=>Math.sign(u)*Math.abs(u)**.36
     return [corner(cos(t))*r(.962,1.017),corner(sin(t))*r(.95,1.04)]
   })
-  const rings=[[.91,0],[1,.004],[1,.017],[.964,.022],[.857,.024]].map(([k,y])=>
-    shape.map(([a,b])=>[a*w*k,y+.0011*sin(a*7+b*3.3),b*d*k]))
+  const rings=every(f,[[.91,0],[1,.004],[1,.017],[.964,.022],[.857,.024]]).map(([k,y])=>
+    every(f,shape).map(([a,b])=>[a*w*k,y+.0011*sin(a*7+b*3.3),b*d*k]))
   surface(f,rings,card,tone*.754,.041,.185,.918,.332)
   seal(f,rings.at(-1),[0,.025,0],w,d,card,tone)
 }
@@ -354,19 +403,20 @@ function wingTray(g,r,card) {
   for(let i=0;i<6;i++){
     const x=(i-2.5)*.078
     const g0=g.child(x,.035,.004,r(-.16,.318))
-    const tone=r(.917,1.164)
+    const tone=r(.84,1.02)
+    // Round drumette, a flat two-boned middle joint and the tip folded back.
     fold(g0,map,[
-      [-.022,.024,.072,.007],[-.017,.027,.054,.022],[-.012,.032,.031,.03],
-      [.009,.026,-.007,.019],[.011,.022,-.029,.016],[.009,.017,-.054,.012],
-      [.003,.019,-.065,.003]],card,tone,9)
-    fold(g0,map,[[.006,.019,-.059,.008],[.021,.018,-.044,.012],
-      [.029,.03,-.013,.011],[.042,.034,.016,.007],[.039,.036,.05,.002]],card,tone*.863,7)
+      [-.022,.024,.072,.007,.007],[-.017,.027,.054,.022,.02],[-.012,.032,.031,.027,.024],
+      [0,.028,.012,.02,.017],[.009,.024,-.007,.024,.012],[.011,.021,-.029,.026,.011],
+      [.009,.017,-.054,.022,.01],[.003,.018,-.065,.004,.003]],card,tone,9)
+    fold(g0,map,[[.006,.019,-.059,.008,.006],[.021,.018,-.044,.012,.008],
+      [.029,.026,-.013,.011,.007],[.042,.03,.016,.007,.005],[.039,.032,.05,.002,.002]],card,tone*.863,7)
   }
 }
 
 function spareMeat(g,card) {
-  for(let j=0;j<3;j++)shank(g.child(.166*(j-1),.035,-.077,[.124,.023,-.177][j]),
-    card, [.984,1.124,1.038][j],j*2.117)
+  for(let j=0;j<3;j++)shank(g.child(.166*(j-1),.035,-.075,[.124,.023,-.177][j]),
+    card, [.984,1.084,1.038][j],j*2.117,.16)
 }
 
 export function counterFood(g) {
@@ -377,13 +427,14 @@ export function counterFood(g) {
   for(const [x,full] of [[-.736,true],[-.401,true],[-.063,false],[-.009,false],[.356,false],[.807,false]]){
     hook(g,x,.126,full)
     if(full){
-      const scale=x<-.6?1.061:.981
-      whole(g.child(x,1.513-.184*scale,.126,x<-.6?-.289:1.093),scale,true,cards.goose,
-        x<-.6?1.082:.969,x*10.1)
+      // The top of the neck sits in the hook's lower curl.
+      const scale=x<-.6?1:.955
+      whole(g.child(x,1.528-.29*scale,.126,x<-.6?-.289:1.093),scale,true,cards.goose,
+        x<-.6?1.082:.969,x*10.1,x<-.6?1:-1)
     }
   }
   const scale=.912
-  whole(goose.child(-.127,.034+.071*scale,.011,-.118),scale,false,cards.goose,1.096,-.911)
+  whole(goose.child(-.127,.034+.071*scale,.011,-.118),scale,false,cards.goose,1.096,-.911,1)
   halfGoose(goose,rng(8740),cards.goose)
   beef(meat,r,cards.beef)
   beanTray(beanCakes,r,cards.bean)

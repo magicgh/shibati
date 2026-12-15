@@ -1,5 +1,5 @@
 #edit svg { width: 55%; }
-#edit[aria-pressed=true] { color: #ffd397; border-color: #f3c98c9e; background: #372c21db; }
+#edit[aria-pressed=true] { color: #ffd23f; border-color: #ffd23f99; background: #3a3112db; }
 .trial { position:fixed; inset:0; height:100%; width:100%; opacity:.001; pointer-events:none; border:0; z-index:2; }
 .trial.live { opacity:1; }
 .edited #hud { z-index:4; }

@@ -20,7 +20,7 @@ addCard(notice,288,184,(ctx,w,h)=>{
   const write=(s,x,y,a,b,c,seed)=>jot(ctx,s,x,y,a,b,c,'pen',seed,.018,'pen')
   write('营业时间',68,12,148,33,'#8e311e',6619)
   write('上午十点半开门',23,58,243,41,'#302c29',6214)
-  write('晚上十一点半收市',17,112,257,39,'#282936',9314)
+  write('晚上十点收市',37,112,229,39,'#282936',9314)
   ctx.fillStyle='#9b4428b0'
   ctx.fill(new Path2D('M51 46Q162 51 231 43L216 48Q167 51 51 48Z'))
   ctx.fill(new Path2D('M262 184L288 155L286 182Z'))
@@ -194,15 +194,19 @@ function slats(q,half,n,seed){
   }
 }
 
-export function hotpotShutter(g,a,seed,open,exit,warm,signs){
-  const locked=!open&&!exit
-  const n=locked?count:!open?2:warm?0:1
+// Courses of curtain below the drum: the whole height when locked, two to
+// let a late occupant out, and about half while the floor is being washed.
+export const courses={locked:count,exit:2,washing:17}
+
+export function roller(g,a,seed,n,signs,tracks=true,card=n>=courses.washing){
+  const locked=n>=count
   const half=a-.349,q=g.child(0,0,-.064)
-  channels(q,half,seed)
+  if(tracks)channels(q,half,seed)
   slats(q,half,n,seed)
   leadingEdge(q,half,locked?sill:top-n*pitch-runner,locked,seed)
-  if(locked)openingHours(q,signs)
+  if(card)openingHours(q,signs)
 }
+
 
 // Return face of the interlocked slats, inside the relief of the folded
 // channel. Its outer corners tuck behind the stack at both ends.

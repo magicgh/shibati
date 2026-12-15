@@ -1,7 +1,7 @@
 // Thick feeder at the foot of the stairs. The axes are those of the street
 // frame at its centre line. Heights refer to the top channel.
 import { oldPole } from './poles.js'
-import { connectPoles } from './poleNetwork.js'
+import { connectPoles, telecom } from './poleNetwork.js'
 
 const ties = [
   [-23, 5.50, -2.16], [-14.9, 5.87, -2.22], [-6.69, 6.70, -2.07],
@@ -19,7 +19,10 @@ export function houciService(f) {
     // The half-pitch of the middle pair must be on the shop side of
     // the concrete. Otherwise the cable would emerge from inside the shaft.
     const site = oldPole(foot.child(0, 0, 0, yaw), y + .314, 20 + 2 * i, 1)
-    if (previous) connectPoles(f, previous, site)
+    if (previous) {
+      connectPoles(f, previous, site)
+      telecom(f, previous, site)
+    }
     previous = site
   }
   return f.w.marketPoles

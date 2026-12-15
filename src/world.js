@@ -140,8 +140,8 @@ class Frame {
     const dz=(abs(this.s*w)+abs(this.c*d))*.5
     this.w.block(cx-dx,cz-dz,cx+dx,cz+dz)
   }
-  mirror(x,y,z,width,height){
-    this.w.mirrors.push({center:this.at(x,y,z),normal:this.dir([0,0,-1]),width,height})
+  mirror(x,y,z,width,height,shape='rect'){
+    this.w.mirrors.push({center:this.at(x,y,z),normal:this.dir([0,0,-1]),width,height,shape})
   }
   lamp(x,y,z,warm=1,strength=1,r=3.2){
     this.w.lamps.push({p:this.at(x,y,z),warm,strength,r})

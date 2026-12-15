@@ -1,10 +1,11 @@
 import { waterfront } from '../skyline/waterfront.js'
+import { pierce } from '../skyline/luminaire.js'
 import { If, exp, fract, abs, sin, max, clamp, cos, pow, vec3, float, dot, normalize, mix, smoothstep } from 'three/tsl'
 
 // At this distance individual ripples are subpixel. Integrate broad groups
 // of waves. The oblique reflection is bluer along the banks and a warm
 // current band carries silt through mid-channel after heavy summer rain.
-export function riverLight(u,p,dir,pigment,shade,result){
+export function riverLight(u,p,dir,pigment,shade,result,fog){
   const east=p.x.mul(-.92425).sub(p.z.mul(.38172))
   const south=p.z.mul(.92425).sub(p.x.mul(.38172))
   const t=u.time.mul(.72).add(u.wind.mul(.14))
@@ -48,7 +49,7 @@ export function riverLight(u,p,dir,pigment,shade,result){
       ribbons.addAssign(hue.mul(hue).mul(level))
     }
     const streak=smoothstep(-.057,.754,b.add(c.mul(1.72)).add(a.mul(.42)))
-    ribbons.mulAssign(night.mul(streak.mul(.77).add(.13)).mul(smoothstep(222,490,south.sub(587))))
+    ribbons.mulAssign(night.mul(streak.mul(.77).add(.13)).mul(smoothstep(222,490,south.sub(587))).mul(pierce(fog)))
   })
   result.assign(mix(body,reflected,horizon).mul(float(1).add(a.mul(.11)).add(b.mul(.057))).add(glint).add(ribbons))
 }

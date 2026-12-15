@@ -55,7 +55,7 @@ function swingFoot(a,b,c,t,scale,age,loaded,shoeLength){
     const plane=(beyond+shoeLength)*Math.tan(pitch)+lift*scale-.011
     return min(nominal,mix(clamp(plane/drop),1,clear))
   }
-  foot[1]=a[1]+first*(first>=0?smooth(.001,.449,u):fall(n1,-first,smooth(.233,.662,u)))
+  foot[1]=a[1]+first*(first>=0?smooth(.001,.449,u):fall(n1,-first,smooth(.12,.5,u)))
               +second*(second>=0?smooth(.227,.65,u):fall(n2,-second,smooth(.553,1,u)))
               +lift*scale
   return {foot,reach,pitch,from,to,lengthA,lengthB}

@@ -55,11 +55,14 @@ function hydrate(layer,record,parts){
     const support=item.support?numeric(item.support,['width','depth','radius','top','u','v','beltX','beltZ']):undefined
     const group={x,z,n:raw.length,lod:0,minY:y-4,maxY:y+4,buffer:raw.slice()}
     const observations=array(item.observations,11).map(finite)
-    const samples=array(item.samples,13).map(pose)
-    check(samples.length===13&&observations.length===11&&item.index===parts.length)
+    const samples=array(item.samples,15).map(pose)
+    check(samples.length===15&&observations.length===11&&item.index===parts.length)
+    // The worker sampled from the clock of the request, not the clock now.
+    layer.sampleTime=observations[4]
     const part={x,y,z,yaw,raw,group,support,now:samples[4],testing:true}
     part.animate=e=>{
       if(part.testing){
+        if(e.probe==='calm'||e.probe==='gusty')return samples[e.probe==='calm'?13:14]
         if(e.t===.077&&e.hour===21&&e.daylight===0)return samples[11]
         if(e.t===.077&&e.hour===12&&e.daylight===1)return samples[12]
         const i=observations.indexOf(e.t)

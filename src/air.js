@@ -1,15 +1,14 @@
-import { grade } from './geography.js'
 import { wetPoint } from './runoff.js'
 import { vapour } from './warmth.js'
 import { region, surfaceHeight, near, inside, blocked } from './terrain.js'
 import {gust,exposure} from './breeze.js'
 import {rng, floor, cos, sin, TAU, max, min, mix, smooth} from './math.js'
-import {isOpen} from './circuits.js'
-import {lampGlint,nearestLamp,outlets,runoffDrops,spray} from './rainDrops.js'
+import {isOpen,stallKind} from './circuits.js'
+import {lampGlint,nearestLamp,outlets,runoffDrops,spray,shutter} from './rainDrops.js'
 export {splash,bead} from './rainDrops.js'
 
 const frac=v=>v-floor(v)
-export const streak=0, steam=1, mote=3
+export const streak=0, steam=1
 
 export function groundAt(world,x,z) {
   const p=region(world,x,z)
@@ -19,7 +18,7 @@ export function groundAt(world,x,z) {
 function umbrellas(world,clock){
   const list=[]
   for(const a of world.stalls){
-    if(!a.canopy||!isOpen(a.trade,clock))continue
+    if(!a.canopy||!isOpen(stallKind(a),clock))continue
     const dx=-a.width*.24,dz=.273
     list.push({x:a.pos[0]+dx*cos(a.angle)+dz*sin(a.angle),
       z:a.pos[2]+dz*cos(a.angle)-dx*sin(a.angle),
@@ -41,6 +40,16 @@ export function roofAt(world,x,z,clock,covers=umbrellas(world,clock)){
   }
   return y
 }
+
+// Marshall-Palmer drops: the rate in mm/h sets the slope of the exponential
+// size spectrum. Only drops that draw a visible streak are simulated, down
+// to finer sizes in a drizzle. Terminal speed follows Atlas et al. (1973).
+const rate=rain=>25*rain**2.2
+export function dropSize(q,rain){
+  const slope=4.1*max(.3,rate(rain))**-.21,least=.45+.55*smooth(.15,.6,rain)
+  return least-Math.log(1-.97*q)/slope
+}
+export const terminal=mm=>9.65-10.3*Math.exp(-.6*mm)
 
 // A lattice of fixed world-space columns keeps rain in place during head turns.
 // The cache only changes when crossing a six-metre cell or the stalls close.
@@ -64,9 +73,9 @@ function showers(state,eye) {
       cell.close=close
       const lamps=(world.lamps??[]).filter(l=>(l.p[0]-u*6-3)**2+(l.p[2]-v*6-3)**2<(l.r+5)**2)
       const r=rng(218331+u*967137+v*764481)
-      for(let i=0;i<(close?820:244);i++){
+      for(let i=0;i<(close?1444:244);i++){
         const x=(u+r())*6,z=(v+r())*6
-        const offset=r(),speed=r(5.5,9.4),brightness=r(.43,1),phase=r(),width=r(.0018,.0059)
+        const offset=r(),q=r(),phase=r(),local=i>=244
         const floorY=groundAt(world,x,z)
         if(floorY===null)continue
         const shelter=roofAt(world,x,z,sky.climate.hour,covers)
@@ -75,7 +84,11 @@ function showers(state,eye) {
         const ground=impact+.0024
         const lee=exposure(world,x,z,sky.climate)
         const lamp=nearestLamp(lamps,x,ground+1.7,z)
-        cell.push({x,z,ground,bowl,y:max(ground,shelter),speed,offset,brightness,phase,width,lee,lamp,local:i>=244,odd:null,even:null})
+        // Near columns start lower. Their drops spend more of each cycle in
+        // the band that a walker actually sees.
+        const mm=dropSize(q,sky.climate.rain),speed=terminal(mm),top=local?6.4:9.2
+        cell.push({x,z,ground,bowl,y:max(ground,shelter),speed,offset,brightness:.43+.57*q,phase,
+          width:mm*.001,top,lee,lamp,local,odd:null,even:null})
       }
     }
     cells.set(id,cell)
@@ -103,7 +116,7 @@ function landing(state,p,cycle,covers){
   return hit
 }
 
-export function airborne(state,t,eye,emit) {
+export function airborne(state,t,eye,emit,pixel=.0017) {
   const {sky,stock}=state
   const c=sky.climate
   const {rain,wetness,direction:[dx,dz]}=c
@@ -137,16 +150,18 @@ export function airborne(state,t,eye,emit) {
       const d=dist(p.x,p.z)
       if(d>(p.local?36:249)||d<.1296)continue
       const fade=(p.local?1-smooth(16,36,d):1-smooth(98,249,d))*smooth(.13,1.4,d)
-      const clock=p.offset+p.speed*t/9.2
-      const cycle=floor(clock),age=(clock-cycle)*9.2/p.speed
-      const fall=9.2-age*p.speed
+      const clock=p.offset+p.speed*t/p.top
+      const cycle=floor(clock),age=(clock-cycle)*p.top/p.speed
+      const fall=p.top-age*p.speed
       const seed=cycle*2.39996+p.offset*TAU
       const bend=gust(c,t,p.x,p.z)*.074*mix(p.lee,1,smooth(.2,7,fall))
-      const width=max(p.width,.00194*Math.sqrt(d))
-      const alpha=p.brightness*fade*(.18+rain*.296)*min(1,p.width*2.29/width)
+      // Motion blur spreads each drop along the path it covers while the eye
+      // integrates. A drop narrower than a pixel only covers part of it.
+      const length=p.speed*shutter+p.width
+      const width=max(p.width,1.15*pixel*Math.sqrt(d))
+      const alpha=30*fade*(p.width/length)*min(1,p.width/width)**.7
       // Expose a short segment behind the moving head. Its lower endpoint
       // reaches the tread exactly at the beginning of the ballistic spray.
-      const length=(.0089+p.phase*.0114)*p.speed
       const mid=fall+length*.5
       const dest=landing(state,p,cycle+1,covers)
       const x=dest.x-mid*bend*dx,z=dest.z-mid*bend*dz,y=dest.y+mid
@@ -162,24 +177,6 @@ export function airborne(state,t,eye,emit) {
     for(const p of drips){
       const d=dist(p.x,p.z)
       if(d<106)runoffDrops(state,p,t,d,emit)
-    }
-  }
-  if(sky.dayMix>.25&&rain<.05){
-    const x0=floor(eye.x/4),z0=floor(eye.z/4)
-    for(let i=x0-2;i<=x0+2;i++)for(let j=z0-2;j<=z0+2;j++){
-      for(let k=0;k<17;k++){
-        let seed=i*81.37+j*7.48+k*163.23
-        const breeze=.31*c.wind*sin(seed+t*.36)
-        const x=(i+frac(sin(seed)*917.14))*4+.28*sin(seed+t*.47)+dx*breeze
-        const z=(j+frac(cos(seed)*486.37))*4+.194*sin(seed+t*.826)+dz*breeze
-        const d=dist(x,z)
-        if(d>46||d<.19)continue
-        const v=frac(seed*.158+t*.064)
-        const y=3.61-4.38*v+eye.y-1.58-grade*(z-eye.z)+.17*cos(seed+t*.83)
-        const size=.011+.006*cos(seed)
-        const alpha=(.24+.36*sky.flux)*smooth(.19,1.3,d)*(1-smooth(16,46,d))*sin(v*Math.PI)**2
-        emit(mote,x,y,z,size,size,alpha,seed)
-      }
     }
   }
 }

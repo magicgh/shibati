@@ -259,7 +259,10 @@ function trees(f){
       g.box(0,.103,s*(depth/2-.029),width,.207,.061,M.concrete,0x736b60)
       g.box(s*(width/2-.027),.101,0,.051,.196,depth-.061,M.concrete,0x726557)
     }
-    fig(g.child(0,.132,0),[5.228,6.112,5.887,5.087][i],.614)
+    // Keep the bole flare and its surface roots inside the 63 cm soil box,
+    // so no root hangs over the curb above the paving or the gutter. The
+    // crowns are pruned narrow, clear of the balconies two metres behind.
+    fig(g.child(0,.132,0),[5.228,6.112,5.887,5.087][i],.4,.125)
   }
 }
 

@@ -1,6 +1,7 @@
 import { M, TAU, abs, cos, sin, max, min, clamp, rng, tint, ink, steel } from './math.js'
 import { pane, display } from './frontageDisplay.js'
 import { wearCard } from './wallMasks.js'
+import { shopfront } from './routines/shopNight.js'
 
 // Businesses behind the wide cross-street shutters also had display
 // windows. Retain the shutters only on the narrow and service entrances.
@@ -168,6 +169,7 @@ function cabinet(f,width,trade,style,side){
   if(trade===3)for(let j=0;j<3;j++){
     f.box(width*(j-1)/3,1.84,-.236,.025,.185,.033,M.wood,c,.93,7)
   }
+  return n
 }
 
 function fitting(f,x,c){
@@ -212,12 +214,15 @@ function build(f,span,trade){
     if(j)f.box(x-span/transoms*.5,2.161,-.135,.037,.213,.091,m,c,.86,7)
   }
   door(f.child(cx,0,0),dw,trade,style)
+  const bays=[]
   for(const t of wide?[-1,1]:[-side]){
     const edge=cx+t*dw/2
     const width=span/2-t*edge-.067
     f.box(edge+t*.029,1.057,-.142,.067,1.916,.199,m,c,.9,7)
-    cabinet(f.child(edge+t*(width/2+.065),0,0),width,trade,style,t)
+    const x=edge+t*(width/2+.065)
+    bays.push([x,width,cabinet(f.child(x,0,0),width,trade,style,t)])
   }
+  shopfront(f,trade,cx,dw,bays)
   // Sun-faded fluorescents under the lintel illuminate the shelves, not a
   // flat sheet at the back of the stall. Switch off with the other shops.
   if([5,8,9,10,11,14,17].includes(trade)){
@@ -239,7 +244,8 @@ function storefront(f,width,trade,options={}){
   // draws from the old facade. All further choices are local to this address.
   f.w.random()
   if(trade===13){f.w.random();f.w.random()}
-  f.w.seeded(seed,()=>build(f,width*.805,trade))
+  // A lane-end shop between narrower walls fits its front to the lane.
+  f.w.seeded(seed,()=>build(f,min(width*.805,(options.span??width)-.3),trade))
   return true
 }
 

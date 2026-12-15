@@ -1,6 +1,7 @@
 import { wearCard } from '../wallMasks.js'
 import { blessing } from '../fortune.js'
 import { household } from './householdTraces.js'
+import { facade } from '../east/facade.js'
 // Street-facing chuan-dou timber house. The floor beams and cantilevered upper
 // wall share the column grid. Below the plinth the front posts stand out from
 // the retaining wall, so the same module also works on an exposed slope.
@@ -268,8 +269,11 @@ function gable(side, span, floorY, eaves, toPeak, peakY, frame, r, shift) {
       side.bar([toPeak,eaves-.91,-.051],[z,eaves-.16,-.051],.043,M.wood,frame,4)
     }
     for(let i=-2;i<=2;i++)side.panel(toPeak+.105*i,eaves+.342,-.011,.062,.281,M.plain,shadow)
-    // Small, high, non-opening pantry window with an iron mesh patch.
-    const x = r(-.21,.21)*span
+    // Small, high, non-opening pantry window with an iron mesh patch. It
+    // stays on the enclosed ground-floor wall, clear of the jetty and rear.
+    const wall = span-2*abs(shift)
+    const x = min(max(r(-.21,.21)*span,shift-wall/2+.62),shift+wall/2-.62)
+    if (wall < 1.24) return
     side.panel(x,1.757,-.029,1.096,.653,M.wood,frame)
     side.panel(x,1.759,-.042,.976,.545,M.glass,0x393c37)
     for(let j=-2;j<=2;j++)side.panel(x+.169*j,1.754,-.061,.028,.565,M.metal,iron)
@@ -544,6 +548,11 @@ export default function timber(f, width, depth, seed) {
     infill(bay.child(0,deck,0),span,eaves-deck,front,r,frame,plaster||r()<.18,true,i===light,false,i===(entry===drying?(entry+1)%count:entry)?traces:null)
     if (i===drying) f.w.detail(1,()=>dryingRail(bay.child(0,deck,0),span,front,life))
   }
+  // The jettied upper storey weathers like the lane fronts: flaking paint,
+  // eaves streaks, a flue, a meter board and an air conditioner.
+  f.w.detail(1,()=>facade(f.child(0,deck,front),{width:width-.25,height:eaves-deck-.2,storeys:1,level:eaves-deck,
+    mat:M.plank,colour:frame,timber:true,H:()=>0,seed:(seed|0)^0x71b3,hung:false,
+    openings:axes.slice(0,-1).map((x,i)=>{const c=(x+axes[i+1])/2,h=(axes[i+1]-x)*.36;return [c-h,c+h,.5,eaves-deck-.4]})}))
   // Rear and flanks are enclosed even when the neighbouring site drops away.
   for(const side of [-1,1]){
     const x = side*(half-.104), angle = -side*PI/2

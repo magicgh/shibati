@@ -7,12 +7,14 @@ import {cooking,cooling} from './hotpotPot.js'
 import {clear,splashes,ticket} from './hotpotAfter.js'
 
 // Positions are relative to the bearing surface of the timber, not the lip
-// of the recessed stove. Each row is one table's half-hour service.
+// of the recessed stove. Each row is one table's half-hour service. Orders
+// stop at nine; the last table pays at half past and the room is washed
+// down from ten until the shutter is locked at eleven.
 const shifts=[
   [
     'start','rush','rush','rush','eating','eating','last','paid',
     'wipe','rest','start','eating','last','start','rush','rush',
-    'eating','last','rush','eating','last','start','eating','last','paid','wipe'
+    'eating','last','rush','eating','eating','last','paid','wipe','rest','rest'
   ],[
     'ready','ready','start','rush','rush','eating','last','paid',
     'wipe','rest','rest','rest','rest','ready','start','rush',
@@ -25,7 +27,7 @@ export function course(table,c,open,seed){
   const slot=floor(c.hour*2)
   const step=open?shifts[table][slot-21]||'rest':slot>=17&&slot<21?'morning':'closed'
   // One late lunch comes in between the afternoon wipe and dinner.
-  const order=slot<31?0:slot<34?1:slot<39?2:slot<42||table?3:4
+  const order=slot<31?0:slot<34?1:slot<39?2:3
   const batch=seed+order*11939
   const r=rng(batch+15477)
   // The second table sometimes gets the smaller produce delivery. Later
@@ -39,11 +41,7 @@ export function course(table,c,open,seed){
     table?'tofu':'duck',table?'duck':'tofu'
   ]
   if(step==='start')plates[1]=plates[2]=plates[3]=null
-  if(step==='eating'){
-    plates[r()<.5?2:table?4:5]=null
-    // The small late sitting finishes the last tray from the kitchen.
-    if(order===4)plates[1]=plates[2]=plates[5]=null
-  }
+  if(step==='eating')plates[r()<.5?2:table?4:5]=null
   if(step==='last')plates.fill(null)
   return {table,step,batch,plates,heat:heat[step]||0}
 }

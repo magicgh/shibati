@@ -28,6 +28,8 @@ function profile(seed,layer){
     apron:pick([0x395976,0x36534a,0x844137,0x374b61,0x4b5554,0x897051]),
     floral:feminine&&(coat||r()<.43)
   }
+  // The street wardrobe's hat shapes, chosen without another random draw.
+  person.hat=person.cap?person.warm&&person.variant<.5?'straw':'cap':''
   const {apron,shirt}=person
   person.pattern=jacket?print.twill:person.floral?print.linen:feminine?
     person.motif===2?print.pindot:print.flower:person.motif===2?print.stripes:print.gingham
@@ -152,7 +154,7 @@ export function coolVendor(state,cart,t,eye){
   }
   const person=item.person
   const pose=frame(person,center,angle+PI,t,hour+(state.clockSecond||0)/3600,pos[1]-groundY)
-  const group=humanGroup(person,pose,distance,world.lamps,state.gpuSkin)
+  const group=humanGroup(person,pose,distance,world.lamps,state.gpuSkin,t)
   world.groups.push(group)
   feet.push([...center,person.scale])
   soles.push(...group.soles)

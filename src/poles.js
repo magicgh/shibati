@@ -102,6 +102,19 @@ function arms(p) {
     g.box(0, h + .037, z, length + .009, .011, .104, M.metal, tint(steel, 1.29))
     g.box(0, h - .034, z, length + .008, .009, .072, M.metal, tint(steel, .82))
     band(p, h - .028, .064, iron)
+    w.detail(1, () => {
+      // Zinc is gone where water stands on the channel and round the bolts.
+      // Rust scale blooms there and runs down the outer web.
+      const q = rng(p.seed ^ (base + 1) * 0x9e37)
+      for (let i = 0; i < 7; i++) {
+        const x = q(-.5, .5) * (length - .03), width = q(.018, .075), drop = q(.012, .058)
+        const top = h + .034, col = tint([0x7a3f22, 0x5c3626, 0x8e5530][i % 3], q(.86, 1.12))
+        g.face([x - width, top - drop * .4, z - .0003], [x + width, top - drop * .5, z - .0003],
+          [x + width * .7, top, z - .0003], [x - width * .8, top, z - .0003], M.metal, col)
+        if (i % 2) g.face([x - .005, h - q(.022, .033), z - .0004], [x + .006, h - q(.018, .033), z - .0004],
+          [x + .007, h + .02, z - .0004], [x - .006, h + .02, z - .0004], M.metal, tint(0x6b3b22, q(.8, 1.1)))
+      }
+    })
     // The saddle physically joins the rolled channel to the pole strap. The
     // braces are structural too and stay visible with the pole at every LOD.
     g.box(0, h, z + .062, .146, .084, .091, M.metal, 0x534434)
@@ -374,6 +387,18 @@ function junction(p, gear) {
   })
 }
 
+// Through-bolted clamp and hook for the telephone messenger, on the shop
+// side of the uphill face so both spans clear the concrete.
+function messenger(p) {
+  const { g, centre, radius, side } = p
+  const y = p.pins[3][1] - .64, x = -side * .21, z = centre(y) - radius(y) - .05
+  band(p, y - .031, .062, iron)
+  g.bar([0, y, centre(y)], [x, y, z], .013, M.metal, tint(iron, .86), 4)
+  g.box(x, y, z, .034, .052, .03, M.metal, 0x4b4740)
+  p.w.detail(1, () => g.bar([x, y + .026, z], [x, y + .062, z], .008, M.metal, oxide, 5, .006, 1))
+  return g.at(x, y - .012, z)
+}
+
 export function oldPole(f, height = 7.1, index, side) {
   const p = form(f, height, index, side)
   const {w} = p
@@ -394,7 +419,7 @@ export function oldPole(f, height = 7.1, index, side) {
   poleBills(p)
   const site = {
     x:f.x, y:f.y, z:f.z, angle:f.a, i:index, side:p.side, height,
-    pins:p.pins.map(pin => f.at(...pin)),
+    pins:p.pins.map(pin => f.at(...pin)), bundle:messenger(p),
   }
   const bank = index >= 20 ? (w.marketPoles ??= []) : (w.utilityPoles ??= [])
   bank.push(site)

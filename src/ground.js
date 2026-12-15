@@ -1,7 +1,7 @@
 import { upperPaving } from './upper/plan.js'
 import { flights, backstreets } from './geography.js'
 import { wornStone, gutter } from './erosion.js'
-import { max, min, scales, M, tint, PI, smooth, mix } from "./math.js"
+import { max, min, abs, scales, M, tint, PI, smooth, mix, rng } from "./math.js"
 
 function streets(w){
   const rand=(...args)=>w.random(...args),f=w.root,L=w.landings
@@ -51,11 +51,91 @@ function streets(w){
     const bevel=rand(.004,.014)
     const scale=scales[M.stone]
     const uv=[rand(0,1),rand(0,1),(r-l)/scale,(v-edge-u)/scale]
-    wornStone(f,l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,right,z2)
+    damaged(l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,right,z2)
     if(rand()<.052){
       const x=rand(l+.07,r-.07),z=rand(u+.06,v-.06)
       f.child(x,y+.009,z,rand(0,PI)).floor(0,0,0,rand(.045,.1),.13,M.leaf,w.pick([0x805628,0xa7803c,0x6c7235]),.86,[0,0,1,1])
     }
+  }
+  // Old stone is broken as well as worn: settled slabs, cracks through a
+  // tread, spalled nosings, a corner knocked off beside the gutter and grey
+  // cement repairs. Each stone draws from a stream of its own, so the rest
+  // of the district keeps its random sequence. Broken faces stay within a
+  // few centimetres of the tread, where a foot still finds support.
+  const cement=[0xa3a69f,0xaeb0a8,0x9a9e98,0xb3b0a5,0x92968f]
+  function damaged(l,r,u,v,y,y1,y2,h,step,c,a,b,edge,bevel,uv,left,right,z2){
+    const q=rng(Math.imul(Math.floor((l+60)*1013)+7,0x2c1b3c6d)^Math.imul(Math.floor((u+90)*983)+3,0x297a2d39))
+    const phone=!!w.compact,span=r-l
+    const mid=(left+right)/2,half=max(.3,(right-left)/2)
+    const busy=step?max(0,1-Math.abs((l+r)/2-mid)/half):0
+    // Treads settle unevenly. Landing flags stay level, because the heaps,
+    // pots and chairs set out on them are fitted to the original paving.
+    if(step&&q()<.34){const s=q(.004,.014);if(q()<.5)y1-=s;else y2-=s}
+    // Shoes round the nosing off where the flight is busiest.
+    const rounded=step?edge+busy*busy*q(.006,.026):edge
+    const at=x=>{const t=(x-l)/span;return [y1+(y2-y1)*t,a+(b-a)*t,t]}
+    const piece=(x0,x1,pull,sink=0)=>{
+      const [h0,a0,t0]=at(x0),[h1,a1,t1]=at(x1)
+      wornStone(f,x0,x1,u,v-pull,y,h0-sink,h1-sink,h,step,c,a0,a1,rounded,bevel,
+        [uv[0]+uv[2]*t0,uv[1],uv[2]*(t1-t0),uv[3]],left,right,z2)
+    }
+    // The broken face is fresh stone, paler than the weathered top. Some
+    // notches were later packed flush with grey cement. The fill stands just
+    // behind the riser's foot so it never juts past the nosings beside it.
+    const notch=(x0,x1,d,k,end,repair)=>{
+      const [h0]=at(x0),[h1]=at(x1),top=min(h0,h1),z0=v-d,z1=v-.008
+      const j0=q(-.007,.006),j1=q(-.007,.006)
+      const t=repair?max(h0,h1)+.002:top-k
+      const col=repair?tint(cement[Math.floor(q(0,cement.length))],q(.9,1.08)):tint(c,q(1.08,1.2))
+      const mat=M.stone
+      const fa=repair?t:t+j0,fb=repair?t:t+j1
+      f.face([x0,fa,z0],[x1,fb,z0],[x1,t-.004,z1],[x0,t-.006,z1],mat,col,.9)
+      f.face([x1,y-h,z1],[x0,y-h,z1],[x0,t-.006,z1],[x1,t-.004,z1],mat,tint(col,.88),.72)
+      if(!repair)f.face([x1,fb,z0+.0015],[x0,fa,z0+.0015],[x0,top-.012,z0+.0015],[x1,top-.012,z0+.0015],M.stone,col,.8)
+      if(end<0)f.face([x0,y-h,z1],[x0,y-h,z0],[x0,fa,z0],[x0,t-.006,z1],mat,tint(col,.8),.7)
+      if(end>0)f.face([x1,y-h,z0],[x1,y-h,z1],[x1,t-.004,z1],[x1,fb,z0],mat,tint(col,.8),.7)
+    }
+    const roll=q(),head=step&&abs(l-left)<.02?-1:step&&abs(r-right)<.02?1:0
+    let whole=false
+    if(step&&!phone&&roll<.1&&span>.42){
+      // The arris spalls where two slabs meet, so one cut makes the chip.
+      const g=q(.09,.22),d=q(.03,.065),k=q(.025,.055),fix=q()<.35
+      if(q()<.5){piece(l,l+g,d);piece(l+g,r,0);notch(l,l+g,d,k,head<0?-1:0,fix)}
+      else{piece(l,r-g,0);piece(r-g,r,d);notch(r-g,r,d,k,head>0?1:0,fix)}
+    }else if(head&&roll<(phone?.12:.3)){
+      const g=min(span*.6,q(.1,.27)),d=q(.045,.1),k=q(.03,.06),fix=q()<.35
+      if(head<0){piece(l,l+g,d);piece(l+g,r,0);notch(l,l+g,d,k,-1,fix)}
+      else{piece(l,r-g,0);piece(r-g,r,d);notch(r-g,r,d,k,1,fix)}
+    }else if(step&&!phone&&roll<.44&&span>.36){
+      // A crack straight through the slab; on a tread one half has dropped.
+      const x=q(l+.14,r-.14),g=q(.0025,.006),s=step?q(.002,.009):0
+      if(q()<.5){piece(l,x-g,0,s);piece(x+g,r,0)}else{piece(l,x-g,0);piece(x+g,r,0,s)}
+    }else{piece(l,r,0);whole=true}
+    if(step&&whole&&span>.5&&q()<(phone?.16:.34)){
+      // A long grey cement repair where a nosing had broken away, trowelled
+      // over the stone and left a few millimetres proud of it.
+      const g=min(span-.2,q(.22,.6)),x=q(l+.1+g/2,r-.1-g/2),d=q(.06,.14),x0=x-g/2,x1=x+g/2
+      const [h0]=at(x0),[h1]=at(x1),t=max(h0,h1)+.003,lo=min(h0,h1)-.012,z0=v-d,z1=v+.004
+      const col=tint(cement[Math.floor(q(0,cement.length))],q(.96,1.1)),side=tint(col,.86)
+      // The trowel leaves a ragged back edge and a feathered, dirtier smear.
+      const xm=q(x0+g*.35,x1-g*.35),b0=z0+q(-.012,.02),b1=z0+q(-.012,.02),bm=z0-q(.01,.035)
+      f.face([x0,t,b0],[xm,t,bm],[xm,t,z1],[x0,t,z1],M.stone,col,.94)
+      f.face([xm,t,bm],[x1,t,b1],[x1,t,z1],[xm,t,z1],M.stone,col,.94)
+      const sx=q(x0,xm),sw=min(x1-sx,q(.12,.3))
+      f.face([sx,t+.0008,z0-q(.02,.05)],[sx+sw,t+.0008,z0-q(.01,.04)],[sx+sw,t+.0008,z0+.03],[sx,t+.0008,z0+.03],M.stone,tint(col,.82),.9)
+      f.face([x1,y-h,z1],[x0,y-h,z1],[x0,t,z1],[x1,t,z1],M.stone,side,.86)
+      f.face([x0,lo,min(b0,bm)],[x1,lo,min(b1,bm)],[x1,t,b1],[x0,t,b0],M.stone,side,.8)
+      f.face([x0,y-h,z1],[x0,y-h,b0],[x0,t,b0],[x0,t,z1],M.stone,side,.8)
+      f.face([x1,y-h,b1],[x1,y-h,z1],[x1,t,z1],[x1,t,b1],M.stone,side,.8)
+    }
+    // A skim of grey cement over part of a landing flag.
+    if(step||q()>.07)return
+    const col=tint(cement[Math.floor(q(0,cement.length))],q(.88,1.08))
+    const g=min(span-.04,q(.18,.55)),x=q(l+.02+g/2,r-.02-g/2),x0=x-g/2,x1=x+g/2
+    const [h0]=at(x0),[h1]=at(x1),t=max(h0,h1)+.004
+    const d=min(v-u-.04,q(.2,.5)),z=q(u+.02+d/2,v-.02-d/2),z0=z-d/2,z1=z+d/2
+    // Stone material, so things set on the landing still find its footing.
+    f.face([x0,t,z0],[x1,t,z0+q(-.03,.03)],[x1,t,z1],[x0,t,z1+q(-.03,.03)],M.stone,col,.92)
   }
   function row(x1,x2,y,z1,z2,h,isStep){
     const wd=x2-x1,depth=z2-z1

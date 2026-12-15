@@ -86,40 +86,76 @@ export function streetscape(scene, world, material,webgpu=false) {
   }
 }
 
-// One preallocated batch for nearby pedestrians and animated small objects.
+// Nearby pedestrians and animated small objects, copied each frame into
+// chunks. Growing adds a chunk instead of reallocating the whole batch, which
+// took 25-80 ms in one frame once it held 16-32 MB. Below full size the first
+// chunk doubles, as the single buffer did, so a quiet street keeps a small
+// one. A group may straddle two chunks: groups are made of whole quads, and
+// so is a chunk.
+const chunk=65532*stride
 export class MovingBatch {
-  constructor(scene, material) {
+  constructor(scene,material,layer){
     this.scene=scene
     this.material=material
-    this.capacity=0
+    this.layer=layer
+    this.chunks=[]
+    this.size=0
+    this.fresh=null
   }
-  upload(groups) {
+  // The first chunk, the only one for a single walker or a few quads.
+  get mesh(){return this.chunks[0]?.mesh??null}
+  get vertexBuffer(){return this.chunks[0]?.data??null}
+  get room(){return this.chunks.reduce((n,{data})=>n+data.array.length,0)}
+  grow(size){
+    const [first,...rest]=this.chunks
+    if(rest.length||first?.data.array.length===chunk)return this.add(chunk)
+    if(first){this.scene.remove(first.mesh);first.mesh.geometry.dispose();this.chunks=[]}
+    this.add(Math.min(chunk,Math.max(65536,2**Math.ceil(Math.log2(size)))))
+  }
+  add(length){
+    const geo=geometry(new Float32Array(length),true)
+    geo.boundingSphere=new Sphere(new Vector3(),500)
+    const mesh=makeMesh(geo,this.material)
+    if(this.layer!==undefined)mesh.layers.set(this.layer)
+    mesh.frustumCulled=false
+    mesh.name='street life'
+    geo.setDrawRange(0,0)
+    this.scene.add(mesh)
+    this.chunks.push(this.fresh={mesh,data:geo.getAttribute('position').data})
+  }
+  upload(groups){
     let size=0
-    for (const g of groups) size+=g.buffer.length
-    if (size>this.capacity) {
-      this.dispose()
-      this.capacity = Math.max(65536,2**Math.ceil(Math.log2(size)))
-      const geo=geometry(new Float32Array(this.capacity),true)
-      geo.boundingSphere=new Sphere(new Vector3(),500)
-      this.mesh=makeMesh(geo,this.material)
-      this.mesh.frustumCulled=false
-      this.mesh.name='street life'
-      this.scene.add(this.mesh)
-      this.vertexBuffer=geo.getAttribute('position').data
+    for(const g of groups)size+=g.buffer.length
+    // Past three quarters of the last chunk, the batch grows on a frame whose
+    // load did not.
+    const last=this.chunks.at(-1)?.data.array.length??0
+    const ahead=size>this.room-last/4&&size<=this.size
+    this.size=size
+    if(ahead)this.grow(this.room+1)
+    while(this.room<size)this.grow(size)
+    let p=0
+    for(const {buffer} of groups)for(let from=0;from<buffer.length;){
+      const c=p/chunk|0,at=p-c*chunk,n=Math.min(buffer.length-from,chunk-at)
+      this.chunks[c].data.array.set(n<buffer.length?buffer.subarray(from,from+n):buffer,at)
+      from+=n;p+=n
     }
-    if(!this.mesh)return
-    this.mesh.visible=size>0
-    if (!size)return
-    const attr=this.vertexBuffer
-    let k=0
-    for(const g of groups) {attr.array.set(g.buffer,k);k+=g.buffer.length}
-    attr.clearUpdateRanges()
-    attr.addUpdateRange(0,size)
-    attr.needsUpdate=true
-    this.mesh.geometry.setDrawRange(0,size/stride*1.5)
+    this.chunks.forEach((entry,c)=>{
+      const {mesh,data}=entry,used=Math.min(data.array.length,Math.max(0,size-c*chunk))
+      mesh.material=this.material
+      // A new chunk is drawn once even if empty, which creates its GPU buffers.
+      mesh.visible=used>0||entry===this.fresh
+      mesh.geometry.setDrawRange(0,used/stride*1.5)
+      if(!used)return
+      data.clearUpdateRanges()
+      data.addUpdateRange(0,used)
+      data.needsUpdate=true
+    })
+    this.fresh=null
   }
   dispose(){
-    if(this.mesh) {this.scene.remove(this.mesh);this.mesh.geometry.dispose();this.mesh=null}
-    this.capacity=0
+    for(const {mesh} of this.chunks){this.scene.remove(mesh);mesh.geometry.dispose()}
+    this.chunks=[]
+    this.size=0
+    this.fresh=null
   }
 }

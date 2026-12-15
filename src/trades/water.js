@@ -1,6 +1,7 @@
 import { workshopSign } from './workshopInk.js'
 import { M, PI, TAU, cos, sin, floor, min, rng, tint } from '../math.js'
 import { waterDetails, topTicket } from './waterInk.js'
+import { closure } from '../routines/closures.js'
 
 // 厚慈街口老虎灶. Boiler arrangement and flask finishes follow Zheng Zhongtian's
 // recollections (重庆晨报, 2024-06-17). The dwelling above is a reconstruction.
@@ -523,4 +524,7 @@ export default function water(f,width,depth,seed=0){
   roof(f,h,d,eave,r)
   chimney(f,eave,eave+d*.184)
   f.w.detail(2,()=>waterDetails(f))
+  // The night boards stand on the filling slab in front of the taps and the
+  // waiting flasks, with side boards back to the wall and a lid to the beam.
+  closure(f,'tea',[[-1.66,.68,.61,2.43,-.33,.33,.19]])
 }

@@ -97,7 +97,7 @@ function provisions(f,w,trade,side){
   const n=Math.max(4,Math.floor((w-.076)/.144))
   const stock=spirits?['lightSpirit','spirit','riceWine','spirit','lightSpirit']:
     trade===6?['soy','soy','vinegar','chiliOil','sesameOil']:
-    trade===7?['orange','clear','orange','lemonade','cola']:['chilli','pickles']
+    trade===7?['weiyi','cola','orange','weiyi','clear']:['chilli','pickles']
   registerArt(f)
   f.box(0,1.276,-.135,w-.066,.043,.177,M.wood,0x85603e,.87,1)
   f.w.detail(1,()=>{
@@ -110,7 +110,7 @@ function provisions(f,w,trade,side){
       else softDrink(f,u,1.2975,r(-.141,-.119),id,twist,height+r(-.024,.022),.041,.96,j%3===0)
     }
     const bins=Math.max(3,Math.floor(w/.217))
-    const packets=trade===7?['milk','milk','biscuits','cake','cake','gift','sesame','powder','fava','jasmine']:
+    const packets=trade===7?['milk','fava','cake','gift','milk','pickles','powder','hong99','cake','fava']:
       ['qiaotou','hong99','qiuxia','sugar','pickles','broad','chilli','salt','sugar','hong99','sesame']
     for(let j=0;j<bins;j++){
       if(j===3||j===bins-1&&second)continue

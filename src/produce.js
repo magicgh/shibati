@@ -12,10 +12,24 @@ import { grid } from './fruitSurface.js'
 import { colorMix } from './humanMesh.js'
 import { cylinder, turned } from './interiorProps.js'
 
+// Fruit by month on Chongqing stalls: navel oranges and cane through the
+// winter, cherries and loquats in spring, plums then watermelon in the
+// heat, pears, persimmons and mandarins through the autumn.
+const crops=['orange','orange','orange','cherry','loquat','plum','melon','melon','pear','persimmon','mandarin','orange']
+// Two alternating pairs of greens a month. Winter brings cabbage, radish
+// and pea shoots, spring stem lettuce; fresh chillies run June to October.
+const greens=[
+  [['cabbage','radish'],['shoots','radish']],[['shoots','radish'],['cabbage','lettuce']],
+  [['shoots','lettuce'],['lettuce','radish']],[['shoots','lettuce'],['cucumber','lettuce']],
+  [['cucumber','lettuce'],['tomato','cucumber']],[['aubergine','cucumber'],['tomato','chili']],
+  [['aubergine','cucumber'],['tomato','chili']],[['aubergine','chili'],['tomato','cucumber']],
+  [['aubergine','chili'],['tomato','chili']],[['chili','radish'],['aubergine','chili']],
+  [['cabbage','radish'],['shoots','radish']],[['cabbage','radish'],['shoots','cabbage']]
+]
+
 export function assortment({month,day,hour,temp,index}) {
-  const summer=month>=5&&month<8
-  const fruit=month===3?'cherry':month===4?'loquat':summer?(month===5?'plum':'melon'):month===8?'pear':'orange'
-  const vegetables=temp<14?['shoots','chili']:index%2?['aubergine','cucumber']:['tomato','chili']
+  const fruit=crops[month]
+  const vegetables=greens[month][index%2]
   const breakfast=hour<10
   const snack=month>=5&&month<=8?'maize':'tubers'
   const meal=breakfast?'buns':temp>25&&hour>=14&&hour<18?'jelly':'noodles'
@@ -42,12 +56,15 @@ function crate(f,kind,width,depth,fill){
   // Keep the box and large melons in the street silhouette. Small produce
   // needs its own detailed mesh only within the market's immediate block.
   f.w.detail(kind==='melon'?0:1,()=>{
-    if(['chili','aubergine','cucumber','shoots'].includes(kind))
+    if(['chili','aubergine','cucumber','shoots','radish','cabbage','lettuce'].includes(kind))
       greensLoad(f,kind,width,depth,fill,seed+1393)
     else fruitLoad(f,kind,width,depth,fill,seed+1393)
   })
 }
 
+// Cut lengths of the purple-black chewing cane stand in the bucket. Every
+// node carries a darker ring, a bud and a pale band of wax beneath it. The
+// peeled lengths are cream, with the harder node fibre left tan.
 function cane(f) {
   const r=f.w.random
   for(let i=0;i<14;i++){
@@ -55,10 +72,24 @@ function cane(f) {
     // The rear canes lean away from the telescopic parasol tube.
     const top=r(.67,1.01),dx=x*.44,dz=z*.397-.026
     const p=t=>[x+dx*t,mix(.263,top,t),z+dz*t]
-    const peeled=i%4!==0
-    f.bar(p(0),p(1),.024,M.wood,peeled?0xd9c675:0x735143,7)
-    for(let k=1;k<4;k++)f.bar(p(k*.24),p(k*.24+.016),.0248,M.plain,peeled?0x9f8c4a:0x5b4235,7)
-    f.bar(p(.992),p(1),.024,M.plain,0xfce0a4,7,.023,1)
+    const peeled=i%3===1,radius=peeled?.017:r(.019,.022)
+    const skin=tint(i%4===2?0x4a2c33:0x3a2230,r(.85,1.15))
+    const body=peeled?0xe9dcae:skin
+    const nodes=[],step=r(.13,.17)/(top-.263)
+    for(let t=r(.05,.15);t<.97;t+=step*r(.85,1.15))nodes.push(t)
+    let t0=0
+    for(const t of [...nodes,1]){
+      f.bar(p(t0),p(t),radius,M.wood,body,7)
+      t0=t
+    }
+    for(const t of nodes){
+      f.bar(p(t-.006),p(t+.006),radius*1.07,M.plain,peeled?0xc7ad72:0x5b3b2c,7)
+      if(!peeled)f.bar(p(t-.05),p(t-.008),radius*1.012,M.plain,tint(0x8f8c88,r(.85,1.1)),7)
+      const bud=p(t+.012),turn=r(0,TAU)
+      f.bar(bud,[bud[0]+radius*1.3*cos(turn),bud[1]+.01,bud[2]+radius*1.3*sin(turn)],radius*.22,M.plain,
+        peeled?0xb89a5c:0x6a4a36,4,radius*.1,1)
+    }
+    f.bar(p(.994),p(1),radius,M.plain,peeled?0xf6efcf:0xd9cfa6,7,radius*.97,1)
   }
 }
 

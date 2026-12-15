@@ -1,5 +1,5 @@
 import { M, PI, abs, cos, floor, max, mix, rng, sin, smooth, tint, unit, cross, sub } from '../math.js'
-import { bulb, tube, wash, windowLight } from './illumination.js'
+import { bulb, rooms, tube, wash, windowLight } from './illumination.js'
 import { windowCircuit } from '../circuits.js'
 
 // The two banks curve away beyond the measured reach. The bend is stronger
@@ -87,7 +87,6 @@ export function foothills(f,ends,r){
   }
 }
 
-const rooms=[0xf1b474,0x94a9a7,0xd1935b,0xdeae74,0x93aacf,0xc1a175]
 const lanterns=[0xf2af64,0xa87dc1,0x6bb6be,0xa07e56,0xf3ac70]
 const choose=(a,r)=>a[floor(r(0,a.length))]
 

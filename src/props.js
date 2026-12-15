@@ -21,9 +21,11 @@ function air(f,x,y,z=0){
     f.panel(x-.11,y,z-.429,.49,.48,M.grate,0xb4b3a2,.9,[0,0,1,2])
     f.panel(x+.277,y+.15,z-.414,.154,.07,M.metal,0x345675)
     f.panel(x+.24,y,z-.412,.009,.53,M.plain,0x695646)
-    f.wire([x+.4,y-.05,z-.22],[x+.69,y-.04,z],r(.18,.47),.029,0xb6ad8f,7)
-    f.wire([x+.39,y-.12,z-.05],[x+.71,y-.78,z],.28,.009,ink,5)
-    f.bar([x+.64,y-.68,z-.047],[x+.6,y-r(1.42,3.1),z-.095],.014,M.metal,0xafa483,4)
+    // Units are hung as close as 0.2 m to the end of a wall. The insulated
+    // pair and the cable enter just past the valve side, never beyond it.
+    f.wire([x+.4,y-.05,z-.22],[x+.52,y-.04,z],r(.18,.47),.029,0xb6ad8f,7)
+    f.wire([x+.39,y-.12,z-.05],[x+.55,y-.78,z],.28,.009,ink,5)
+    f.bar([x+.52,y-.66,z-.03],[x+.49,y-r(1.42,3.1),z-.095],.014,M.metal,0xafa483,4)
   })
 }
 function stool(f,x,y,z,s=.3,plastic=false){
@@ -73,6 +75,21 @@ function utility(f,x,y,z,width=.36){
   for(let t of [-1,1])f.bar([x+t*.11,y-h*.5,z-.084],[x+t*.11,0,z-.084],.024,M.metal,0x9d7f43,5)
   f.box(x-.11,y-.082,z-.201,.026,.069,.032,M.metal,steel)
 }
+// A crossing pier is hidden behind the house front built over it, so its
+// meter box hangs on that front. A shop is glazed across the middle 80.5 %
+// of its front, so the box goes on the wall beyond the frame post, at the
+// end away from the downpipe. A plain house front keeps its door, window
+// and couplets clear and gets no box.
+function pierMeter(f,x,y,z){
+  const [px,,pz]=f.at(x,0,z)
+  const host=f.w.mapBlocks?.find(b=>px>b.x1-.05&&px<b.x2+.05&&pz>b.z1-.05&&pz<b.z2+.4)
+  const turn=host&&host.door[3]-f.a
+  if(!host||Math.abs(sin(turn))>.02||cos(turn)<0)return utility(f,x,y,z)
+  if(host.trade<0)return
+  const width=host.x2-host.x1,inner=width*.4025+.09,outer=width*.5-.025
+  if(outer-inner<.3)return
+  utility(f.w.root.child(...host.door),-(inner+outer)/2,y+f.y-host.door[1],-.012,Math.min(.36,outer-inner-.05))
+}
 import { canopy } from './awning.js'
 function awning(f,width,drop=1.14,choice=0,h=2.94){
   const w=f.w,r=w.random
@@ -103,4 +120,4 @@ function lamp(f,x,y,z,drop=.32,warm=1){
   f.lamp(x,y-drop-.23,z,warm,1.6)
 }
 
-export { railing, air, stool, table, tub, utility, awning, pole, lamp }
+export { railing, air, stool, table, tub, utility, pierMeter, awning, pole, lamp }

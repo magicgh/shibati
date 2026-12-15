@@ -1,18 +1,13 @@
 import { M, PI, TAU, sin, cos, clamp, tint, rng, floor } from '../math.js'
 import { cylinder } from '../interiorProps.js'
-import { bowl, chiliOil, contact, garnish, spoon, steelCan } from '../noodlePottery.js'
+import { bowl, chiliOil, contact, garnish, spoon, steelCan, innerRadius, upturned } from '../noodlePottery.js'
 
 const tones={soy:0x341b10,pepper:0x745424,garlic:0xc99860,peanuts:0xc08744,
   paste:0x6a2b16,yaCai:0x514123,scallions:0x54862b,peas:0xc3974b,oil:0x9d250a}
 
-// Match the three rings of the actual inside glaze. The liquid is seated
-// inside the bowl all the way down, even as the serving line runs low.
-function radius(depth,level){
-  const base=t=>.261+1.111*t-.409*t*t
-  const mid=base(.60)
-  if(level<.60)return base(depth)+(mid-base(depth))*(level-depth)/(.6-depth)
-  return mid+(.962-mid)*(level-.6)/.413
-}
+// Follow the actual inside glaze, including the curved well, so the liquid
+// stays seated against the wall all the way down as the serving line runs low.
+const radius=(depth,level,h)=>innerRadius(level,depth,h)
 
 export function spiceJar(f,x,z,r,kind,phase,metal,plan){
   const q=f.child(x,.8093,z,phase),h=r*(metal?.978:.737)
@@ -22,7 +17,7 @@ export function spiceJar(f,x,z,r,kind,phase,metal,plan){
   else bowl(q,0,0,0,r,kind==='oil'?'blue':'enamel',.29,phase,18)
   const stock=clamp(plan.level+.082*sin(phase*14.7+plan.day*.3)-.08*(kind==='pepper'))
   const fill=(metal?.435:.324)+stock*(metal?.47:.603)
-  const top=fill*h,reach=r*(metal?.903+.036*fill:radius(.29,fill)-.004)
+  const top=fill*h,reach=r*(metal?.903+.036*fill:radius(.29,fill,h)-.004)
   if(kind==='oil')chiliOil(q,top,reach)
   else cylinder(q,0,top-.007,0,reach*.9,.007,tones[kind],
     wet||kind==='garlic'?M.glass:M.cloth,16,reach,1)
@@ -54,14 +49,14 @@ export function spentBowl(f,phase){
   const r=.115,h=r*.737,y=.023
   contact(f,0,.00021,0,.08,0xc8ae7b)
   bowl(f,0,0,0,r,'blue',.21,.08*phase,24)
-  const rad=r*radius(.21,y/h)
+  const rad=r*radius(.21,y/h,h)
   // Cooled broth is still. Dried chilli stains follow the curved glaze.
   cylinder(f,0,y-.004,0,.052,.004,0x6d2109,M.glass,20,rad)
   garnish(f,0,y,0,rad*.93,'oil',phase*37,38)
   garnish(f,.017,y,-.019,.017,'scallions',phase,12)
   const rand=rng(378+phase*713)
   const at=(t,u)=>{
-    const q=r*(radius(.21,u)-.008)
+    const q=r*(radius(.21,u,h)-.008)
     return [cos(t)*q,u*h,sin(t)*q]
   }
   // An incomplete sloping tide mark left by the last sip. Follow the
@@ -99,29 +94,15 @@ export function spentBowl(f,phase){
   }
 }
 
-// Rinsed blue-rim bowls drain mouth-down. Foot rings and the discoloured
-// unglazed base are visible instead of the usual hollow interior.
+// Rinsed blue-rim bowls drain mouth down on their rolled lips. The foot ring,
+// its unglazed edge and the recessed base face up instead of the interior.
 export function dryingBowls(shelf,plan){
   const list=plan.open?[[.164,-.094,.092]]:[
     [-.549,-.096,.104],[-.315,-.037,.099],[-.084,-.079,.107],[.189,-.06,.101]
   ]
   for(const [i,[x,z,r]] of list.entries()){
-    const p=shelf.child(x,.85918,z,.071*i)
-    const h=.737*r
-    contact(p,0,.00005,0,1.075*r,0x756f5e)
-    cylinder(p,0,0,0,r,.0037,0x293d59,M.plain,20,1.006*r,false)
-    cylinder(p,0,.0037,0,r,.425*h,0xdadbc7,M.plain,20,.795*r,false)
-    cylinder(p,0,.425*h+.0037,0,.795*r,.352*h,0xd6d6be,M.plain,20,.51*r,false)
-    cylinder(p,0,.777*h+.0037,0,.51*r,.127*h,0xd1d2b9,M.plain,20,.394*r,1)
-    cylinder(p,0,.9*h+.0037,0,.404*r,.0123,0xd3c198,M.plain,16,.408*r,false)
-    cylinder(p,0,.904*h+.0037,0,.342*r,.012,0x978964,M.plain,16,.341*r,false)
-    cylinder(p,0,.9*h+.0159,0,.408*r,.0007,0xc7ac7f,M.plain,16,.341*r,false)
-    cylinder(p,0,.184*h,0,.959*r,.0024,0x345371,M.plain,20,.95*r,false)
-    for(let j=0;j<7;j++){
-      const at=(d,t)=>[r*d*cos(t),.907*h+.00392,r*d*sin(t)]
-      const a=j*TAU/7
-      p.face(at(.047,a),at(.159,a-.53),at(.244,a),at(.096,a+.11),M.plain,0x405c6a)
-    }
+    contact(shelf,x,.85923,z,1.075*r,0x756f5e)
+    upturned(shelf,x,.85918,z,r,'blue',.071*i+i*1.3,20)
     if(i!==1)splash(shelf,x,.85938,z,r*1.05,plan.day+i,0x655842,14)
   }
   if(!plan.open){

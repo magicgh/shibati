@@ -7,7 +7,7 @@ import verge, {vergeKey} from '../verge/index.js'
 
 // Keep the seed with the property, even if the owner moves a house to a
 // different landing. No world coordinates or sequential world RNG here.
-const seeds={home:65371,tea:5143,noodles:11441,hotpot:32003,supplies:20281}
+const seeds={home:65371,tea:5143,noodles:11441,hotpot:32003,supplies:20281,parlor:40709}
 const seasons=new WeakMap()
 export function seasonalGroups(state,light){
   const {world,signs,contact,sky:{climate:c}}=state

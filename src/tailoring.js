@@ -1,13 +1,26 @@
-import { M, PI, TAU, cos, cross, floor, max, mix, plus, sin, sub, times, tint, unit } from './math.js'
+import { M, PI, TAU, abs, cos, cross, floor, max, mix, plus, sin, sub, times, tint, unit } from './math.js'
 import { colorMix, grid } from './humanMesh.js'
 import { line, oval } from './model.js'
+
+// Suits, Mao jackets and uniforms take plastic buttons dyed to match the
+// cloth. Work jackets take horn or dark plastic, shirts pale shell.
+const matched=new Set(['suit','mao','pea','post','camo','field'])
+function buttonTone(p,heavy){
+  const top=p.top??p.look
+  if(matched.has(top)||p.role==='post'){
+    // On navy or black cloth the matched plastic is a shade lighter.
+    const c=p.shirt,light=.3*(c>>16)+.59*((c>>8)&255)+.11*(c&255)
+    return light<70?colorMix(tint(c,1.5),0x8d877b,.3):colorMix(tint(c,.7),0x2a2420,.22)
+  }
+  return heavy?(p.variant<.58?0x765036:0x423e3c):p.variant<.31?0x928e77:0xcfc5ad
+}
 
 // Form the button in the local tangent plane. The rim turns back into a
 // shallow dish, leaving enough depth for the thread to go through the eyes.
 function button(f,p,lod,front,x,y,r,offset=.008,heavy=false){
   const q=front(x,y,offset)
-  const tone=heavy?(p.variant<.58?0x765036:0x423e3c):p.variant<.31?0x928e77:0xcfc5ad
-  if(lod)return oval(f,...q,r,r,.0022,M.metal,tone,6)
+  const tone=buttonTone(p,heavy)
+  if(lod)return oval(f,...q,r,r,.0022,M.metal,lod===1?tint(tone,1.18):tone,6)
   const a=unit(sub(front(x+.002,y,offset),front(x-.002,y,offset)))
   const b=unit(sub(front(x,y+.002,offset),front(x,y-.002,offset)))
   const n=unit(cross(a,b))
@@ -19,13 +32,19 @@ function button(f,p,lod,front,x,y,r,offset=.008,heavy=false){
     const color=colorMix(tone,0x614732,.114*sin(t*3+y*45)**2)
     return [...at(rho*cos(t),rho*sin(t),z),value+.078*cos(t-1.39),color,null,.153+.045*u,.154+.043*v]
   })
+  // A soft contact shadow where the button presses on the cloth.
+  const shadow=tint(p.shirt,.45),cloth=tint(p.shirt,.93)
+  grid(f,12,1,M.cloth,shadow,(u,v)=>{
+    const t=u*TAU,rho=mix(1.42,.92,v)
+    return [...at(rho*cos(t),rho*sin(t),-.36),.78+.16*(1-v),v?shadow:cloth]
+  })
   const thread=colorMix(p.shirt,tone,.41)
   const twist=p.variant*1.6+y*9.24
   const stitch=(u,v,h)=>at(cos(twist)*u-sin(twist)*v,sin(twist)*u+cos(twist)*v,h)
   for(const sign of [-1,1]){
     for(const side of [-1,1]){
       const target=z=>stitch(.235*side,.235*sign,z)
-      f.bar(target(.006),target(.063),r*.139,M.plain,0x302621,6,r*.114,true)
+      f.bar(target(.006),target(.063),r*.139,M.plain,0x302621,4,r*.114,'end')
     }
     line(f,[stitch(.235*sign,-.235,.056),stitch(0,0,sign<0?.148:.205),
       stitch(-.235*sign,.235,.067)],r*.061,M.cloth,thread,4)
@@ -44,38 +63,63 @@ function button(f,p,lod,front,x,y,r,offset=.008,heavy=false){
   }
 }
 
-// A pair of offset metal tooth rows interlock in the tape. The cast
-// slider carries a bail and an open pull, with room for a fingertip.
+// A pair of offset tooth rows interlock between the two tapes. Sportswear
+// has moulded plastic teeth, work and leather jackets cast metal ones. The
+// slider has a tapered body, a bail on its face and a solid pull tab.
 function zipper(f,p,lod,front,hem,top){
-  const y0=hem+.017
+  const y0=hem+.017,kind=p.top??p.look
+  const plastic=kind==='track'||kind==='school'||kind==='down'||kind==='sport'
   const brass=p.variant<.54?0xae8d61:0xaaa8a2
+  const teeth=plastic?(kind==='down'?tint(p.shirt,.62):colorMix(p.shirt,0xd9d5cb,.55)):brass
+  const metal=plastic?0x8f8d88:brass
   const path=Array.from({length:lod?10:32},(_,i)=>front(0,mix(y0,top,i/(lod?9:31)),.0079))
-  line(f,path,lod?.00312:.0021,M.plain,lod?brass:0x544a41,4)
+  line(f,path,lod?.00312:.0021,M.plain,lod?teeth:0x3f3934,4)
   if(lod)return
-  const count=max(12,floor((top-y0)/.00425))
+  const count=max(12,floor((top-y0)/.0045))
   for(const s of [-1,1]){
     const lip=Array.from({length:26},(_,i)=>front(s*.0054,mix(y0,top,i/25),.0072))
     line(f,lip,.00111,M.cloth,tint(p.shirt,.56),3)
     for(let i=0;i<count;i++){
-      const y=mix(y0,top,(i+(s<0?.5:0))/count)
-      const end=front(s*.0004,y,.0093)
+      const y=mix(y0,top-.004,(i+(s<0?.5:0))/count)
+      const end=front(-s*.0006,y,.0094)
       const root=front(s*.00436,y,.00783)
-      f.bar(root,end,.00142,M.metal,brass,4,.00104,true)
+      f.bar(root,end,plastic?.0017:.00142,plastic?M.plain:M.metal,teeth,3,.00112)
     }
+    // Top stops crimped over each tape.
+    f.box(...front(s*.0027,top-.0012,.0086),.0034,.0028,.0024,M.metal,tint(metal,.86))
   }
-  const [x,y,z]=front(0,top,.011)
-  const pull=tint(brass,.838)
-  f.box(x,y,z,.012,.014,.0048,M.metal,brass)
-  f.box(x,y-.006,z,.008,.006,.004,M.metal,pull)
-  line(f,[[x,y+.005,z],[x,y+.005,z+.005],[x,y-.005,z+.006],[x,y-.005,z]],.00158,M.metal,brass,5)
-  const t=p.variant*.9-.41
-  const at=(u,v,w)=>[x+.001*(cos(t)*u-sin(t)*v),y+.001*(sin(t)*u+cos(t)*v),z+.001*w]
-  const frame=[[-3,-1,4.1],[3,-1,4.1],[4.3,-4,6.1],[4,-21,8],[3,-23,8],
-    [-3,-23,8],[-4,-21,8],[-4.3,-4,6.1],[-3,-1,4.1]]
-  line(f,frame.map(v=>at(...v)),.00147,M.metal,brass,6)
-  for(let i=0;i<4;i++)f.bar(at(-3,-6-2*i,7),at(3,-6-2*i,7),.00129,M.metal,i%2?pull:brass,5)
+  const o=front(0,top-.0085,.0098)
+  const ax=unit(sub(front(.002,top-.0085,.0098),front(-.002,top-.0085,.0098)))
+  const ay=unit(sub(front(0,top-.0065,.0098),front(0,top-.0105,.0098)))
+  const az=unit(cross(ax,ay))
+  const at=(u,v,w)=>plus(o,plus(times(ax,u),plus(times(ay,v),times(az,w))))
+  // Body: a rounded section narrowing from the shoulders to the nose.
+  grid(f,10,4,M.metal,metal,(u,v)=>{
+    const t=u*TAU,c=cos(t),s=sin(t)
+    const half=mix(.0051,.0027,v**.8)
+    const x=half*Math.sign(c)*abs(c)**.45
+    const z=.0021*Math.sign(s)*abs(s)**.45+.0008
+    return [...at(x,.0065-.0135*v,z),.8+.22*max(0,s)-.1*v]
+  },true)
+  // The bail rises from the face of the body; the pull hangs from it.
+  line(f,[at(0,.004,.0028),at(0,.0026,.0052),at(0,-.0018,.0055),at(0,-.0036,.0029)],.00085,M.metal,metal,4)
+  const tilt=p.variant*.9-.41,lift=.0018+.0014*p.variant
+  const tab=(u,v,w=0)=>{
+    const across=(2*u-1)*.0031*(1-.32*v)*Math.sqrt(1-abs(2*v-1)**6)
+    const down=-.002-.0165*v
+    return at(cos(tilt)*across-sin(tilt)*down,sin(tilt)*across+cos(tilt)*down,.0047+lift*v+w)
+  }
+  const tone=tint(metal,.94)
+  grid(f,3,6,M.metal,tone,(u,v)=>[...tab(u,v),.92+.08*sin(PI*u)],false,az)
+  line(f,[...Array.from({length:9},(_,i)=>tab(0,i/8,.0004)),
+    ...Array.from({length:8},(_,i)=>tab(1,1-(i+1)/8,.0004))],.00055,M.metal,tint(metal,1.12),3)
+  // The slot through the tab and a moulded grip below it.
+  f.bar(tab(.5,.12,.0006),tab(.5,.32,.0006),.0011,M.plain,0x26231f,4)
+  for(let i=0;i<3;i++)f.bar(tab(.22,.58+.11*i,.0005),tab(.78,.58+.11*i,.0005),.00042,M.metal,tint(metal,.72),3)
+  // Box and retaining pin at the open end.
   const stop=front(0,y0,.0088)
-  f.box(...stop,.008,.005,.0029,M.metal,brass)
+  f.box(...stop,.0082,.0062,.0031,M.metal,metal)
+  f.box(stop[0],stop[1]-.0036,stop[2]+.0004,.0062,.0016,.0024,M.metal,tint(metal,.8))
 }
 
 function loopButton(f,p,lod,front,y){
@@ -93,7 +137,8 @@ function loopButton(f,p,lod,front,y){
 
 function fastening(f,p,lod,front,hem,kind,scarf){
   const zip=kind==='zip',knot=kind==='knot',polo=kind==='polo'
-  const heavy=p.jacket||p.look==='cardigan'||p.look==='pea'
+  const garment=p.top??p.look
+  const heavy=p.jacket||['cardigan','pea','suit','mao'].includes(garment)
   const top=polo?.451:zip?scarf?.411:.448:.424
   const lo=polo?.273:hem+.005
   const tab=zip?.0138:knot?.0057:heavy?.018:.013

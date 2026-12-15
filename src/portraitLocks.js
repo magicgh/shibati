@@ -1,4 +1,4 @@
-import { abs, clamp, cos, exp, floor, max, mix, rng, sin, smooth, tint, unit, M, PI, TAU } from './math.js'
+import { abs, clamp, cos, exp, floor, max, min, mix, rng, sin, smooth, tint, unit, M, PI, TAU } from './math.js'
 import { grid, filament } from './humanMesh.js'
 
 // Keep the fringe, shaved temples and their soft contact shadow in
@@ -38,13 +38,18 @@ export function hairPlan(p){
     const brow=hairHeight+lift+(feminine?held:recession+peak+(short?0:held))
     return mix(edge,brow,front)+wave
   }
+  // A knitted hat comes down lower on the brow. A brim keeps the sky off
+  // the forehead and eyes below it.
+  const hat=cap?p.hat:''
+  const brim={straw:.26,cap:.2,post:.2,army:.14,flat:.1}[hat]??0
   function shade(a,y){
     if(sin(a)<.08||y<-.034)return 1
     const root=hairline(a)
-    const cut=cap?.023+.008*sin(a):bald?root+.072*smooth(.32,.61,sin(a)):root
+    const cut=cap?(hat==='knit'?.008:.023)+.008*sin(a):bald?root+.072*smooth(.32,.61,sin(a)):root
     const extension=bangs?(.014+.009*sin(variant*17))*smooth(.43,.82,sin(a)):0
-    return 1-(cap?.36:buzz?.127:.237)*smooth(-.018,.004,y-cut+extension)
-      *(1-smooth(.019,.057,y-cut))
+    const under=brim*smooth(.3,.85,sin(a))*smooth(-.034,cut,y)
+    return (1-(cap?.36:buzz?.127:.237)*smooth(-.018,.004,y-cut+extension)
+      *(1-smooth(.019,.057,y-cut)))*(1-under)
   }
   return {mature,bald,buzz,waved,swept,short,pulled,side,thin,direction,high,volume,hairline,bangs,shade,thinning}
 }
@@ -80,7 +85,10 @@ export function forelock(f,p,lod,head,plan,point){
       const turn=swept&&sign>0?.0087*sin(5.6*u+.193):.0034*sin(6.1*u)
       const sweep=turn*band-.011*temple
       const base=mix(line,.061+sweep,smooth(.073,.649,band)*.764)
-      const y0=base+.0037-length*slope*band+.963*fleck+tip
+      // Where the hairline dips the base sits above it, and the shorter side
+      // would end tucked under the crown, baring a patch of forehead. Each
+      // side hangs at least three quarters of its drop below the hairline.
+      const y0=min(base+.0037,line+length*slope*band*.25)-length*slope*band+.963*fleck+tip
       const y=mix(root[1],y0,smooth(.144,1,t))
       const x=clamp(root[0]-(swept?.0179:.0061)*side*sign*t*band,-.068,.068)
       const z=head.depth(x*1000,y*1000)*.001
@@ -157,7 +165,9 @@ export function temples(f,p,lod,head,plan,point){
       grid(f,2,lod===0?7:4,M.hair,color,(u,t)=>{
         const w=.029*(1-.959*t*t)*(u*2-1)
         const v=path(t,a+w,len,lift*(.651+.349*sin(PI*u)),twist)
-        return [...v,.828+.117*sin(PI*t),color,normal,u*.023,8+t]
+        // The first coordinate starts at 5 to tell these curls from the
+        // locks: the hair shader drops them where they thin below a pixel.
+        return [...v,.828+.117*sin(PI*t),color,normal,5+u*.023,8+t]
       },false,normal)
     }
     if(lod>0)continue

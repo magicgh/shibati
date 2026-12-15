@@ -74,6 +74,8 @@ export function prepareLayer(state,view,items,expect={},custom){
   if(expect.animated&&!stats.moving&&!layer.residents?.length)throw Error('still')
   if(expect.living&&(stats.moving<3||(!layer.animals.length&&layer.faces+stats.faces<180)))throw Error('detail')
   if(expect.light&&expect.animated&&!stats.lights)throw Error('lighting')
+  // Planted and hanging scenery from the integrated assets already sways.
+  if(expect.sway&&custom&&!stats.swaying&&!layer.animals.length)throw Error('weather')
   layer.stats=stats
   layer.localLamps=layer.lamps
   layer.lamps=[...state.world.lamps,...layer.lamps]
@@ -120,7 +122,7 @@ export function combine(state,layers){
   if(!layers.length)return null
   const layer=new World(4399)
   layer.groups=[]
-  layer.stats={parts:0,faces:0,moving:0,lights:0}
+  layer.stats={parts:0,faces:0,moving:0,lights:0,swaying:0}
   layer.physical={contacts:0,generated:0}
   for(const entry of layers){
     layer.faces+=entry.faces
@@ -128,7 +130,7 @@ export function combine(state,layers){
     for(const key of ['animals','motion','festoon','residents','platforms','carriers','solids','localLamps','movingSolids']){
       if(entry[key]?.length)(layer[key]??=[]).push(...entry[key])
     }
-    for(const k in layer.stats)layer.stats[k]+=entry.stats[k]
+    for(const k in layer.stats)layer.stats[k]+=entry.stats[k]??0
     for(const k in layer.physical)layer.physical[k]+=entry.physical?.[k]??0
   }
   layer.staticCount=layer.groups.length
@@ -148,16 +150,20 @@ export function validLayer(state,layer,eye){
   if(!layer)return
   walkingProof(state,layer,eye)
   if(blocked(layer,eye.x,eye.z,.215)||blocked({solids:layer.movingSolids??[]},eye.x,eye.z,.215))throw Error('position')
-  // A gap between two additions is useless when it lies inside a jamb
-  // or ends at a table. Check the full approach with the player's radius.
-  if(!layer.solids.length)return
-  const world=state.world
+  keepEntrances(state,layer.solids)
+}
+
+// A gap between two additions is useless when it lies inside a jamb
+// or ends at a table. Check the full approach with the player's radius.
+export function keepEntrances(state,solids){
+  if(!solids.length)return
+  const world=state.world,layer={solids}
   const base={...world,solids:world.baseSolids??world.solids,movingSolids:[],platforms:[],carriers:[]}
   const walker=base.patches?.length?new Walker(base):null
   for(const room of world.interiors??[]){
     if(!room.pos||!Number.isFinite(room.angle)||!Number.isFinite(room.width))continue
     const [x,,z]=room.pos,reach=room.width*.5+1
-    if(!layer.solids.some(b=>x+reach>b.x1&&x-reach<b.x2&&z+reach>b.z1&&z-reach<b.z2))continue
+    if(!solids.some(b=>x+reach>b.x1&&x-reach<b.x2&&z+reach>b.z1&&z-reach<b.z2))continue
     if(!passage(room,walker,layer)&&passage(room,walker,null))throw Error('collision')
   }
 }
@@ -197,7 +203,9 @@ export function attach(state,layer){
   w.platforms=layer?.platforms
   w.carriers=layer?.carriers
   w.movingSolids=layer?.movingSolids??[]
-  w.editedSolids=layer?.solids
+  // Footprints derived from a change to an existing module stay with the
+  // street. Pedestrians steer around them like any other edited solid.
+  w.editedSolids=w.globalSolids?.length?w.globalSolids.concat(layer?.solids??[]):layer?.solids
   w.solids=layer?w.baseSolids.concat(layer.solids):w.baseSolids
   if(state.walker?.ride&&!w.carriers?.includes(state.walker.ride))state.walker.ride=null
 }

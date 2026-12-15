@@ -6,6 +6,7 @@ import { press } from '../quarters/papers/press.js'
 import { billWall } from '../handbills.js'
 import { wallWeather } from '../wallWeather.js'
 import { core, flank, curb, wall, shoulders } from './stone.js'
+import { streetEnamel } from '../streetEnamel.js'
 import { sprout, fern, litter } from './garden.js'
 import { papersX, road } from './plan.js'
 
@@ -113,8 +114,12 @@ function serviceFace(f,q){
   g.box(x,.355,-.119,.17,.109,.234,M.stone,0x715d47)
   g.barrier(x,-.117,.18,.198)
   billWall(g.child(-.653,.81,-.018),.736,1.81,61357)
-  g.wire([-gable,3.106,-.02],[gable,3.925,-.02],.264,.011,0x363128)
-  g.wire([-gable,3.119,-.032],[gable,3.931,-.031],.175,.008,0x534530)
+  // The street plate faces the head of the flight from 较场口, on plain
+  // render between the bills and the riser pipe, about 2.6 m above the
+  // landing in front. The service pair runs under the ledge, above it.
+  streetEnamel(g.child(.3,1.18,0),'十八梯','wall')
+  g.wire([-gable,3.928,-.02],[gable,3.979,-.02],.047,.011,0x363128)
+  g.wire([-gable,3.946,-.032],[gable,3.994,-.031],.032,.008,0x534530)
   wallWeather(g.child(0,1.77,0),2*gable-.09,2.288,1581,{material:M.peel,base:0xb4a280,levels:1})
   // Upper concrete ledge and the old bracket below it.
   g.box(0,4.163,-.228,2*gable+.013,.118,.533,M.concrete,0x746c61)

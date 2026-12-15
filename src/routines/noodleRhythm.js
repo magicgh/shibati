@@ -1,4 +1,25 @@
-import { clamp, floor, mix, sin, smooth } from '../math.js'
+import { clamp, floor, mix, smooth } from '../math.js'
+
+const rhythmAt=h=>smooth(5,7.5,h)*(1-smooth(8.5,10,h))
+  +.93*smooth(10.5,12,h)*(1-smooth(12.5,14,h))
+  +.59*smooth(16.5,18,h)*(1-smooth(18.5,20,h))
+
+// Both halves are filled at five and drawn down half-hour by half-hour.
+// The blanching water boils off and leaves with every basket of noodles,
+// about 8 mm an hour in a quiet spell and 25 at the rush, and is topped up
+// from the tap at the lower seam. Ladling empties the stock faster; it is
+// refilled from the stockpot on the back burner.
+function levels(h){
+  let water=.934,stock=.906
+  for(let s=5.5;s<h;s+=.5){
+    const r=rhythmAt(s)
+    water-=.004+.0085*r
+    if(water<.903)water=.934
+    stock-=.0012+.011*r
+    if(stock<.876)stock=.906
+  }
+  return {water,stock:(stock-.861)/.046}
+}
 
 // One batch per inventory interval. Fresh aromatics are topped up before
 // lunch and again before the evening trade, unlike the long-cooked stock.
@@ -11,9 +32,7 @@ export function servicePlan(c,open){
   const prep=h<6, finish=h>=19.5
   const rush=breakfast||lunch
   const cleaned=h>=20||h<6
-  const rhythm=smooth(5,7.5,h)*(1-smooth(8.5,10,h))
-    +.93*smooth(10.5,12,h)*(1-smooth(12.5,14,h))
-    +.59*smooth(16.5,18,h)*(1-smooth(18.5,20,h))
+  const rhythm=rhythmAt(h),pot=levels(h)
   const level=clamp((supper?.73:halfDay?.83:.93)-.61*cycle,.16,.94)
   const main=c.cold?'beef':seed%3?'peas':'plain'
   const front=prep?'':breakfast?'egg':lunch?main:finish?'used':
@@ -30,7 +49,8 @@ export function servicePlan(c,open){
     greens:!open?0:floor(mix(3,15,level)),
     clean:!open?5:cleaned?3:!rush?2:0,
     cook:!open?0:prep?.54:finish?.37:.62+.31*rhythm,
-    stock:!open?0:clamp(.98-(h-5.5)*.046+.07*sin(h*1.34),.28,.98)
+    water:pot.water,
+    stock:!open?0:pot.stock
   }
 }
 

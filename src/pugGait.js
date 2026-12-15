@@ -94,7 +94,7 @@ export function pugFrames(m,c,{basis,attach,pivot}){
   const {active,corner,sniff,glance,lift,look,paws,night,phaseOfStep:cycle}=m
   const t=m.t+.273*m.phase
   const still=1-active
-  const asleep=night*span(m.u,m.home+4.636,m.home+5.918,m.home+7.828,m.home+8.381)
+  const asleep=m.asleep*span(m.u,m.home+4.636,m.home+5.918,m.home+7.828,m.home+8.381)
   const breath=sin((2.786-.308*night)*t+.133*sin(t*1.17))
   const weight=active*(4.463*sin(cycle+.38)+1.083*sin(2*cycle-.2))
   const drop=active*(3.34*cos(2*cycle-.51)-4.57)-7.942*sniff

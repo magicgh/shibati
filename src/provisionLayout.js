@@ -12,6 +12,7 @@ import soda, {size as cola} from './brands/soda.js'
 import pastry, {size as cake, riceSize, cartonSize} from './brands/pastry.js'
 import pickles, {size as mustard, saltSize} from './brands/pickles.js'
 import hotpotBase, {baseSizes} from './brands/hotpotBase.js'
+import tianfu from './brands/sodaTianfu.js'
 import {price} from './brands/prices.js'
 
 const goods={
@@ -22,7 +23,9 @@ const goods={
   salt:[pickles,saltSize,'salt'],
   hong99:[hotpotBase,baseSizes.hong99,'hong99'],
   qiaotou:[hotpotBase,baseSizes.qiaotou,'qiaotou'],
-  qiuxia:[hotpotBase,baseSizes.qiuxia,'qiuxia']
+  qiuxia:[hotpotBase,baseSizes.qiuxia,'qiuxia'],
+  // The paper-label 天府可乐 bottle keeps its own mould at every shelf size.
+  tianfu:[(f,{seed,lite})=>tianfu(f,{seed,lite,long:true}),{w:.069,h:.247,d:.069}]
 }
 
 // The stall widths are inherited from the original street. Preserve aspect
@@ -140,12 +143,13 @@ export function chilled(q,shelves,c){
     tianyou:day?min(1,elapsed*2.46):1,
     cow:day?min(1,elapsed*1.87):1,
     weiyi:day?min(1,elapsed*1.17):1,
-    soda:day?elapsed*(heat?1:.67):1
+    soda:day?elapsed*(heat?1:.67):1,
+    tianfu:day?elapsed*(heat?.9:.6):1
   }
   const rows=[
     [3,[-.215,-.131,-.046,.04,.126,.211],['tianyou','tianyou','tianyou','cow','cow','cow']],
     [2,[-.209,-.137,-.063,.018,.101,.185],['weiyi','weiyi','weiyi','weiyi','tianyou','tianyou']],
-    [1,[-.206,-.125,-.042,.04,.119,.207],['soda','soda','soda','soda','soda','soda']]
+    [1,[-.206,-.125,-.042,.04,.119,.207],['tianfu','soda','tianfu','soda','soda','tianfu']]
   ]
   for(const [row,xs,ids] of rows){
     const y=shelves[row]+.0007
@@ -155,7 +159,7 @@ export function chilled(q,shelves,c){
       const sample=row===3?i===1||i===4:row===2?i===2||i===0:i===1||i===4
       const labelBack=row===3&&i===2
       const keep=sample||labelBack||row===3&&i===5||row===2&&i===5
-      const width=id==='cow'?.076:id==='weiyi'?.061:id==='soda'?.07:.068
+      const width=id==='cow'?.076:id==='weiyi'?.061:id==='soda'||id==='tianfu'?.07:.068
       const turn=id==='tianyou'?.124:.29
       // Older bottles get taken from the front and the last one in the
       // column is occasionally turned to show ingredients or the cap seal.

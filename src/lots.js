@@ -16,7 +16,9 @@ import shoeshine from './shoeshine.js'
 import repairStand from './repairStand.js'
 import { polygon } from './terrain.js'
 import { home } from './house.js'
-import { M, PI, floor, min, max, rng } from './math.js'
+import { weather } from './facade.js'
+import { frontLife } from './stoop.js'
+import { M, PI, floor, min, max, abs, sin, cos, rng, stride as D } from './math.js'
 import { table, stool, tub } from './props.js'
 import { wallWeather } from './wallWeather.js'
 
@@ -81,22 +83,62 @@ function streetUse(g,kind,d,seed){
   wallWeather(g,d,2.7,seed,{material:M.peel,base:b})
   ;(w.mapPins??=[]).push({x:g.x,z:g.z,name:kind,kind:kind==='shine'?0:1,side:-1})
 }
+// The flags of a landing differ by a centimetre or two. Each foot rests on
+// the highest rendered stone under it, and the piece is set down on the
+// lowest of its feet, so none of them stands clear of the paving.
+function flag(w,x,z,y){
+  let top=-Infinity
+  for(const g of w.cells.values()){
+    if(g.lod!==0||!g.n||abs(g.x-x)>6||abs(g.z-z)>6||g.minY>y+.06||g.maxY<y-.12)continue
+    const a=g.buffer
+    for(let i=0;i<g.n;i+=D*4){
+      if(a[i+8]!==M.stone||a[i+4]<.5)continue
+      if(x<min(a[i],a[i+D],a[i+2*D],a[i+3*D])||x>max(a[i],a[i+D],a[i+2*D],a[i+3*D]))continue
+      if(z<min(a[i+2],a[i+D+2],a[i+2*D+2],a[i+3*D+2])||z>max(a[i+2],a[i+D+2],a[i+2*D+2],a[i+3*D+2]))continue
+      for(let j=i+D;j<=i+2*D;j+=D){
+        const ax=a[j]-a[i],az=a[j+2]-a[i+2],bx=a[j+D]-a[i],bz=a[j+D+2]-a[i+2]
+        const det=ax*bz-az*bx,dx=x-a[i],dz=z-a[i+2]
+        if(abs(det)<1e-10)continue
+        const s=(dx*bz-dz*bx)/det,t=(dz*ax-dx*az)/det
+        if(s<-1e-5||t<-1e-5||s+t>1.00001)continue
+        const h=a[i+1]+s*(a[j+1]-a[i+1])+t*(a[j+D+1]-a[i+1])
+        if(h<y+.06&&h>y-.12)top=max(top,h)
+      }
+    }
+  }
+  return top
+}
+function rest(f,feet,r,fallback){
+  let low=Infinity
+  for(const [x,z] of feet){
+    let high=-Infinity
+    for(let k=0;k<5;k++){
+      const [u,,v]=f.at(x+(k&&r*cos(k*PI/2)),0,z+(k&&r*sin(k*PI/2)))
+      high=max(high,flag(f.w,u,v,f.y))
+    }
+    if(high>-Infinity)low=min(low,high-f.y)
+  }
+  return low<Infinity?low:fallback
+}
+const corners=(x,z,u,v)=>[[x-u,z-v],[x+u,z-v],[x-u,z+v],[x+u,z+v]]
 function outdoor(g,room,trade,d,seed){
   const r=rng(seed^135978)
   g.w.detail(1,()=>{
     if(room==='noodles'){
       const zone=g.child(-1.24,0,-1.12)
-      table(zone,0,0,0,.87,.66);zone.barrier(0,0,.88,.67)
+      table(zone,0,rest(zone,corners(0,0,.371,.277),.035,-.006)+.006,0,.87,.66);zone.barrier(0,0,.88,.67)
       for(const dx of [-.65,.65]){
-        stool(zone,dx,.012,0,.31,true)
+        const y=rest(zone,corners(dx,0,.1317,.1317),.03,.012)
+        stool(zone,dx,y,0,.31,true)
         zone.barrier(dx,0,.29,.29)
-        if(dx<0)g.w.catPerch={pos:zone.at(dx,.012+.31*1.21+.021,0),yaw:2.96,seat:true}
+        if(dx<0)g.w.catPerch={pos:zone.at(dx,y+.31*1.21+.021,0),yaw:2.96,seat:true}
       }
     }else if(!room&&r()<.42){
       const x=d*.5-.51
       const m=g.child(x,0,-.54,r(-.25,.25))
-      stool(m,0,.014,0,.276,r()<.39);g.barrier(x,-.54,.31,.31)
-      tub(g,x-.396,.014,-.39)
+      stool(m,0,rest(m,corners(0,0,.1172,.1172),.027,.014),0,.276,r()<.39);g.barrier(x,-.54,.31,.31)
+      const rim=Array.from({length:8},(_,k)=>[x-.396+.12*cos(k*PI/4),-.39+.12*sin(k*PI/4)])
+      tub(g,x-.396,rest(g,rim,.01,.014),-.39)
     }
   })
 }
@@ -122,6 +164,10 @@ function ordinary(g,a,d,trade,room,side,main,index,seed){
     }
     return
   }
+  weather(g,d-.023,levels,kind,options)
+  // Household things along the fronts of the main stair. The lanes keep
+  // their walls for the refuse put out for collection.
+  if(main)frontLife(g,d-.023,options)
   if(main&&a.i>0&&a.i<18)outdoor(g,room,trade,d,seed)
 }
 

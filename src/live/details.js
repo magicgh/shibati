@@ -2,7 +2,7 @@ import {movingPets} from './pets.js'
 import {escalator} from './escalator.js'
 import {movingFootprint} from './collision.js'
 import { M, PI, TAU, sin, cos, tint, rng, clamp } from '../math.js'
-import { motion, turn, surface, posePart, matrix, environment } from './parts.js'
+import { motion, turn, surface, posePart, matrix, environment, calm, gusty } from './parts.js'
 import { lanterns } from './lanterns.js'
 import { fan } from './fan.js'
 import { animals } from '../animals.js'
@@ -142,7 +142,7 @@ export function updateDetails(state,t,eye){
 // The samples are evaluated in the same tick. No extra model turn or wait.
 export function motionProof(w,sky){
   let moving=0,faces=0,parts=0
-  let lights=0
+  let lights=0,swaying=0
   for(const p of w.motion??[]){
     parts++
     faces+=p.raw.length/64
@@ -157,6 +157,9 @@ export function motionProof(w,sky){
     const dusk=matrix(p,{...environment(sky,.077,p.x,p.z),daylight:0,hour:21})
     const noon=matrix(p,{...environment(sky,.077,p.x,p.z),daylight:1,hour:12})
     if(Math.abs(dusk[12]-noon[12])>.1)lights++
+    const rest=matrix(p,{...environment(sky,.31,p.x,p.z,2.31),...calm})
+    const blown=matrix(p,{...environment(sky,.31,p.x,p.z,2.31),...gusty})
+    if(blown.slice(0,12).some((v,i)=>Math.abs(v-rest[i])>.0003))swaying++
   }
   for(const home of w.animals??[]){
     if(!home.edited)continue
@@ -173,5 +176,5 @@ export function motionProof(w,sky){
       if(first.some((v,i)=>Math.abs(v-second[i])>.000001))moving++
     }
   }
-  return {parts,moving,faces,lights}
+  return {parts,moving,faces,lights,swaying}
 }

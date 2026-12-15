@@ -43,8 +43,17 @@ export function crowdClear(crowd,x,z){
   return true
 }
 
+// The viewer can walk up inside a pedestrian's clearance. Let that
+// pedestrian keep stepping away instead of freezing in front of them.
+function receding(a,disks,eye){
+  const was=a.disks
+  if(!was||was===disks||was.length!==disks.length)return false
+  return disks.every((c,i)=>crowdClear([c],eye.x,eye.z)||
+    (eye.x-c.x)**2+(eye.z-c.z)**2>(eye.x-was[i].x)**2+(eye.z-was[i].z)**2+1e-6)
+}
+
 function fits(a,disks,agents,eye){
-  if(!crowdClear(disks,eye.x,eye.z))return false
+  if(!crowdClear(disks,eye.x,eye.z)&&!receding(a,disks,eye))return false
   for(const b of agents){
     if(a===b||abs(disks[0].z-b.disks[0].z)>2.6||abs(disks[0].x-b.disks[0].x)>2.6)continue
     for(const d of disks)if(!clearOf(d.x,d.z,d.r,b.disks,d.level))return false
@@ -53,7 +62,7 @@ function fits(a,disks,agents,eye){
 }
 
 const approach=(a,b,d)=>a+clamp(b-a,-d,d)
-const forwardSpeed=a=>cos(a.base.heading)*a.person.pace*a.base.strideB[0]*a.speed
+const forwardSpeed=a=>cos(a.base.heading)*a.person.pace*(a.base.cadence??1)*a.base.strideB[0]*a.speed
 
 function fitsLane(walker,person,x,z){
   if(!walker.valid(x,z,.337))return false
@@ -344,6 +353,7 @@ function sidePlan(a,agents,walker,eye,gait){
 function step(a,agents,walker,eye,gait,dt){
   if(walker.w.carriers?.length&&passenger(a,walker,agents,eye,gait,dt))return
   const {person,base,offset}=a
+  const normal=person.streetAngle
   if(person.district){
     // The lane normal turns with the route. Unwrap the direction modulo
     // half a turn to keep the sidestep continuous on the return journey.
@@ -357,7 +367,7 @@ function step(a,agents,walker,eye,gait,dt){
     passingPlan(a,agents,walker,eye,gait,deck)
   const climb=person.district?max(0,base.slope)*(.105+.135*person.age+(person.gear===4?.073:0)):0
   const speed=approach(a.speed,abs(goal-offset)>.18?1.16:1-climb,dt*2.6)
-  const remaining=max(dt,(1-base.phase%1)/(person.pace*speed))
+  const remaining=max(dt,(1-base.phase%1)/(person.pace*(base.cadence??1)*speed))
   let velocity=approach(a.velocity,clamp((goal-offset)*5,-1.16,1.16),4.8*dt)
   // Move the torso only as far as the planted leg can reach before the
   // next footfall. A blocked gait still needs a small lateral recovery step.
@@ -392,7 +402,15 @@ function step(a,agents,walker,eye,gait,dt){
     if(!accept(base,shift,turn)&&!accept(base,shift,a.turn,a.lean)&&accept(next,offset,a.turn,a.lean)){
       a.clock+=elapsed
       a.speed=speed
-    }else a.speed=.12
+    }else{
+      a.speed=.12
+      // Turning the lane normal swings a sidestepped body around its route.
+      // While that is blocked, keep the old normal and only step sideways.
+      if(person.streetAngle!==normal){
+        person.streetAngle=normal
+        accept(base,shift,a.turn,a.lean)
+      }
+    }
   }
   a.velocity=(a.offset-offset)/dt
 

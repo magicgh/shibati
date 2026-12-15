@@ -36,6 +36,14 @@ export function poleSites(landings, offsets = setbacks) {
 // Neighbouring tube segments use the same ring and normals. Independent bars
 // leave little wedge-shaped gaps, especially on the tight return coils.
 export function cable(f, path, radius, colour = jacket, sides = 4, material = M.plain) {
+  const w = f.w
+  // The phone build culls each short quad on its own, which breaks leads
+  // and coils into dashes. Keep the whole run with half the joints.
+  if (w.compact && !w.keepFaces) {
+    if (w.lod > 1 && radius < .006) return
+    const fewer = path.filter((_, j) => j % 2 === 0 || j === path.length - 1)
+    return w.intact(() => cable(f, fewer, radius, colour, sides, material))
+  }
   let last, normals, B
   for (let j = 0; j < path.length; j++) {
     const axis = unit(sub(path[j + 1] || path[j], path[j - 1] || path[j]))
@@ -67,7 +75,52 @@ function span(f, a, b, drop, r, count, sides = 4) {
     path.push(v)
   }
   path.push(b)
-  cable(f, path, r, jacket, sides)
+  // Phones draw at 720p without antialiasing. A true 2 cm conductor falls
+  // under a pixel at mid-span and breaks into dashes.
+  cable(f, path, f.w.compact ? r * 1.4 : r, jacket, sides)
+}
+
+// Telephone and cable-TV lines lashed round a steel messenger a metre
+// under the low-voltage arm. They sag deeper than the conductors and
+// converge into the hook on each pole.
+const lines = [[.0105, 0x232120, 0], [.0084, 0x2b2927, 2.1], [.0068, 0x1d1c1b, 4.2], [.0092, 0x302d2a, 3.3]]
+
+export function telecom(f, a, b) {
+  const A = a.bundle, B = b.bundle
+  if (!A || !B) return
+  const root = f.w.root, length = hypot(B[0] - A[0], B[2] - A[2])
+  if (length > 45) return
+  const sag = min(1.1, length * (.052 + .006 * sin(A[2] * 1.7)))
+  const along = unit(sub(B, A)), side = unit(cross(along, [0, 1, 0])), up = cross(side, along)
+  const n = max(10, Math.round(length / 1.1)), turns = Math.round(length / 5.5) + .5
+  const at = t => {
+    const v = blend(A, B, t)
+    v[1] -= 4 * t * (1 - t) * sag
+    return v
+  }
+  const messenger = []
+  for (let i = 0; i <= n; i++) messenger.push(at(i / n))
+  cable(root, messenger, .0038, 0x5d5850, 4, M.metal)
+  for (const [radius, colour, phase] of lines) {
+    const path = []
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, turn = phase + TAU * turns * t
+      const rho = .021 * min(1, t * 9, (1 - t) * 9)
+      path.push(plus(at(t), plus(times(side, cos(turn) * rho), times(up, sin(turn) * rho - rho * .9))))
+    }
+    cable(root, path, radius, colour)
+  }
+  if ((a.i >> 1) % 3 !== 1) return
+  // A splice closure hangs from the messenger near one pole.
+  f.w.detail(1, () => {
+    const t = 1.1 / length, u = t + .46 / length
+    const c0 = plus(at(t), times(up, -.052)), c1 = plus(at(u), times(up, -.052))
+    root.bar(c0, c1, .057, M.plain, 0x6e6d66, 10, .057, true)
+    for (const s of [t + .05 / length, u - .05 / length]) {
+      const q = plus(at(s), times(up, -.052))
+      root.bar(plus(q, times(along, -.012)), plus(q, times(along, .012)), .061, M.metal, 0x4b4740, 10)
+    }
+  })
 }
 
 export function connectPoles(f, a, b) {

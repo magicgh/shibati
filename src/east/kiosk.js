@@ -4,7 +4,8 @@ import { jot } from '../handwriting.js'
 import { wearCard } from '../wallMasks.js'
 import { slip } from './doorways.js'
 import { registerArt } from '../provisionArt.js'
-import { carton, parcel } from '../provisionStock.js'
+import { carton, parcel, jar, softDrink } from '../provisionStock.js'
+import { item } from '../provisionLayout.js'
 import { polygon } from '../terrain.js'
 import { circuits } from '../circuits.js'
 import { kioskBlade } from './boards.js'
@@ -93,22 +94,25 @@ function frames(f){
 }
 function dryGoods(f){
   const r=rng(69874)
-  for(let i=0;i<6;i++){
-    const x=.39+i*.126
-    const top=['biscuits','biscuits','sugar','sesame','sugar','tea'][i]
-    parcel(f,x,1.809,r(.101,.127),.119,r(.153,.189),.067,top,r(-.123,.14))
-    const lower=i>3?'suds':i>1?'sesame':'tea'
-    parcel(f,x,1.504,.142,.119,r(.173,.215),.075,lower,r(-.12,.119))
-  }
-  const ids=['tooth','tooth','herb','herb']
+  // A Chongqing corner shop: 华生园 bread, 怪味胡豆, local hotpot base,
+  // 涪陵榨菜, 郫县豆瓣, 黄花园 soy, 保宁醋 and 老干妈, not anonymous boxes.
+  const put=(id,x,y,z,w,h,d,yaw)=>item(f,id,x,y,z,yaw,true,{maxWidth:w,maxHeight:h,maxDepth:d,seed:Math.round(x*1931+y*77)})
+  for(const [id,x] of [['huashengyuan',.43],['huashengyuan',.585],['fava',.738],['fava',.872],['rice',1.012]])
+    put(id,x,1.812,r(.118,.14),.16,.178,.09,r(-.1,.1))
+  for(const [id,x] of [['qiaotou',.355],['hong99',.505],['qiuxia',.645]])put(id,x,1.501,r(.13,.15),.15,.215,.06,r(-.09,.09))
+  parcel(f,.785,1.501,.14,.13,.186,.052,'doubanBag',r(-.08,.08))
+  for(const x of [.925,1.045])put('pickles',x,1.501,r(.12,.15),.115,.155,.04,r(-.1,.1))
+  for(const [i,x] of [.33,.415].entries())softDrink(f,x,1.2,.16,'soy',r(-.3,.3)+i*2.9,.25,.036,.96)
+  for(const x of [.505,.585])softDrink(f,x,1.2,.155,'vinegar',r(-.25,.25),.24,.037,.96)
+  for(const x of [.68,.77])jar(f,x,1.2,.15,'chilli',r(-.3,.3),.04,.11)
+  for(const x of [.89,1.012])jar(f,x,1.2,.165,'broad',r(-.4,.4),.054,.115)
+  const ids=['tooth','tooth','tooth','herb']
   for(const [i,id] of ids.entries())carton(f,-.897,1.813+i*.046,.127,.203,.045,.052,id,-.019*i)
-  for(let i=0;i<3;i++){
-    carton(f,-.589+i*.13,1.813,.149,.124,.14,.057,'coil',-.011)
-    carton(f,.46+i*.206,1.20,.207,.184,.147,.056,i?'suds':'biscuits',r(-.07,.07))
-  }
+  for(let i=0;i<3;i++)carton(f,-.589+i*.13,1.813,.149,.124,.14,.057,i<2?'coil':'tea',-.011)
+  const lower=['sugar','salt','salt','seeds','seeds','sugar']
   for(let i=0;i<6;i++){
     const x=-.395-.117*i
-    parcel(f,x,1.524,.117,.111,r(.171,.204),.06,['sugar','sugar','biscuits','biscuits','sesame','sesame'][i],r(-.093,.07))
+    parcel(f,x,1.524,.117,.111,r(.171,.204),.06,lower[i],r(-.093,.07))
   }
   for(let i=0;i<3;i++){
     const z=-.017-i*.019

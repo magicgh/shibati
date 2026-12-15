@@ -35,7 +35,7 @@ test('both hotpot tables have a continuous 66 cm walking route past the folded d
 
 test('hotpot service labels the beer and sends steam only from uncovered pots', () => {
   const signs = { labels: [], cards: new Map(['cq','snow','tsingtao'].map(k=>['beer/'+k, [.12,.16,.202,.047]])) }
-  for (const [hour, count] of [[9, 0], [11, 1], [12, 2], [16, 1], [19, 2], [22, 1], [23.5, 0]]) {
+  for (const [hour, count] of [[9, 0], [11, 1], [12, 2], [16, 1], [19, 2], [21, 2], [22, 0], [23.5, 0]]) {
     const world = new World(), steam = []
     for (let table = 0; table < 2; table++) {
       hotpotService(world.root, table, { index: 215, month: 8, hour }, isOpen('hotpot', hour), steam, signs)

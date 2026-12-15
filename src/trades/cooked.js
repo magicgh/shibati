@@ -5,6 +5,7 @@ import { scuff } from '../signWear.js'
 import { cookedDetails } from './cookedDetails.js'
 import { M, PI, TAU, sin, cos, rng, tint, floor } from '../math.js'
 import { addCard, specialCards } from '../inkAtlas.js'
+import { closure, wares, drape } from '../routines/closures.js'
 
 // A vertical wooden fascia painted with a broad loaded brush.
 const marquee = 'cooked:yaoge'
@@ -324,4 +325,11 @@ export default function cooked(f,width,depth,seed){
   hatch(f,width-.076,r,eaves)
   counter(f,r)
   cookedDetails(f,seed)
+  closure(f,'snacks',[[-1.548,1.548,.915,2.6,.39]])
+  // After the last customer a muslin sheet goes over the fly case, clear of
+  // the door pulls, and hangs to just above the tiled counter.
+  wares(f.child(-.557,0,0),'snacks',(g,open)=>{
+    if(!open)drape(g,-.985,.995,-.472,.322,(x,z)=>1.709+.0025*sin(x*19+z*31),
+      (x,z)=>z>.2?1.03:.968,0xd8d2bf,seed|0,[.022,.014,.006,0],12,6)
+  })
 }

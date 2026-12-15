@@ -87,6 +87,25 @@ test('custom assemblies have to be in view, finite and on a working pivot',()=>{
   assert.throws(()=>prepareLayer(s,{...view,yaw:Math.PI},[{kind:'pug'}]),/position/)
   assert.throws(()=>place(w,{spots:[]},[{kind:'bench'}]),/position/)
 })
+test('foliage written as code has to answer the wind, not only the clock',()=>{
+  const ground=new World(4)
+  ground.patch(-4,4,-3,9,0)
+  const s={...state(),world:ground.finish()}
+  const expect=expectation('Add a potted plant')
+  assert.equal(expect.sway,true)
+  assert.ok(!expectation('put a bench under the tree').sway)
+  assert.ok(!expectation('在树下放一张长凳').sway)
+  const plant=sway=>w=>{
+    const f=w.root.child(.21,0,3.1,0)
+    f.box(0,.12,0,.3,.24,.3,M.concrete,0x7a4a35)
+    for(let i=0;i<3;i++)motion(f,[0,.24,0],g=>g.box(.05*i,.2,0,.04,.4,.01,M.cloth,0x4a6a30),sway(i))
+  }
+  assert.throws(()=>prepareLayer(s,view,[],expect,plant(i=>({t})=>({pitch:.1*Math.sin(2*t+i)}))),/weather/)
+  const layer=prepareLayer(s,view,[],expect,plant(i=>({t,wind})=>({pitch:.1*wind*Math.sin(2*t+i)+.02*Math.sin(3*t)})))
+  assert.equal(layer.stats.swaying,3)
+  assert.ok(prepareLayer(s,view,[{kind:'plant',spot:0}],expect).stats.swaying>0)
+  assert.ok(prepareLayer(s,view,[{kind:'lanterns',count:3}],expectation('挂一串灯笼')).stats.swaying>0)
+})
 test('spans follow measured treads and ignore flights behind the camera',()=>{
   const w=new World()
   w.interiors=[];w.stalls=[]

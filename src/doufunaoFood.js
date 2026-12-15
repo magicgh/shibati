@@ -1,5 +1,5 @@
-import { M, PI, TAU, cos, hypot, max, min, rng, sin, sqrt, tint, unit } from './math.js'
-import { grid } from './humanMesh.js'
+import { M, PI, TAU, cos, hypot, max, min, rng, sin, sqrt, tint, unit, smooth } from './math.js'
+import { grid, colorMix } from './humanMesh.js'
 import { cylinder } from './interiorProps.js'
 
 // Local seasoning and the colour of the finished bowl are based on
@@ -113,53 +113,59 @@ function curd(f,r,x,z,w,d,angle,h,seed,top,ink,dressed=false){
   }
 }
 
-// The unscooped half remains a single delicate sheet. Each pass of the
-// flat ladle leaves a scalloped edge, exposing the pale yellow whey below.
-function curdBank(f,r,remaining,ink){
-  const cuts=[0,.026,.106,.267,.53,.708,.829,.922,.956,.984,1]
-  const heights=[-.003,.007,.013,.015,.017,.015,.014,.011,.008,.004,-.003]
-  const [a,b,du,dv]=ink?.('curd')??[0,0,1,1]
-  grid(f,cuts.length-1,38,ink?M.sticker:M.plain,0xefe3c5,(u,v,i)=>{
-    const z=(v-.5)*1.948,reach=sqrt(.972-z*z)
-    const notch=(center,w)=>sqrt(max(0,w*w-(z-center)*(z-center)))
-    const scallop=max(notch(.52,.288),notch(.118,.237),notch(-.326,.207),notch(-.71,.256))
-    const bite=.034*sin(33*z)+.016*cos(56*z)
-    const front=reach*(remaining*.921-.419)-scallop*.816+bite
-    const right=max(-reach+.037,min(front,-notch(.014,.292)+.041+4.6*max(0,Math.abs(z)-.284)))
-    const x=cuts[i]*(right+reach)-reach
-    const fold=.0023*cos(12*x+4*z)+.0013*cos(14*z-3*x)+.00087*sin(26*x+7*z)
-    const y=heights[i]*(.58+.42*reach)+fold
-    const shade=i===0||i===10?.682:i===9?.802:i===8?.9:.958+.029*cos(12*x+4*z)
-    return [x*r,y,z*r,shade,null,null,a+du*(.5+.49*x),b+dv*(.5+.49*z)]
-  },false,[0,1,0])
-}
-
 export function scoopful(f,ink){
   curd(f.child(0,.004,0),.048,-.23,.036,.694,.486,-.341,.011,3.54,null,ink)
   curd(f.child(0,.003,0),.046,.141,-.289,.41,.211,.631,.006,4.73,null,ink)
 }
 
+// The curd sets as one sheet filling the vat. Each serving is shaved off
+// with the flat ladle, leaving a shallow bite with a crisp scalloped lip.
+// Yellow whey seeps out only into the deepest bites, and the wall keeps a
+// dried ring at each earlier level.
 export function curdPot(f,y,r,seed,ink,remaining){
   const g=f.child(0,y,0),random=rng(seed)
-  disc(g,ink,'whey',r,0xd6c478,40)
-  curdBank(g,r,remaining,ink)
-  g.w.detail(2,()=>{
-    const slices=[
-      [.458,.126,.165,.462,.321],[.544,-.396,.219,.323,.527],
-      [.189,-.639,.49,.139,.221],[.225,.581,.359,.184,-.278],
-      [.713,.241,.177,.259,.49],[.181,-.389,.219,.12,.408],
-      [.584,.311,.231,.211,.146],[.044,.746,.439,.097,-.372],
-      [.653,-.282,.189,.33,.101]
-    ]
-    for(const [x,z,w,d,t] of slices.slice(0,2+Math.ceil(7*remaining))){
-      const k=.862+random(-.151,.114)+.114*remaining
-      curd(g,r,x,z,w*k,d*k,t+random(-.136,.136),random(.006,.015),random(-4,4),null,ink)
+  const bites=[],count=2+Math.round(15*(1-remaining))
+  for(let i=0;i<count;i++){
+    // Serving starts at the front of the vat, nearest the bowls.
+    const a=random(-2.1,.7)+(i>8?random(-1.2,1.2):0),d=r*random(.18,.74)
+    bites.push([d*cos(a),d*sin(a),random(.03,.05),random(.008,.017),random(.75,1.3),random(0,PI)])
+  }
+  const height=(x,z)=>{
+    const e=hypot(x,z)/r
+    let h=.0012*sin(x*61+seed)*cos(z*47)+.0026*smooth(.86,1,e)
+    for(const [bx,bz,R,depth,stretch,turn] of bites){
+      const dx=x-bx,dz=z-bz,u=dx*cos(turn)+dz*sin(turn),v=(dz*cos(turn)-dx*sin(turn))*stretch
+      const t=hypot(u,v)/R
+      if(t<1.1)h=min(h,-depth*(1-smooth(.7,1,t))**.8+.0012*smooth(.92,1.01,t)*smooth(1.1,1.01,t))
     }
-    for(let i=0;i<138;i++){
-      const t=random(-1.7,1.7),k=i%4?random(.71,.99):random(.29,.73)
-      const x=k*r*cos(t),z=k*r*sin(t),s=random(.0011,.0049)
-      if(i%5)fleck(g,x,.00054,z,s,t+.44,i%3?0xf5f1d4:0xc5ac5c)
-      else dice(g,x,0,z,s*1.77,t,0xf2e8c5)
+    return h
+  }
+  // Phones keep the sheet whole. Culling single facets would open holes.
+  const n=g.w.compact?22:48
+  g.w.intact(()=>grid(g,n,n,M.plain,0xf1ead3,(u,v)=>{
+    const a=2*u-1,b=2*v-1,X=a*sqrt(1-b*b/2),Z=b*sqrt(1-a*a/2)
+    const x=X*r*.997,z=Z*r*.997,h=height(x,z),cut=smooth(-.001,-.004,h)
+    const slope=hypot(height(x+.003,z)-height(x-.003,z),height(x,z+.003)-height(x,z-.003))/.006
+    const wall=smooth(.8,1,hypot(X,Z))
+    // Freshly cut curd is whiter and wetter than the set skin. The bite
+    // walls catch less of the sky and the whey stains the deepest part.
+    const col=colorMix(colorMix(0xefe6cb,0xf9f5e8,cut),0xd8ca92,smooth(-.008,-.015,h)*.5)
+    const shade=(.94+.06*cos(x*40+z*29))*(1-.24*wall)*(1-.32*smooth(.15,.9,slope))
+    return [x,h,z,shade,col]
+  },false,[0,1,0]))
+  // Pale whey seeps into the deeper bites only. It has the narrow highlights
+  // of a wet surface without the grey sheen of a sheet of glass.
+  g.w.intact(()=>grid(g,32,1,M.stoneware,0xd2c48c,(u,v)=>{
+    const a=TAU*u,d=r*.99*(1-v)
+    return [d*cos(a),-.0068,d*sin(a),.9,null,null,.37,.61]
+  },true,[0,1,0]))
+  g.w.detail(2,()=>{
+    for(let i=0;i<70;i++){
+      const t=random(-PI,PI),k=random(.25,.96),x=k*r*cos(t),z=k*r*sin(t),s=random(.0011,.0042)
+      const h=height(x,z)
+      if(h<-.004)continue
+      if(i%5)fleck(g,x,h+.0005,z,s,t+.44,i%3?0xf7f3df:0xd8c58a)
+      else dice(g,x,h,z,s*1.6,t,0xf4ebcb)
     }
     // Drying flakes left where the level has fallen.
     for(let j=0;j<65*(1-remaining);j++){

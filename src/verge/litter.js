@@ -5,6 +5,7 @@ import {rind,cane,melon} from './litterFruit.js'
 import {cup,ticket,carton,sleeve} from './litterGoods.js'
 import {tie,wire,thread,stick,twist,china} from './litterSweep.js'
 import {greens,scallion,garlic,tea,peel} from './litterGreens.js'
+import {foam,bottle} from './litterBulk.js'
 
 const discarded={cup,ticket,crate:carton,sleeve,tie,wire,thread,stick,twist,china,greens,scallion,garlic,tea}
 
@@ -112,14 +113,14 @@ function skewer(f,r,p){
 // Category weights change with the nearest stall. The same selection stays
 // put all day. Only food remnants follow the four seasonal stock changes.
 const mix={
-  all:['scrap','scrap','seeds','butt','butt','skewer','rind','cane','carrier','paper','pack','food'],
+  all:['scrap','paper','seeds','butt','skewer','rind','cane','carrier','carrier','paper','pack','food','foam','bottle'],
   fruit:['carrier','food','food','cane','food','paper','food','scrap'],
   greens:['carrier','rind','paper','cane','rind','food','scrap','carrier'],
   tea:['seeds','seeds','seeds','pack','butt','paper','butt','scrap','rind'],
-  supplies:['scrap','pack','pack','carrier','seeds','paper','butt','scrap'],
-  snacks:['scrap','seeds','skewer','paper','food','scrap','butt'],
-  hotpot:['skewer','skewer','scrap','skewer','butt','pack','paper','seeds'],
-  noodles:['paper','butt','seeds','scrap','skewer','scrap','butt'],
+  supplies:['scrap','pack','bottle','carrier','seeds','paper','butt','bottle'],
+  snacks:['scrap','seeds','skewer','paper','food','foam','butt','bottle'],
+  hotpot:['skewer','skewer','foam','skewer','butt','pack','paper','bottle'],
+  noodles:['paper','butt','foam','scrap','skewer','foam','butt'],
   bread:['paper','paper','scrap','seeds','cane','paper','butt']
 }
 function select(r,site,season){
@@ -128,7 +129,7 @@ function select(r,site,season){
   if(site.item==='wrapper')return 'paper'
   if(site.item==='grease')return 'scrap'
   if(site.item)return site.item
-  if(site.stairs)return ['scrap','butt','paper','twist','seeds','ticket','scrap','stick'][Math.floor(r(0,8))]
+  if(site.stairs)return ['scrap','butt','paper','twist','bottle','ticket','scrap','stick'][Math.floor(r(0,8))]
   const menu=Object.hasOwn(mix,site.trade)?mix[site.trade]:mix.all
   const k=menu[Math.floor(r(0,menu.length))]
   if(k==='pack'&&r()<.45)return r()<.5?'paper':'seeds'
@@ -174,6 +175,10 @@ export default function litter(f,seed,c={},site={}){
       if(nearBin||market){
         peel(f,r,site,slot(nearBin?89:-97,nearBin?-16:18,r(-.37,.18)),season)
       }
+    }else if(kind==='foam'||kind==='bottle'){
+      // Bulky refuse fills most of the swept patch, so it barely turns.
+      const fragment=slot(r(-8,8),r(-5,5),r(-.12,.12)+(r()<.5?PI:0))
+      ;(kind==='foam'?foam:bottle)(f,r,site,fragment)
     }else if(Object.hasOwn(discarded,kind)){
       const long=['crate','sleeve','scallion','cup'].includes(kind)
       const phi=long?r(-.23,.23):r(-.82,.82)

@@ -17,6 +17,7 @@ function layerData(build,view,world,parts,sky,time){
     for(const [daylight,hour] of [[0,21],[1,12]]){
       samples.push(part.animate({...parts.env(sky,.077,x,z),daylight,hour})??{})
     }
+    for(const air of [parts.calm,parts.gusty])samples.push(part.animate({...parts.env(sky,.31,x,z,2.31),...air})??{})
     const index=parts.length
     parts.push(part)
     return {index,x,y,z,yaw,raw,support,samples,observations}
@@ -42,7 +43,8 @@ self.onmessage=({data})=>{
     globalThis.__candidate=null
     const use=loader(table),parts=[]
     const world=use('src/world.js')
-    parts.env=use('src/live/parts.js').environment
+    const {environment,calm,gusty}=use('src/live/parts.js')
+    Object.assign(parts,{env:environment,calm,gusty})
     const layers=[]
     for(const layer of data.layers){
       if(!layer.path)continue

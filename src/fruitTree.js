@@ -5,29 +5,52 @@ import { contact, leaf, pile, lining, melons } from './fruitBasket.js'
 
 // Radius, relative height, sun-facing colour and a second, less ripe colour.
 // Width and height vary independently, with a distinct contour for each crop.
+// Orange is the winter navel orange, mandarin the loose-skinned tangerine.
 const fruit={
-  orange:[.043,.909,0xff7611,0xe7a22b],
+  orange:[.041,.955,0xf07510,0xf8901c],
+  mandarin:[.03,.79,0xf37d12,0xf99a1e],
+  persimmon:[.035,.8,0xe55a16,0xf07a1c],
   cherry:[.0168,.95,0x9f1315,0xdd4630],
   loquat:[.0267,1.166,0xf7b23e,0xe28918],
-  peach:[.046,.972,0xe9b46f,0xffd090],
+  peach:[.04,.972,0xe9d29c,0xe2cb90],
   pear:[.046,1.13,0xb39739,0xd9be6f],
-  plum:[.034,.99,0x96ae41,0x467c3e],
+  plum:[.024,.97,0x8fae4a,0x6c973d],
   melon:[.121,1.035,0x729441,0x94ae58],
   tomato:[.045,.832,0xc6321c,0xe55323],
-  pomelo:[.087,1.08,0xe1c253,0xb4bb42],
+  pomelo:[.08,.98,0xe9c540,0xd6c241],
   apple:[.044,.949,0xb72923,0xea7243],
 }
 const regular=[[-1,.004],[-.78,.639],[-.31,.976],[.24,.991],[.675,.8],[.924,.416],[.968,.199],[.821,.003]]
 const profiles={
   apple:[[-.899,.006],[-.993,.38],[-.79,.654],[-.321,.89],[.251,1],[.713,.894],[.979,.581],[.902,.273],[.711,.012]],
-  pomelo:[[-1,.009],[-.933,.494],[-.658,.874],[-.26,1],[.188,.944],[.571,.709],[.857,.43],[1.046,.216],[1.07,.008]],
-  orange:[[-1,.005],[-.866,.581],[-.48,.908],[-.06,1],[.432,.946],[.79,.674],[.947,.326],[.926,.146],[.834,.003]],
+  pomelo:[[-.97,.009],[-1,.3],[-.88,.66],[-.58,.93],[-.16,1],[.24,.95],[.54,.8],[.77,.6],[.92,.42],[1.03,.27],[1.09,.13],[1.1,.008]],
+  orange:[[-.96,.005],[-.995,.12],[-.93,.42],[-.7,.76],[-.35,.96],[.04,1],[.44,.95],[.76,.74],[.95,.42],[.995,.13],[.975,.004]],
+  mandarin:[[-.86,.005],[-.95,.24],[-.82,.61],[-.48,.92],[-.04,1],[.4,.95],[.73,.76],[.93,.46],[.98,.2],[.9,.05],[.86,.004]],
+  persimmon:[[-.9,.005],[-.985,.28],[-.88,.65],[-.52,.93],[-.06,1],[.4,.97],[.74,.8],[.93,.52],[.985,.27],[.93,.08],[.9,.004]],
   plum:regular,
   tomato:[[-1,.006],[-.827,.66],[-.25,1],[.36,.968],[.758,.818],[.927,.51],[.89,.217],[.693,.004]],
   peach:[[-1,.009],[-.711,.738],[-.124,.958],[.48,.969],[.853,.733],[1.014,.418],[.946,.211],[.713,.003]],
   pear:[[-1,.006],[-.855,.667],[-.57,.92],[-.112,1],[.296,.88],[.647,.652],[.916,.449],[1.029,.236],[.884,.005]],
   cherry:[[-1,.007],[-.699,.713],[.066,1],[.803,.744],[.95,.366],[.68,.006]],
   loquat:[[-1,.008],[-.864,.671],[-.271,1],[.434,.883],[.94,.583],[1.07,.137],[.968,.008]]
+}
+// Phones drop every other sample of the longer profiles.
+const sparse=sections=>sections.length<10?sections:sections.filter((p,i)=>i===0||i%2===1||i===sections.length-1)
+// Catmull-Rom between profile samples. A close view of a pile shows the
+// silhouette of each fruit, so the desktop build doubles the rings.
+function refine(sections,steps){
+  if(steps<2)return sections
+  const out=[],n=sections.length
+  for(let i=0;i<n-1;i++){
+    const a=sections[max(0,i-1)],b=sections[i],c=sections[i+1],d=sections[min(n-1,i+2)]
+    for(let k=0;k<steps;k++){
+      const t=k/steps,t2=t*t,t3=t2*t
+      out.push([0,1].map(j=>.5*(2*b[j]+(c[j]-a[j])*t+(2*a[j]-5*b[j]+4*c[j]-d[j])*t2+(3*b[j]-a[j]-3*c[j]+d[j])*t3)))
+    }
+  }
+  out.push([...sections[n-1]])
+  for(const p of out)p[1]=max(.002,p[1])
+  return out
 }
 const radial=(a,r)=>[r*cos(a),r*sin(a)]
 
@@ -64,18 +87,22 @@ export function cutFace(f,point,r,segments,angle,start,rand,normal){
 // Longitude follows irregular striations in the rind. A buff field spot marks
 // the side resting on the soil. No spherical placeholder or texture decal.
 function melon(f,item,shape,point,cut,rng0,base){
-  const bands=floor(rng0(8,12)),cols=bands*5,rows=cut?7:13
-  const ripple=rng0(0,TAU),spot=rng0(0,TAU)
+  const fine=!f.w.compact
+  const bands=floor(rng0(8,12)),cols=bands*(fine?8:5),rows=cut?(fine?12:7):(fine?24:13)
+  const ripple=rng0(0,TAU),spot=rng0(0,TAU),flame=rng0(0,TAU)
   const radius=item.r
   grid(f,cols,rows,M.skin,base,(u,v,i)=>{
     const b=PI*(v*(cut?.5:1)-.5),t=TAU*u
     const a=t+(.051*sin(7*b+.31+ripple+3*t)+.039*cos(13*b+7*t)+.019*cos(32*b+9*t))*cos(b)
-    const stripe=u*bands*TAU+rng0(-.31,.32)+.34*cos(t*4+b*8.21)
-    const line=smooth(-.52,.253,cos(stripe)+.14*cos(stripe*3+b*4))
+    // Dark stripes with ragged, flame-like edges on a pale green ground.
+    const ragged=.34*cos(t*4+b*8.21)+(fine?.2*sin(b*15+t*5+flame)+.11*sin(b*27-t*9+flame):0)
+    const stripe=u*bands*TAU+rng0(-.31,.32)*(fine?.4:1)+ragged
+    const line=fine?smooth(-.3,.12,cos(stripe)+.14*cos(stripe*3+b*4)):
+      smooth(-.52,.253,cos(stripe)+.14*cos(stripe*3+b*4))
     const k=max(.002,cos(b))*(1+.009*cos(4*t-b*3.61)+.006*sin(7*t+.56))
     const p=point(k*cos(a),sin(b),k*sin(a))
     const ground=smooth(.797,.978,.76*cos(a-spot)*cos(b)-.64*sin(b))
-    const c=colorMix(colorMix(base,0x214c27,line*.97),0xe5d07c,ground*.77)
+    const c=colorMix(colorMix(base,0x1e4524,line*.97),0xe5d07c,ground*.77)
     const occlusion=contact(item,p[0]/radius,p[1]/(radius*shape),p[2]/radius)
     const ao=occlusion*(.62+.43*smooth(-.94,.31,p[1]/radius))
     return [...p,ao*rng0(.928,1.041),tint(c,.924+.136*cos(a*17+b*7))]
@@ -95,38 +122,76 @@ function melon(f,item,shape,point,cut,rng0,base){
   }
 }
 
-function calyx(f,kind,r,point,stemHeight,rich,rand){
-  const tomato=kind==='tomato',pear=kind==='pear',cherry=kind==='cherry',orange=kind==='orange'
-  const green=tomato?0x476731:orange?0x657c32:cherry?0x73853d:0x746036
-  const socket=point(0,stemHeight,0)
-  if(tomato||orange){
-    const lobes=tomato?6:5
-    const h=tomato?1.028:.968
-    const w=tomato?.234:.094
+// Height of the upper skin at a given radius, read from the lathe profile.
+function crown(sections){
+  const top=sections.filter(([h])=>h>0).sort((a,b)=>a[1]-b[1])
+  return k=>{
+    for(let i=1;i<top.length;i++)if(k<=top[i][1]){
+      const [h0,k0]=top[i-1],[h1,k1]=top[i]
+      return h0+(h1-h0)*(k-k0)/max(1e-6,k1-k0)
+    }
+    return top.at(-1)[0]
+  }
+}
+
+function calyx(f,kind,r,point,stemHeight,rich,rand,surface){
+  const tomato=kind==='tomato',pear=kind==='pear',cherry=kind==='cherry'
+  const citrus=kind==='orange'||kind==='mandarin'
+  const green=tomato?0x476731:citrus?0x6b7a34:cherry?0x73853d:0x746036
+  if(kind==='persimmon'){
+    // Four broad, papery sepals lie flat over the shoulder, curling at
+    // the tips. A short woody stub rises from their centre.
+    const twist=rand(0,TAU),c=tint(rand()<.5?0x5d5a2e:0x6b6034,rand(.86,1.1)),hub=[]
+    for(let i=0;i<4;i++){
+      const a=twist+TAU*i/4+rand(-.1,.1),length=rand(.42,.54),width=rand(.17,.22)
+      const at=(t,side)=>{
+        const d=.05+t*length,half=width*sin(PI*min(1,.12+t*.88))**.6*(1-.3*t)
+        const b=a+side*half/d
+        return point(d*cos(b),surface(d)+.022+(side?0:.012)+.3*max(0,t-.7)**2,d*sin(b))
+      }
+      hub.push(at(0,0))
+      for(let k=0;k<4;k++){
+        const t=k/4,q=(k+1)/4,col=k>2?colorMix(c,0x5a4426,.6):c
+        f.face(at(t,-1),at(q,-1),at(q,0),at(t,0),M.skin,col,[.62+.08*k,.7+.08*k,.8+.08*k,.72+.08*k])
+        f.face(at(t,0),at(q,0),at(q,1),at(t,1),M.skin,tint(col,.9),[.72+.08*k,.8+.08*k,.7+.08*k,.62+.08*k])
+      }
+    }
+    f.face(hub[0],hub[1],hub[2],hub[3],M.skin,tint(c,.8))
+    const base=point(0,surface(.05)+.03,0)
+    f.bar(base,point(.03,surface(.05)+.2,.02),r*.085,M.wood,0x4a3b26,5,r*.07,1)
+    return
+  }
+  if(tomato||citrus||kind==='pomelo'){
+    const lobes=tomato?6:5,pomelo=kind==='pomelo'
+    const h=tomato?1.028:stemHeight-.006
+    const w=tomato?.234:pomelo?.06:.1
     const collar=(a,r,y)=>point(r*cos(a),y,r*sin(a))
     for(let i=0;i<lobes;i++){
-      const a=TAU*i/lobes+rand(-.12,.16),length=tomato?rand(.434,.776):rand(.138,.26)
-      const k=tomato?.916:.922
-      const tip=collar(a-.19,length,h+rand(-.032,.078))
-      const root=point(0,stemHeight+.049,0)
+      const a=TAU*i/lobes+rand(-.12,.16),length=tomato?rand(.434,.776):pomelo?rand(.1,.14):rand(.16,.24)
+      const k=tomato?.916:surface(w)+.004
+      const tip=collar(a-.19,length,tomato?h+rand(-.032,.078):surface(length)+.008)
+      const root=point(0,stemHeight+(pomelo?.025:.049),0)
       const mid=collar(a,.75*length,h+.026)
       for(const side of [-1,1]){
         const l=collar(a+side*.53,w,k)
-        f.face(root,l,tip,mid,M.skin,green,[.55,.77,side>0?.86:1.08,.93])
+        f.face(root,l,tip,mid,M.skin,tomato?green:tint(pomelo?0x6a6a2f:green,rand(.75,1.05)),[.55,.77,side>0?.86:1.08,.93])
       }
     }
   }
-  const twig=pear||cherry||kind==='apple'||rand()<.3
+  // Oranges, pomelos and peaches are clipped close to the skin.
+  const clipped=kind==='orange'||kind==='pomelo'||kind==='peach'
+  const twig=pear||cherry||kind==='apple'||kind==='mandarin'||!clipped&&rand()<.3
   const len=cherry?rand(.023,.047):pear?rand(.014,.029):twig?rand(.012,.026):rand(.003,.008)
   const stemBase=point(.014,stemHeight+.013,0)
-  const s=cherry?.00094:tomato?.0037:orange?.00268:.00197
+  const s=cherry?.00094:tomato?.0037:citrus?.0024:kind==='pomelo'?.0042:.00197
   const end=point(.086+len*.29/r,stemHeight+len/r+.056,-.14)
   const mid=point(.078+.082*len/r,stemHeight+.61*len/r+.076,.073)
-  const stem=pear?0x664226:cherry?0x7e7636:tomato||orange?green:0x765234
+  const stem=pear?0x664226:cherry?0x7e7636:tomato?green:citrus||kind==='pomelo'?0x5f6530:0x765234
   f.bar(stemBase,mid,s,M.plain,tint(stem,.88),3,s*.79)
   f.bar(mid,end,s*.8,M.plain,stem,3,s*.66,cherry?false:1)
-  if(!cherry&&!tomato&&rich&&rand()<(orange?.39:.19)){
-    const l=rand(.052,.093)
+  // Mandarins are sold with a sprig to show they were picked this week.
+  if(!cherry&&!tomato&&rich&&rand()<(kind==='mandarin'?.34:kind==='orange'?.12:kind==='pomelo'?.25:.19)){
+    const l=rand(.052,.093)*(kind==='pomelo'?1.25:1)
     const a=f.child(...mid,rand(0,TAU))
     leaf(a,l,l*rand(.33,.58),rand(.062,.42),rand)
     if(rand()<.41)leaf(a.child(0,0,0,2.64),l*.82,l*.33,rand(.06,.41),rand)
@@ -143,11 +208,16 @@ function calyx(f,kind,r,point,stemHeight,rich,rand){
   }
 }
 
+// Segments around each fruit. Phones keep the earlier coarse counts.
+const around={orange:18,mandarin:14,persimmon:16,peach:18,apple:18,pear:16,pomelo:26,
+  tomato:16,plum:12,loquat:12,cherry:9}
+
 function whole(f,item,kind,shape,cut){
-  const rand=rng(item.seed),radius=item.r
+  const rand=rng(item.seed),pose=rng(item.seed^40503),radius=item.r,fine=!f.w.compact
   const yaw=cut?PI*.5+rand(-.14,.13):rand(-PI,PI)
   const angle=cut?rand(.715,.859):kind==='melon'?rand(-1.43,1.44):
     kind==='pomelo'?rand(-.36,.44):kind==='apple'?rand(-.47,.49):
+    kind==='mandarin'||kind==='persimmon'?rand(-.4,.4):
     kind==='loquat'?rand(.7,2.69):kind==='pear'?rand(-.54,.54):rand(-1.16,1.16)
   const c=cos(yaw),s=sin(yaw),u=cos(angle),v=sin(angle)
   const point=(x,y,z)=>{
@@ -161,53 +231,74 @@ function whole(f,item,kind,shape,cut){
     return
   }
   const peach=kind==='peach',tomato=kind==='tomato',soft=kind==='cherry'||kind==='loquat'
-  const sections=profiles[kind]
+  const citrus=kind==='orange'||kind==='mandarin'||kind==='pomelo'
   const raised=item.h>item.r*1.1
   const rich=raised||item.contacts.length<6
   // Fruit supporting the next layer is mostly hidden, except for its edge.
   // Retain the full profile, contact shading and the detailed display layer.
   const buried=!raised&&item.contacts.some(p=>p.y>.56&&p.cover>.58)
-  const count=tomato?(rich?12:9):kind==='cherry'?7:soft?8:peach?12:rich?11:9
-  const n=buried?(soft?6:8):count
-  const phase=rand(-PI,PI),freq=tomato?5:kind==='orange'?8:3
-  const seam=peach||kind==='plum',plump=tomato?.054:kind==='orange'?.018:.025
+  const sections=fine?refine(profiles[kind],!buried&&radius>=.03?2:1):sparse(profiles[kind])
+  const coarse=tomato?(rich?12:9):kind==='cherry'?7:soft?8:peach?12:rich?11:9
+  const count=fine?around[kind]:coarse
+  const n=buried?(fine?max(10,count>>1):soft?6:8):count
+  const phase=rand(-PI,PI),freq=tomato?5:kind==='mandarin'?10:kind==='orange'?8:3
+  const seam=peach||kind==='plum',plump=tomato?.054:kind==='mandarin'?.022:citrus?.012:.025
   const mark=rand(-1,.8),sun=rand(0,TAU)
-  const green=kind==='orange'?rand(-.62,.74):0
+  // Plums come as the green, bloomed crisp plum or the purple-red kind.
+  const purple=kind==='plum'&&rand()<.36
+  const bloom=rand(.3,1),spots=rand(0,TAU)
   const shade=(x,y,z)=>{
     const oc=contact(item,x,y,z)
     return oc*(.383+.71*smooth(-.91,.42,y))
   }
-  grid(g,n,sections.length-1,M.skin,base,(u,v,i,j)=>{
+  const last=sections.length-1
+  grid(g,n,last,M.skin,base,(u,v,i,j)=>{
     const a=TAU*u,bump=cos(freq*a+phase)*plump
     const [h,k]=sections[j]
     const furrow=seam?max(0,cos(a))**39:0
-    const l=k*(1+bump+.028*cos(2*a-h)-furrow*(peach?.146:.075))
+    const square=kind==='persimmon'?.042*cos(4*a+phase):0
+    const l=k*(1+bump+square+.028*cos(2*a-h)-furrow*(peach?.146:.075))
     const p=point(l*cos(a)+.05*(h+.03)*k,h+.013*l*cos(a*3),l*sin(a))
     let ao=shade(p[0]/radius,p[1]/(radius*shape),p[2]/radius)
-    if(j===sections.length-1)ao*=.29
-    if(j===sections.length-2)ao*=.78
+    if(j===last)ao*=.29
+    else if(j===last-1)ao*=fine?.62:.78
+    else if(j===last-2&&fine)ao*=.86
     if(seam)ao*=1-furrow*.216
     let col=base
     const warmth=smooth(-.61,.93,cos(a-sun)*k+mark*.37+h*.181)
-    if(peach)col=colorMix(col,0xd93d3b,warmth*.83)
-    else if(kind==='apple')col=colorMix(col,0xf3c866,.56*warmth+.096*cos(5*a+h*.4))
-    else if(kind==='pomelo')col=colorMix(col,0x94ab3f,.34*warmth)
-    else if(kind==='plum')col=colorMix(col,0xcfc354,warmth*.67)
+    // Broad, soft blotches and finer speckle, both fixed to the skin.
+    const mottle=sin(3*a+2.1*h+phase)*cos(2*a-3.3*h+mark)
+    const fleck=sin(11*a+7*h+spots)*sin(7*a-9*h+phase)
+    if(peach){
+      // Cream ground, a speckled carmine blush and a greener shoulder in shade.
+      const blush=clamp(warmth*.95+.25*fleck*warmth+.12*mottle)
+      col=colorMix(colorMix(col,0xc6c88a,.35*smooth(.2,-.8,cos(a-sun))),0xc8323d,blush*.86)
+    }else if(kind==='apple')col=colorMix(col,0xf3c866,.56*warmth+.096*cos(5*a+h*.4))
+    else if(kind==='pomelo'){
+      col=colorMix(colorMix(col,0xa9a83a,.22*smooth(.4,1,h)+.08*mottle),0xf5cf4a,.3*warmth)
+      col=colorMix(col,0x8d7d2c,.6*smooth(.9,1.03,h))
+    }else if(kind==='plum'){
+      col=purple?colorMix(colorMix(0x6e2135,0x9b2f3c,warmth),0x3b1626,.35*smooth(.3,-.9,cos(a-sun))):
+        colorMix(col,0xc6c35a,warmth*.42)
+      // A waxy bloom, wiped away in patches by handling.
+      col=colorMix(col,purple?0x8c7d98:0xc5d0b8,bloom*.34*smooth(-.3,.6,mottle+.5))
+    }
     else if(kind==='cherry')col=colorMix(col,0xff7e36,warmth*.41)
-    else if(kind==='orange'){
-      const greenish=smooth(.01,.99,h*.57+warmth*.46+green)
-      col=colorMix(colorMix(col,0xffc333,warmth*.47),0x728535,greenish*.87)
+    else if(kind==='orange'||kind==='mandarin'){
+      col=colorMix(colorMix(col,0xffa52a,warmth*.3+.08*mottle),0xc9580c,.16*smooth(.2,1,fleck))
+      // The navel and the dried stem button are darker and drier.
+      if(kind==='orange')col=colorMix(col,0xa8641e,.7*smooth(-.9,-.98,h))
+      col=colorMix(col,0x9b8a34,.55*smooth(.9,.985,h))
+    }else if(kind==='persimmon'){
+      col=colorMix(colorMix(col,0xf59a2a,.35*warmth+.1*mottle),0xb8401a,.3*smooth(-.5,-.95,h))
+      col=colorMix(col,0xcf8a2a,.4*smooth(.86,.97,h))
     }
     else if(kind==='loquat')col=colorMix(col,0xe66f12,warmth*.43)
-    else if(kind==='pear')col=colorMix(col,0xeac984,warmth*.64)
+    else if(kind==='pear')col=colorMix(colorMix(col,0xeac984,warmth*.64),0x9a7d38,.18*smooth(.4,1,fleck))
     else if(tomato)col=colorMix(col,0xadb335,smooth(.61,1,h+warmth*.16)*.47)
-    return [p[0],p[1],p[2],ao*rand(.926,1.052),col]
+    return [p[0],p[1],p[2],ao*rand(.95,1.035),col]
   },true)
-  if(rich||kind==='cherry'){
-    // Keep the leaf and stem pose independent of the fruit tessellation.
-    for(let i=n*sections.length;i<count*sections.length;i++)rand()
-    f.w.detail(2,()=>calyx(g,kind,radius,point,sections.at(-1)[0],rich,rand))
-  }
+  if(rich||kind==='cherry')f.w.detail(2,()=>calyx(g,kind,radius,point,sections.at(-1)[0],rich,pose,crown(sections)))
 }
 
 // Smaller soft fruit is wrapped in a second, low basket so it can be picked up
@@ -245,7 +336,7 @@ function punnet(f,rad,seed,fill){
 export function basketFruit(f,kind,radius,fill,seed){
   const [r,shape]=fruit[kind]
   const load=kind==='pomelo'?.346+.418*fill:.495+.612*fill
-  const amount=max(4,Math.round((radius/r)**2*load))
+  const amount=min(f.w.compact?90:150,max(4,Math.round((radius/r)**2*load)))
   const pieces=pile(2*radius,2*radius,r,shape,amount,seed,true)
   const g=f.child(0,-.036,0)
   for(const item of pieces)whole(g,item,kind,shape,false)
@@ -269,7 +360,7 @@ export function fruitLoad(f,kind,width,depth,fill,seed){
   if(r>.10&&depth<.55)r=.105
   const w=width-.027,d=depth-.029
   const maxLoad=r>.10?.772:kind==='loquat'?.86:kind==='tomato'?.913:1.083
-  const amount=max(2,Math.round(w*d/(PI*r*r)*maxLoad*(.212+.788*fill)))
+  const amount=min(f.w.compact?130:200,max(2,Math.round(w*d/(PI*r*r)*maxLoad*(.212+.788*fill))))
   const pieces=kind==='melon'?melons(w,d,r,shape,amount,seed):pile(w,d,r,shape,amount,seed)
   lining(f,width,depth,pieces)
   let cut=null

@@ -47,7 +47,8 @@ export function carton(f,x,y,z,w,h,d,id,angle=0){
 // different shapes. The lean at the centre of the weld must agree with the
 // little tin clamp on the rail in provisionService.
 function foilPacket(q,id,w,h,d,lean,back){
-  const c=colorOf(id),tofu=id==='dougan',puffed=id==='chips',hanging=d<.067
+  // Bean paste settles like the vacuum-packed tofu: flat shoulders, heavy heel.
+  const c=colorOf(id),tofu=id==='dougan'||id==='doubanBag',puffed=id==='chips',hanging=d<.067
   const phase=lean*21.34+h*13.8
   const us=[0,.041,.098,.218,.366,.5,.678,.82,.916,.96,1]
   const vs=[0,.021,.049,.104,.207,.389,.603,.773,.881,.94,.967,.986,1]
@@ -107,7 +108,7 @@ export function parcel(f,x,y,z,w,h,d,id,angle=0,back=false){
     item(f,id,x,y,z,angle+(back?Math.PI:0),back||w<.115,{maxWidth:w,maxHeight:h,maxDepth:d})
     return
   }
-  if(id==='chips'||id==='dougan'||id==='plum'){
+  if(id==='chips'||id==='dougan'||id==='plum'||id==='doubanBag'){
     const bag=f.child(x,y,z,angle),lean=sin(9*x+63*y+17*z)
     f.w.detail(2,()=>foilPacket(bag,id,w,h,d,lean,back))
     return
@@ -180,8 +181,10 @@ function crown(q,h,r,c,id){
 }
 
 export function softDrink(f,x,y,z,id,angle=0,h=.285,r=.037,shade=1,close=false){
-  if(id==='soy'||id==='cola'||id==='milk'){
-    item(f,id==='soy'?'huanghuayuan':id==='milk'?'tianyou':'soda',x,y,z,angle,f.w.lod<2||shade<.9,{maxHeight:h,maxWidth:r*2})
+  // Cola on a Chongqing shelf is the local 天府可乐 in its paper-label bottle.
+  const brand={soy:'huanghuayuan',milk:'tianyou',weiyi:'weiyi',cola:'tianfu'}[id]
+  if(brand){
+    item(f,brand,x,y,z,angle,f.w.lod<2||shade<.9,{maxHeight:h,maxWidth:r*2})
     return
   }
   // Keep the pairs of wheat conditioner and shampoo together. The caller

@@ -1,4 +1,8 @@
 import { M, tint, floor, min, sin, PI } from './math.js'
+import { rooms } from './skyline/illumination.js'
+
+// The room behind a lit sash. Its own hash leaves the shared stream intact.
+const room=(x,z,k)=>rooms[floor(rooms.length*Math.abs(Math.sin(x*12.9898+z*78.233+k*37.719)*43758.5453%1))]
 
 // Houses behind an alley are often seen end-on, through a gap one or two
 // doors wide. Protecting these views makes as much difference as the skyline.
@@ -27,7 +31,7 @@ export function ridgeBay(g,x,w,h,steps,r,style,level){
     const span=min(1.773,pitch-1.13)
     const bottom=top-span,mid=top-span*.5
     const warm=r()<.238
-    const glass=warm?0xbd9969:old?tint(0x637374,r(.58,1.06)):tint(0x7b9193,r(.63,1.08))
+    const glass=warm?tint(room(f.x,f.z,k),.86):old?tint(0x637374,r(.58,1.06)):tint(0x7b9193,r(.63,1.08))
     const q=f.child(sx,bottom,-recess)
     if(level===2&&r()<.74){
       const v=r(.21,.88),length=r(.21,.94)

@@ -1,4 +1,4 @@
-import { min, floor, TAU, rng, tint } from './math.js'
+import { min, floor, TAU, rng, tint, M } from './math.js'
 import { railHeight, rail } from './laundry/hardware.js'
 import { shirt, trousers, linen, socks, skirt } from './laundry/cuts.js'
 
@@ -45,6 +45,28 @@ function support({a},index){
   return rack
 }
 
+// A wire between two facing windows, hooked into each wall under the sill.
+function line(w,a,b,index){
+  const r=rng(52711+index*7919)
+  const A=a.f.at(a.x,a.y+.05,-.12),B=b.f.at(b.x,b.y+.05,-.12)
+  const dx=B[0]-A[0],dz=B[2]-A[2],width=Math.hypot(dx,dz),angle=Math.atan2(-dz,dx)
+  const rack={index,pos:[(A[0]+B[0])/2,(A[1]+B[1])/2,(A[2]+B[2])/2],angle,width,depth:0,
+    balcony:false,guard:false,bamboo:false,radius:.0045,slope:(B[1]-A[1])/2,sag:r(.08,.16),
+    // A long line carries a whole wash, not a single sheet.
+    kinds:[...outfits[index%outfits.length],...outfits[(index+5)%outfits.length],...outfits[(index+9)%outfits.length]]}
+  const f=w.root.child(...rack.pos,angle)
+  w.detail(1,()=>{
+    let prev
+    for(let i=0;i<=14;i++){
+      const u=-width/2+width*i/14,p=[u,railHeight(rack,u),0]
+      if(prev)f.bar(prev,p,.008,M.metal,0x2b2824,4)
+      prev=p
+    }
+    for(const s of [-1,1])f.box(s*(width/2-.01),s*rack.slope,0,.03,.05,.05,M.metal,0x4a3c30)
+  })
+  return rack
+}
+
 function clothes(w,rack,c){
   const {index,width}=rack
   // Before dawn an overnight towel still belongs to yesterday's load.
@@ -52,13 +74,20 @@ function clothes(w,rack,c){
   const r=rng(943783+Math.imul(date,563051)+Math.imul(index,90091))
   const month=c.hour<6&&c.day===1?(c.month+11)%12:c.month
   const cold=month<2||month>9,summer=month>4&&month<9
-  const open=r(6.4,9.1)+(cold?.83:0)
+  // Most households have the wash out by eight, a little later in winter.
+  const open=r(6,8)+(cold?.3:0)
   const close=r(16.7,19.5)+(summer?.94:0)
   const overnight=index===0||index===5||index===9||index===13
   const wet=c.rain>.03||c.dryHours<r(.27,1.13)
   const inside=wet||c.hour<open||c.hour>=close
-  if(inside&&(!overnight||(wet&&!rack.balcony)))return []
-  const kinds=outfits[index%outfits.length]
+  // On a damp day after rain the loads under a balcony or a window cage
+  // stay out, and so do those of households who leave theirs to drip.
+  // While it rains only the overnight wash on a balcony is left out.
+  const covered=rack.balcony||rack.guard,stubborn=(index*37+11)%10<4
+  const dark=c.hour<open||c.hour>=close,kept=overnight&&rack.balcony
+  if(dark&&(!overnight||(wet&&!rack.balcony)))return []
+  if(!dark&&wet&&!(kept||(c.rain<=.03&&(covered||stubborn))))return []
+  const kinds=rack.kinds??outfits[index%outfits.length]
   const load=[]
   const gap=.099,span=width-.217
   let used=0
@@ -129,17 +158,37 @@ export function dressWindows(w,dynamic=false){
     for(const c of candidates){
       const {a,x,z,height}=c
       if(Math.abs(x-center)>4.5||Math.abs(z-flat.z)>8||(x-center)*a.f.s<0)continue
-      if(selected.some(p=>Math.hypot(x-p.x,z-p.z)<10))continue
+      if(selected.some(p=>Math.hypot(x-p.x,z-p.z)<6))continue
       const s=Math.abs(z-flat.z)+Math.abs(height-5.1)-2*a.f.s*side-(a.balcony?4:0)+(c.stairs?5:0)
       if(s<score){score=s;best=c}
     }
     if(best)selected.push(best)
   }
-  for(const [i,j] of [1,3,6,8,10,12,13,16,18].entries())choose(w.landings[j],i%2?1:-1)
-  // A single rack on the first residential landing beyond each crossing.
-  for(const lane of w.loops)choose(lane.flats[1],Math.sign(lane.x))
+  // Nearly every household that has a window over the street uses it:
+  // a pole on each side of most landings, one more on each lane.
+  for(let j=1;j<w.landings.length;j++)for(const side of j%2?[1,-1]:[-1,1])choose(w.landings[j],side)
+  for(const lane of w.loops){
+    choose(lane.flats[1],Math.sign(lane.x))
+    if(lane.flats.length>3)choose(lane.flats[lane.flats.length-2],-Math.sign(lane.x))
+  }
   delete w.laundryAnchors
   const racks=selected.map(support)
+  // Where facing windows are close, a line is strung across the street
+  // from one sill to the other, well above anyone walking under it.
+  const used=new Set(selected.map(c=>c.a))
+  for(const c of candidates){
+    if(used.has(c.a))continue
+    let best=null
+    for(const d of candidates){
+      if(d===c||used.has(d.a)||d.a.f.s*c.a.f.s>0)continue
+      const span=Math.hypot(d.x-c.x,d.z-c.z)
+      if(span<3||span>8||Math.abs(d.z-c.z)>2||Math.abs(d.height-c.height)>1)continue
+      if(!best||span<best.span)best={d,span}
+    }
+    if(!best||racks.some(k=>Math.hypot(k.pos[0]-(c.x+best.d.x)/2,k.pos[2]-(c.z+best.d.z)/2)<3.5))continue
+    used.add(c.a);used.add(best.d.a)
+    racks.push(line(w,c.a,best.d.a,racks.length))
+  }
   if(dynamic)w.laundryRacks=racks
   else for(const rack of racks)rack.pieces=clothes(w,rack,{month:7,index:215,hour:13,rain:0,dryHours:4})
   return racks

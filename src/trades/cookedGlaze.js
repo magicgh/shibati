@@ -24,15 +24,17 @@ function blanch(c,r,W,H,light,dark){
   }
 }
 
+// Red-braised (红卤) goose skin: soy and rock-sugar colour, mahogany in the
+// folds and a lighter amber where the breast skin is stretched thin.
 function skin(c,W,H) {
   const r=rng(271953)
   const wash=c.createLinearGradient(0,0,0,H)
-  for(const [at,col] of [[0,'#864119'],[.22,'#bd642c'],[.59,'#ba5c22'],[.8,'#c06525'],[1,'#7e300f']]){
+  for(const [at,col] of [[0,'#4c1f0c'],[.22,'#733615'],[.59,'#7f3d17'],[.8,'#703313'],[1,'#3d1608']]){
     wash.addColorStop(at,col)
   }
   c.fillStyle=wash
   c.fillRect(0,0,W,H)
-  blanch(c,r,W,H,'#ffb455','#5a1d09')
+  blanch(c,r,W,H,'#c7843f','#2e1104')
   // Follicles follow rows under the skin, flowing around the breast. A fine
   // raised highlight sits on the lip of the darker recess, not at its centre.
   for(let j=-3;j<70;j++)for(let i=-2;i<85;i++){
@@ -40,9 +42,9 @@ function skin(c,W,H) {
     const y=j*5.52+8.6*sin(x*.023+j*.069)+r(-1.17,1.14)
     if(r()<.174)continue
     const a=r(.69,1.51),b=r(.61,1.19),rot=r(-.64,.25)+.31*sin(x*.042)
-    patch(c,x+.35,y-.91,a,b,rot,'#ffd28a67')
-    patch(c,x,y,a,b,rot,r()<.15?'#521303ad':'#6b210c84')
-    patch(c,x+.16,y+.36,a*.45,b*.45,rot,'#4f230c88')
+    patch(c,x+.35,y-.91,a,b,rot,'#e3aa6458')
+    patch(c,x,y,a,b,rot,r()<.15?'#3a110470':'#4f1a0950')
+    patch(c,x+.16,y+.36,a*.45,b*.45,rot,'#3a1a0a55')
   }
   c.lineCap='round'
   for(let j=0;j<83;j++){
@@ -53,67 +55,115 @@ function skin(c,W,H) {
       c.moveTo(x,y+d)
       c.quadraticCurveTo(x+len*.64,y+h+d,x+len,y+.56*h+d)
       c.lineWidth=r(.41,1.36)
-      c.strokeStyle=d?'#ffc0885e':'#52210b77'
+      c.strokeStyle=d?'#e2a8704f':'#3a160777'
       c.stroke()
     }
   }
   for(let i=0;i<817;i++){
     const x=r(0,W),y=r(0,H),s=r(.19,1.43)
-    patch(c,x,y,s,r(.17,.84),r(-.66,.66),r()<.64?'#f2c37791':'#351204b8')
+    patch(c,x,y,s,r(.17,.84),r(-.66,.66),r()<.64?'#d9a0607a':'#260c03b8')
   }
 }
 
+// Braised beef shank. Left half: the outside, near-black brown with the
+// silver skin and tendon sheets running lengthwise. Right half: one cross
+// section, tan-grey meat in separate bundles, a dark braise rim and the
+// translucent amber tendon (筋) that gives 牛腱 its flower pattern.
 function shank(c,W,H) {
-  const r=rng(529122)
-  c.fillStyle='#984e39'
-  c.fillRect(0,0,W,H)
-  blanch(c,r,W,H,'#e6af86','#551a0b')
-  // Each bundle of muscle has a different fibre direction and a narrow
-  // seam of cooked collagen. Adjacent cuts of the same shank share veins.
+  const r=rng(529122),half=W/2
+  c.save()
+  c.beginPath();c.rect(0,0,half,H);c.clip()
+  const wash=c.createLinearGradient(0,0,half,0)
+  for(const [at,col] of [[0,'#4a2410'],[.27,'#6a3418'],[.52,'#78401f'],[.78,'#633016'],[1,'#4a2410']])wash.addColorStop(at,col)
+  c.fillStyle=wash
+  c.fillRect(0,0,half,H)
+  blanch(c,r,half,H,'#9a5a2c','#1d0a04')
   c.lineCap='round'
-  for(let i=0;i<14900;i++){
-    const x=r(0,W),y=r(0,H),a=.87*sin(x*.023)+.34*sin(y*.052)
-    const len=r(.21,2.88),w=r(.2,.96)
-    patch(c,x,y,len,w,a+r(-.68,.68),r()<.47?'#54251486':'#efa88075')
-  }
-  for(const path of [
-    [6,47,60,38,112,126,173,101,8],
-    [171,101,225,80,237,34,260,8,4],
-    [172,101,139,135,115,191,142,218,5],
-    [142,218,183,267,114,298,152,337,9],
-    [138,219,111,195,67,267,14,242,4],
-    [193,270,213,216,236,231,269,228,8],
-    [269,228,326,228,274,116,360,112,6],
-    [265,228,336,241,332,293,360,316,4],
-    [207,25,132,58,117,20,111,8,3]
-  ]) {
-    const [x,y,a,b,d,e,u,v,width]=path
-    for(const [offset,size,pigment] of [[0,1.9,'#4217075c'],[1,1.26,'#d59d6c76'],[-.46,.67,'#ebbd9889'],[.4,.22,'#f7dabe6c']]){
+  for(let i=0;i<22;i++){
+    const x=r(0,half),w=r(1.5,6),len=r(24,H*.6),y=r(-20,H-len*.4),bend=r(-22,22)
+    for(const [dx,width,col] of [[.5,1.1,'#1f0c0538'],[0,.7,'#a0806226'],[-.3,.24,'#dcc6a834']]){
       c.beginPath()
-      for(let k=0;k<=32;k++){
-        const t=k/32,q=1-t
-        const X=x*q*q*q+3*a*t*q*q+3*d*t*t*q+u*t*t*t+offset+sin(38*t+v)*1.28
-        const Y=y*q*q*q+3*b*t*q*q+3*e*t*t*q+v*t*t*t+sin(27*t+x)*1.67
-        k?c.lineTo(X,Y):c.moveTo(X,Y)
-      }
-      c.lineWidth=size*width
-      c.strokeStyle=pigment
+      c.moveTo(x+dx*w,y)
+      c.quadraticCurveTo(x+bend+dx*w,y+len*.5,x+bend*.4+dx*w,y+len)
+      c.lineWidth=w*width
+      c.strokeStyle=col
       c.stroke()
     }
   }
-  for(let i=0;i<24;i++){
-    const x=r(.067,.871)*W,y=r(.056,.912)*H
-    const angle=r(-1,1)
-    for(let j=0;j<21;j++){
-      const t=r(-7.6,7.6)
-      patch(c,x+t*Math.cos(angle),y+t*sin(angle)+r(-1.69,1.69),r(.636,2.71),r(.43,1.26),
-        angle,r()<.237?'#edc2a78f':'#e79a6e69')
+  for(let i=0;i<5200;i++){
+    patch(c,r(0,half),r(0,H),r(.3,1.7),r(.2,.7),r(1.2,1.9),r()<.6?'#23100566':'#8a52303c')
+  }
+  c.restore()
+  const cx=W*.75,cy=H*.5,R=H*.47
+  c.save()
+  c.beginPath();c.rect(half,0,half,H);c.clip()
+  c.fillStyle='#3c1b0c'
+  c.fillRect(half,0,half,H)
+  const flesh=c.createRadialGradient(cx,cy,3,cx,cy,R)
+  for(const [at,col] of [[0,'#7e5538'],[.5,'#784f34'],[.78,'#6b432c'],[.89,'#52301c'],[.96,'#3b1a0b'],[1,'#36170a']])flesh.addColorStop(at,col)
+  c.fillStyle=flesh
+  c.beginPath();c.arc(cx,cy,R,0,TAU);c.fill()
+  // Each bundle keeps its own fibre direction.
+  const bundles=[[cx+r(-8,8),cy+r(-8,8),r(0,TAU)]]
+  for(let k=0;k<7;k++){
+    const a=k*TAU/7+r(-.3,.3),d=r(.42,.7)*R
+    bundles.push([cx+d*Math.cos(a),cy+d*sin(a),r(0,TAU)])
+  }
+  for(let i=0;i<9000;i++){
+    const a=r(0,TAU),d=Math.sqrt(r(0,1))*R*.93,x=cx+d*Math.cos(a),y=cy+d*sin(a)
+    let near=bundles[0],best=1e9
+    for(const q of bundles){const e=(q[0]-x)**2+(q[1]-y)**2;if(e<best){best=e;near=q}}
+    patch(c,x,y,r(.7,2.8),r(.25,.75),near[2]+r(-.2,.2),r()<.5?'#4a2b1a66':'#9b6f4d4a')
+  }
+  // Tendon: translucent amber ribbons of uneven width, a ring round the
+  // core bundle and seams branching to the rim, pooling where they meet.
+  const seam=(points,width,closed=false)=>{
+    const m=points.length
+    const side=points.map(([x,y],i)=>{
+      const [px,py]=points[Math.max(0,i-1)],[nx,ny]=points[Math.min(m-1,i+1)]
+      const l=Math.hypot(nx-px,ny-py)||1,end=!closed&&(i===0||i===m-1)?.45:1
+      const w=width*(.45+.75*Math.abs(sin(i*1.7+width*3.1))+r(-.15,.15))*end*.5
+      return [x,y,-(ny-py)/l*w,(nx-px)/l*w]
+    })
+    for(const [k,col] of [[1.35,'#2b140812'],[1,'#8a603490'],[.62,'#a67c4a78'],[.26,'#d6b98a50']]){
+      c.beginPath()
+      side.forEach(([x,y,ox,oy],i)=>i?c.lineTo(x+ox*k,y+oy*k):c.moveTo(x+ox*k,y+oy*k))
+      for(let i=m-1;i>=0;i--){const [x,y,ox,oy]=side[i];c.lineTo(x-ox*k,y-oy*k)}
+      c.closePath()
+      c.fillStyle=col
+      c.fill()
     }
   }
-  for(let i=0;i<4900;i++){
-    const x=r(0,W),y=r(0,H)
-    patch(c,x,y,r(.42,2.31),r(.3,1.03),r(-1,1),r()<.66?'#7c392394':'#ffd6b774')
+  const pool=(x,y,q)=>{
+    patch(c,x,y,q,q*r(.55,.9),r(0,TAU),'#8e633670')
+    patch(c,x+r(-1,1),y+r(-1,1),q*.5,q*.35,r(0,TAU),'#c8a46e50')
   }
+  const core=[]
+  for(let i=0;i<=40;i++){
+    const t=i*TAU/40,q=R*(.3+.05*sin(3*t+1.1)+.03*sin(5*t))
+    core.push([cx+q*Math.cos(t),cy+q*sin(t)])
+  }
+  seam(core,7,true)
+  for(let k=0;k<7;k++){
+    const t0=k*TAU/7+TAU/14+r(-.35,.35),path=[],reach=r(.7,.95)
+    for(let i=0;i<=14;i++){
+      const u=i/14,q=R*(.32+(reach-.32)*u),t=t0+.35*sin(u*2.7+k)*u+.22*sin(u*7.3+k*2.1)*u
+      path.push([cx+q*Math.cos(t),cy+q*sin(t)])
+    }
+    seam(path,r(4,8))
+    pool(...path[0],r(4,7))
+    if(k%2===0){
+      const m=path[6+Math.floor(r(0,4))],t=t0+r(.5,.8)*(k%4?1:-1)
+      const twig=[0,1,2,3,4].map(i=>[m[0]+R*.055*i*Math.cos(t+.1*sin(i)),m[1]+R*.055*i*sin(t+.1*sin(i))])
+      seam(twig,r(2.5,4.5))
+      pool(...m,r(2.5,5))
+    }
+  }
+  for(let i=0;i<60;i++){
+    const a=r(0,TAU),d=r(.15,.85)*R
+    patch(c,cx+d*Math.cos(a),cy+d*sin(a),r(1,3.4),r(.6,1.6),r(0,TAU),'#c9a57655')
+  }
+  c.restore()
 }
 
 function bean(c,W,H){
@@ -198,8 +248,8 @@ export function deliSwatches(f) {
     key:'cooked/serving/'+key,label:key,kind:'vector',w:1,h:1,paint,widthPx,heightPx,bg,fg:bg
   })-1
   return {
-    goose:index('卤皮',skin,512,352,0xa34411),
-    beef:index('牛腱',shank,360,336,0x975033),
+    goose:index('卤皮',skin,512,352,0x7e3c17),
+    beef:index('牛腱',shank,512,256,0x6a3f26),
     bean:index('豆干',bean,224,218,0xa94f23),
     pan:index('钢盘',pan,352,248,0xb4a78c)
   }

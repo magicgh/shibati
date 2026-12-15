@@ -53,3 +53,62 @@ export function doubanTitle(a,ink) {
     })
   }
 }
+
+// 500 g retail pouch, drawn in millimetres on a 130 by 180 mm face. The
+// heat-sealed ends carry crimp lines; the fermenting crocks under bamboo
+// hats are the factory yard, not a photograph.
+export function doubanBag(a){
+  const g=a.ctx
+  g.save()
+  g.scale(200/130,200/180)
+  const {rect,oval,curve}=a
+  const ink=n=>'#'+n.toString(16).padStart(6,'0')
+  const red=0xcd1b1f,gold=0xf4c232,cream=0xfff3d6,dark=0x5a0a0a
+  const type=(s,x,y,w,h,c,edge)=>{
+    g.save()
+    g.font='900 100px "Kaiti SC","STKaiti","KaiTi","Noto Serif CJK SC",serif'
+    g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
+    const m=g.measureText(s)
+    g.translate(x,y);g.scale(w/Math.max(1,m.width),h/100)
+    if(edge){g.strokeStyle=ink(edge);g.lineWidth=14;g.strokeText(s,0,4)}
+    g.fillStyle=ink(c);g.fillText(s,0,4)
+    g.restore()
+  }
+  rect(0,0,130,180,red)
+  for(const y of [0,168]){
+    rect(0,y,130,12,0xa8141a)
+    for(let x=1.5;x<130;x+=2.6)rect(x,y+1,.6,10,0xd8494a)
+  }
+  curve('M8 17H122Q126 17 126 21V33Q126 37 122 37H8Q4 37 4 33V21Q4 17 8 17Z',gold)
+  a.rotate(17,27,0,()=>{
+    curve('M0 -9L9 0L0 9L-9 0Z',red)
+    curve('M0 -7L7 0L0 7L-7 0Z',gold)
+  })
+  type('鹃',17,27.5,8,8,red)
+  type('鹃城牌',52,27.5,46,13,red)
+  type('中华老字号',104,27.5,32,7,dark)
+  type('郫县',65,60,92,38,cream,dark)
+  type('豆瓣',65,99,92,38,cream,dark)
+  oval(108,124,13,13,gold)
+  oval(108,124,11,11,red)
+  type('红油',108,124.5,16,9,gold)
+  // Two crocks under conical bamboo hats and a few dried chillies.
+  for(const [x,s] of [[26,1],[54,.82]]){
+    a.rotate(x,146,0,()=>{
+      g.scale(s,s)
+      curve('M-13 -4Q-15 12 -9 18H9Q15 12 13 -4Z',0x6b3519)
+      rect(-12,-6,24,4,0x8b4a22)
+      curve('M-17 -6L0 -19L17 -6Z',0xd9b46a)
+      curve('M-17 -6L0 -19L17 -6',0x8d6d34,.9)
+    })
+  }
+  for(const [x,y,t] of [[80,150,.4],[90,146,-.3],[86,156,.9]]){
+    a.rotate(x,y,t,()=>{
+      curve('M-9 0Q0 -4 9 -1Q2 3 -9 0Z',0xa3151a)
+      curve('M9 -1L12 -3',0x3f6b2a,1.2)
+    })
+  }
+  type('净含量：500克',30,162,40,5,cream)
+  type('四川省郫县豆瓣股份有限公司',86,162,64,4.2,cream)
+  g.restore()
+}

@@ -396,7 +396,7 @@ const junctions={
 // These are not surveyed locations of the lost plates.
 const mounts={
   // The exposed brick pier stands 160 mm back from the landing.
-  善果巷:[-1.012,1.971,-.16,PI],
+  善果巷:[-1.012,2.24,-.16,PI],
   // Retaining-wall returns behind the upper flights. The 6 mm reveal is
   // shared with the end caps of the stone walls. Keep 清真寺巷 just clear
   // of the telephone stand's open parasol and the overhead service drop.
@@ -404,7 +404,7 @@ const mounts={
   轿铺巷:[.488,1.858,-.006,PI],
   下回水沟:[-.486,1.938,-.006,PI],
   // Rendered gable of the upper corner house, between window and quoin.
-  水沟巷:[-.006,2.067,-.863,-PI/2],
+  水沟巷:[-.006,2.29,-.863,-PI/2],
 }
 
 export function alleyPlate(f,name,c,y,left){

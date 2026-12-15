@@ -1,4 +1,5 @@
 import {marketLitter,supportsLitter} from './litterSites.js'
+import {eastFlats,eastVerge,turned} from './eastSites.js'
 import {M,PI,min,max,abs,floor,rng,stride,clamp} from '../math.js'
 import {blocked,inside} from '../terrain.js'
 
@@ -112,7 +113,8 @@ function scan(world,lanes){
     for(const p of points){
       if(p.kind==='ivy')continue
       const edge=p.variant==='edge'
-      const dx=(edge?p.width:p.depth)/2+.083,dz=(edge?p.depth:p.width)/2+.083
+      const reach=p.east?Math.hypot(p.width,p.depth)/2:0
+      const dx=(p.east?reach:(edge?p.width:p.depth)/2)+.083,dz=(p.east?reach:(edge?p.depth:p.width)/2)+.083
       for(let x=floor(p.x-dx);x<=p.x+dx;x++)for(let z=floor(p.z-dz);z<=p.z+dz;z++){
         const id=cell(x,z),q=cells.get(id)
         if(!q)continue
@@ -153,8 +155,8 @@ function scan(world,lanes){
 // open. A single delivery yard or sheltered nook gets more than its share.
 const sizes={
   pots:[.62,.304,.68,5],salvage:[.66,.32,1.05,8],cover:[.70,.70,.025,4],
-  shade:[.40,.23,.35,26],meadow:[.44,.232,.31,25],litter:[.34,.21,.075,46],
-  drain:[.222,.036,.029,40],ivy:[.65,.095,.91,14]
+  shade:[.40,.23,.35,32],meadow:[.44,.232,.31,32],litter:[.34,.21,.075,90],
+  drain:[.222,.036,.029,40],ivy:[.65,.095,.91,14],heap:[1.5,.7,.62,15]
 }
 const hash=s=>{let h=5131;for(const k of s)h=Math.imul(h^k.charCodeAt(0),16777619);return h>>>0}
 function neighbours(world){
@@ -183,7 +185,7 @@ function onSteps(world,lanes,mesh,chosen,tradeAt){
   for(const lane of lanes)for(const a of lane.stairs)for(const side of [-1,1]){
     const name=a.name??lane.name??'',pitch=(a.z2-a.z1)/a.count
     const r=rng(hash(name+'|'+a.i+'|'+side+'|step'))
-    for(let j=0;j<3;j++){
+    for(let j=0;j<6;j++){
       const k=floor(r(1,a.count-1)),datum=a.y-k*a.drop/a.count
       const inset=r(.35,.49),x=(side<0?a.x1:a.x2)-side*inset
       const z=a.z1+pitch*(k+.455)
@@ -195,7 +197,7 @@ function onSteps(world,lanes,mesh,chosen,tradeAt){
   }
   let main=0,side=0
   for(const p of candidates.sort((a,b)=>b.rank-a.rank)){
-    if(p.main?main>=16:side>=11)continue
+    if(p.main?main>=46:side>=32)continue
     const {x,z,datum}=p
     if(blocked(world,x,z,.17)||mesh.busy(x,z,.17,.105,datum+.009,datum+.081))continue
     if(chosen.some(q=>abs(q.x-x)<.52&&abs(q.z-z)<.61))continue
@@ -203,6 +205,50 @@ function onSteps(world,lanes,mesh,chosen,tradeAt){
     if(abs(y-datum)>.013)continue
     if(!supportsLitter(mesh,x,z,.17,.105,y,datum,.013))continue
     chosen.push({...p,y,ordinal:sizes.litter[3]+main+side})
+    if(p.main)main++;else side++
+  }
+}
+// Moss, a fern or a few weeds in the back corner of a tread, against the
+// side wall and the riser above, where no foot or broom reaches. Patches
+// run across the stair from the wall, as on the walking views of the
+// flights; the middle of every tread stays clear.
+function stepCorners(world,lanes,mesh,chosen,tradeAt){
+  const candidates=[]
+  for(const lane of lanes)for(const a of lane.stairs)for(const side of [-1,1]){
+    const name=a.name??lane.name??'',pitch=(a.z2-a.z1)/a.count
+    if(abs(pitch)<.2||!a.drop)continue
+    const r=rng(hash(name+'|'+a.i+'|'+side+'|corner'))
+    const humidity=rng(hash(name+':'+side+':'+a.i))()
+    for(let k=1;k<a.count-1;k++){
+      if(r()>.34)continue
+      const datum=a.y-k*a.drop/a.count
+      const kind=r()<.3+humidity*.45?'shade':'meadow'
+      const [width,depth,height]=sizes[kind]
+      const inset=width/2+r(.02,.07),x=(side<0?a.x1:a.x2)-side*inset
+      // The riser above is on the uphill edge of the tread.
+      const back=a.drop>0?a.z1+pitch*k:a.z1+pitch*(k+1)
+      const z=back+Math.sign(pitch)*(a.drop>0?1:-1)*(depth/2+r(.0,.03))
+      candidates.push({x,z,datum,angle:PI,name,segment:a.i,tread:k,side,inset,
+        width,depth,height,kind,variant:'edge',stairs:true,main:!!lane.main,
+        trade:tradeAt(x,z),seed:floor(r(1,2147483647)),shade:humidity,
+        moisture:clamp(humidity*.7+r(.12,.36)),density:r(.36,.86),rank:r()+humidity*.3})
+    }
+  }
+  let main=0,side=0
+  for(const p of candidates.sort((a,b)=>b.rank-a.rank)){
+    if(p.main?main>=40:side>=30)continue
+    const {x,z,datum}=p,rx=p.width/2,rz=p.depth/2
+    // The nose of the step above may overhang the corner a little.
+    if(blocked(world,x,z,.05)||mesh.busy(x,z,rx*.6,rz*.5,datum+.03,datum+.1))continue
+    if(chosen.some(q=>abs(q.x-x)<.36&&abs(q.z-z)<.3))continue
+    const y=mesh.level(x,z,datum)
+    if(!Number.isFinite(y)||abs(y-datum)>.013)continue
+    // Shoots follow the stone into the side gutter, so allow its lip.
+    let flat=true
+    for(const dx of [-rx*.8,rx*.8])for(const dz of [-rz*.6,rz*.6])
+      if(!(abs(mesh.level(x+dx,z+dz,datum)-y)<.055))flat=false
+    if(!flat)continue
+    chosen.push({...p,y,ordinal:main+side})
     if(p.main)main++;else side++
   }
 }
@@ -215,7 +261,7 @@ function choose(world){
   for(const lane of world.loops??[])for(const a of lane.flats){
     if(a.crossing)cross.push({...a.crossing,y:a.y})
   }
-  const mesh=scan(world,[...lanes,{flats:cross,stairs:[]}])
+  const mesh=scan(world,[...lanes,{flats:cross,stairs:[]},{flats:eastFlats(world),stairs:[]}])
   const chosen=[],tradeAt=neighbours(world)
   // Window guards project beyond their walls at head height. Their walking
   // exclusion rectangles also cover the recess where residents tuck a pot.
@@ -224,12 +270,15 @@ function choose(world){
   for(const [kind,[width,depth,height,count]] of Object.entries(sizes)){
     const candidates=[]
     const rigid=kind==='pots'||kind==='salvage'
-    const wallBase=rigid||kind==='shade'||kind==='meadow'
+    const heap=kind==='heap'
+    const wallBase=rigid||heap||kind==='shade'||kind==='meadow'
     for(const lane of lanes){
       const main=!!lane.main
       const source=kind==='drain'||kind==='ivy'?lane.stairs:lane.flats
       for(const a of source)for(const side of [-1,1]){
         if(!a||a.links?.[side])continue
+        // Refuse is put out only where a cart and two people can still pass.
+        if(heap&&(a.x2-a.x1<2.6||a.z2-a.z1<2.2))continue
         const edge=side===1?a.x2:a.x1
         const name=a.name??lane.name??''
         const stairs=!!a.count
@@ -260,7 +309,7 @@ function choose(world){
         }else{
           const margin=width*.5+.11
           for(let k=0;k<(kind==='salvage'?42:wallBase?21:14);k++){
-            const creep=kind==='cover'?r(.38,.93):kind==='litter'?r(.13,.62):
+            const creep=heap?r(.01,.06):kind==='cover'?r(.38,.93):kind==='litter'?r(.13,.62):
               !rigid&&k%3===0?r(.347,.396):rigid&&k>10?r(.134,.287):r(.018,.11)
             const x=edge-side*(depth*.5+creep)
             const z=wallBase&&k%3?(k%2?a.z2-margin-r(0,.83):a.z1+margin+r(0,.83)):r(a.z1+margin,a.z2-margin)
@@ -284,6 +333,10 @@ function choose(world){
       if(chosen.some(s=>abs(s.x-x)<(p.depth+s.depth)*.5+.069&&abs(s.z-z)<(p.width+s.width)*.5+.125))continue
       if(chosen.some(s=>s.variant===kind&&abs(s.x-x)<1.75&&abs(s.z-z)<(drain?1.03:1.77)))continue
       if(kind==='cover'&&chosen.some(s=>s.variant===kind&&abs(s.x-x)<6&&abs(s.z-z)<9))continue
+      // One pile to a landing, kept away from shop doors and stalls. The
+      // main stair gets its own share, or the quieter lanes would take all.
+      if(heap&&(chosen.some(s=>s.variant===kind&&Math.hypot(s.x-x,s.z-z)<10)||tradeAt(x,z)||
+        chosen.filter(s=>s.variant===kind&&s.main===p.main).length>=(p.main?7:8)))continue
       if(ivy){
         if(mesh.busy(x-p.side*(rx+.002),z,rx,rz,y,y+p.height))continue
       }else{
@@ -330,7 +383,9 @@ function choose(world){
     }
   }
   onSteps(world,lanes,mesh,chosen,tradeAt)
+  stepCorners(world,lanes,mesh,chosen,tradeAt)
   marketLitter(world,mesh,chosen,hash)
+  eastVerge(world,mesh,chosen,hash,tradeAt)
   mesh.prune(chosen)
   return {chosen,mesh}
 }
@@ -343,7 +398,7 @@ export function locations(world,contact){
 
 export function siteAt(world,p,signs,contact){
   const {mesh}=cache.get(world)
-  const local=p.variant==='edge'?(x,z)=>[p.x-x,p.z-z]:(x,z)=>[p.x+p.side*z,p.z-p.side*x]
+  const local=p.east?turned(p):p.variant==='edge'?(x,z)=>[p.x-x,p.z-z]:(x,z)=>[p.x+p.side*z,p.z-p.side*x]
   const ground=(x=0,z=0)=>{
     if(p.kind==='ivy')return 0
     const [a,b]=local(x,z)

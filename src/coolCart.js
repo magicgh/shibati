@@ -2,10 +2,12 @@
 import { carryingStand } from './marketYoke.js'
 // Place coolService in the stock world at the same local frame as coolCart.
 // Regenerate for changes in c.index, floor(c.hour*2), c.temp > 22 or open.
-import { M, TAU, PI, cos, sin, rng, tint, floor, max, clamp } from './math.js'
+import { M, TAU, PI, cos, sin, rng, tint, floor, max, clamp, mix, smooth } from './math.js'
+import { grid, colorMix } from './humanMesh.js'
 import { counterBarrier } from './coldFood/paving.js'
 import { cartPrint } from './coolCartPrint.js'
 import { lianggao, liangxia, pool, shavedIce } from './coldFood/sweets.js'
+import { lathe as spin } from './noodlePottery.js'
 
 const top=.875, milk=0xe8e1c8, blue=0x294275, teal=0x427770, rust=0x744635
 const iron=0x47423b, pewter=0x918f80, nickel=0xbbb8aa
@@ -384,9 +386,22 @@ function spoon(f,y,rim,seat,reach,type){
   })
 }
 
-function bowl(f,floral=false){
-  lathe(f,[[.038,0,0,0,.52],[.041,.011,blue],[.064,.027,milk],[.078,.064,milk],
-    [.078,.068,blue],[.073,.068,blue],[.055,.022,milk],[0,.019,0xbebca9]],20)
+// A small porcelain dessert bowl on the shared lathe, thrown on a narrow
+// foot ring: the contact edge is bare biscuit and the base inside the ring
+// is recessed and glazed. The lip is rolled and the well curves into a thick
+// floor, through the same wall line the syrup and jelly were fitted to.
+// In a stack each upper bowl shows only its wall above the rim below it.
+const biscuit=0xc9b38f,grime=0xa48f70,glazed=0xd9d4bf,inside=0xd8d3c0
+const bowlFoot=[[.0058,0,.66,glazed],[.0054,.022,.68,glazed],[.0052,.0315,.7,biscuit],[.0006,.0345,.74,grime],
+  [0,.0362,.7,grime],[0,.0394,.72,grime],[.0012,.0412,.8,blue],[.011,.0415,.86]]
+const bowlWall=[[.011,.0415,.86,milk],[.027,.064,.96,milk],[.064,.078,1.02,blue],[.0668,.0786,1.04,blue],
+  [.0688,.0772,1.1,blue],[.0686,.0745,1.08,blue],[.068,.073,1.02]]
+const bowlWell=[[.068,.073,1.02,milk],[.053,.0671,.98,milk],[.034,.06,.92,milk],[.0262,.052,.88,milk],
+  [.0205,.04,.84,inside],[.0168,.025,.8,inside],[.0152,0,.78]]
+function bowl(f,floral=false,from=0,inner=true){
+  if(!from)spin(f,bowlFoot,milk,20)
+  spin(f,from?[[from,.064+.014*(from-.027)/.037,.98,milk],...bowlWall.slice(2)]:bowlWall,milk,20)
+  if(inner)spin(f,bowlWell,milk,20)
   if(!floral)return
   f.w.detail(2,()=>{
     for(let i=0;i<10;i++){
@@ -440,8 +455,7 @@ function supplies(t,r,count){
   shadow(stack,.044)
   for(let j=0;j<count;j++){
     const y=j*.022
-    if(j===count-1)bowl(stack.child(0,y,0))
-    else lathe(stack,[[.043,y],[.077,y+.056,milk],[.077,y+.063,blue],[.058,y+.063,milk]],12)
+    bowl(stack.child(0,y,0),false,j?.046:0,j===count-1)
   }
   const jar=t.child(.512,0,.211)
   shadow(jar,.047)
@@ -461,6 +475,57 @@ function supplies(t,r,count){
   t.w.detail(2,()=>porcelainSpoon(left,-1.847))
 }
 
+// Liangxia and lianggao are sold from May to September, on warm, dry days.
+// Without a month (tests, previews) the dessert cart is in season.
+export const coolSeason=c=>!(c?.month>=0)||c.month>=4&&c.month<=8
+export const coolTrading=c=>coolSeason(c)&&c.temp>=17&&c.rain<.51
+
+// Out of season the load stays parked under a striped plastic sheet, roped
+// over the ice pail, the basins and the sugar jar, hanging down to hide the
+// painted boards. The sheet is one surface, kept whole on phones.
+const domes=[[bucket[0],bucket[1],.15,.35],[syrup[0],syrup[1],.1,.26],
+  [pans[0][0],pans[0][1],.2,.2],[pans[1][0],pans[1][1],.2,.2]]
+function hull(x,z){
+  let h=.006
+  for(const [u,v,r,peak] of domes){
+    const d=Math.hypot(x-u,z-v)
+    h=max(h,peak*(1-clamp((d-r)/.16))**1.6)
+  }
+  return h
+}
+function tarp(t){
+  const r=rng(6131),fine=!t.w.compact
+  const hw=.715,hd=.365,front=.43,back=.3,side=.3
+  // Sun-faded woven plastic, greyed by a season of street dust.
+  const stripes=[0x3e5b80,0x3e5b80,0xc4c1b2,0x9a4a3c,0xc4c1b2]
+  // Columns run front to back so the computed normals face out of the sheet.
+  t.w.intact(()=>grid(t,fine?22:10,fine?64:30,M.cloth,0x2f548a,(u,v)=>{
+    const X=mix(-hw-side,hw+side,v),Z=mix(-hd-front,hd+back,u)
+    const ex=max(0,Math.abs(X)-hw),ez=max(0,Math.abs(Z)-hd)
+    const px=clamp(X,-hw,hw),pz=clamp(Z,-hd,hd),drop=Math.hypot(ex,ez)
+    // Folds deepen towards the hem, where the sheet hangs free.
+    const fold=.012*smooth(0,.25,drop)*sin(X*23+Z*17)
+    const x=px+Math.sign(X)*(.012*smooth(0,.05,ex)+.35*ex*ez)+fold*(ez>0?1:0)
+    const z=pz+Math.sign(Z)*(.012*smooth(0,.05,ez)+.35*ex*ez)+fold*(ex>0?1:0)
+    const y=hull(px,pz)+.004-drop
+    const band=stripes[((floor((X+2)/.105))%5+5)%5]
+    const dust=.18+.12*sin(X*5.3+Z*8.1)+.35*smooth(.15,.4,drop)
+    const col=colorMix(tint(band,.86+.1*sin(X*7+Z*5)),0x7a7262,dust)
+    const shade=(drop>0?.74:1)*(.93+.07*sin(X*31-Z*19))
+    return [x,y,z,shade,col]
+  }))
+  // Two lengths of plastic rope over the sheet, knotted under the board.
+  for(const x of [-.36,.39]){
+    let last=null
+    for(let i=0;i<=18;i++){
+      const Z=mix(-hd-.08,hd+.08,i/18),pz=clamp(Z,-hd,hd),ez=max(0,Math.abs(Z)-hd)
+      const p=[x+r(-.004,.004),hull(x,pz)+.012-ez*1.6,pz+Math.sign(Z)*.018*smooth(0,.03,ez)]
+      if(last)t.bar(last,p,.0045,M.cloth,0xc3b07a,4)
+      last=p
+    }
+  }
+}
+
 // New inventory only. The frame matches coolCart including elevation and
 // angle. No text, lamps, solids, state mutation or calls to world.random.
 export function coolService(f,c,open){
@@ -470,6 +535,7 @@ function serve(f,c,open){
   const t=f.child(0,top,0)
   const a=t.child(pans[0][0],0,pans[0][1]),b=t.child(pans[1][0],0,pans[1][1])
   const k=t.child(bucket[0],0,bucket[1]),j=t.child(syrup[0],0,syrup[1])
+  if(!open&&!coolSeason(c))return tarp(t)
   if(!open){
     lid(a.child(0,0,0,.14),.139,.19);lid(b.child(0,0,0,-.56),.139,.19)
     lid(k,.277,.148,true);lid(j,.182,.076,true)
@@ -485,8 +551,8 @@ function serve(f,c,open){
   spoon(j.child(0,0,-.014,-.38),syrupLevel,.183,.085,.146,2)
   const radius=y=>.136+(y-.029)*(.039/.096)+.00085
   const bath=.109-sold*.024
-  pool(a,radius(level),level,0x938955,20)
-  pool(b,radius(bath),bath,0xa99b6b,20)
+  pool(a,radius(level),level,0x9a9c86,20)
+  pool(b,radius(bath),bath,0xa3a28a,20)
   spoon(a.child(-.054,0,.033,-.59),level,.14,.131,.234,0)
   spoon(b.child(0,0,0,.36),bath,.14,.19,.303,1)
   const portion=5-floor(3*sold)
@@ -496,6 +562,6 @@ function serve(f,c,open){
     const u=angles[i]+r(-.012,.012),d=r(.1005,.102)
     lianggao(b.child(d*cos(u),bath-r(.004,.010),d*sin(u),r(0,TAU)),r,r(.902,.986))
   }
-  f.w.detail(2,()=>liangxia(a,r,level,radius(level)-.004,hot?268:210))
+  f.w.detail(2,()=>liangxia(a,r,level,radius(level)-.004,hot?380:320))
   supplies(t,r,6-floor(sold*4))
 }

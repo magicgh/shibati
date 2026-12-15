@@ -3,19 +3,22 @@ import {platformAt,driveAt,deck} from './transport.js'
 import { region, surfaceHeight, blocked, polygon, distanceSq } from './terrain.js'
 import { min, clamp, TAU, max, hypot, sin, cos, exp, mix, abs } from "./math.js"
 import { crowdClear } from "./separation.js"
+import { latched } from './circuits.js'
 
 class Walker {
   constructor(world,start){
     this.w=world
-    const room=world.interiors?.find(a=>a.kind==='hotpot'&&a.pos)
-    if(room){
+    this.doors={}
+    for(const room of world.interiors??[]){
+      if(!room.pos||!latched.includes(room.kind)||this.doors[room.kind])continue
       const {pos:[x,,z],angle,width,depth}=room
       const s=sin(angle),c=cos(angle),w=width*.5-.403
       const at=(u,v)=>[x+u*c+v*s,z-u*s+v*c]
-      this.door={x,z,w,depth,s,c,closed:false,shape:polygon([
+      this.doors[room.kind]={x,z,w,depth,s,c,closed:false,shape:polygon([
         at(-w,-.104),at(w,-.104),at(w,-.025),at(-w,-.025)
       ])}
     }
+    this.door=this.doors.hotpot
     this.start=start||{x:.94,z:3.26,yaw:-.127,pitch:-.215}
     this.reset()
   }
@@ -40,8 +43,8 @@ class Walker {
   // If closing time arrives while the viewer is inside, keep the exit
   // clear until they have crossed the sill. Approaching a closed door
   // from the lane cannot release the latch.
-  closeHotpot(closing){
-    const a=this.door
+  closeShop(kind,closing){
+    const a=this.doors[kind]
     if(!a)return false
     const dx=this.x-a.x,dz=this.z-a.z
     const v=dx*a.s+dz*a.c
@@ -50,8 +53,14 @@ class Walker {
     a.closed=closing&&!occupied
     return closing&&occupied
   }
+  closeHotpot(closing){return this.closeShop('hotpot',closing)}
   valid(x,z,r=.215,ride=this.ride){
-    if(this.door?.closed&&distanceSq(this.door.shape,x,z)<r*r)return false
+    for(const kind in this.doors){
+      const door=this.doors[kind]
+      if(door.closed&&distanceSq(door.shape,x,z)<r*r)return false
+    }
+    // A stall set up around a standing visitor still lets them step out.
+    if(this.w.timedSolids?.some(a=>a.on&&distanceSq(a,x,z)<r*r&&distanceSq(a,this.x,this.z)>=r*r))return false
     const diag=r*.707
     if(!this.region(x,z)||!this.region(x+r,z)||!this.region(x-r,z)||
        !this.region(x,z+r)||!this.region(x,z-r)||

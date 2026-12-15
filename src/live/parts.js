@@ -51,6 +51,9 @@ export function motion(f,pivot,build,animate,support){
   return part
 }
 
+// Calm and gusty air at one instant. Verification compares the two, so
+// foliage, fabric and hanging parts have to answer the wind, not a clock.
+export const calm={wind:0,probe:'calm'},gusty={wind:1.2,probe:'gusty'}
 export function environment(sky,t,x,z,second=0,world){
   const c=sky.climate
   return {...c,t,second,daylight:sky.dayMix,

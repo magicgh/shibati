@@ -7,7 +7,7 @@ const labels={
     options:'API 设置',missing:'尚未配置 API，请先在设置中填写接口地址、密钥和模型 ID。',service:'服务商',compatible:'其他 OpenAI 兼容接口',provider:'API Base',key:'API Key',model:'模型 ID',modelHint:'模型 ID',
     save:'完成',apply:'发送',clear:'清除密钥',reset:'恢复原场景',cancel:'取消',
     project:'读取原版场景',search:'定位街景与代码',edit:'等待模型补丁',check:'校验补丁',compile:'在浏览器编译',trial:'试运行新场景',test:'检查画面与移动',done:'已应用',
-    position:'视野内没有合适的落脚点，请面向较宽的平台或梯段。',still:'新增的部件没有实际运动，已保留原场景。',detail:'新增模型缺少完整的造型或关节，未应用。',lighting:'没有检测到随光照变化的效果，未应用。',
+    position:'视野内没有合适的落脚点，请面向较宽的平台或梯段。',still:'新增的部件没有实际运动，已保留原场景。',detail:'新增模型缺少完整的造型或关节，未应用。',lighting:'没有检测到随光照变化的效果，未应用。',weather:'植物、布料或悬挂物没有随风摆动，未应用。',
     failed:'未能运行修改，已保留当前场景。',timeout:'处理超时，未应用新修改。',expired:'原项目已更新，之前的修改不再适用。',storage:'浏览器没有可用的会话存储空间。',unwired:'改动未连接到场景。'
   },
   en:{
@@ -17,7 +17,7 @@ const labels={
     options:'API settings',missing:'API not configured. Enter the base URL, key and model ID in Settings.',service:'Provider',compatible:'Other OpenAI-compatible',provider:'API Base',key:'API Key',model:'Model ID',modelHint:'Model ID',
     save:'Done',apply:'Send',clear:'Clear key',reset:'Reset scene',cancel:'Cancel',
     project:'Loading the original scene',search:'Finding relevant code',edit:'Waiting for the patch',check:'Checking the patch',compile:'Compiling in your browser',trial:'Starting the edited scene',test:'Testing the frame and movement',done:'Applied',
-    position:'No suitable placement in view. Face a wider landing or flight of steps.',still:'The new parts did not move. The scene is unchanged.',detail:'The addition lacked a complete mesh or articulated joints.',lighting:'The new lights did not respond to the time of day.',
+    position:'No suitable placement in view. Face a wider landing or flight of steps.',still:'The new parts did not move. The scene is unchanged.',detail:'The addition lacked a complete mesh or articulated joints.',lighting:'The new lights did not respond to the time of day.',weather:'The plants, fabric or hanging parts did not move in the wind. The scene is unchanged.',
     failed:'The edit could not run. Your current view is unchanged.',timeout:'Timed out. The new edit was not applied.',expired:'The project has changed. This session edit no longer applies.',storage:'Session storage is unavailable or full.',unwired:'The change is not connected to the scene.'
   }
 }

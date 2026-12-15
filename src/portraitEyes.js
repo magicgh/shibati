@@ -15,7 +15,10 @@ export function orbital(h,side){
   const lift=side*(asymmetry+.22*h.sideTilt)
   const irisX=centre-.276*side+.947*sin(variant*11+.17)+.549*h.gaze
   const irisY=lift+.113+.417*cos(variant*14)-.224*mature-.34*h.tired+.346*h.alert
-  const opening=clamp(lid*h.relaxed*(.984+.053*side*sin(28*variant)),.717,1.276)
+  // A resting adult fissure is 8-11 mm high, narrower in old age. Shape
+  // keys scale it through the relaxed term, from a squint to wide open.
+  const rest=clamp(lid*(.984+.053*side*sin(28*variant)),.8,1.25)
+  const opening=clamp(rest*h.relaxed,.3,1.45)
   const line=a=>lift+(tilt*.813+.292*side*h.sideTilt)*a-1.121*a*a-.769*droop*((a+1)*.5)**3
   const near=h.depth(centre-side*halfEye,line(-1))
   const far=h.depth(centre+side*halfEye,line(1))
@@ -64,7 +67,7 @@ export function orbital(h,side){
 export function eyeSurface(f,p,lod,h,side){
   const {at,irisX,irisY}=orbital(h,side)
   const w=[fine,14,8][lod],j=[10,5,3][lod]
-  const sclera=colorMix(0xdad5c9,0xc2b5a6,.67*h.mature)
+  const sclera=colorMix(0xd8cdbd,0xc4b09a,.67*h.mature)
   const index=1+floor(h.variant*32)+32*floor(h.mature*3.97)
   grid(f,w,j,M.plain,sclera,(u,v)=>{
     const {x,axis,k,top,bottom,globe,inner,outer}=at(u)
@@ -169,12 +172,14 @@ export function makeLids(f,p,h,closed,lod){
         return vert
       },false,front)
 
-      const lashes=upper?colorMix(p.hair,0x43281e,.684):colorMix(p.skin,0xbe6559,.358)
+      // Seen from the front the upper lashes and their shadow make a dark
+      // line one to two millimetres deep, heaviest at the outer third.
+      const lashes=upper?colorMix(p.hair,0x251612,.62):colorMix(p.skin,0xbe6559,.358)
       grid(f,n,lod===0?3:1,M.plain,lashes,(u,v)=>{
         const q=edge(u)
-        const thickness=upper?(.71+.373*h.browDensity)*(1+.183*q.outer-.341*q.inner):.431
-        const y=q.y+sign*(v-.226)*thickness*q.k
-        const col=colorMix(lashes,p.skin,.612*v**2+.486*(1-q.k))
+        const thickness=upper?(1.02+.5*h.browDensity)*(1+.28*q.outer-.34*q.inner):.431
+        const y=q.y+sign*(v-(upper?.3:.226))*thickness*q.k
+        const col=colorMix(lashes,p.skin,(upper?.5:.612)*v**2+(upper?.4:.486)*(1-q.k))
         const z=q.z+.256+.169*arc(v)
         return [q.x*.001,y*.001,z*.001,.863+.127*q.k,col,upper?front:[0,.047,.999]]
       })

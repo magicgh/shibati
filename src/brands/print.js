@@ -7,7 +7,11 @@ const designs = new Map()
 const worlds = new WeakMap()
 
 export function card(id, label, widthPx, heightPx, paint, bg = 0xf4e9cf) {
-  if (!id || typeof id !== 'string' || designs.has(id))
+  // A dev server can evaluate one module twice after a hot update. The same
+  // sheet registered again is replaced; a second design under one id is not.
+  const prior = designs.get(id)
+  if (!id || typeof id !== 'string' || prior && (prior.label !== label ||
+      prior.widthPx !== widthPx || prior.heightPx !== heightPx || prior.bg !== bg))
     throw new TypeError('Invalid or duplicate product sheet ' + id)
   const key = 'cq4/' + id
   if (typeof paint !== 'function' && typeof paint !== 'string')

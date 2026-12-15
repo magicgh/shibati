@@ -180,9 +180,9 @@ export function yokeFrame(f,s){
 }
 
 const harvest=[
-  ['pear','pomelo'],['apple','pomelo'],['pear','apple'],['orange','apple'],
-  ['plum','peach'],['peach','pear'],['plum','peach'],['pear','peach'],
-  ['apple','plum'],['pear','pomelo'],['apple','pomelo'],['pear','pomelo']
+  ['orange','apple'],['apple','orange'],['orange','apple'],['apple','orange'],
+  ['plum','loquat'],['peach','plum'],['plum','peach'],['pear','peach'],
+  ['apple','pear'],['persimmon','pomelo'],['mandarin','pomelo'],['mandarin','pomelo']
 ]
 
 export function yokeStock(f,c,remaining,open){

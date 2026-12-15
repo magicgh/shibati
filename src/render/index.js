@@ -12,6 +12,7 @@ import { streetscape, MovingBatch } from './geometry.js'
 import { uniforms, setSky, makeTextures, districtMaterial, skyMaterial } from './shading.js'
 import { darkroom } from './post.js'
 import { fovFor } from '../cpu.js'
+import { unmappedBuffers } from './upload.js'
 
 export function bufferSize(w,h,quality) {
   const extent=({'720p':1280,'1080p':1920,'2k':2560,'4k':3840})[quality]??1920
@@ -29,6 +30,7 @@ export async function view(state,gpu=false) {
   renderer.toneMapping=NoToneMapping
   renderer.setPixelRatio(1)
   await renderer.init()
+  if(renderer.backend.isWebGPUBackend)unmappedBuffers(renderer.backend.device)
 
   const scene=new Scene(), camera=new PerspectiveCamera(63,1,.042,2240)
   const u=uniforms(),maps=makeTextures(state)

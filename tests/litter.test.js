@@ -36,7 +36,7 @@ function sample(item,season,seed,trade='supplies'){
 
 test('shop waste follows a sloped support, has close-only geometry and bounded paper UVs',()=>{
   const printed=new Set(['cup','ticket','sleeve','twist','crate'])
-  for(const item of ['cup','ticket','sleeve','twist','crate','scallion','greens','tea','china','garlic','thread','wire','tie','stick']){
+  for(const item of ['cup','ticket','sleeve','twist','crate','scallion','greens','tea','china','garlic','thread','wire','tie','stick','foam','bottle']){
     for(let i=0;i<16;i++){
       const {kind,labels}=sample(item,i%4,i*313+5)
       assert.equal(kind,item)
@@ -89,7 +89,7 @@ test('Houci litter stays clear of stall legs, survives mesh transfer, and never 
 })
 
 test('large discards read at walking distance while stair paper stays inside the tread',()=>{
-  for(const [item,stairs,minimum] of [['carrier',false,.25],['cup',false,.09],['crate',false,.125],['paper',true,.08],['paper',false,.10],['pack',false,.12]]){
+  for(const [item,stairs,minimum] of [['carrier',false,.25],['cup',false,.09],['crate',false,.125],['paper',true,.08],['paper',false,.10],['pack',false,.12],['foam',false,.25],['bottle',false,.18]]){
     for(let i=0;i<96;i++){
       const w=new World()
       litter(w.root,i*317,{season:i%4},{item,stairs,moisture:.31,density:.27,signs})

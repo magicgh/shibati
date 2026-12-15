@@ -8,6 +8,7 @@ import { wearCard } from '../wallMasks.js'
 import { lettering, jot } from '../handwriting.js'
 import { scuff } from '../signWear.js'
 import { shopSlip } from '../shopSlips.js'
+import { closure } from '../routines/closures.js'
 
 const iron=0x423c33, steel=0xada899, soot=0x282522, elm=0x674731, enamel=0xd6d4b7
 const pick=(r,arr)=>arr[floor(r(0,arr.length))]
@@ -345,7 +346,7 @@ function washstand(f){
   f.panel(0,.102,-.241,.555,.188,M.peel,0x71634c,.84)
   f.box(0,.63,0,.609,.044,.544,M.stone,0x958570,.84)
   // Rolled enamel lip, inner glaze, plug, drain and splash marks.
-  f.bar([0,.65,0],[0,.704,0],.163,M.glass,enamel,28,.21)
+  f.bar([0,.652,0],[0,.704,0],.163,M.glass,enamel,28,.21)
   f.bar([0,.704,0],[0,.801,0],.21,M.glass,enamel,28,.257)
   f.bar([0,.8,0],[0,.811,0],.265,M.glass,0x344569,28,.26)
   f.bar([0,.811,0],[0,.805,0],.26,M.glass,0x414c6b,28,.241)
@@ -773,4 +774,10 @@ export default function haircut(f,width,depth,seed=0){
   // The two solid 892 mm returns start 65 mm behind the face. Use
   // their common opening as a conservative portal for the mirror pass.
   if(glass)glass.opening={center:g.at(0,1.4,.511-.892/2),width:3.048,height:2.46}
+  // Night boards stand on the step along the posts. The chair is too long for
+  // the shallow booth, so it is boxed in where it stands forward of the post
+  // line: a low plank hutch with sides and a lid, under the sign's sightline.
+  closure(f,'repair',[[offset-.86,offset+.27,.173,1.45,-.47,.375,.375],
+    [offset-1.43,offset-.86,.173,2.335,-.095],[offset+.27,offset+1.43,.173,2.335,-.095],
+    [offset-.86,offset+.27,1.45,2.335,-.095]])
 }

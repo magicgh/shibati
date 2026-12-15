@@ -5,7 +5,8 @@ import { quartzClock } from '../timepieces.js'
 
 // The keys identify existing simulation notices, not surveyed addresses.
 // Only promote an existing notice of the same trade at the same doorway.
-// No business name, shop number, extra tenant or walkable room is assigned.
+// Other doors may carry one of the lane businesses below. No shop number,
+// extra tenant or walkable room is assigned.
 const entries=new Map([
   [0xfc832874,[5,'配钥匙',-.962,.352,.952,0xd8b763,0x392d21,'paint']],
   [0x728a020e,[5,'修表',0,1.071,.324,0x385450,0xefe0b8,'brush']],
@@ -86,9 +87,33 @@ function blade(f,x,y,reach,data,seed){
   }
 }
 
+// Small home businesses of the back lanes, each painted once over its own
+// door. The names are invented and do not repeat the main street.
+const lane=[
+  ['月台坝茶馆',0x3d2b20,0xe6c98d,'paint'],['善果巷理发',0xe3dccb,0x8e2316,'paint'],
+  ['刘婆婆缝补',0x2f4f57,0xe8dcb5,'brush'],['老陈修鞋',0xd8c9a2,0x2d2620,'pen'],
+  ['胖妹冒菜',0x9a2a1b,0xf2d49a,'paint'],['张医生诊所',0xe9e6dc,0xa3221a,'paint'],
+  ['蜂窝煤',0x2b2b28,0xe7e0cf,'brush'],['兄弟棋牌室',0x284a63,0xeee2bd,'paint'],
+  ['打米磨面',0xcbb98f,0x3a2c20,'brush'],['平安旅社',0x6b2a20,0xf0d9a6,'paint'],
+  ['收荒货',0xd4c7a8,0x2e2a24,'pen'],['何记豆花',0xb8361f,0xfbe3ad,'paint'],
+  ['水电安装',0x30465a,0xe5dcc0,'paint'],['李二杂货',0xd9cb9f,0x7b2416,'brush'],
+  ['冰粉凉虾',0x3a6b63,0xf4ecd0,'paint']
+]
+// A lane keeps a few boards well apart. Each name is used once.
+function laneSign(g,seed,code){
+  const signs=g.w.laneSigns??={names:new Set(),at:[]}
+  if((seed>>>9)%10>5||signs.at.some(([x,z])=>Math.hypot(x-g.x,z-g.z)<11))return null
+  const free=lane.filter(([label])=>!signs.names.has(label))
+  if(!free.length)return null
+  const [label,bg,fg,hand]=free[(seed>>>3)%free.length]
+  signs.names.add(label)
+  return [code,label,0,Math.min(1.12,.3+.17*label.length),.3,bg,fg,hand]
+}
+
 export function doorNotice(g,seed,code){
-  const data=entries.get(seed)
+  const data=entries.get(seed)??laneSign(g,seed,code)
   if(!data||data[0]!==code)return false
+  ;(g.w.laneSigns??={names:new Set(),at:[]}).at.push([g.x,g.z])
   const [,label,x,w,h,bg,fg,hand]=data
   if(x)blade(g,x,1.462,w*.5+.121,data,seed)
   else{

@@ -30,30 +30,43 @@ export function shaft(p) {
       const spall = j === 3 || j === 4 ? max(0, sin(4 * a + 1.2) - .53) * r(.011, .026) : 0
       const normal = unit([sin(a), bevel + (.042 + centre(height) * cos(a)) / height, -cos(a)])
       const weather = .976 + .044 * sin(7 * a + y) + .06 * cos(4 * a) + r(-.034, .038)
+      // Splashback, soot and wet shoe dirt reach about a metre and a half
+      // up the foot, heaviest on the face turned to the stairs.
+      const soil = 1 - (.26 + .15 * max(0, cos(a + p.side * PI / 2))) * max(0, 1 - max(0, y - .1) / 1.45)
       return {
         xyz:g.at(...point(a, y + crest, extra - spall)),
-        n:g.dir(normal), light:light * weather * (1 - spall * 22),
+        n:g.dir(normal), light:light * weather * soil * (1 - spall * 22),
       }
     })
   })
-  for (let j = 1; j < levels.length; j++) {
-    const low = levels[j - 1][0], high = levels[j][0]
-    for (let k = 0; k < sides; k++) {
-      const next = (k + 1) % sides
-      const a = rings[j - 1][k], b = rings[j - 1][next]
-      const c = rings[j][next], d = rings[j][k]
-      w.emit(a.xyz, b.xyz, c.xyz, d.xyz, M.concrete, colour, [a.light, b.light, c.light, d.light],
-        [k / sides + seam, low * 1.34, 1 / sides, (high - low) * 1.34], [a.n, b.n, c.n, d.n])
+  // The phone build drops short quads. The collar courses and the top
+  // course are only a few centimetres tall, so the shell is kept whole.
+  w.intact(() => {
+    for (let j = 1; j < levels.length; j++) {
+      const low = levels[j - 1][0], high = levels[j][0]
+      for (let k = 0; k < sides; k++) {
+        const next = (k + 1) % sides
+        const a = rings[j - 1][k], b = rings[j - 1][next]
+        const c = rings[j][next], d = rings[j][k]
+        w.emit(a.xyz, b.xyz, c.xyz, d.xyz, M.concrete, colour, [a.light, b.light, c.light, d.light],
+          [k / sides + seam, low * 1.34, 1 / sides, (high - low) * 1.34], [a.n, b.n, c.n, d.n])
+      }
     }
-  }
-  for (const j of [0, rings.length - 1]) {
-    const y = levels[j][0], mid = g.at(0, y, centre(y)), n = [0, j ? 1 : -1, 0]
-    for (let k = 0; k < sides; k++) {
-      const a = rings[j][k].xyz, b = rings[j][(k + 1) % sides].xyz
-      w.emit(mid, a, b, b, M.concrete, colour, .84, undefined, [n, n, n, n])
+    for (const j of [0, rings.length - 1]) {
+      const y = levels[j][0], mid = g.at(0, y, centre(y)), n = [0, j ? 1 : -1, 0]
+      for (let k = 0; k < sides; k++) {
+        const a = rings[j][k].xyz, b = rings[j][(k + 1) % sides].xyz
+        w.emit(mid, a, b, b, M.concrete, colour, .84, undefined, [n, n, n, n])
+      }
     }
-  }
+  })
 
+  w.detail(1, () => {
+    for (const h of p.straps) runoff(p, r, h)
+    const q = rng(p.seed ^ 0x2c9e1)
+    splash(p, q, footing + .034)
+    if (q() < .7) rebar(p, q)
+  })
   w.detail(2, () => {
     for (const theta of [seam, seam + PI]) {
       // A narrow ridge left by the two halves of the casting mould.
@@ -68,7 +81,6 @@ export function shaft(p) {
         y = end + r(.007, .04)
       }
     }
-    for (const h of p.straps) runoff(p, r, h)
     for (const y of [r(.68,.96), r(1.27,1.78), r(1.95,2.46), r(3.17,3.74)]) {
       const angle = -p.side * PI / 2 + r(-1.21, 1.21)
       fissure(p, r, angle, y, r(-.049, .057), r(.0013, .0022), 10)
@@ -138,10 +150,11 @@ function runoff(p, r, h) {
   const { g, point } = p
   for (let j = 0; j < 4; j++) {
     let a = -p.side * PI / 2 + r(-1.91, 1.83), y = h
-    const length = min(h - .333, r(.084, .464))
+    // Iron straps bleed the longest trails. Lime from the joints is short.
+    const length = min(h - .333, j < 2 ? r(.27, .93) : r(.084, .464))
     if (length <= 0) return
     let d = r(.018, .082)
-    const col = tint(j === 0 ? 0x9e623d : 0x91806a, r(.733, 1.05))
+    const col = tint([0x9e623d, 0x7b4c30, 0x91806a, 0x91806a][j], r(.733, 1.05))
     for (let k = 0; k < 4; k++) {
       const b = a + r(-.021, .021), v = h - length * (k + 1) * .25
       const e = d * r(.48, .86)
@@ -151,5 +164,59 @@ function runoff(p, r, h) {
       y = v
       d = e
     }
+  }
+}
+
+// Mud splash and algae on the foot. Streaks start above the mortar collar
+// and fade upward in three narrowing courses.
+function splash(p, r, base) {
+  const { g, point } = p
+  for (let i = 0; i < 11; i++) {
+    let a = -p.side * PI / 2 + r(-2.4, 2.4)
+    const top = base + r(.16, .84)
+    const col = tint([0x4f4a3b, 0x56603f, 0x6a5c47, 0x3f3b33][i % 4], r(.85, 1.12))
+    let d = r(.018, .055) / p.radius(base)
+    let prev = [point(a - d, base, .0005), point(a + d, base, .0005)]
+    for (let k = 1; k <= 3; k++) {
+      const y = base + (top - base) * k / 3
+      a += r(-.04, .04)
+      d *= r(.58, .86)
+      const next = [point(a - d, y, .0005), point(a + d, y, .0005)]
+      g.face(prev[0], prev[1], next[1], next[0], M.concrete, col, [.92, .92, 1, 1])
+      prev = next
+    }
+  }
+}
+
+// Corroding hoops split the thin spun cover. The broken lip is pale, the
+// pocket shows dark aggregate and two bars of the cage, and rust bleeds
+// down from the lowest bar.
+function rebar(p, r) {
+  const { g, point } = p
+  const y = r(1.2, 2.75), h = r(.11, .26), a = -p.side * PI / 2 + r(-.95, .95)
+  const arc = r(.06, .11) / p.radius(y), n = 9
+  const outline = Array.from({ length:n }, (_, i) => {
+    const t = i * TAU / n, k = r(.7, 1.1)
+    return [a + sin(t) * arc * .5 * k, y + cos(t) * h * .5 * k]
+  })
+  const at = ([b, v], s, lift) => point(a + (b - a) * s, y + (v - y) * s, lift)
+  for (let i = 0; i < n; i++) {
+    const P = outline[i], Q = outline[(i + 1) % n]
+    g.face(at(Q, 1, .0011), at(P, 1, .0011), at(P, .78, .0011), at(Q, .78, .0011),
+      M.concrete, tint(0xc6bca4, r(.9, 1.06)), [1.08, 1.08, .9, .9])
+    const mid = point(a, y, .0007)
+    g.face(at(Q, .78, .0007), at(P, .78, .0007), mid, mid, M.concrete, 0x625b4e, [.82, .82, .7, .7])
+  }
+  for (const s of [-.2, .17]) {
+    const b = a + s * arc
+    g.bar(point(b, y + h * .33, .0035), point(b, y - h * .36, .0035), .0045, M.metal, 0x6a3a22, 5)
+  }
+  g.bar(point(a - arc * .3, y + h * .05, .0052), point(a + arc * .3, y + h * .02, .0052), .0032, M.metal, 0x5b311d, 4)
+  let b = a + .17 * arc, v = y - h * .4, d = .006 / p.radius(y)
+  for (let k = 0; k < 4; k++) {
+    const next = v - r(.06, .16), e = d * r(.7, 1.15), c = b + r(-.012, .012)
+    g.face(point(b + d, v, .0006), point(b - d, v, .0006), point(c - e, next, .0006), point(c + e, next, .0006),
+      M.concrete, 0x8a5132, [.9, .9, 1, 1])
+    b = c; v = next; d = e
   }
 }

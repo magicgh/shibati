@@ -1,4 +1,5 @@
 import { AnimalRig } from './animalRig.js'
+import { bake, jumped } from './animalBake.js'
 import { pugMotion } from './pugMotion.js'
 import { abs, clamp, cos, mix, M, rng, sin, smooth, TAU } from './math.js'
 import { bell, grid, spot, tone } from './animalMesh.js'
@@ -64,7 +65,8 @@ export function animalHomes(world) {
   const {pos:[x,y,z],yaw,seat}=world.catPerch
   world.animals.unshift({cat:true,x,y,z,yaw})
   const perch=world.root.child(x,y,z,seat?0:yaw-Math.PI)
-  if(seat)perch.barrier(.052,-.02,.394,.364)
+  // Wide enough for the curled sleeper and its tail as it settles.
+  if(seat)perch.barrier(.051,-.01,.49,.38)
   world.detail(1,()=>grid(perch,17,18,seat?M.metal:M.stone,seat?0xb52f1c:0x837867,(u,v)=>{
     const px=(u-.5)*.296,pz=(v-.5)*.308
     const haunch=spot(px,pz-.035,.121,.113)
@@ -90,23 +92,51 @@ function contacts(state,motion) {
   }
 }
 
-const cache=new WeakMap()
+// A finest rig takes up to 150 ms to build on a desktop and several times
+// that on a phone. A worker bakes each level a few metres before the animal
+// needs it, and the other pupils at dusk. Meanwhile the animal keeps a level
+// it already has. A first sighting, a jump or a missing worker builds here.
+const cache=new WeakMap(),cuts=[2.6,7.2,26],ahead=[1.5,2.6,4]
+function ask(home,entry,lod){
+  if(entry.busy[lod])return true
+  const {kind,cat,edited,x,y,z,yaw}=home
+  return entry.busy[lod]=bake({home:{kind,cat,edited,x,y,z,yaw},lod,night:+entry.night},rig=>{
+    entry.busy[lod]=false
+    if(rig&&!entry.rigs[lod])entry.rigs[lod]=Object.assign(Object.create(AnimalRig.prototype),rig,{home})
+  })
+}
+const near=(rigs,lod)=>rigs?.[lod]??rigs?.[lod-1]??rigs?.[lod+1]??rigs?.[lod-2]??rigs?.[lod+2]
+function level(home,entry,lod,jump){
+  const {rigs}=entry
+  if(rigs[lod]){
+    entry.last=null
+    return rigs[lod]
+  }
+  const stand=near(rigs,lod)??near(entry.last,lod)
+  if(stand&&!jump&&ask(home,entry,lod))return stand
+  return rigs[lod]=new AnimalRig(home,lod,+entry.night)
+}
+
 export function animals(state,t,eye) {
   const {world,sky}=state
+  // Settling and waking run on the clock's seconds, not on whole minutes.
+  const c=sky.climate,clock={...c,hour:(c.hour+(state.clockSecond||0)/3600)%24}
+  const night=sky.dayMix<.52,jump=jumped(t,eye)
   for(const home of world.animals??[]){
-    const motion=home.edited&&home.kind==='pug'?pugMotion(home,t,sky.climate):null
+    const motion=home.edited&&home.kind==='pug'?pugMotion(home,t,clock):null
     const p=motion?.root??home
-    const r=(eye.x-p.x)**2+(eye.y-p.y-.28)**2+(eye.z-p.z)**2
-    if(r>26**2)continue
-    const lod=r<2.6**2?0:r<7.2**2?1:2
-    const night=sky.dayMix<.52
+    const d=Math.hypot(eye.x-p.x,eye.y-p.y-.28,eye.z-p.z)
+    if(d>cuts[2]+ahead[2])continue
     let entry=cache.get(home)
-    if(!entry||entry.night!==night){
-      entry={night,rigs:[]}
+    if(entry?.night!==night){
+      entry={night,rigs:[],busy:[],last:entry?.rigs}
       cache.set(home,entry)
     }
-    const rig=entry.rigs[lod]??=new AnimalRig(home,lod,night?1:0)
-    world.groups.push(rig.move(t,sky.climate,world.lamps,state.gpuSkin,motion))
+    const lod=d>cuts[2]?-1:d<cuts[0]?0:d<cuts[1]?1:2,next=lod<0?2:lod-1
+    if(next>=0&&!entry.rigs[next]&&d<cuts[next]+ahead[next])ask(home,entry,next)
+    if(lod<0)continue
+    const rig=level(home,entry,lod,jump)
+    world.groups.push(rig.move(t,clock,world.lamps,state.gpuSkin,motion))
     if(home.edited&&state.feet&&state.soles&&state.feet.length<20){
       if(motion){ contacts(state,motion); continue }
       const {x,y,z,yaw}=home,dx=sin(yaw),dz=cos(yaw)

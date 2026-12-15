@@ -69,10 +69,10 @@ export function board(f,cane,seed){
     for(let i=0;i<3;i++){
       const g=f.child([-.071,-.02,-.047][i],i===2?.099:.058,r(-.041,.022),r(-.026,.026))
       const l=r(.102,.169)
-      g.bar([0,0,-l],[0,0,l],.024,M.wood,0xdfce86,9,.023,true)
+      g.bar([0,0,-l],[0,0,l],.024,M.wood,0xe6d49e,9,.023,true)
       for(const z of [-.093,.038]){
-        g.bar([0,0,z],[0,0,z+.008],.0247,M.skin,0xb39854,9)
-        g.bar([0,0,z+.008],[0,0,z+.011],.0247,M.skin,0xe9dc94,9)
+        g.bar([0,0,z],[0,0,z+.008],.0247,M.skin,0xb79a62,9)
+        g.bar([0,0,z+.008],[0,0,z+.011],.0247,M.skin,0xf0e4c0,9)
       }
     }
     for(let i=0;i<28;i++){

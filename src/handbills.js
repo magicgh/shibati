@@ -3,6 +3,7 @@ import { wearCard } from './wallMasks.js'
 import { jot } from './handwriting.js'
 import { rng, M, clamp, min, max, cos, sin, mix, floor, tint, abs, stride } from './math.js'
 import { addCard, cardUV } from './inkAtlas.js'
+import { wallAds } from './smallAds.js'
 
 const path = (c,d,color,width=0)=>{
   const shape=new Path2D(d)
@@ -486,6 +487,7 @@ export function billWall(f,width,height,seed=22,subject){
     ;[titles[j],titles[i]]=[titles[i],titles[j]]
   }
   f.w.detail(2,()=>{
+    if(!site)wallAds(f,width,height,seed)
     const main=subject??(r()<.52?0:1)
     const others=titles.filter(t=>t!==main)
     const newsWidth=min(maxWidth,q*.93)

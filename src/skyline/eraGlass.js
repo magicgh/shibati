@@ -1,5 +1,5 @@
 import { M, floor, min, rng, tint } from '../math.js'
-import { windowLight } from './illumination.js'
+import { rooms, windowLight } from './illumination.js'
 
 // A pane on the opposite hillside can be a dozen pixels wide in a 4K view.
 // Keep the planes of the balconies, stair towers, piers and fascia in the
@@ -172,12 +172,11 @@ export function cladding(p,l,h,rows,bays,kind,seed,z=0){
 
 // Light is mounted slightly behind the projecting jambs. At longer ranges
 // adjacent panes read together, so a few broad lit pairs survive downsampling.
-const lamps=[0xe1b479,0xc18f5e,0x91a3a7,0xe7bf89,0xa6997c,0x9babb0]
 export function scatteredWindows(p,l,h,rows,cols,seed){
   const r=rng(seed),pitch=h/rows,w=l/cols
   for(let j=0;j<rows;j++){
     if(r()>.517)continue
     const k=floor(r(0,cols)),x=(k+.5-cols*.5)*w,y=(j+.51)*pitch
-    windowLight(p,x,y,-.087,w*r(.323,.537),pitch*r(.316,.464),tint(choose(r,lamps),r(.641,.925)))
+    windowLight(p,x,y,-.087,w*r(.323,.537),pitch*r(.316,.464),tint(choose(r,rooms),r(.641,.925)))
   }
 }

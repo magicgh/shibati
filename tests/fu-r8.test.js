@@ -65,8 +65,10 @@ test('the neighborhood reuses its paper atlas without changing other street deta
   for(let i=0;i<36;i++)blessing(w.root,i,1.48,0,.4,i%3)
   assert.equal(w.random(),reference.random())
   assert.equal(w.solids.length,0)
-  assert.equal(w.labels.length,5)
-  assert.equal(new Set(w.labels.map(t=>t.key)).size,5)
+  // Six designs, each new, faded or torn, are shared by every door.
+  assert.ok(w.labels.length>=6&&w.labels.length<=18)
+  assert.equal(new Set(w.labels.map(t=>t.key)).size,w.labels.length)
+  assert.ok(w.labels.some(t=>t.torn)&&w.labels.some(t=>t.age===0))
   for(const tile of w.labels){
     assert.equal(tile.kind,'vector')
     assert.equal(typeof tile.paint,'function')

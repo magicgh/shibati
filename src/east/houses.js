@@ -9,6 +9,8 @@ import { windowCircuit } from '../circuits.js'
 import { register } from '../lots.js'
 import { utility, air, lamp } from '../props.js'
 import { wearCard } from '../wallMasks.js'
+import { clutter, awnings } from './clutter.js'
+import { facade, panes as patchPanes } from './facade.js'
 import { M, PI, min, max, tint, mix, rng } from '../math.js'
 import { polygon } from '../terrain.js'
 
@@ -82,6 +84,7 @@ function window(g,f,w,h,tone,r,ground,open){
       f.panel(0,-y*.33,-.103,w,.027,M.wood,tone,.94)
       f.panel(-x+.022,0,-.088,.018,h,M.wood,tint(tone,1.24))
     }
+    patchPanes(f,g,w,h,count,ground,left)
   })
 }
 
@@ -143,7 +146,7 @@ function tinRoof(g,w,r){
 
 function bamboo(f,w,r){
   const racks=f.w.east.racks??=[]
-  if(racks.some(a=>Math.hypot(a.pos[0]-f.x,a.pos[2]-f.z)<8.7))return
+  if(racks.some(a=>Math.hypot(a.pos[0]-f.x,a.pos[2]-f.z)<4.4))return
   const width=min(w-1.03,r(1.834,3.174))
   const depth=r(.671,.836),bamboo=r()<.684
   const g=f.child(0,0,-depth)
@@ -181,6 +184,7 @@ function services(f,w,h,r,left,right){
   const c=r()<.57?0x6e695e:0x69563e
   const top=h-.193
   f.bar([x,y+.02,-.093],[x,top,-.073],.051,M.metal,c,6,.053)
+  f.w.east.pipe=x
   f.w.detail(1,()=>{
     for(let i=0;i<Math.ceil(h/2.14);i++){
       const v=y+.391+i*2.14
@@ -275,6 +279,8 @@ export function dwelling(w,plot,screen){
     return
   }
   const skin=shell(f,width,d,stoneY,height,mat,colour)
+  // Stretches of stoop already in use and the openings in the front wall.
+  const busy=[],openings=[],ground=[],doors=[]
   lid(f,width,d,height,r,flat)
   for(let i=0;i<storeys;i++){
     if(i>0&&(!timber||i===1)){
@@ -309,7 +315,7 @@ export function dwelling(w,plot,screen){
   for(let i=0;i<storeys;i++){
     const n=i===0?bays:Math.max(1,bays-(width>4.7&&r()<.22?1:0))
     const pitch=width/n
-    const rack=i===1&&!balcony&&!open&&width>3.18&&r()<.66
+    const rack=i===1&&!balcony&&!open&&width>2.7&&r()<.82
     const former=w.window
     w.window=windowCircuit(x,y+i*level,z)
     for(let j=0;j<n;j++){
@@ -328,6 +334,9 @@ export function dwelling(w,plot,screen){
           if(!promoted&&code<5)w.detail(2,()=>slip(g.child(span>1.245?-.25*span:.023,1.391,-.112),code,.269))
         }
         stoop(f,u,span,plot.setback,H,seed^1319,true)
+        busy.push([u-span/2+.02,u+span/2-.02])
+        doors.push([u-span/2-.1,u+span/2+.1])
+        openings.push([u-span/2-.12,u+span/2+.12,base-.1,base+2.45])
         if(r()<.63){
           const depth=tinRoof(g.child(0,2.439,0),min(width-.17,span+.642),r)
           if(r()<.31)lamp(g,0,2.501-.251*(.354+.012)/(depth+.012),-.354,.09,.94)
@@ -340,7 +349,12 @@ export function dwelling(w,plot,screen){
         const h=timber?r(1.43,1.66):r(1.17,1.46),span=min(pitch-.415,r(1.11,1.84))
         const g=f.child(u,level*i+1.56,0)
         window(g,skin.opening(u,level*i+1.56,span,h),span,h,tone,r,!i,open&&i>0&&!balcony)
-        if(!i)stoop(f,u,span,plot.setback,H,seed+j*7293,false)
+        openings.push([u-span/2-.07,u+span/2+.07,level*i+1.56-h/2-.16,level*i+1.56+h/2+.08])
+        if(!i){
+          const held=stoop(f,u,span,plot.setback,H,seed+j*7293,false)
+          if(held)busy.push(held)
+          ground.push({u,span})
+        }
         if(!i||!open&&!rack)w.detail(1,()=>shade(g,span,h,Math.imul(seed+i*3789+j*1471,42863)))
         if(i===1&&!balcony&&!rack&&r()<.13)tinRoof(g.child(0,h*.5+.213,0),span+.36,r)
       }
@@ -352,7 +366,12 @@ export function dwelling(w,plot,screen){
   }
   skin.close()
   const left=H(-b+.125),right=H(b-.125)
+  w.east.pipe=null
   if(r()<.87)services(f,width,height,r,left,right)
+  if(w.east.pipe!==null)busy.push([w.east.pipe-.22,w.east.pipe+.22])
+  f.w.detail(1,()=>facade(f,{width,height,storeys,level,mat,colour,timber,openings,H,seed}))
+  clutter(f,plot,H,busy,seed,doors)
+  awnings(f,ground,H,plot.setback,seed)
   f.w.detail(1,()=>{
     for(const s of [-1,1]){
       const lo=s<0?left:right

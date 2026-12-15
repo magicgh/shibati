@@ -1,6 +1,7 @@
-import { abs, clamp, cos, exp, max, mix, rng, sin, smooth, tint, unit, M, PI, TAU } from './math.js'
+import { abs, clamp, cos, cross, exp, floor, hypot, max, min, mix, rng, sin, smooth, sub, tint, unit, M, PI, TAU } from './math.js'
 import { grid, filament, colorMix } from './humanMesh.js'
 import { hairPlan, forelock, temples, brushedWaves, looseLengths, greyWisps } from './portraitLocks.js'
+import { print, textile } from './wardrobe.js'
 
 function scalp(f,p,lod,head){
   const {feminine,hair,age,variant=.5,cap,hairStyle:style=0}=p
@@ -46,7 +47,9 @@ function scalp(f,p,lod,head){
     const gray=mature*(.327+.134*sin(42*a))*(1-smooth(.023,.094,y))*abs(c)
     const tone=tint(colorMix(hue,0xaba79e,gray),1+.077*twist-.121*part)
     const oc=.848+.144*k+.062*(1-root)
-    const fade=(1-smooth(.006,.137+.069*thin,t))*(.926+.074*sin(43*a))
+    // Under a fringe the hair falls over the hairline from the crown, so the
+    // pale roots stay hidden at the front instead of showing above it.
+    const fade=(1-smooth(.006,.137+.069*thin,t))*(.926+.074*sin(43*a))*(bangs?1-front:1)
     const light=buzz?.227*(1-smooth(.016,.081,v)):short?.079*(1-smooth(.022,.073,v)):0
     const col=colorMix(tone,rootTint,clamp(fade+sparse*sparse*.33+light))
     return [x,y,depth,oc,col,null,4*a/TAU-3,t-(buzz?6:short?4:2)]
@@ -72,6 +75,13 @@ function scalp(f,p,lod,head){
     const wisps=random(.00053,.0049)*(short?.41:1)
     const tone=tint(hue,random(.895,1.295-.121*mature))
     const n=lod===0?short?4:7:4
+    // Tag the lock with where it starts and its length along the scalp, in
+    // steps of .005 and .01, and with its widest span in half millimetres.
+    // The hair shader uses them to end the lock cleanly where it narrows
+    // below a pixel or so. The shape is unchanged.
+    const mid=start+length*.5,ends=sub(point(a+.516*width,mid),point(a-.516*width,mid))
+    const span=min(15,floor(hypot(...ends)*2000+.5))
+    const across=10+2*floor(start*200+.5),along=10+2*(floor(length*100+.5)+100*span)
     grid(f,lod===0?2:1,n,M.hair,tone,(u,v)=>{
       const t=start+length*v
       const q=a+(u-.5)*width*(.032+sin(PI*v)**.72)+.013*sin(v*4.93+i)
@@ -79,7 +89,7 @@ function scalp(f,p,lod,head){
       const h=bulge*(.19+.81*sin(PI*u))*(.39+.61*sin(PI*v))
       const normal=unit([cos(q),clamp((pos[1]-.012)/.079),sin(q)])
       return [pos[0]+normal[0]*h,pos[1]+normal[1]*h-wisps*(1-v)**4,
-        pos[2]+normal[2]*h,pos[3],tone,normal,.049*u+q/TAU,8+t]
+        pos[2]+normal[2]*h,pos[3],tone,normal,across+.049*u+q/TAU,along+t]
     })
   }
   if(lod!==0)return
@@ -310,40 +320,182 @@ function clothCap(f,p,lod){
       const [x,y,z]=dome(a,j/steps)
       st.push([x+k*cos(a),y+.00052,z+k*sin(a),.00084,.811])
     }
-    filament(f,st,[cos(a),.47,sin(a)],M.cloth,band)
+    filament(f,st,unit([cos(a),.47,sin(a)]),M.cloth,band)
   }
   f.bar([.003,.125,-.004],[.003,.13,-.004],.0062,M.cloth,band,9,.0054,true)
 }
 
+// Every hat sits on the oval band of the cloth cap, over which the
+// flattened hair was fitted. Crowns grown out from it clear the hair.
+function hatBand(a,grow=0){
+  const s=sin(a)
+  return [(.09+grow)*cos(a),.024+.007*s,(.104+grow+.009*max(0,-s))*s-.004]
+}
+// A small round button or bobble with its own normals.
+function knob(f,[x,y,z],r,color,lod,material=M.plain,fuzz=0){
+  grid(f,[12,8,6,5][lod],[8,5,4,3][lod],material,color,(u,v)=>{
+    const a=u*TAU,b=PI*(.94*v-.47)
+    const n=[cos(b)*cos(a),sin(b),cos(b)*sin(a)]
+    const k=r*(1+fuzz*sin(7*a+3*b)*sin(5*b-2*a))
+    return [x+k*n[0],y+k*n[1],z+k*n[2],.78+.2*v,null,n]
+  },true)
+}
+
+// A woven straw hat. The braid runs in rings from the top of the crown to
+// the bound edge of the wide brim, which droops a little and is never quite
+// even. It is worn pushed back, off the eyebrows.
+function strawHat(f,p,lod){
+  const straw=[0xcdb27b,0xc0a26a,0xd6bf8d,0xb69860][floor(p.variant*4)%4]
+  const ribbon=[0x2b2725,0x7a2c25,0x2d3b54,0x3d4934][floor(p.variant*17)%4]
+  const n=[48,24,14,9][lod],rings=[14,6,3,2][lod],rows=[10,4,2,1][lod]
+  const tilt=.003+.004*sin(p.variant*29)**2
+  const top=.156+.014*p.variant
+  const braid=(j,a)=>lod>1?straw:tint(straw,(j%2?.9:1.06)+.02*sin(a*3+j*2.1))
+  const crown=(a,v)=>{
+    const [x,y,z]=hatBand(a,.012)
+    const phi=v*PI*.5,k=max(.004,cos(phi)**.45)
+    return [x*k,y+(top-y)*sin(phi)**.66+tilt*sin(a),(z+.004)*k-.004]
+  }
+  const brim=(a,s)=>{
+    const [x,y,z]=hatBand(a,.012),c=cos(a),d=sin(a)
+    const reach=(.097+.012*max(0,d))*s
+    const droop=.02*s**1.7+.0045*sin(5*a+7*p.variant)*s*s
+    return [x+c*reach,y+.002+tilt*d*(1+s)-droop,z+d*reach]
+  }
+  // The sewn braid runs around the hat, and so do the fibres of the straw
+  // texture: it repeats six times around, about a hand's width each. The
+  // seam stays open to allow that, and normals come from the surface
+  // itself so it does not show.
+  const sheet=(surface,height,shade,ring,across)=>grid(f,n,height,M.cloth,straw,(u,v,i,j)=>{
+    const a=u*TAU,e=.001
+    const around=sub(surface(a+e,v),surface(a-e,v))
+    const up=sub(surface(a,min(1,v+e)),surface(a,max(0,v-e)))
+    return [...surface(a,v),shade(v),braid(j+ring,a),unit(cross(up,around)),across*v,6*u]
+  })
+  sheet(crown,rings,v=>.82+.16*v,0,1.8)
+  sheet(brim,rows,v=>.79+.18*v,1,1)
+  if(lod>2)return
+  grid(f,n,lod?1:2,M.cloth,ribbon,(u,v)=>{
+    const a=u*TAU,[x,y,z]=hatBand(a,.0145)
+    return [x,y+.002+tilt*sin(a)+.016*v,z,.8+.16*sin(PI*v)]
+  },true)
+  if(lod>1)return
+  const binding=tint(straw,.78)
+  for(let i=0;i<n;i++)f.bar(brim(TAU*i/n,1),brim(TAU*(i+1)/n,1),.0021,M.cloth,binding,3)
+}
+
+// The soft cap of the sixties and seventies that old men still wear: a
+// tall crown opening out to a flat top, a flap folded up around the back
+// and sides, a short stiff peak and, on army surplus, the red star.
+function armyCap(f,p,lod){
+  const kind=floor(p.variant*7)%7
+  const cloth=[0x5b6440,0x535c3a,0x626a47,0x4b5536,0x59603f,0x3f4c5e,0x55585a][kind]
+  const star=kind<5&&p.variant*31%1<.55
+  const edge=tint(cloth,.76)
+  const n=[44,24,14,9][lod],rings=[11,7,4,3][lod]
+  const wall=a=>.07+.016*max(0,sin(a))
+  function crown(a,v){
+    const [x,y,z]=hatBand(a,.005)
+    if(v<=.6){
+      const t=v/.6,spread=1+.1*t**1.3
+      return [x*spread,y+wall(a)*t+.0015*sin(PI*t),(z+.004)*spread-.004]
+    }
+    const q=(v-.6)/.4,k=1.1*max(.003,cos(q*PI*.5))
+    return [x*k,mix(y+wall(a),.116,sin(q*PI*.5))+.004*sin(q*PI),(z+.004)*k-.004]
+  }
+  grid(f,n,rings,M.cloth,cloth,(u,v)=>{
+    const a=u*TAU,crease=.04*sin(3*a+5*p.variant)*sin(PI*min(1,v/.6))
+    return [...crown(a,v),.8+.16*min(1,v/.6)+crease]
+  },true)
+  // The flap runs from one side of the peak around the back to the other.
+  const span=1.02
+  grid(f,lod?10:26,lod?1:3,M.cloth,tint(cloth,.94),(u,v)=>{
+    const a=PI*.5-span-u*(TAU-2*span),[x,y,z]=crown(a,.012+.21*v)
+    const out=.0026+.0022*sin(PI*v)
+    return [x+cos(a)*out,y,z+sin(a)*out,.82+.14*v]
+  })
+  const peak=(u,v)=>{
+    const w=2*u-1,a=PI*.5-w*1.05,[x,y,z]=hatBand(a,.006)
+    const out=.05*v*(1-.42*w*w)
+    return [x+cos(a)*out,y-.002-.021*v*(1-.2*w*w),z+sin(a)*out]
+  }
+  grid(f,lod?8:20,lod?2:5,M.cloth,tint(cloth,.86),(u,v)=>[...peak(u,v),.78+.2*v])
+  if(lod>1)return
+  grid(f,lod?8:20,1,M.cloth,edge,(u,v)=>{
+    const [x,y,z]=peak(u,1)
+    return [x,y-.003*v,z,.7]
+  })
+  for(const sign of [-1,1]){
+    const a=PI*.5+sign*(span+.06),[x,y,z]=crown(a,.11)
+    knob(f,[x+cos(a)*.0052,y,z+sin(a)*.0052],.0034,edge,lod)
+  }
+  if(star){
+    const [x,y,z]=crown(PI*.5,.24)
+    grid(f,10,1,M.plain,0xb3261e,(u,v,i)=>{
+      const t=PI*.5+u*TAU,r=(i%2?.0033:.0084)*v
+      return [x+r*cos(t),y+r*sin(t),z+.0016+.0006*(1-v),1.04,null,unit([0,.12,1])]
+    })
+  }
+  if(lod===0){
+    const stitch=Array.from({length:23},(_,i)=>{
+      const [x,y,z]=peak(i/22,.86)
+      return [x,y+.0007,z,.00042,.95]
+    })
+    filament(f,stitch,unit([0,1,.3]),M.cloth,tint(cloth,1.3))
+  }
+}
+
+const capColors={
+  summer:[0xd9d4c6,0xbda97f,0x5b7aa1,0x9e3a30,0x6c7a55,0xe3e0d6,0x2f4f7a],
+  cool:[0x2f3b52,0x55585a,0x56603f,0x2b2c2e,0x5a4636,0x8b7c5a]
+}
+const knitColors=[0x7b2f35,0x2f3a52,0x5b5b5e,0xa8843a,0x5a4232,0x3f5a4b,0x9c4655,0x2c2c30]
+
 function cap(f,p,lod){
-  if(p.age>.677&&!p.feminine&&(p.variant>.271||p.hairStyle===3)&&!p.warm)return clothCap(f,p,lod)
-  const cloth=p.porter?0x756347:p.role==='produce'?0x625338:p.role==='repair'?0x3c4a52
-    :p.style===0?0x374251:p.variant<.28?0x626047:p.variant>.69?0x343733:0x50473a
+  const hat=p.hat
+  if(hat==='straw')return strawHat(f,p,lod)
+  if(hat==='army')return armyCap(f,p,lod)
+  if(hat==='flat'||!hat&&p.age>.677&&!p.feminine&&(p.variant>.271||p.hairStyle===3)&&!p.warm)return clothCap(f,p,lod)
+  const knit=hat?hat==='knit':p.coat&&p.style===0&&p.variant<.64
+  const post=hat==='post',peaked=hat==='cap'||post
+  const choose=list=>list[floor(p.variant*7*list.length)%list.length]
+  const cloth=hat==='knit'?choose(knitColors):post?0x2e573c:hat==='cap'?choose(p.warm?capColors.summer:capColors.cool):
+    p.porter?0x756347:p.role==='produce'?0x625338:p.role==='repair'?0x3c4a52:
+    p.style===0?0x374251:p.variant<.28?0x626047:p.variant>.69?0x343733:0x50473a
   const dark=tint(cloth,.72),thread=tint(cloth,1.32)
-  const knit=p.coat&&p.style===0&&p.variant<.64
   const n=[48,24,13,9][lod],steps=[12,8,6,4][lod]
   const angle=TAU*(.452+p.variant*.012)
+  const rib=knit&&lod<=1
   function dome(a,t){
     const arch=sin(t*PI*.5)
-    const k=max(.002,cos(t*PI*.5)**.77)
+    const k=max(.002,cos(t*PI*.5)**(knit?.9:.77))
     const seam=.00123*(1-abs(sin(3*(a-angle))))
     const d=sin(a)
-    const r=(knit?.093:.09)-seam+.0019*sin(a*12+t*1.7)*sin(PI*t)
-    const y=(knit?.006:.024)+arch*(knit?.145:.109)+.007*d*k
+    // The two front panels of a peaked cap are stiffened and stand upright.
+    const panel=peaked?max(0,d)**2*sin(PI*t):0
+    const r=(knit?.094:.09)-seam+.0019*sin(a*12+t*1.7)*sin(PI*t)
+    const y=(knit?.006:.024)+arch*(knit?.136:.109)+.007*d*k+.007*panel
     const x=r*k*cos(a)
-    const z=(r+.014+.009*max(0,-d))*k*d-.004
+    const z=(r+.014+.009*max(0,-d))*k*d-.004+.006*panel
     const fading=.084*arch+.033*cos(22*a+1.21*t)+.061*sin(19*a+2.87*t)*sin(t*PI)
-    return [x,y,z,.841+.124*arch,tint(cloth,1+fading)]
+    return [x,y,z,.841+.124*arch,tint(cloth,1+fading*(knit?.45:1)),null,a/TAU,rib?textile(print.rib,y):t]
   }
   grid(f,n,steps,M.cloth,cloth,(u,t)=>dome(u*TAU,t),true)
   const band=knit?.048:.014
   grid(f,n,3,M.cloth,knit?cloth:dark,(u,v)=>{
     const a=u*TAU
     const [x,y,z]=dome(a,0)
-    const r=knit?.0056+.00163*cos(a*21):.0014
-    return [x+cos(a)*r,y+v*band,z+sin(a)*r,.86+.14*v]
+    const r=knit?.0062+.0014*cos(a*21):.0014
+    return [x+cos(a)*r,y+v*band,z+sin(a)*r,.86+.14*v,null,null,a/TAU,rib?textile(print.rib,y+v*band):v]
   },true)
-  if(knit)return
+  if(knit){
+    // Women's and children's knitted hats more often carry a bobble.
+    if(hat==='knit'&&p.variant*53%1<(p.feminine||p.age<.35?.7:.24)){
+      const [x,y,z]=dome(0,1)
+      knob(f,[x,y+.013,z],.019,tint(p.variant>.8?0xd8d2c4:cloth,1.06),lod,M.cloth,.05)
+    }
+    return
+  }
   if(lod<=1){
     for(let j=0;j<6;j++){
       const a=angle+TAU*j/6
@@ -359,19 +511,33 @@ function cap(f,p,lod){
       f.bar([x,y,z],[x+.0023*cos(u),y+.0019,z+.0023*sin(u)],.0023,M.plain,dark,5,.00189,true)
     }
     f.bar([0,.131,-.004],[0,.137,-.004],.0089,M.cloth,dark,9,.0071,true)
+    if(peaked){
+      // A woven badge on the stiff front.
+      const light=(cloth>>16)+((cloth>>8)&255)+(cloth&255)>400
+      const logo=post?0xd2a83a:light?0x9c2f2a:0xdcd7ca
+      grid(f,lod?2:4,lod?1:3,M.plain,logo,(u,v)=>{
+        const a=PI*.5-(u-.5)*.26,[x,y,z]=dome(a,.22+.13*v)
+        return [x+cos(a)*.0012,y,z+sin(a)*.0012,.97]
+      })
+    }
   }
+  // The peak reaches well forward and curves down at both sides.
   const brim=(u,v)=>{
     const a=u*2-1,k=a*a
     const x=.0895*sin(1.114*a)*(1-.042*v)
-    const y=.041-.0037*k-.011*v-.014*k*v
-    const z=.104*cos(1.114*a)-.01+.074*v*(1-.244*k)
+    const y=.041-.0037*k-.019*v-.015*k*v
+    const z=.104*cos(1.114*a)-.01+.084*v*(1-.244*k)
     return [x,y,z]
   }
   grid(f,lod<=1?19:9,lod===0?6:2,M.cloth,cloth,(u,v)=>brim(u,v))
   if(lod<=1){
+    grid(f,19,lod?1:3,M.cloth,peaked?tint(cloth,.62):dark,(u,v)=>{
+      const [x,y,z]=brim(u,v)
+      return [x,y-.003,z,.66]
+    })
     grid(f,19,1,M.cloth,dark,(u,v)=>{
       const [x,y,z]=brim(u,1)
-      return [x,y-.0038*v,z]
+      return [x,y-.003*v,z]
     })
     for(let j=0;j<(lod===0?3:1);j++){
       const path=[]

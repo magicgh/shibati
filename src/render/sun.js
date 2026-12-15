@@ -1,9 +1,10 @@
 import { grade } from '../geography.js'
 import { gustAt } from './atmosphere.js'
 import { canopyShader } from './canopy.js'
+import { hideOutside } from './cull.js'
 import {
   Scene, NodeMaterial, DoubleSide, OrthographicCamera,
-  RenderTarget, NearestFilter, Vector2, Vector3
+  RenderTarget, NearestFilter, Vector2, Vector3, Frustum, Matrix4
 } from 'three/webgpu'
 import {
   attribute, uniform, vec2, vec3, vec4, float, int, abs, mix, floor, clamp, smoothstep,
@@ -38,6 +39,7 @@ export function sunPass(u,maps){
   const camera=new OrthographicCamera(-76,76,76,-76,.01,245)
   camera.layers.set(1)
   camera.rotation.x=-Math.PI/2
+  const reach=new Frustum(),oblique=new Matrix4()
   u.area=uniform(new Vector3(0,0,34))
   u.slope=uniform(new Vector2())
   u.nearSize=uniform(2048)
@@ -92,8 +94,20 @@ export function sunPass(u,maps){
       u.area.value.set(Math.round(cx*scale)/scale,Math.round(cz*scale)/scale,extent)
       u.slope.value.set(sky.A,sky.B)
       camera.position.set(eye.x,90,-eye.z)
+      // The box round the eye passes far more street than can fall on this
+      // map. Keep only cells that the oblique projection of the vertex
+      // shader above can place on it, with a metre to spare for swaying
+      // cloth. Three's z is the negated model z. The depth row spans every
+      // height the shader keeps.
+      const k=1/(extent*.5+1),{x:ax,y:az}=u.area.value,A=sky.A,B=sky.B
+      reach.setFromProjectionMatrix(oblique.set(
+        k,-A*k,A*grade*k,-ax*k,
+        0,B*k,(1-B*grade)*k,az*k,
+        0,-.005,.005*grade,0,
+        0,0,0,1))
       renderer.setRenderTarget(target)
       if(sky.flux>.0001){
+        const hidden=hideOutside(scene,reach)
         scene.overrideMaterial=mat
         renderer.render(scene,camera)
         if(u.canopy.value>.5){
@@ -106,6 +120,7 @@ export function sunPass(u,maps){
           renderer.autoClear=clear
         }
         scene.overrideMaterial=null
+        for(const o of hidden)o.visible=true
       }else renderer.clear()
     },
     dispose(){target.dispose();mat.dispose();crown.dispose()}

@@ -1,6 +1,7 @@
 import { M, PI, TAU, sin, cos, floor, tint, rng, clamp, max } from '../../math.js'
 import { settle } from './settle.js'
-import { melons, pile, contact } from '../../fruitBasket.js'
+import { melons, contact } from '../../fruitBasket.js'
+import { basketFruit } from '../../fruitTree.js'
 import { colorMix } from '../../humanMesh.js'
 import { stations } from './stall.js'
 import { artworkUV } from './ink.js'
@@ -9,33 +10,27 @@ import { greens, heap, scallions } from './vegetables.js'
 
 function fruit(f,month,seed,fill){
   const pumpkin=month>=7&&month<10
-  const tomato=month>=3&&month<7
-  const shape=pumpkin?.757:tomato?.906:.853
+  // Tomatoes through spring and early summer, a heap of mandarins in winter.
+  if(!pumpkin)return basketFruit(f,month>=3&&month<7?'tomato':'mandarin',.245,fill*.92,seed)
+  const shape=.757
   // Heavy gourds sit side by side in the shallow hamper. Generate the full
   // bottom layer before removing sold pieces, so neighbours stay in place.
-  const all=pumpkin?melons(.457,.457,.109,shape,4,seed).slice(0,Math.ceil(fill*4)):
-    pile(.522,.522,.052,shape,Math.ceil(fill*18),seed,true)
+  const all=melons(.457,.457,.109,shape,4,seed).slice(0,Math.ceil(fill*4))
   const settled=[]
   for(const item of all){
     const r=rng(item.seed)
     const yaw=r(-PI,PI)
-    const base=pumpkin?colorMix(0x687139,0xcb8331,r(.06,.92)):tomato?colorMix(0xaa3924,0xe07a44,r()):colorMix(0x869043,0xd68e34,r(.19,1))
-    const rad=item.r,n=pumpkin?21:7,rows=pumpkin?6:4
+    const base=colorMix(0x687139,0xcb8331,r(.06,.92))
+    const rad=item.r,n=21,rows=6
     const g=settle(f,settled,item.x,item.z,yaw,n,rows,(u,v,i,j)=>{
       const t=TAU*u,a=PI*(v-.5),dx=cos(t),dz=sin(t),dy=sin(a)
-      const rib=pumpkin?.069*cos(t*7):.024*cos(t*3)
+      const rib=.069*cos(t*7)
       const k=rad*max(.009,cos(a))*(1+rib)
-      const color=pumpkin?tint(base,1+rib*2):colorMix(base,0xe1be66,r(.016,.13))
       const shade=contact(item,dx*cos(a),dy,dz*cos(a))
-      return [dx*k,rad*shape*dy*(j===rows?.879:1),dz*k,shade*(.84+.145*dy),color]
+      return [dx*k,rad*shape*dy*(j===rows?.879:1),dz*k,shade*(.84+.145*dy),tint(base,1+rib*2)]
     })
     const y=shape*rad*.842
-    if(pumpkin)g.bar([0,y,0],[.004,y+.049,.008],rad*.118,M.wood,0x735b3d,4,rad*.079,1)
-    else for(let j=0;j<3;j++){
-      const a=j*TAU/3
-      const tip=(a,k)=>[cos(a)*k,y+.002,sin(a)*k]
-      g.face(tip(a,.004),tip(a+.481,.016),tip(a+1.71,.004),[0,y+.007,0],M.ficus,0x51652e)
-    }
+    g.bar([0,y,0],[.004,y+.049,.008],rad*.118,M.wood,0x735b3d,4,rad*.079,1)
   }
 }
 

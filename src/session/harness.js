@@ -1,11 +1,12 @@
 import mesh from './mesh.worker.txt?raw'
 import {receiveGeometry} from './geometry.js'
+import {faceTable} from '../live/collision.js'
 import wasm from 'esbuild-wasm/esbuild.wasm?url'
 import bootstrap from './bootstrap.js?raw'
 import verify from './verify.js?raw'
 
 const controller=verify.replace('export async function','async function')+'\n'+bootstrap
-const sheets=['noodles','barber','teahouse','menu','vendors','chalk','market','lanes','brush','paint','pen']
+const sheets=['noodles','barber','teahouse','menu','vendors','chalk','market','lanes','brush','paint','pen','biro','felt','kai','marker']
 const path=name=>new URL(name,document.baseURI).href
 const load=async name=>{
   const res=await fetch(path(name),{cache:'no-cache',credentials:'omit',redirect:'error'})
@@ -26,7 +27,7 @@ export function resources(){
     .catch(error=>{assets=null;throw error})
 }
 
-let sequence=0,worker
+let sequence=0,worker,original
 const pending=new Map()
 function stopWorker(){
   const old=worker
@@ -70,7 +71,7 @@ export function warmup(){
   if(!worker||!warm)warm=Promise.all([resources(),compile({})]).catch(()=>{warm=null})
   return warm
 }
-const diagnostics=['still','lighting','motion','position','walking','transport','collision','detail','unwired','start','floor','frame']
+const diagnostics=['still','lighting','weather','motion','position','walking','transport','collision','detail','unwired','start','floor','frame']
 
 // The child can report a numeric pose, a diagnostic code and render metrics.
 // It has no method that can open menus, send a request or set the clock.
@@ -87,7 +88,7 @@ export async function sandbox(lang,events){
   const {port1,port2}=new MessageChannel()
   const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
   const csp="default-src 'none'; script-src 'nonce-"+nonce+"' blob:; style-src 'unsafe-inline'; connect-src blob:; worker-src blob:; img-src blob: data:; font-src blob: data:; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'"
-  let loaded=false,disposed=false,accepted={},awaited,receiving,inFlight=false
+  let loaded=false,disposed=false,accepted={},awaited,receiving,inFlight=false,shared=false
   const send=data=>port1.postMessage(data)
   const done=(error,data)=>{
     if(!awaited)return
@@ -171,7 +172,15 @@ export async function sandbox(lang,events){
       signal.throwIfAborted()
       const changed=Object.keys(delta)
       const ready=wait(id,'ready',signal)
-      send({kind:'stage',id,delta,removed,options:{...options,layers,global,changed}})
+      const message={kind:'stage',id,delta,removed,options:{...options,layers,global,changed}}
+      // The renderer compares the rebuilt street with this one to find the
+      // faces a module change added. Hash it once per walk and per frame.
+      if(global.length&&!shared){
+        const w=state.world
+        message.baseline=original??=faceTable(w.groups.slice(0,w.staticCount??state.staticCount))
+        shared=true
+      }
+      send(message)
       const stats=await ready
       let portable
       if(stats.portable){

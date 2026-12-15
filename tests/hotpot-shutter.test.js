@@ -24,8 +24,8 @@ function opening(hour,hotpotExit=false,temp=26){
 const passage=faces=>faces.filter(f=>f.x1<2.61&&f.x2>-2.61&&f.mat!==M.cloth)
 const low=faces=>Math.min(...passage(faces).map(f=>f.y1))
 
-test('At 23:30 the shutter seals every part of the opening between the sill and lintel',()=>{
-  for(const hour of [23.5,0,10.499]){
+test('From 23:00 the shutter seals every part of the opening between the sill and lintel',()=>{
+  for(const hour of [23,23.5,0,10.499]){
     const faces=opening(hour)
     assert.ok(faces.some(f=>f.mat===M.sign))
     assert.ok(Math.abs(low(faces)-.033)<1e-5)
@@ -41,14 +41,24 @@ test('At 23:30 the shutter seals every part of the opening between the sill and 
 })
 
 test('The business-day opening and the after-hours exit both clear two metres',()=>{
-  for(const hour of [10.5,16,23.499])for(const temp of [9,32]){
+  for(const hour of [10.5,16,21.999])for(const temp of [9,32]){
     const faces=opening(hour,false,temp)
     assert.ok(low(faces)>2.12)
     assert.ok(!faces.some(f=>f.mat===M.sign))
   }
-  for(const hour of [23.5,2,10.45]){
-    const faces=opening(hour,true)
+  for(const hour of [22.5,23,2,10.45]){
+    const faces=opening(hour,true).filter(f=>f.z2<.3)
     assert.ok(low(faces)>2&&low(faces)<2.1)
     assert.ok(!faces.some(f=>f.mat===M.sign))
+  }
+})
+
+test('After the last tables the shutter hangs half way while the floor is washed',()=>{
+  for(const hour of [22,22.999]){
+    const faces=opening(hour)
+    const front=faces.filter(f=>f.z2<.3)
+    assert.ok(Math.abs(low(front)-1.0835)<.01,'leading edge at '+low(front))
+    assert.ok(faces.some(f=>f.mat===M.sign))
+    assert.ok(faces.some(f=>f.z1>.4&&f.y2<.4),'mop bucket inside')
   }
 })

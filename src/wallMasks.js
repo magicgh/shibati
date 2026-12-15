@@ -33,6 +33,21 @@ function lifted(x,y,id) {
     blister(x-.207,y+.037,.126,.21),blister(x-.147,y-.264,.099,.059))
 }
 
+// Lime and paint fail as brittle shards that part along a craze network,
+// so the edge of a loss runs in short straight breaks between junctions.
+// Returns the shard's own random level and the distance to its border.
+function shards(u,v,n,seed,noise){
+  const x=u*n,y=v*n,ix=floor(x),iy=floor(y)
+  let near=9,next=9,id=0
+  for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+    const cx=ix+i,cy=iy+j
+    const px=cx+.08+.84*noise(cx*3+seed,cy*5+7),py=cy+.08+.84*noise(cx*11+3,cy*2+seed)
+    const d=(x-px)**2+(y-py)**2
+    if(d<near){next=near;near=d;id=noise(cx+seed*17,cy+29)}else if(d<next)next=d
+  }
+  return [id,(sqrt(next)-sqrt(near))/n]
+}
+
 // Several interrupted paths down a wet return. A wet track has nearly
 // constant width below the sill. Absorption determines its length.
 function trickle(x,y,at,width,stop){
@@ -103,7 +118,7 @@ export function paintWallWear(pixels,N,heights,fields) {
       const grain=noise(x+18*seed,y)*2-1
       const fringe=.171*cloud[a]+.123*dust[j]+.089*sand[i]+.069*fine[a]+.052*grain
       const grit=.096*cloud[j]+.116*dust[i]+.103*sand[j]+.064*fine[i]+.058*grain
-      let cover,shade=.951+grit,height=.79*grit
+      let cover,shade=.951+grit,height=.79*grit,craze=0
       if(skirt) {
         // Moisture rises faster along an open joint. The salt crust sits
         // above the saturated band. The pattern repeats horizontally.
@@ -129,10 +144,15 @@ export function paintWallWear(pixels,N,heights,fields) {
         height+=.111*streak[i]+.092*fiber[a]
       }else {
         const sx=u-.5+w+.043*mid[a],sy=v-.5+b+.041*cloud[j]
-        const pitting=.075*mid[a]+.076*low[i]+fringe
+        // Fine speckle only roughens a break, the shards decide its course.
+        const pitting=.075*mid[a]+.076*low[i]+.62*fringe
+        const [level,border]=shards(u+.031*mid[a]+.012*dust[j],v+.029*cloud[i]+.011*dust[a],
+          flake?7.5:11,seed*7919,noise)
+        const shard=(level-.5)*.46
+        craze=(1-smooth(.002,.011,border))*(.6+.4*level)
         if(flake){
           const fracture=lifted(sx,sy,ix+2*iy)
-          cover=.484+.382*fracture+.859*pitting+.067*horiz[i]
+          cover=.484+.382*fracture+.859*pitting+.067*horiz[i]+shard
           shade+=.093*mid[a]+.071*cloud[j]
         }else if(m===M.wallBrick) {
           // A narrow gap broadens along two courses in the underlying
@@ -141,7 +161,7 @@ export function paintWallWear(pixels,N,heights,fields) {
             blister(sx-.114,sy-.132,.238,.125),blister(sx-.147,sy+.096,.216,.146),
             blister(sx+.067,sy-.182,.117,.182))
           const joint=max(0,blister(sx+.197,sy-.047,.164,.057))
-          cover=.511+.49*arch-.319*joint+.085*horiz[a]+.91*pitting
+          cover=.511+.49*arch-.319*joint+.085*horiz[a]+.91*pitting+shard
           shade+=.068*horiz[a]-.039
           height+=.127*horiz[i]
         }else {
@@ -150,7 +170,7 @@ export function paintWallWear(pixels,N,heights,fields) {
           const skim=max(blister(sx+.067,h,.291,.278),blister(sx-.155,h-.059,.186,.207),
             blister(sx-.209,h+.207,.099,.121),blister(sx+.235,h-.138,.169,.103))
           const island=max(0,blister(sx-.072,sy-.142,.107,.192))
-          cover=.477+.482*skim-.37*island+.099*run[i]+pitting+.066*cloud[j]
+          cover=.477+.482*skim-.37*island+.099*run[i]+pitting+.066*cloud[j]+shard
           shade+=.086*low[a]+.069*streak[j]-.072*mid[i]
           height+=.113*mid[a]
         }
@@ -169,8 +189,10 @@ export function paintWallWear(pixels,N,heights,fields) {
           shade+=.055*shadow-.216*crust
           height-=.15*crust+.337*smooth(.438,.589,cover)
         }else {
-          shade+=.198*crust-.102*shadow
-          height+=.272*crust+.151*smooth(.428,.54,cover)-.092*shadow
+          // Dirt settles in the crazing of the coat that is still attached.
+          const held=craze*smooth(.52,.6,cover)
+          shade+=.198*crust-.102*shadow-.23*held
+          height+=.272*crust+.151*smooth(.428,.54,cover)-.092*shadow-.16*held
         }
       }
       const p=offset+i*4

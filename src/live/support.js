@@ -89,9 +89,10 @@ export function prepareSupports(layer,state,requested=false){
     const {u=0,v=0,top=0,radius=0,width=radius*2,depth=radius*2,beltX=0,beltZ=0}=shape
     if(![u,v,top,radius,width,depth,beltX,beltZ].every(Number.isFinite)||min(width,depth)<.45
       ||max(width,depth,radius)>48||radius<0||Math.hypot(beltX,beltZ)>6)throw Error('transport')
-    const t=state.seconds??0
+    // Geometry built in a worker carries the instant its poses were sampled.
+    const t=layer.sampleTime??state.seconds??0
     const a=pose(part,state,t)
-    const d={part,top,u,v,width,depth,radius,beltX,beltZ,last:a,frame:a,time:t}
+    const d={part,top,u,v,width,depth,radius,beltX,beltZ,last:a,frame:a,time:state.seconds??t}
     let moved=!!(beltX||beltZ),reachable=false
     const [x,y,z]=deckPoint(a,u,top,v)
     const edge=deckPoint(a,u+width*.27,top,v),end=deckPoint(a,u,top,v+depth*.27)

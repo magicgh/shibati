@@ -1,5 +1,5 @@
-import { M, PI, cos, sin, ink, tint } from './math.js'
-import { anchor, cylinder, turned, drape, fluorescent, shelves, thermos, basin, mug, ceilingFan, cupboard } from './interiorProps.js'
+import { M, PI, TAU, cos, sin, max, floor, rng, ink, tint } from './math.js'
+import { anchor, cylinder, drape, fluorescent, shelves, thermos, basin, mug, ceilingFan, cupboard } from './interiorProps.js'
 import { wornEdge, cupRing } from './interiorWear.js'
 import { receipt } from './brands/receipts.js'
 import { panel, registerArt } from './provisionArt.js'
@@ -11,10 +11,27 @@ import hotpotBase from './brands/hotpotBase.js'
 import teaTuo, { size as teaSize } from './brands/tea.js'
 import { wallCalendar } from './provisionCalendar.js'
 import { scaleFace } from './routines/suppliesWeigh.js'
+import { grid } from './fruitSurface.js'
+import { colorMix } from './humanMesh.js'
 
+// Bulk crocks are stoneware under an opaque iron glaze, like those at the
+// pickle stall. The glaze breaks to amber where it runs thin over the
+// shoulder and stops in a ragged line above the bare red clay foot. The
+// shoulder stays just behind the paper slip on the front.
+const crockProfile=[[0,.084,.6],[.011,.092,.68],[.024,.099,.8],[.052,.112,.9],[.098,.126,1],
+  [.141,.134,1.07],[.174,.136,1.1],[.205,.129,1.02],[.226,.117,.93],[.237,.106,.86],[.251,.076,.8]]
 function crock(f,x,y,z,id,angle){
-  const q=f.child(x,y,z,angle)
-  turned(q,0,0,0,[[0,.084,.63],[.052,.114],[.174,.139],[.237,.107],[.251,.076]],0x5a3924,M.glass,13)
+  const q=f.child(x,y,z,angle),n=q.w.compact?12:24
+  const r=rng(4231+floor(997*x+613*angle)&0xffff),phase=r(0,TAU)
+  const col=tint(0x3a2215,r(.85,1.12)),amber=tint(col,1.9)
+  grid(q,n,crockProfile.length-1,M.stoneware,col,(u,v,i,j)=>{
+    const [h,k,b]=crockProfile[j],a=u*TAU
+    const glaze=.86+.1*cos(3*a+phase)+.08*cos(5*a+40*h)+.12*max(0,cos(7*a+phase))**8
+    const thin=j===6?.32:j===5||j===7?.14:0
+    const clay=j<2||j===2&&sin(9*a+phase)>.3
+    const c=clay?j?0x6e4430:0x7d523a:tint(colorMix(col,amber,thin),r(.93,1.07))
+    return [k*cos(a),h,k*sin(a),b*glaze,c,null,u,h/.251]
+  },true)
   cylinder(q,0,.241,0,.108,.033,0xa04226,M.cloth,13,.093)
   cylinder(q,0,.256,0,.102,.008,0xbc995a,M.cloth,13,.101,false)
   cylinder(q,0,.271,0,.094,.013,0xa9321e,M.cloth,13,.084)
@@ -69,10 +86,11 @@ function pantry(f,d){
     const x=.808*(i-1.5)
     shippingBox(q,x,.113,0,.66,.346,.401,i%3,.039*sin(i*6.7))
     if(i===1){
-      crock(q,x-.18,2.169,.017,'broad',.133)
-      crock(q,x+.173,2.169,-.048,'chilli',-.173)
+      crock(q,x-.18,2.169,.017,'crockBean',.133)
+      crock(q,x+.173,2.169,-.048,'crockWine',-.173)
     }else shippingBox(q,x,2.169,.024,.53+.082*cos(i),.278+.039*sin(i),.366,i%3,-.071*sin(i*1.73))
-    if(i===1||i===3)for(const t of [-1,1])crock(q,x+.163*t,.562,.006,i===1?'broad':'chilli',.12*t)
+    if(i===1||i===3)for(const t of [-1,1])crock(q,x+.163*t,.562,.006,
+      i===1?t<0?'crockSoy':'crockBean':t<0?'crockWine':'crockSoy',.12*t)
     else dryGoods(q,x,.561,i?['sugar']:['salt','sugar'],4,.252)
   }
   q.w.detail(2,()=>{
@@ -82,7 +100,9 @@ function pantry(f,d){
     sauce(q,c,.973,['sesameOil','chiliOil'])
     for(let i=0;i<5;i++){
       const x=e+(i-2)*.14,z=-.114+.017*cos(i)
-      jar(q,x,.973,z,i<3?'chilli':'broad',.117*sin(i*17),.063,.164)
+      // 郫县豆瓣 comes as the clear 1 kg tub and the soft 500 g pouch.
+      if(i===4)parcel(q,x,.973,z+.012,.132,.188,.052,'doubanBag',-.09)
+      else jar(q,x,.973,z,i<3?'chilli':'broad',.117*sin(i*17),.063,.164)
       if(i<3)jar(q,x,1.138,z,'chilli',.208*cos(i*91),.063,.164)
     }
     for(const [x,y,k,width] of [[a-.091,.953,'huanghuayuan',.145],[a+.217,.953,'vinegar',.117],

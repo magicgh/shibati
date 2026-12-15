@@ -5,6 +5,8 @@ import {gust} from './breeze.js'
 import {M,stride,rng,abs,max,min,sin,cos,floor,clamp,smooth,sqrt} from './math.js'
 
 export const splash=2,bead=4
+// The eye integrates a falling drop over about a thirty-sixth of a second.
+export const shutter=1/36
 const seams=new WeakMap()
 
 // Keep the light reference, not a baked intensity. runLights() changes it
@@ -19,6 +21,34 @@ export function nearestLamp(lamps,x,y,z){
     if(score>best){best=score;light=lamp}
   }
   return light
+}
+
+// Powered lamps whose glare can reach the walker's view of a wet street,
+// brightest and nearest first. A solid between the eye and the bulb hides
+// its reflection. The bulb's own wall or counter is not tested.
+export function glareLamps(state,eye,limit=12){
+  const {world,sky}=state
+  const key=floor(eye.x*2)+','+floor(eye.z*2)+','+limit
+  if(state.glare?.sky===sky&&state.glare.key===key)return state.glare.list
+  const order=[]
+  for(const l of world.lamps??[]){
+    if(!(l.strength>.012))continue
+    const [x,,z]=l.p
+    const d2=(x-eye.x)**2+(z-eye.z)**2
+    if(d2<1156)order.push({l,d2,score:l.strength/(1+d2/80)})
+  }
+  order.sort((a,b)=>b.score-a.score)
+  const list=[]
+  for(const {l,d2} of order){
+    if(list.length>=limit)break
+    const [x,,z]=l.p,d=Math.sqrt(d2)
+    let open=true
+    for(let s=.45;s<d-.9&&open;s+=.45)
+      if(world.solids&&blocked(world,eye.x+(x-eye.x)*s/d,eye.z+(z-eye.z)*s/d,.01))open=false
+    if(open)list.push(l)
+  }
+  state.glare={sky,key,list}
+  return list
 }
 
 export function lampGlint(lamp,x,y,z){
@@ -82,6 +112,32 @@ export function outlets(state,cx,cz){
     const r=rng(floor(x*57821+z*76391+y*4553))
     const lamp=nearestLamp(world.lamps??[],x,y-.8,z)
     points.push({...p,ground,lamp,space:r(.39,.87)**2,offset:r(),freq:r(.71,2.3),size:r(.0067,.0101)})
+  }
+  // A rigid lip sheds the film along its whole length: tile channels,
+  // corrugations and board ends break it into a line of separate drips.
+  // A cloth awning already drips from its scallops.
+  const hemmed=points.length
+  for(const a of world.shelters??[]){
+    if(!a.edge)continue
+    const [p,q]=a.edge,dx=q[0]-p[0],dz=q[2]-p[2],len=Math.hypot(dx,dz)
+    if(len<.2||((p[0]+q[0])/2-cx)**2+((p[2]+q[2])/2-cz)**2>(16+len/2)**2)continue
+    let cloth=false
+    for(let i=0;i<hemmed&&!cloth;i++){
+      const h=points[i],t=clamp(((h.x-p[0])*dx+(h.z-p[2])*dz)/(len*len),0,1)
+      cloth=(h.x-p[0]-dx*t)**2+(h.z-p[2]-dz*t)**2<.0625&&abs(h.y-p[1])<.3
+    }
+    if(cloth)continue
+    const r=rng(floor(p[0]*7919+p[2]*104729+q[2]*1301))
+    for(let s=r(.03,.18);s<len-.03;s+=r(.12,.27)){
+      const t=s/len,x=p[0]+dx*t,y=p[1]+(q[1]-p[1])*t,z=p[2]+dz*t
+      if((x-cx)**2+(z-cz)**2>16**2)continue
+      const patch=region(world,x,z)
+      if(!patch||!clear(world,x,z,.03))continue
+      const ground=surfaceHeight(patch,x,z,true)
+      if(y-ground<1||y-ground>5.6)continue
+      const lamp=nearestLamp(world.lamps??[],x,y-.8,z)
+      points.push({x,y,z,flex:0,cloth:false,ground,lamp,space:0,offset:r(),freq:r(.9,2.7),size:r(.0058,.0088)})
+    }
   }
   return points
 }
@@ -159,15 +215,16 @@ export function runoffDrops(state,p,t,d,emit){
     const nominal=surfaceHeight(patch,tx,tz,true)
     const hit=wetPoint(state.contact,tx,tz,nominal)
     const travel=y-hit.y-.0024
-    if(travel<.9||travel>4.2)continue
+    if(travel<.9||travel>5.8)continue
     const fall=4.905*dt*dt
     if(fall<travel){
-      const h=min(2*(travel-fall),size*1.4+.097*dt)
+      // A falling drop spreads its light along the blur it sweeps out.
+      const h=min(2*(travel-fall),size*1.4+9.81*dt*shutter)
       const glint=lampGlint(p.lamp,x,y-fall,z)
-      emit(bead,x+sx*fall,y-fall,z+sz*fall,size,h,.71*fade,sx,sz,0,glint)
+      emit(bead,x+sx*fall,y-fall,z+sz*fall,size,h,.71*fade*min(1,4*size/h)**.8,sx,sz,0,glint)
       // A thinner satellite separates from the neck behind large drops.
       if(size>.009&&dt>.06)emit(bead,x+sx*fall,y-fall+dt*.149,z+sz*fall,
-        size*.56,h*.59,.38*fade,sx,sz,0,glint)
+        size*.56,h*.59,.38*fade*min(1,4*size/h)**.8,sx,sz,0,glint)
     }else if(d<65){
       spray(state,{x:x+sx*travel,z:z+sz*travel,ground:y-travel,bowl:hit.bowl,lamp:p.lamp},
         dt-sqrt(travel/4.905),seed,d,.98,emit,true)

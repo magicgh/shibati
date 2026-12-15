@@ -1,7 +1,9 @@
 import {M,PI,TAU,cos,sin,rng,tint,mix,abs,max} from '../math.js'
 
-// A thrown foot bears on the wood. The floor of the well is 21% up from
-// the foot, and the last two glaze bands curl over the rim of the plate.
+// A thrown foot ring bears on the wood around a recessed, glazed base. A
+// plate keeps a flat floor 21% up from the foot for the food; a saucer's
+// well curves down from its lowest sauce line. The last two glaze bands
+// curl over the rim.
 const cream=0xeee0c4,blue=0x305177,clay=0x553528
 const power=(x,p)=>Math.sign(x)*abs(x)**p
 export function ware(f,seed,{square=false,bowl=false,h=bowl?.046:.031,
@@ -14,28 +16,32 @@ export function ware(f,seed,{square=false,bowl=false,h=bowl?.046:.031,
     const a=j*TAU/n,k=wave(a)*r,p=square?.51:1
     return [power(cos(a),p)*x*k,h*t,power(sin(a),p)*z*k]
   }
+  const well=bowl?[[.656,.288,c,.94],[.58,.215,c,.8],[.45,.175,c,.83],[.26,.157,c,.86]]:[[.622,.21,c,.94]]
   const bands=[
+    [.4,.072,c,.6],[.452,0,foot,.5],
     [.49,0,foot,.46],[.549,.146,foot,.71],[.72,.287,c,.79],
     [.97,.855,c,.91],[1,.964,rim,.95],[.978,1,c,1.11],[.936,.935,c,1.15],
-    [.91,.875,rim,1.08],[.622,.21,c,.94]
+    [.91,.875,rim,1.08],...well
   ]
   const rings=bands.map(([r,t])=>Array.from({length:n},(_,j)=>point(j,r,t)))
+  const last=rings.at(-1),floor=h*(bowl?.152:.21)
   for(let j=0;j<n;j++){
     const l=(j+1)%n
     for(let i=1;i<bands.length;i++){
       const [,,paint,b]=bands[i]
       const a=rings[i-1],d=rings[i]
       const shine=1+.095*cos(j*.53+seed)
-      const worn=i===7&&(seed+j*19)%11===0
-      f.face(a[j],a[l],d[l],d[j],i===5?M.glass:M.plain,worn?c:paint,
-        i===8?[1.11,1.07,.77,.81]:i===5?[.95,shine,1.27,1.2]:b*shine)
+      const worn=i===9&&(seed+j*19)%11===0
+      f.face(a[j],a[l],d[l],d[j],i===7?M.glass:M.plain,worn?c:paint,
+        i===10?[1.11,1.07,.77,.81]:i===7?[.95,shine,1.27,1.2]:b*shine)
     }
-    const p=rings[0]
+    const p=rings[2]
     f.face(point(j,.703,.009),point(l,.703,.009),p[l],p[j],M.wood,0x683422,
       [1.04,1.06,.32,.34])
     if(!(j%2)){
-      const q=rings[8]
-      f.face([0,h*.21,0],q[j],q[l],q[(j+2)%n],M.plain,c,[.97,.89,.88,.84])
+      const q=rings[0],m=(j+2)%n
+      f.face([0,floor,0],last[j],last[l],last[m],M.plain,c,[.97,.89,.88,.84])
+      f.face([0,h*.072,0],q[m],q[l],q[j],M.plain,c,.58)
     }
   }
   return h*.21

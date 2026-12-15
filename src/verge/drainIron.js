@@ -25,8 +25,8 @@ function cuts(g){
   return (d,w,recess=false)=>{
     const p=new Path2D(d)
     const steps=recess
-      ?[[.9,1.2,1.08,'#b2a188'],[-.38,-.46,1.04,'#302a23'],[0,0,.69,'#44372e']]
-      :[[1.6,2.2,1.31,'#241e19'],[.7,1.1,1.3,'#453830'],[-.82,-.9,1.06,'#b8ac92'],[0,0,1,'#857d6c']]
+      ?[[.9,1.2,1.08,'#7c7366'],[-.38,-.46,1.04,'#302a23'],[0,0,.69,'#44372e']]
+      :[[1.6,2.2,1.31,'#241e19'],[.7,1.1,1.3,'#453830'],[-.82,-.9,1.06,'#97948c'],[0,0,1,'#6e6b64']]
     for(const [dx,dy,f,c] of steps){
       g.save();g.translate(dx,dy);g.strokeStyle=c;g.lineWidth=w*f;g.stroke(p);g.restore()
     }
@@ -49,7 +49,13 @@ function casting(g,W,H,seed,round){
   for(const [x,c] of [[0,'#524b43'],[.23,'#71695f'],[.48,'#595856'],[.7,'#645d50'],[.89,'#62594f'],[1,'#483931']])surface.addColorStop(x,c)
   g.fillStyle=surface;g.fillRect(0,0,360,360)
   for(let k=0;k<42;k++)
-    bloom(r(-8,365),r(0,360),r(17,81),r(14,57),['#362e22','#8c4826','#dddacf','#47382c'][k%4],r(.12,.49))
+    bloom(r(-8,365),r(0,360),r(17,81),r(14,57),['#362e22','#6a4630','#77736b','#47382c'][k%4],r(.12,.49))
+  // Packed grit and soil in the low ground of the casting. It is laid
+  // before the raised pattern, whose crowns stay bare and polished.
+  for(let k=0;k<150;k++){
+    const a=r(0,TAU),d=180*Math.sqrt(r(.04,1))
+    bloom(180+d*cos(a),180+d*sin(a),r(6,30),r(5,24),['#4e4233','#5d4f3c','#3b3229','#6a5c47'][k%4],r(.2,.58)*(.55+.45*d/180))
+  }
   if(!round){
     // Dirt collects in the scored channels. The two recessed name strips
     // interrupt the grid. No dates or modern inventory tags.
@@ -112,9 +118,9 @@ function casting(g,W,H,seed,round){
   for(let k=0;k<38;k++){
     const a=r(0,TAU),radius=r(80,190)
     const x=180+radius*cos(a),y=180+radius*sin(a)
-    bloom(x,y,r(4,42),r(5,37),['#93390b','#201810','#a3622d'][k%3],r(.07,.41))
+    bloom(x,y,r(4,42),r(5,37),['#6e3514','#201810','#7c4a26'][k%3],r(.07,.41))
     for(let j=0;j<14;j++){
-      g.fillStyle=j%2?'#5335246a':'#a8602954'
+      g.fillStyle=j%2?'#5335246a':'#7048305a'
       g.fillRect(x+r(-9,9),y+r(-10,10),r(.47,2),r(.36,1.95))
     }
   }
@@ -153,13 +159,14 @@ function casting(g,W,H,seed,round){
     const wheel=limit(1-Math.abs(a+b*scratch-shift+11*sin(.042*y))/94)
     const n=.39*field(x,y,46)+.26*field(x,y,17)+.17*field(x,y,8)+.11*field(x,y,3)+.07*r()
     const scratchLine=field(x*2.3+y*.77,y*.13,2.67)
-    const oxide=limit(4*(n+.196*edge*edge-.54)-wheel*.79)
+    const oxide=limit(4*(n+.23*edge*edge-.62)-wheel*.79)
     const pit=limit((field(x,y,1.58)+.53*n-.98)*4.8)
     const mud=limit(2.43*(field(x+83,y-21,32)+.45*edge-.952))
     const high=wheel*limit((scratchLine-.29)*1.65)
-    const red=41+oxide*84+high*102+mud*11
-    const green=36+oxide*25+high*112+mud*21
-    const blue=31-oxide*9+high*118+mud*5
+    // Old oxide is brown scale, not fresh orange bloom.
+    const red=41+oxide*60+high*102+mud*11
+    const green=36+oxide*21+high*112+mud*21
+    const blue=31-oxide*10+high*118+mud*5
     const alpha=.116+.39*oxide+.46*mud+.32*pit+.17*high
     const pos=(j*272+i)*4
     pixels.data[pos]=red*(1-.64*pit)
@@ -174,7 +181,7 @@ function casting(g,W,H,seed,round){
     const x=180+cos(a)*168*u,y=180+sin(a)*168*u
     for(let k=0;k<95;k++){
       const px=x+r(-16,16),py=y+r(-18,18)
-      g.fillStyle=['#81421dcf','#391f12aa','#462618bd','#b7713286','#302213b5'][k%5]
+      g.fillStyle=['#5f3a20c8','#391f12aa','#462618bd','#7a553686','#302213b5'][k%5]
       g.fillRect(px,py,r(.3,2.93),r(.4,2.27))
     }
   }

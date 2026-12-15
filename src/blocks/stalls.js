@@ -4,6 +4,7 @@ import { wearCard } from '../wallMasks.js'
 import { M, PI, TAU, cos, sin, rng, min, max, floor, mix, tint } from '../math.js'
 
 import { placard, counterWear } from './stallTags.js'
+import { closure } from '../routines/closures.js'
 
 const wood = 0x715139
 const iron = 0x493e32
@@ -623,6 +624,9 @@ export default function stalls(f,width,depth,seed=0){
     const {g,work}=alcove(f.child(x,0,0),w,r,trade,aging,offer)
     const build=[tailor,cobbler,sundries,barber][trade]
     build(g,work,r)
+    // At night each display is let down behind a woven plastic sheet, tied
+    // to rings in the sill. The boarded gate beside it stays as it is.
+    closure(g,'supplies',[[-work*.5,work*.5,.157,2.042,0]],'tarp')
     f.w.detail(2,()=>counterWear(g,work,trade,aging,offer))
     partyWall(f,x+w*.5,.173,r)
   }

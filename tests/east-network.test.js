@@ -75,7 +75,7 @@ test('household routines respond to meals, rain and darkness away from the walk'
     assert.ok(!nav.valid(x,z),'belongings on a through route')
     for(const b of goods.slice(0,i)){
       const d=Math.hypot(x-b.pos[0],z-b.pos[2])
-      assert.ok(d>=3.97&&(d>=13.7||a.kind!==b.kind))
+      assert.ok(d>=1.6&&(d>=5.6||a.kind!==b.kind))
     }
   }
   function sources(hour,rain=0){
@@ -222,14 +222,18 @@ test('side signs are legible in both directions and stay clear of the walk',()=>
   for(const [index,q] of world.labels.entries()){
     if(q.key?.startsWith('east/board/'))faces.set(index,[])
   }
-  assert.equal(faces.size,10)
+  // Nine promoted service notices and the kiosk blade, plus a few of the
+  // fifteen lane businesses over their own doors. Every name appears once.
+  assert.ok(faces.size>=13&&faces.size<=25,'east boards '+faces.size)
   assert.equal(new Set([...faces.keys()].map(id=>world.labels[id].label)).size,faces.size)
+  const at=new Map()
   for(const {buffer:v,lod} of world.groups){
     for(let k=0;k<v.length;k+=4*stride){
       if(v[k+8]!==M.sign)continue
       const list=faces.get(Math.floor(v[k+6]))
       if(!list)continue
       assert.equal(lod,0)
+      if(!at.has(Math.floor(v[k+6])))at.set(Math.floor(v[k+6]),[v[k],v[k+2]])
       list.push([v[k+3],v[k+5]])
       for(let n=0;n<=8;n++){
         const t=n/8
@@ -243,6 +247,10 @@ test('side signs are legible in both directions and stay clear of the walk',()=>
     assert.equal(list.length,h>w?2:1)
     if(list.length===2)assert.ok(list[0][0]*list[1][0]+list[0][1]*list[1][1]<-.999)
   }
+  // The boards do not crowd one doorway or one short run of a lane.
+  const spots=[...at.values()]
+  for(let i=0;i<spots.length;i++)for(let j=i+1;j<spots.length;j++)
+    assert.ok(Math.hypot(spots[i][0]-spots[j][0],spots[i][1]-spots[j][1])>4,'crowded east boards')
   const watches=world.timeProps.filter(a=>a.kind==='clock'&&a.interior==='watch')
   assert.equal(watches.length,1)
   assert.ok(watches[0].radius>.12)

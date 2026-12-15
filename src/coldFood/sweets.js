@@ -1,6 +1,6 @@
 // The two enamel bowls hold the unsweetened rice preparations in cooling
 // water. Only the portions handed over the counter have dark sugar syrup.
-import { M, TAU, PI, cos, sin, clamp, hypot, max, mix, sqrt, tint, unit } from '../math.js'
+import { M, TAU, PI, cos, sin, clamp, hypot, max, mix, sqrt, tint, unit, smooth } from '../math.js'
 import { grid, colorMix } from '../humanMesh.js'
 
 // Draw the discoloured waterline separately from the level fill. Each ring
@@ -69,49 +69,37 @@ export function shavedIce(f,r,hot,sold){
   }
 }
 
-// A droplet thickens at its leading end as it falls through a perforated
-// scoop. Instead of a flat white stroke, follow the bent centreline with
-// rounded shoulders, a lit crest and a thin, syrup-coloured submerged tail.
+// Rice paste dropped through a colander sets as a plump, translucent
+// tadpole: a round head about the width of a finger nail and a curled
+// tail. They float half awash, so only the upper side shows above water.
+const along=[.012,.08,.22,.45,.72,1]
 export function liangxia(f,r,y,radius,count,sweet=false){
   const phase=r(-PI,PI)
+  const water=sweet?0x7a3510:0xa3a693
   for(let i=0;i<count;i++){
     const a=2.39996*i+phase+r(-.164,.164)
-    const length=r(.018,.041)*(sweet?.863:1)
-    const width=r(.00267,.00499)
-    const bend=length*r(-.246,.246)
+    const length=r(.022,.032)*(sweet?.9:1)
+    const width=r(.0038,.005)
+    const bend=length*r(-.32,.32)
     const dist=(radius-.55*length-width)*sqrt((i+r())/count)
     const x=cos(a)*dist,z=sin(a)*dist
     // The last scoop has cleared a space around the ladle.
     if(!sweet&&hypot(x+.054,z-.033)<.055)continue
     const angle=PI*.5-a+r(-1.33,1.24)+.36*sin(x*31+z*25)
-    const deep=i%6===0||i%13===3
-    const h=deep?.00056:r(.00174,.0045)
-    const g=f.child(x,y,z,angle)
-    const hue=sweet?(deep?0xb37539:0xffde9b):(deep?0xc5c8a9:0xf1eace)
-    const col=tint(hue,r(.883,1.055))
-    g.w.detail(i%3?2:3,()=>{
-      const strip=[0,.111,.307,.633,1]
-      let last
-      for(const t of strip){
-        const u=(t-.5)*length,d=bend*t*t,angle=Math.atan2(2*bend*t,length)
-        const k=.036+2.58*(1-t)*sqrt(t)
-        const j=width*k,ny=sin(angle),nx=cos(angle)
-        const row=[-1,-.233,1].map((side,i)=>{
-          const dy=i===1?1:-.17
-          return {
-            at:g.at(u-ny*j*side,h*k*dy-.00024,d+nx*j*side),
-            normal:g.dir(unit([-ny*side-.34*(.25-t),i===1?1:.46,nx*side])),
-            shade:(i===1?1.14:i?.74:.55)*(1-.32*t)*(.84+.18*k)
-          }
-        })
-        if(last)for(let j=0;j<2;j++){
-          const points=[last[j],row[j],row[j+1],last[j+1]]
-          f.w.emit(...points.map(p=>p.at),M.plain,col,points.map(p=>p.shade),
-            [.12,.32,.016,.003],points.map(p=>p.normal))
-        }
-        last=row
-      }
-    })
+    // Lower drops are seen through the water and lose their whiteness.
+    const deep=i%5===0||i%13===3
+    const lift=deep?-.0021:r(-.0012,-.0004)
+    const g=f.child(x,y+lift,z,angle)
+    const hue=sweet?(deep?0xb57a3c:0xf3d59c):(deep?0xbcc0ae:0xe2e3d6)
+    const col=tint(hue,r(.94,1.04))
+    g.w.detail(i%3?2:3,()=>grid(g,5,along.length-1,M.glass,col,(u,v,i,j)=>{
+      const t=along[j],s=u*TAU
+      const k=t<.22?sqrt(max(0,1-((.22-t)/.22)**2)):.12+.88*(1-(t-.22)/.78)**1.1
+      const w=width*k,cx=(t-.3)*length,cz=bend*t*t
+      const nose=t<.22?-(1-t/.22)*1.3:.12
+      return [cx,.74*w*sin(s),cz+w*cos(s),(.5+.58*max(0,sin(s)))*(1-.2*t),
+        colorMix(col,water,.5*t*t+(sin(s)<0?.3:0)),unit([nose,sin(s)/.74,cos(s)]),.57+cx,.32+cz]
+    },true))
   }
 }
 
@@ -139,11 +127,14 @@ export function lianggao(f,r,scale,served=false){
     const stream=max(0,cos(a-.41))**28+.67*max(0,cos(a-3.9))**25
     return clamp((j-8.73)*.805+d+stream*6.23)
   }
-  const porcelain=served?0xffedc8:0xf8efd0
-  grid(f,n,cakeProfile.length-1,M.plain,porcelain,(u,v,i,j)=>{
+  // Set rice jelly is translucent. Light scatters through it like skin, and
+  // its lower wall takes on the water and enamel behind it.
+  const jelly=served?0xf0eadb:0xe6e7dd
+  grid(f,n,cakeProfile.length-1,M.skin,jelly,(u,v,i,j)=>{
     const a=u*TAU,p=shoulder(a,j)
     const syrup=coating(a,j)
-    const color=colorMix(porcelain,0x742204,syrup)
+    const body=colorMix(jelly,served?0xd2bf9c:0xacb19f,.68*(1-smooth(.08,.75,v)))
+    const color=colorMix(body,0x742204,syrup)
     const shade=.63+.36*Math.min(1,4*v)+.062*cos(a*4+phase)*sin(PI*v)
     return [...p,shade,color]
   },true)

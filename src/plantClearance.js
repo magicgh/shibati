@@ -4,8 +4,9 @@ import { M, stride as D, min, max, abs } from './math.js'
 // balcony or sloping eave is respected independently of the house footprint.
 // Index by builder cell. A subsequent planter visits only newly appended faces.
 const scanned=new WeakMap()
+// Peel also forms whole plain walls, such as the tall lane-end panels.
 const active=new Set([M.render,M.brick,M.wood,M.plank,M.tile,M.glass,M.block,M.roof,
-  M.concrete,M.shutter,M.mesh,M.sign,M.grate,M.metal])
+  M.concrete,M.shutter,M.mesh,M.sign,M.grate,M.metal,M.peel])
 function boxes(g){
   let cache=scanned.get(g)
   if(!cache)scanned.set(g,cache={n:0,items:[]})

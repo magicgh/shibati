@@ -84,7 +84,7 @@ test('The blanching bath bubbles at its real water line and the broth stays insi
   const pots=stock.steam.filter(p=>p.heat==='pot')
   assert.equal(pots.length,2)
   assert.ok(pots.every(p=>p.weight>0))
-  const left=.901+.026*stock.plan.level,right=.861+.046*stock.plan.stock
+  const left=stock.plan.water,right=.861+.046*stock.plan.stock
   assert.ok(Math.abs(pots[0].pos[1]-y-left-.008)<1e-6)
   assert.ok(Math.abs(pots[1].pos[1]-y-right-.008)<1e-6)
   const frames=new Set()

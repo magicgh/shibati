@@ -6,7 +6,7 @@ import { trim, cylinder } from './interiorProps.js'
 import { fridgeLetters,delivery } from './noodleLabels.js'
 import { noodlePrices } from './noodleMenu.js'
 import { cupRing } from './interiorWear.js'
-import { bowl, chiliOil, chopsticks, garnish, oilDrops, spoon, contact } from './noodlePottery.js'
+import { bowl, chiliOil, chopsticks, garnish, oilDrops, spoon, contact, innerRadius } from './noodlePottery.js'
 
 function condiments(f,x,y,z,second){
   const q=f.child(x,y,z,.064)
@@ -31,7 +31,7 @@ function condiments(f,x,y,z,second){
     })
   }
   const h=bowl(q,.047,.013,0,.064,second?'blue':'enamel')
-  const fill=second?.037:.031,reach=second?.0539:.0503
+  const fill=second?.037:.031,reach=.064*innerRadius(fill/(.064*.737),.18,.064*.737)
   const dish=q.child(.047,.013,0)
   chiliOil(dish,fill,reach,second?0x912509:0x711905)
   garnish(dish,0,fill,0,reach*.927,'oil',second?441:881,61)
@@ -177,7 +177,7 @@ function fridge(f,a,d){
   const w=.751,h=1.798,depth=.55,x=a-.542
   const q=f.child(x,0,d-.316)
   q.barrier(0,0,w,depth)
-  for(let t of [-1,1])for(let i of [-1,1])cylinder(q,.312*t,.011,.191*i,.034,.064,0x3c3931,M.metal,6)
+  for(let t of [-1,1])for(let i of [-1,1])cylinder(q,.312*t,.009,.191*i,.034,.066,0x3c3931,M.metal,6)
   q.box(0,.919,.018,w,h-.064,.506,M.metal,0xaaa99d,.93)
   q.box(0,.919,-.237,w-.012,h-.074,.019,M.plain,0x494741)
   q.box(0,.079,-.23,w-.026,.067,.037,M.metal,0x706959)

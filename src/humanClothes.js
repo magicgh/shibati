@@ -5,7 +5,7 @@ import { apronSkirt, uniformDetails } from './uniform.js'
 import { grip, hand, wristRing } from './humanHands.js'
 import { shoulderTowel } from './humanPorter.js'
 import { grid, colorMix } from './humanMesh.js'
-import { M, abs, clamp, cos, max, min, mix, sin, smooth, tint, PI, TAU } from './math.js'
+import { M, abs, clamp, cos, floor, max, min, mix, sin, smooth, tint, PI, TAU } from './math.js'
 import { line, oval, rings, surface } from './model.js'
 
 const seg=lod=>[18,12,8,6][lod]
@@ -53,9 +53,10 @@ function shoe(f,p,lod,side){
   const slip=p.footwear==='cloth'||p.footwear==='loafer'||p.footwear==='rubber'
   const open=p.footwear==='sandal'
   const canvas=p.porter||p.role==='repair'?(p.variant>.38?0x747344:0x575e3d):p.feminine?0x78726b:0x434953
-  const upper=work?canvas:casual?(p.style===1?0xa3937f:0x404853):
+  const white=casual&&p.shoe&&(p.shoe>>16)>0xa0
+  const upper=work?canvas:casual?(p.shoe||(p.style===1?0xa3937f:0x404853)):
     p.footwear==='cloth'?p.feminine?0x363036:0x252529:p.footwear==='rubber'?0x323433:p.style===4?0x5b3429:0x322e29
-  const rubber=work?0x413f2d:casual?0xb1a896:p.footwear==='cloth'?0x807766:0x3d362d
+  const rubber=work?0x413f2d:white?0xe2ded3:casual?0xb1a896:p.footwear==='cloth'?0x807766:0x3d362d
   const n=work&&lod===0?22:[16,12,8,6][lod]
   const size=p.feminine?.935:1
   // The overshoe tapers towards the toes, with a raised instep and heel.
@@ -102,7 +103,8 @@ function shoe(f,p,lod,side){
     }
     line(f,[[side*.043,.026,-.052],[side*.047,.046,-.012],
       [side*.049,.043,.049],[side*.042,.027,.077]],.0022,M.cloth,tint(upper,1.17),4)
-    if(casual)line(f,[[side*.044,.038,-.062],[side*.05,.055,-.024],[side*.047,.054,.041]],.0041,M.cloth,rubber,4)
+    if(casual)line(f,[[side*.044,.038,-.062],[side*.05,.055,-.024],[side*.047,.054,.041]],.0041,M.cloth,
+      white?[0x2f4f9a,0xa8332c,0x2c6f68,0x3a3a40][floor(p.variant*4)]:rubber,4)
   }
 }
 
@@ -163,11 +165,44 @@ function canvasShoe(f,lod,n,row,layers,upper,rubber){
   }
 }
 
+const legWeave=p=>p.legPrint??(p.cut==='work'?print.oil:p.cut==='denim'||p.cut==='rolled'?print.denim:print.twill)
+
+// Lengthwise tape down the outer seam of track trousers.
+function legTape(f,p,profile,point,angle){
+  for(const k of [-1,1]){
+    grid(f,1,profile.length-1,M.cloth,p.legStripe,(u,v,i,j)=>{
+      const q=point(profile[j],angle+k*.105-(u-.5)*.09,.0011)
+      q[4]=tint(p.legStripe,.94+.06*u);q[7]=textile(print.plain,profile[j][1],true)
+      return q
+    })
+  }
+}
+
+// A lighter trouser leg for the middle distance, with the same folds as
+// fabric() but keeping the weave and any tape down the side.
+function trouserFar(f,p,rows,n,lod,seed,side){
+  const weave=legWeave(p),phi=seed*6.3
+  const point=(row,a,extra=0)=>{
+    const [x,y,z,w,r,ao=1]=row
+    const t=clamp((y-rows[0][1])/max(.001,rows.at(-1)[1]-rows[0][1]))
+    const strength=sin(t*PI)**.61
+    const crease=max(0,1-abs(y+.429)/.079)
+    const tension=sin(a*3+phi+y*18)+.68*sin(a*4-3*y+phi)
+    const flow=cos(a*6-2.1*y+phi)+.42*cos(a*8+6*y)
+    const ripple=sin(a*2+y*94+phi)*(.45+.55*abs(sin(a)))
+    const tuck=(.022*flow+.013*tension+.054*crease*ripple)*strength
+    return [x+(w*(1+tuck)+extra)*cos(a),y+.0043*strength*(tension*.43+crease*flow*.57),
+      z+(r*(1+tuck)+extra)*sin(a),ao*(1+1.4*tuck),p.pants,null,a/TAU,textile(weave,y,true)]
+  }
+  grid(f,n,rows.length-1,M.cloth,p.pants,(u,v,i,j)=>point(rows[j],u*TAU),true)
+  if(p.legStripe)legTape(f,p,rows.slice(1,-2),point,side===1?0:PI)
+}
+
 // The front of a trouser leg is stretched over the kneecap. Shorter,
 // deeper folds gather at the back of the bend and above the shoe. The
 // piping and the pocket follow that same profile when the knee flexes.
 function trouserLeg(f,p,rows,n,side){
-  const hem=rows[1][1]
+  const hem=rows[1][1],weave=legWeave(p)
   const seed=p.variant*TAU+side*1.213
   const profile=rows.slice()
   for(const y of [hem+.034,hem+.056,hem+.092,-.557,-.504,-.47,-.459,-.442,
@@ -201,7 +236,7 @@ function trouserLeg(f,p,rows,n,side){
     const spatter=p.wet?.168*smooth(hem+.103,hem,y)*(.77+.227*sin(a*13+53*y)):0
     const dirt=tuck*cuff*(.084+.053*cos(7*a+2*seed))+spatter
     return [px,py,pz,ao*(.982+17.3*roll-spatter),colorMix(tone,0x7d694b,dirt),null,
-      a/TAU,textile(p.cut==='work'?print.oil:p.cut==='denim'||p.cut==='rolled'?print.denim:print.twill,y,true)]
+      a/TAU,textile(weave,y,true)]
   }
   grid(f,n,profile.length-1,M.cloth,p.pants,(u,v,i,j)=>point(profile[j],u*TAU),true)
   const turned=p.cut==='rolled'||p.cut==='bermuda'
@@ -222,6 +257,7 @@ function trouserLeg(f,p,rows,n,side){
   const angle=side===1?0:PI
   const edge=profile.slice(1,-3).map(row=>point(row,angle,.00067))
   line(f,edge,.00151,M.cloth,tint(p.pants,.811),3)
+  if(p.legStripe)legTape(f,p,profile.slice(1,-3),point,angle)
   if(p.cut==='work'){
     const panel=(u,v,d=0)=>{
       const y=-.231-.125*v+.006*sin(PI*u)
@@ -282,10 +318,17 @@ function legs(part,p,lod){
     p.cut==='crop'?1.124:p.cut==='rolled'?1.16:!p.cut&&feminine&&p.motif%2===1?.84:1
   const n=seg(lod)
   part('hip',f=>{
-    rings(f,[[0,-.081,-.012,.071,.062,.77],[0,-.066,-.012,.138*width,.09,.898],
+    const seat=[[0,-.081,-.012,.071,.062,.77],[0,-.066,-.012,.138*width,.09,.898],
       [0,-.027,-.012,.161*width,.106*width,.95],[0,.035,-.006,.154*width,.103*width,1],
-      [0,.098,0,.145*width,.097*width,.77],[0,.109,0,.137*width,.083*width,.54]],M.cloth,pants,n)
-    const belt=p.look?['open','pencil','post'].includes(p.look):style===2
+      [0,.098,0,.145*width,.097*width,.77],[0,.109,0,.137*width,.083*width,.54]]
+    if(lod<=2){
+      const weave=legWeave(p)
+      grid(f,n,seat.length-1,M.cloth,pants,(u,v,i,j)=>{
+        const [x,y,z,a,b,ao]=seat[j],t=u*TAU
+        return [x+a*cos(t),y,z+b*sin(t),ao,pants,null,u,textile(weave,y,true)]
+      },true)
+    }else rings(f,seat,M.cloth,pants,n)
+    const belt=p.look?['open','pencil','post'].includes(p.top??p.look):style===2
     if(lod<=1&&belt&&!p.jacket){
       rings(f,[[0,.063,-.003,.164*width,.113*width],[0,.092,-.002,.16*width,.112*width]],M.plain,0x382b22,n)
       f.box(.003,.078,.111*width,.041,.029,.006,M.metal,0x867661)
@@ -322,7 +365,8 @@ function legs(part,p,lod){
       if(lod===0)trouserLeg(f,p,rows,n,sign)
       else{
         const reduced=rows.filter((_,j)=>j===1||j===rows.length-1||j%(lod===1?2:lod===2?3:4)===0)
-        fabric(f,reduced,pants,n,lod,'leg',p.variant+sign*.21)
+        if(lod<=2)trouserFar(f,p,reduced,n,lod,p.variant+sign*.21,sign)
+        else fabric(f,reduced,pants,n,lod,'leg',p.variant+sign*.21)
         if(p.cut==='rolled'||p.cut==='bermuda')seam(f,rows,hem,hem+.043,tint(pants,1.296),n)
       }
       if(hem>-.8||lod<=1||p.footwear==='sandal')calf(f,p,lod,sign,hem,width)
@@ -331,26 +375,40 @@ function legs(part,p,lod){
   }
 }
 
+// The look names a style. The top names how that garment is cut and closed.
+const tailoredTops=new Set(['open','pencil','check','plaid','repair','post','field','pea','polo','twill',
+  'tailor','porter','hawker','blouse','suit','mao','camo','smock','leather','overshirt'])
+const knitTops=new Set(['vest','cardigan','rib','sweater','pullover','turtle'])
+const pocketedTops=new Set(['repair','field','post','mao','camo'])
+
 function torso(part,p,lod){
   const {feminine,jacket,coat,style,build,shirt,skin,motif,age}=p
   const {look,pattern:dye=0}=p
-  const strap=look==='singlet',vest=look==='vest'
-  const knit=vest||look==='cardigan'||look==='rib'||look==='sweater'||look==='pullover'
-  const frog=look==='traditional'||look==='mandarin'||look==='tunic'
-  const polo=look==='polo'
-  const layered=vest||look==='cardigan'
+  const top=p.top??look
+  const strap=top==='singlet',vest=top==='vest',turtle=top==='turtle'
+  const knit=knitTops.has(top)
+  const frog=top==='traditional'||top==='mandarin'||top==='tunic'
+  const sporty=top==='track'||top==='school'
+  const polo=top==='polo'||sporty&&!jacket&&p.warm
+  const zipTop=sporty&&!polo
+  const suit=top==='suit',down=top==='down',mao=top==='mao'
+  const layered=vest||top==='cardigan'
+  // An unfastened front or the V of an old suit shows a second garment.
+  const split=suit||!!p.open&&!polo
+  const lower=mao||top==='smock'||top==='camo'
   const loose=p.loose??0,paunch=p.belly??0
-  const long=look==='tunic'||look==='pea'||look==='cardigan'
+  const long=top==='tunic'||top==='pea'||top==='cardigan'||suit||down&&feminine
   const mass=.56+.44*build
-  const fill=coat?.018:jacket?.01:0
+  const fill=(coat?.018:jacket?.01:0)*(down?1.7:1)
   const hip=(feminine?.187:.184)*mass+fill+.009*loose
   const waist=(feminine?.145:.155)*mass+fill+.009*age+.012*loose
   const chest=(feminine?.164:.182)*mass+fill+.006*loose
   const depth=(feminine?.116:.119)*mass+fill+.006*loose
-  const tucked=!jacket&&(look?['open','pencil','post'].includes(look):style===2)
-  const hem=tucked?.067:long?-.102:coat&&feminine?-.09:vest||strap?.042:
-    (style===5?-.049:-.017)-.032*loose+.022*sin(p.variant*26)
-  const puff=jacket&&(look==='quilt'||look==='padded'||!look&&(style===0||style===1))
+  const tucked=!jacket&&!split&&(look?['open','pencil','post'].includes(top):style===2)
+  const cropped=top==='leather'?.024:zipTop?.004:mao||top==='camo'?-.052:top==='smock'?-.068:null
+  const hem=tucked?.067:long?-.102:cropped??(coat&&feminine?-.09:vest||strap?.042:
+    (style===5?-.049:-.017)-.032*loose+.022*sin(p.variant*26))
+  const puff=jacket&&(top==='quilt'||top==='padded'||!look&&(style===0||style===1))||down
   const rows=[
     [0,hem-.009,-.012,hip*.73,depth*.73,.54],[0,hem,-.011,hip,depth*1.068,.9],
     [0,hem+.012,-.011,hip*1.012,depth*1.081,1],
@@ -395,13 +453,16 @@ function torso(part,p,lod){
     rows[4]=[0,.122,.001,waist+.009,depth,1]
   }
   if(puff){
+    // Down baffles are deeper and closer than the stitched cotton wadding.
+    const pinch=down?.0072:.004,swell=down?.0052:.003
     for(let j=8;j>0;j--){
       const y=.004+j*.043
+      if(y<hem+.02)continue
       const row=section(rows,y)
-      row[3]-=.004;row[4]-=.003;row[5]=.816
+      row[3]-=pinch;row[4]-=pinch*.75;row[5]=down?.76:.816
       const next=rows.findIndex(v=>v[1]>=y)
       const a=section(rows,y-.018),b=section(rows,y+.018)
-      for(const r of [a,b]){r[3]+=.003;r[4]+=.003}
+      for(const r of [a,b]){r[3]+=swell;r[4]+=swell}
       rows.splice(next,0,a,row,b)
       rows.sort((a,b)=>a[1]-b[1])
     }
@@ -411,16 +472,16 @@ function torso(part,p,lod){
         rows.splice((rows[i][5]??1)>(rows[i-1][5]??1)?i:i-1,1)
     }
   }
-  const tailored=look?['open','pencil','check','plaid','repair','post','field','pea','polo','twill',
-    'tailor','porter','hawker','blouse'].includes(look):!jacket&&(style===2||style===3||motif===4)
-  const scarf=coat&&p.gear!==4&&(look?['padded','rib','quilt','pea','blouse'].includes(look):motif!==0)
-  const vee=tailored||layered||look==='sprigs'||!look&&style===4
-  const open=!scarf&&(look?layered||jacket&&tailored||look==='repair':jacket&&(style===2||style===3||style===5))
-  const drop=scarf?.019:layered?.143:frog?.022:strap?.093:look==='open'?.104:open?.092:jacket?.031:vee?.065:feminine?.048:.034
+  const tailored=look?tailoredTops.has(top):!jacket&&(style===2||style===3||motif===4)
+  const scarf=coat&&p.gear!==4&&(look?['padded','rib','quilt','pea','blouse','down','mao'].includes(top):motif!==0)
+  const vee=tailored&&!mao||layered||top==='sprigs'||!look&&style===4
+  const open=!scarf&&!split&&!mao&&(look?layered||jacket&&tailored||top==='repair':jacket&&(style===2||style===3||style===5))
+  const drop=scarf?.019:layered?.143:frog?.022:strap?.093:top==='open'?.104:open?.092:split?.03:
+    turtle?.018:jacket?.031:vee?.065:feminine?.048:.034
+  const reach=layered?.105:strap?.088:frog?.067:polo?.071:turtle?.064:(feminine?.078:.076)+(jacket?.006:0)
   const neckline=(a)=>{
     const c=cos(a),s=sin(a),front=max(0,s)
     const depth=drop*(vee||open?front*max(0,1-abs(c)*1.42)**1.42:front**2.1)
-    const reach=layered?.105:strap?.088:frog?.067:polo?.071:(feminine?.078:.076)+(jacket?.006:0)
     return [c*reach,.467-depth+.005*max(0,-s),.004+s*(.066+.019*front)+depth*.412]
   }
   const throatEdge=a=>{
@@ -428,9 +489,22 @@ function torso(part,p,lod){
     const c=cos(a),s=sin(a),front=max(0,s)
     return [.067*c,.469-.036*front**1.45+.003*max(0,-s),.004+s*(.064+.026*front)]
   }
+  // Half-width of each open front. The suit is buttoned just above the
+  // waist and falls away below it; a loose shirt or track top hangs apart.
+  function gap(y,side){
+    if(suit)return .0045+.083*smooth(.168,.455,y)**1.15+.031*smooth(.075,-.085,y)*(1+.25*side)
+    return .041+.022*smooth(.08,.43,y)+.011*sin(p.variant*17+side*2.3+y*6)+.006*side*sin(p.variant*29)
+  }
+  // The same opening as an angle on each row of the garment.
+  function parting(row,side){
+    const y=row[1],w=mix(row[3],reach,smooth(.421,.472,y))
+    return Math.asin(clamp(gap(y,side)/max(w,.012),0,.985))
+  }
   const gridWidth=lod===0?carrier||layered?48:40:lod===1?24:lod===2?12:8
   const phi=6.283*p.variant
-  function sample(row,a,offset=0){
+  const panelColor=top==='school'?p.stripe??0xe6e4dc:colorMix(shirt,0x18191d,.58)
+  const yokeY=.371
+  function sample(row,a,offset=0,layer=false){
     const [x,y,z,w,d,ao=1]=row
     const c=cos(a),s=sin(a),front=max(0,s)
     const tail=smooth(layered?.145:.228,.472,y),neck=smooth(.421,.472,y)
@@ -454,7 +528,7 @@ function torso(part,p,lod){
     const bridge=smooth(.298,.386,y)*smooth(.468,.425,y)*front**7
     const z1=mix(clothZ,max(clothZ,edge[2]*.979),bridge)+s*r
     const crease=ao*(.98+6.2*wrinkle-.069*armpit)
-    let col=shirt
+    let col=layer?p.inner:zipTop&&y>yokeY?panelColor:shirt
     const rub=max(0,abs(c)-.82)*.371+.064*smooth(hem+.081,hem+.013,y)
     col=tint(col,1+rub+.021*v-.019*armpit)
     if(p.wet&&!carrier){
@@ -470,7 +544,7 @@ function torso(part,p,lod){
       col=tint(col,1+.101*rub+.037*patch-damp-dust)
       col=colorMix(col,0x8b7656,dust*.429)
     }
-    return [x1,y1,z1,crease,col,null,a/TAU,textile(dye,y)]
+    return [x1,y1,z1,crease,col,null,a/TAU,textile(layer?p.innerPattern??print.plain:dye,y)]
   }
   apronSkirt(part,p,lod,section,rows,sample)
   function front(x,y,offset=.002){
@@ -478,13 +552,64 @@ function torso(part,p,lod){
     const q=sample(row,a,offset)
     return [q[0],q[1],q[2]]
   }
-  function band(f,y,w,col,bump=.0019,plainBand=print.plain){
-    grid(f,gridWidth,1,M.cloth,col,(u,v)=>{
-      const row=section(rows,y+w*v),q=sample(row,u*TAU,bump)
+  // The outer garment runs around the back between the two front edges.
+  // The garment beneath fills the opening and tucks under both edges.
+  const outerRange=row=>{
+    if(!split)return [0,TAU]
+    const a=PI*.5+parting(row,-1)
+    return [a,PI*2.5-parting(row,1)]
+  }
+  const innerRange=row=>[PI*.5-parting(row,1)-.07,PI*.5+parting(row,-1)+.07]
+  function band(f,y,w,col,bump=.0019,plainBand=print.plain,layer=false){
+    const closed=!split
+    const range=layer?innerRange:outerRange
+    const width=closed?gridWidth:layer?max(2,gridWidth>>3):gridWidth-(gridWidth>>3)
+    grid(f,width,1,M.cloth,col,(u,v)=>{
+      const row=section(rows,y+w*v),[a0,a1]=range(row)
+      const q=sample(row,closed?u*TAU:mix(a1,a0,u),bump-(layer?.003:0),layer)
       q[4]=col
       q[7]=textile(plainBand,y+w*v)
       return q
-    },true)
+    },closed)
+  }
+  // Flap over a patch pocket, buttoned through its point on a Mao suit.
+  function flap(f,x0,x1,y,deep,pointed){
+    const sign=Math.sign(x0+x1)
+    const edge=(u,v)=>{
+      const tip=pointed?.012*max(0,1-abs(2*u-1)*1.25):0
+      return front(mix(x0,x1,u),y-v*(deep+tip),.0062+.0014*sin(PI*v))
+    }
+    grid(f,lod?3:7,lod?1:3,M.cloth,tint(shirt,.965),(u,v)=>{
+      const q=edge(u,v),row=section(rows,y-v*deep)
+      const a=Math.acos(clamp(mix(x0,x1,u)/row[3],-1,1))
+      return [...q,.84+.15*v,tint(shirt,.965),null,a/TAU,textile(dye,y-v*deep)]
+    },false,[0,0,1])
+    if(lod)return
+    line(f,Array.from({length:9},(_,j)=>edge(j/8,1)),.0013,M.cloth,tint(shirt,.62),3)
+    line(f,Array.from({length:9},(_,j)=>{
+      const [x,yy,z]=edge(.03+.94*j/8,.82)
+      return [x,yy,z+.0006]
+    }),.0006,M.cloth,tint(shirt,1.16),3)
+    if(pointed)button(f,p,lod,front,(x0+x1)/2,y-deep-.004,.0058,.0079,true)
+    else if(sign)button(f,p,lod,front,(x0+x1)/2,y-deep*.55,.0047,.0074,true)
+  }
+  function patchPocket(f,x0,x1,y0,y1,flapped){
+    const c=tint(shirt,.94)
+    const at=(u,v,d=0)=>front(mix(x0,x1,u),mix(y1,y0,v),.0048+d+.0016*sin(PI*u)*sin(PI*v))
+    grid(f,lod?3:6,lod?2:5,M.cloth,c,(u,v)=>{
+      const row=section(rows,mix(y1,y0,v))
+      const a=Math.acos(clamp(mix(x0,x1,u)/row[3],-1,1))
+      return [...at(u,v),.92+.06*v,c,null,a/TAU,textile(dye,row[1])]
+    },false,[0,0,1])
+    if(!lod){
+      const seam=[]
+      for(let j=0;j<=6;j++)seam.push(at(.03,.06+.9*j/6,.0006))
+      for(let j=1;j<=6;j++)seam.push(at(.03+.94*j/6,.96,.0006))
+      for(let j=1;j<=6;j++)seam.push(at(.97,.96-.9*j/6,.0006))
+      line(f,seam,.00084,M.cloth,tint(shirt,1.15),3)
+    }
+    if(flapped)flap(f,x0-.003*Math.sign(x0),x1+.003*Math.sign(x1),y1+.009,.031,mao)
+    else line(f,Array.from({length:7},(_,j)=>at(j/6,0,.0006)),.0022,M.cloth,tint(shirt,.76),4)
   }
   part('body',f=>{
     const profile=lod===0?rows.slice():lod===1?rows.filter((v,j)=>j<3||j%2===0||j>=rows.length-5):
@@ -493,20 +618,44 @@ function torso(part,p,lod){
       const a=profile[j-1],b=profile[j]
       if(b[1]-a[1]>.029)profile.splice(j,0,a.map((value,k)=>.5*(value+b[k])))
     }
-    grid(f,gridWidth,profile.length-1,M.cloth,shirt,(u,v,i,j)=>sample(profile[j],TAU*u),true)
+    // A sharp colour change where the shoulder panel meets the body.
+    if(zipTop&&lod<=1){
+      const j=profile.findIndex(r=>r[1]>yokeY)
+      profile.splice(j,0,section(profile,yokeY-.0004),section(profile,yokeY+.0004))
+    }
+    if(split){
+      const inner=max(2,gridWidth>>3)
+      grid(f,gridWidth-inner,profile.length-1,M.cloth,shirt,(u,v,i,j)=>{
+        const [a0,a1]=outerRange(profile[j])
+        return sample(profile[j],mix(a1,a0,u))
+      })
+      grid(f,inner,profile.length-1,M.cloth,p.inner,(u,v,i,j)=>{
+        const [a0,a1]=innerRange(profile[j])
+        return sample(profile[j],mix(a0,a1,u),-.0032,true)
+      },false,[0,0,1])
+    }else grid(f,gridWidth,profile.length-1,M.cloth,shirt,(u,v,i,j)=>sample(profile[j],TAU*u),true)
     if(lod<=1){
       if(!tucked)band(f,hem+.004,.006,tint(shirt,.78))
-      if(knit||strap||look==='sport'){
-        band(f,hem+.003,strap?.016:.043,tint(shirt,.912),.0029,print.rib)
+      if(split&&!tucked)band(f,hem+.004,.006,tint(p.inner,.8),.0019,print.plain,true)
+      if(knit||strap||zipTop||top==='sport'||top==='leather'){
+        band(f,hem+.003,strap?.016:.043,tint(zipTop?panelColor:shirt,.912),.0029,print.rib)
         band(f,hem+.007,.0025,tint(shirt,.76),.0032)
         if(knit)band(f,hem+.035,.003,tint(shirt,.77),.0036)
       }
+      if(zipTop){
+        // Piping between the shoulder panel and the body of a track top.
+        const piping=top==='school'?shirt:p.stripe??0xe3ded2
+        band(f,yokeY-.0035,.007,piping,.0026)
+      }
       let kind=null
-      if(frog)kind='knot'
-      else if(polo||look==='henley')kind='polo'
-      else if(tailored||look==='cardigan')kind='button'
+      if(split)kind=null
+      else if(frog)kind='knot'
+      else if(polo||top==='henley')kind='polo'
+      else if(top==='leather'||zipTop)kind='zip'
+      else if(tailored||top==='cardigan')kind='button'
       else if(jacket&&!knit)kind='zip'
       if(kind)fastening(f,p,lod,front,hem,kind,scarf)
+      if(split)openFront(f,p,lod,profile)
       if(lod===0&&(jacket||tailored)){
         const yoke=[]
         for(let j=0;j<=20;j++){
@@ -517,7 +666,7 @@ function torso(part,p,lod){
         line(f,yoke,.0016,M.cloth,tint(shirt,.73),3)
       }
       for(const sign of [-1,1]){
-        if(jacket&&!knit){
+        if(jacket&&!knit&&!lower&&!suit){
           const opening=[]
           for(let j=0;j<8;j++){
             const t=j/7
@@ -527,23 +676,35 @@ function torso(part,p,lod){
           if(lod===0)line(f,opening.map(([x,y,z])=>[x+.004*sign,y,z+.0024]),
             .0033,M.cloth,tint(shirt,1.13),4)
         }
-        if(!polo&&!strap&&(tailored&&(sign===1||carrier||p.role==='repair'||look==='field'||look==='post')||
-          carrier&&jacket)){
+        if(lower)patchPocket(f,sign*.036,sign*.136,.03,.152,top!=='smock')
+        if(suit){
+          // Jetted hip pockets under a flap, and a welt on the left breast.
+          flap(f,sign*.047,sign*.142,.064,.034,false)
+          if(sign>0){
+            const welt=(u,v)=>front(.07+.052*u,.322+.0105*v+.009*u,.0052)
+            grid(f,lod?2:5,1,M.cloth,tint(shirt,.9),welt)
+            if(!lod)line(f,Array.from({length:6},(_,j)=>welt(j/5,0)),.0011,M.cloth,tint(shirt,.6),3)
+          }
+          continue
+        }
+        if(!polo&&!strap&&(tailored&&(sign===1||carrier||pocketedTops.has(top))||carrier&&jacket)){
           const c=tint(shirt,.935)
-          const panel=(t,k)=>front(sign*(.048+.073*t),.344-.078*k-.009*k*(1-abs(t*2-1)),.0047)
+          const x0=split?gap(.31,sign)+.022:.048
+          const panel=(t,k)=>front(sign*(x0+.073*t),.344-.078*k-.009*k*(1-abs(t*2-1)),.0047)
           grid(f,6,5,M.cloth,c,(u,v)=>{
             const row=section(rows,.344-.078*v)
-            const a=Math.acos(clamp(sign*(.048+.073*u)/row[3],-1,1))
+            const a=Math.acos(clamp(sign*(x0+.073*u)/row[3],-1,1))
             return [...panel(u,v),.923+.063*v,c,null,a/TAU,textile(dye,row[1])]
           },false,[0,0,1])
           line(f,Array.from({length:7},(_,j)=>panel(j/6,0)),.0025,M.cloth,tint(shirt,.74),4)
+          if(mao||top==='camo')flap(f,sign*(x0-.003),sign*(x0+.076),.353,.03,mao)
           if(lod===0){
             const seam=[]
             for(let j=0;j<=6;j++)seam.push(panel(.024,.08+.872*j/6))
             for(let j=1;j<=6;j++)seam.push(panel(.024+.952*j/6,.952))
             for(let j=1;j<=6;j++)seam.push(panel(.976,.952-.872*j/6))
             line(f,seam.map(([x,y,z])=>[x,y,z+.00054]),.00084,M.cloth,tint(shirt,1.228),3)
-            button(f,p,lod,front,sign*.084,.327,.0048,.0079,p.role==='repair')
+            if(!mao&&top!=='camo')button(f,p,lod,front,sign*(x0+.036),.327,.0048,.0079,p.role==='repair')
             if(carrier&&sign>0&&p.variant<.65){
               // A pen secured to the outside of the chest-pocket seam.
               const start=front(.068,.34,.0048),end=front(.066,.37,.0069)
@@ -564,6 +725,127 @@ function torso(part,p,lod){
       })
     }
   },'hip',.22,.012)
+  // Edges, lapels and closures of an open front.
+  function openFront(f,p,lod,profile){
+    const steps=lod?8:22
+    const along=(side,t,o,da=0)=>{
+      const y=mix(hem+.004,.468,t),row=section(profile,y)
+      return sample(row,PI*.5-side*(parting(row,side)-da),o)
+    }
+    for(const side of [-1,1]){
+      // The cloth edge reads as a rolled seam with a little thickness.
+      const rim=Array.from({length:steps+1},(_,j)=>along(side,j/steps,-.0009).slice(0,3))
+      line(f,rim,lod?.0026:.0021,M.cloth,tint(shirt,.86),lod?3:5)
+      if(!lod)line(f,Array.from({length:steps+1},(_,j)=>along(side,j/steps,.0011,-.034).slice(0,3)),
+        .00062,M.cloth,tint(shirt,1.2),3)
+      if(suit){
+        // A notched lapel turned back over each front.
+        const point=(t,s)=>{
+          const y=mix(.168,.404+.019*s,t),row=section(profile,y)
+          const w=mix(row[3],reach,smooth(.421,.472,y))
+          const width=(.007+.059*smooth(0,.82,t))*(1-.18*smooth(.9,1,t)*s)
+          const q=sample(row,PI*.5-side*(parting(row,side)+width*s/max(w,.05)),.0074-.0036*s)
+          q[3]=.76+.27*smooth(0,.6,s)
+          q[4]=tint(shirt,1.09)
+          return q
+        }
+        grid(f,lod?2:4,lod?5:12,M.cloth,shirt,(u,v)=>point(v,u),false,[0,0,1])
+        const rows=lod?6:12
+        const edge=Array.from({length:rows+1},(_,j)=>point(j/rows,1.06).slice(0,3))
+        line(f,edge.map(([x,y,z])=>[x,y-.0012,z-.0022]),lod?.0026:.0021,M.cloth,tint(shirt,.4),3)
+        if(!lod){
+          const outline=[...Array.from({length:13},(_,j)=>point(j/12,.985)),
+            ...Array.from({length:5},(_,j)=>point(1,.985-(j+1)/5))]
+          line(f,outline.map(q=>q.slice(0,3)),.0011,M.cloth,tint(shirt,.62),3)
+          // Pick stitching a little inside the edge.
+          line(f,Array.from({length:12},(_,j)=>point(.04+.9*j/11,.86).slice(0,3)),.00052,M.cloth,tint(shirt,1.3),3)
+        }
+      }else if(zipTop){
+        // An open zip: each tape still carries its own row of teeth.
+        const tape=tint(shirt,.42)
+        grid(f,1,steps,M.cloth,tape,(u,v)=>{
+          const q=along(side,v*.985,.0011,mix(-.034,-.004,side>0?1-u:u))
+          q[3]=.86;q[4]=tape;q[7]=textile(print.plain,q[1])
+          return q
+        },false,[0,0,1])
+        if(!lod){
+          const count=78
+          for(let j=0;j<count;j++){
+            const t=.012+.96*(j+(side>0?.5:0))/count
+            const root=along(side,t,.0018,-.009),tip=along(side,t,.002,.009)
+            f.bar(root.slice(0,3),tip.slice(0,3),.0016,M.metal,0x9d998f,3,.0012)
+          }
+          // The box sits on one tape, the pin and the slider on the other.
+          const [x,y,z]=along(side,.006,.0035,.002)
+          if(side>0){
+            f.box(x,y+.007,z,.0095,.016,.0048,M.metal,0x8f8c86)
+            f.box(x,y-.004,z+.0021,.0062,.014,.0016,M.metal,0x7c7972)
+            f.bar([x,y-.0105,z+.0031],[x,y-.0105,z+.0012],.0014,M.plain,0x2b2a28,4)
+          }else f.box(x,y,z,.0058,.011,.0042,M.metal,0x8f8c86)
+        }
+      }else{
+        // An open shirt: buttons on one front and stitched holes on the other.
+        const count=top==='overshirt'?6:5
+        for(let j=0;j<count;j++){
+          const t=.1+.72*j/(count-1)
+          const y=mix(hem+.004,.468,t)
+          if(side>0){
+            const x=gap(y,side)+.0105
+            button(f,p,lod,front,x,y,top==='cardigan'?.0068:.0057,.0079,false)
+          }else if(!lod){
+            const x=-(gap(y,side)+.0098)
+            f.bar(front(x-.0055,y,.0054),front(x+.0055,y,.0054),.0011,M.cloth,tint(shirt,.42),4)
+          }
+        }
+      }
+    }
+    if(suit){
+      for(const y of [.158,.091]){
+        const x=.008
+        button(f,p,lod,front,x,y,.0083,.0081,true)
+      }
+      if(lod===0){
+        // Buttonholes on the top front, one of them in use.
+        f.bar(front(.016,.158,.0072),front(.028,.158,.0072),.0011,M.cloth,tint(shirt,.45),4)
+        f.bar(front(-.003,.091,.0071),front(.014,.091,.0071),.0011,M.cloth,tint(shirt,.45),4)
+      }
+    }
+    // The garment beneath: a rib collar on a tee or sweater, a placket on a shirt.
+    if(p.innerTop==='shirt'){
+      const placket=Array.from({length:9},(_,j)=>{
+        const y=mix(hem+.03,.44,j/8)
+        return front(0,y,-.0014)
+      })
+      line(f,placket,lod?.0036:.0042,M.cloth,tint(p.inner,.93),3)
+      if(!lod)for(let j=0;j<4;j++){
+        const y=.402-.065*j
+        if(gap(y,1)+gap(y,-1)>.02)button(f,{...p,shirt:p.inner,variant:.9},lod,front,0,y,.0045,.0003,false)
+      }
+      const leaf=tint(p.inner,1.04)
+      for(const k of [-1,1]){
+        const corner=(u,v)=>{
+          const x=mix(mix(.053,.006,u),.036,v),y=mix(mix(.452,.44,u),.404,v)
+          return front(k*x,y,.0011+.0021*v+.0012*sin(PI*u))
+        }
+        grid(f,lod?1:3,lod?1:3,M.cloth,leaf,(u,v)=>{
+          const q=corner(k>0?u:1-u,v)
+          return [...q,.88+.1*v,leaf,null,.25-q[0]*.9,textile(p.innerPattern??print.linen,q[1])]
+        },false,[0,0,1])
+        if(!lod)line(f,[corner(0,0),corner(0,1),corner(1,0)].map(([x,y,z])=>[x,y,z+.0004]),.0008,M.cloth,tint(p.inner,.74),3)
+      }
+    }else{
+      const ring=t=>{
+        const a=PI*.5+(2*t-1)*1.05
+        const q=neckline(a)
+        return [q[0]*1.004,q[1]+.0012,q[2]+.0018*sin(a)]
+      }
+      const n=lod?6:14
+      grid(f,n,1,M.cloth,tint(p.inner,.88),(u,v)=>{
+        const q=ring(u)
+        return [q[0],q[1]-.012*v,q[2]-.002*v,.86+.12*v]
+      })
+    }
+  }
   part('body',f=>{
     const neck=feminine?.047:.055
     const count=lod===0?28:lod===1?16:10
@@ -585,7 +867,25 @@ function torso(part,p,lod){
       return [mix(edge[0],w*c,k)+c*tendon,y,
         mix(edge[2],.009+.01*q*q+depth*s,k)+s*tendon+clavicle+larynx,shade]
     },true)
-    if(vest||look==='cardigan'){
+    if(turtle){
+      // A rolled polo neck: a fitted tube up the throat, folded over once.
+      const col=tint(shirt,.96)
+      grid(f,count,lod?3:8,M.cloth,col,(u,v)=>{
+        const a=TAU*u,c=cos(a),s=sin(a),base=neckline(a)
+        const y=mix(base[1]+.002,.532,v)
+        const roll=.0052*sin(PI*smooth(.55,1,v))+.0021*sin(9*a+v*5)
+        const w=mix(reach,neck+.0075,smooth(0,.4,v))+roll
+        const z=mix(base[2],.009+(.059+roll)*s,smooth(0,.4,v))
+        return [mix(base[0],w*c,smooth(0,.4,v)),y,z,.8+.17*sin(PI*v)-.08*smooth(.85,1,v),
+          col,null,u,textile(print.rib,y-.1)]
+      },true)
+      grid(f,count,1,M.cloth,tint(col,.82),(u,v)=>{
+        const a=TAU*u,c=cos(a),s=sin(a)
+        const w=neck+.0075-.0055*v
+        return [w*c,.532+.0018*v,.009+(.059-.0055*v)*s,.72]
+      },true)
+    }
+    if(vest||top==='cardigan'){
       grid(f,gridWidth,lod?2:5,M.cloth,tint(shirt,.788),(u,v)=>{
         const a=u*TAU
         const edge=neckline(a),base=sample(section(rows,.44),a,.003)
@@ -619,8 +919,8 @@ function torso(part,p,lod){
         const [x,y,z]=tail(j/11,0)
         f.bar([x,y,z],[x+.002*sin(j),y-.014+.005*cos(j),z+.003],.00157,M.cloth,wool,3)
       }
-    }else{
-      if(lod<=1&&!tailored&&!open){
+    }else if(!turtle){
+      if(lod<=1&&!tailored&&!open&&!split){
         const edging=tint(shirt,jacket?.81:.923)
         band(f,.454,.018,edging,.00176)
         band(f,.457,.0029,tint(shirt,.748),.00243)
@@ -650,22 +950,25 @@ function torso(part,p,lod){
         // leaves share its rolled edge, then follow the shoulder profile
         // down to the points on either side of the placket.
         const collarTone=layered?p.under:polo?tint(shirt,.714):shirt
-        const notch=(look==='open'?.351:.249)+.046*sin(phi)
+        const opening=split?parting(section(rows,.462),1)+(suit?.16:.04):0
+        // A Mao collar hooks shut at the throat. Only the points of its
+        // leaves part, above the top button.
+        const notch=max(opening,(top==='open'?.351:mao?.105:.249)+.046*sin(phi))
+        const stand0=mao?0:notch
         const width=lod===0?44:lod===1?24:14
-        function stand(u,v){
-          const a=PI*.5+notch+u*(TAU-2*notch)
+        function stand(a,v){
           const [x,y,z]=layered?throatEdge(a):neckline(a),s=sin(a)
           const top=.024-.009*max(0,s)**3+.0021*cos(a+phi)
           const k=1.014-.052*v+.0051*sin(v*PI)
           return [x*k,y-.002+top*v,z*k,.766+.214*v]
         }
         const under=tint(collarTone,.847)
-        grid(f,width,3,M.cloth,under,(u,v)=>stand(u,v))
+        grid(f,width,3,M.cloth,under,(u,v)=>stand(PI*.5+stand0+u*(TAU-2*stand0),v))
         function collar(u,v){
           const a=PI*.5+notch+u*(TAU-2*notch)
           const c=cos(a),s=sin(a),front=max(0,s)
           const tip=front**6
-          const edge=stand(u,1)
+          const edge=stand(a,1)
           const drop=(open?.034:.027)*front+(.027+.005*sin(phi)*c)*tip
           const outside=a-Math.sign(c)*(.069+.039*sin(phi))*tip
           const line=sample(section(rows,.453-drop),outside,.0037)
@@ -710,11 +1013,14 @@ function torso(part,p,lod){
             })
           }
         }
-      }else if(jacket||frog){
-        grid(f,gridWidth,5,M.cloth,tint(shirt,.88),(u,v)=>{
-          const [x,y,z]=neckline(TAU*u)
+      }else if(jacket||frog||zipTop){
+        // A stand collar. On an open track top it stops at both fronts.
+        const opening=split?parting(section(rows,.462),1):0
+        grid(f,split?gridWidth-4:gridWidth,5,M.cloth,tint(zipTop?panelColor:shirt,.88),(u,v)=>{
+          const a=split?PI*.5+opening+(1-u)*(TAU-2*opening):TAU*u
+          const [x,y,z]=neckline(a)
           return [x*(1.016-.091*v),y+.027*v,z*(1.016-.09*v),.825+.157*sin(PI*v)]
-        },true)
+        },!split)
       }
     }
   })
@@ -764,7 +1070,8 @@ function forearm(f,p,side,outline,joined){
 
 function arms(part,p,lod){
   const {feminine,build,skin,jacket,coat,warm,shirt,style}=p
-  const bare=p.look==='singlet',vest=p.look==='vest'
+  const top=p.top??p.look
+  const bare=top==='singlet',vest=top==='vest'
   const short=!jacket&&(warm||p.sleeve===1||p.sleeve===3||!p.look&&(style===0||style===1))&&p.sleeve!==2
   const rolled=!jacket&&(p.sleeve===2||!p.look&&!short&&p.motif%2===0)
   const n=seg(lod)
@@ -772,6 +1079,10 @@ function arms(part,p,lod){
   const cuff=bare?0:rolled?-.338:short?p.sleeve===3?-.126:-.144-.071*p.variant:-.523
   const material=vest?p.under:shirt
   const pattern=vest?print.linen:p.pattern??print.plain
+  // Knitted cuffs on sportswear and quilted jackets, tape down a track top.
+  const ribbed=!short&&!rolled&&['track','school','down','sport','leather','turtle','sweater','rib'].includes(top)
+  const stripes=p.stripe&&['track','school','jersey'].includes(top)
+  const quilted=jacket&&['down','padded','quilt'].includes(top)
   for(let i=0;i<2;i++){
     const wrist=!p.vendor&&lod<=1&&(!grip(p,i)||p.gear===1||p.gear===4)?'wrist'+i:null
     const joined=wrist&&lod===0&&(short||rolled||bare)
@@ -832,6 +1143,19 @@ function arms(part,p,lod){
         return [x+c*(w+q),y+rise+edge,z+s*(d+q),shade*(.994+extra*8),color,null,a/TAU,textile(pattern,y,true)]
       }
       grid(f,n,profile.length-1,M.cloth,material,(u,v,k,j)=>panel(profile[j],u*TAU),true)
+      if(p.covers&&!short&&!rolled){
+        const steps=lod===0?12:lod===1?6:3,cover=p.covers
+        grid(f,n,steps,M.cloth,cover,(u,v)=>{
+          const y=mix(cuff-.007,-.262,v),a=u*TAU
+          const end=max(smooth(.18,0,v),smooth(.82,1,v))
+          const pleat=sin(13*a+31*y+i*2.1)
+          const q=panel(section(profile,y),a,.0061-.0037*end+.0021*pleat*(.4+end))
+          q[3]*=.92+.06*sin(PI*v)-.1*end*(.5+.5*pleat)
+          q[4]=tint(cover,.97+.05*pleat)
+          q[7]=textile(p.coverPattern??print.plain,y,true)
+          return q
+        },true)
+      }
       if(lod<=1){
         const band=(y,width,col,d=.0012)=>{
           grid(f,n,2,M.cloth,col,(u,v)=>{
@@ -840,11 +1164,25 @@ function arms(part,p,lod){
             return q
           },true)
         }
-        band(cuff+.003,rolled?.039:p.look==='polo'?.024:.009,tint(material,rolled?1.19:.779),rolled?.0033:.00187)
+        const poloCuff=top==='polo'||top==='school'&&short
+        band(cuff+.003,rolled?.039:poloCuff?.024:ribbed?.032:.009,tint(material,rolled?1.19:ribbed?.86:.779),rolled?.0033:.00187)
+        if(quilted)for(let y=cuff+.075;y<.02;y+=.062)band(y,.0035,tint(material,.74),.0004)
+        if(stripes){
+          // Two lines of tape from the shoulder to the cuff on the outer side.
+          const outer=i?0:PI
+          const run=profile.filter(row=>row[1]>cuff+(ribbed?.036:.012)&&row[1]<.05)
+          for(const k of [-1,1]){
+            grid(f,1,run.length-1,M.cloth,p.stripe,(u,v,ii,j)=>{
+              const q=panel(run[j],outer+k*.14-(u-.5)*.15,.0011)
+              q[4]=tint(p.stripe,.94+.06*u);q[7]=textile(print.plain,run[j][1],true)
+              return q
+            })
+          }
+        }
         if(lod===0){
           band(cuff+.005,.0016,tint(material,1.113),.00357)
           if(rolled)band(cuff+.031,.004,tint(material,.752),.0051)
-          if(!short&&!rolled){
+          if(!short&&!rolled&&!ribbed&&!p.covers){
             band(cuff+.044,.0034,tint(material,.762),.0025)
             const face=(x,y,d)=>panel(section(profile,y),(i?0:PI)+sideOf(i)*(x-.009)/r,d).slice(0,3)
             button(f,p,lod,face,0,cuff+.026,.00519,.0028)

@@ -144,3 +144,30 @@ export function clear(f,p,signs){
   }
   if(step==='morning'&&!table)rag(f.child(.453,0,-.116,-.254),batch,true)
 }
+
+// After the last table the floor is washed from the kitchen out to the
+// sill. A string mop stands in its bucket and the swept tiles stay dark
+// in broad overlapping arcs until the shutter comes down.
+export function washing(g,a,depth,seed){
+  const r=rng(seed^3371)
+  const x=a-.71,z=.83
+  g.bar([x,.012,z],[x,.318,z],.142,M.plain,0xa23324,14,.168,true)
+  g.bar([x,.318,z],[x,.334,z],.171,M.plain,0xb84530,14,.171,1)
+  g.bar([x,.27,z],[x,.272,z],.158,M.broth,0x6d6656,14,.158,1)
+  g.wire([x-.16,.31,z],[x+.16,.31,z],.14,.004,0x7a776c,7)
+  const top=[x+.4,1.36,z+.33]
+  g.bar([x+.02,.2,z+.01],top,.012,M.wood,0xb58f5c,6)
+  for(let i=0;i<14;i++){
+    const t=TAU*i/14,u=x+.02+.045*cos(t),v=z+.01+.045*sin(t)
+    g.bar([u,.21,v],[u+.07*cos(t+r(-.3,.3)),.33+r(-.03,.04),v+.07*sin(t)],.011,M.cloth,i%3?0xc9c3ae:0x9d9883,4)
+  }
+  g.w.detail(2,()=>{
+    for(let i=0;i<11;i++){
+      const cx=r(-a+.5,a-.9),cz=r(.25,Math.min(depth-.9,2.4)),R=r(.28,.52),t0=r(0,TAU)
+      for(let j=0;j<5;j++){
+        const t=t0+j*.24,q=g.child(cx+R*cos(t),.0112+i*.00007,cz+R*sin(t)*.62,-t)
+        q.floor(0,0,0,.15,.13+R*.24,M.plain,tint(0x4a443d,r(.85,1.12)),[.62,.66,.7,.68])
+      }
+    }
+  })
+}

@@ -58,7 +58,7 @@ export function ear(f,p,lod,h,side){
     const lower=hill(z-2.41,y+13.74,4.16,3.23)
     const lobe=hill(z-4.17,y+24.13+sag*1.71,9.42,7.36+sag)
     const relief=5.119*helix-.94*groove+3.921*rim+2.918*fork+2.43*branch+
-      3.485*crus+5.18*tragus+3.22*lower-1.99*bowl-1.79*channel-1.33*notch
+      3.485*crus+5.18*tragus+3.22*lower-2.45*bowl-2.15*channel-1.33*notch
     const plane=8.96+2.41*out-z*(.417+.106*out)+y*.069-2.88*forward
     const round=smooth(.922,1,r)
     const edgeRoll=1.21+1.86*lobe
@@ -73,7 +73,8 @@ export function ear(f,p,lod,h,side){
     const x=mix(bound,planeX,clamp(back+smooth(.599,.927,r)))
     const outward=.47+.206*helix+.176*rim+.133*fork+.16*crus+
       .151*tragus+.176*lower+.119*branch+.236*lobe
-    const cavity=clamp(.243*groove+.251*bowl+.413*channel+.158*notch+.111*back)
+    // The concha and the fossae are deep enough to stay dark in skylight.
+    const cavity=clamp(.3*groove+.34*bowl+.52*channel+.18*notch+.111*back)
     const shade=clamp(outward+.237+.103*r-cavity,.106,1)
     const pigment=colorMix(colorMix(base,warm,clamp(.29*helix+.59*lobe+.264*rim)),root,cavity)
     const zz=-3.51+scale*(z-lift+relief*(1-back)*.286+.35*lobe)

@@ -1,12 +1,12 @@
 import placementSource from '../additions.js?raw'
-import {expectation,shortContext,historyCommand} from './intent.js'
+import {expectation,shortContext,historyCommand,settingsRequest} from './intent.js'
 import {project,restore} from './history.js'
 import {assemble,validLayer,attach} from './layer.js'
 import {providers} from './providers.js'
 import {panel} from './panel.js'
 import {demolition,selectSite} from './sites.js'
 import {observe} from './look.js'
-import {requestEdit} from './model.js'
+import {requestEdit,protectedSettings} from './model.js'
 import {sources,warmup,sandbox} from './harness.js'
 
 const preferences='shibati.tab.api',current='shibati.tab.scene'
@@ -25,6 +25,7 @@ const report={
   position:'Keep the change visible from the saved view, in an open spot away from the camera and doors.',
   lighting:'The new lamps failed a daylight versus night test. Implement a real light response.',
   still:'The added parts did not move at different times. Animate functional pieces or an articulated animal.',
+  weather:'The foliage, fabric or hanging parts ignored the wind. Pivot them at the stem, branch or hanging point and drive the sway from the animate argument wind: rest pose at wind 0, larger deflection in gusts.',
   detail:'Supply complete geometry, sufficient articulation and finite vertices.',
   transport:'Use a physically accessible moving support at real ground height. Verify boarding and exit clearance.',
   walking:'Register a walking person with an accessible path using the supported person kind.',
@@ -111,7 +112,7 @@ export function install({state,walker,settings,snapshot,display}){
   }
   p.editPrompt.addEventListener('input',()=>{
     p.editError.textContent=''
-    if(!job&&configured()&&!historyCommand(p.editPrompt.value)&&!demolition(p.editPrompt.value)&&p.editPrompt.value.length>12&&!shortContext(p.editPrompt.value)){
+    if(!job&&configured()&&!historyCommand(p.editPrompt.value)&&!demolition(p.editPrompt.value)&&!settingsRequest(p.editPrompt.value)&&p.editPrompt.value.length>12&&!shortContext(p.editPrompt.value)){
       if(!import.meta.env.DEV)void sources().catch(()=>{})
       void warmup()
     }
@@ -180,6 +181,8 @@ export function install({state,walker,settings,snapshot,display}){
         if(command==='reset'||changes.length===1)return reset()
         return start({changes:changes.slice(0,-1),visit:state.visit},true)
       }
+      // Settings and the clock belong to the user. No model call is made.
+      if(!request&&settingsRequest(prompt)){p.editError.textContent=protectedSettings(lang);return}
       if(request){
         vacancy=selectSite(state.world,walker.pose(),state.world.hiddenPlots??new Set(),request)
         if(!vacancy){p.editError.textContent=text.noBuilding;return}
@@ -308,7 +311,7 @@ export function install({state,walker,settings,snapshot,display}){
       const message=signal.reason==='timeout'||error?.message==='timeout'?text.timeout:
         restoring&&!undo?text.expired:modelError&&error instanceof Error?error.message:
         error?.message==='compile'?text.compileError:
-        ['storage','unwired','still','position','detail','lighting','transport','walking','collision'].includes(error?.message)?text[error.message]:text.failed
+        ['storage','unwired','still','position','detail','lighting','weather','transport','walking','collision'].includes(error?.message)?text[error.message]:text.failed
       p.editError.textContent=message+(error?.where?' · '+error.where:'')
       if(!p.el.open)p.btn.classList.add('unread')
     }finally{

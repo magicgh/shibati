@@ -1,5 +1,5 @@
 import { heap, settledOil } from './noodleMise.js'
-import { M, TAU, cos, sin, tint, rng, min } from './math.js'
+import { M, TAU, cos, sin, tint, rng, min, max, clamp } from './math.js'
 import { cylinder, turned } from './interiorProps.js'
 
 // Old hand-glazed bowls have outward rolled lips. The blue on the rim wears
@@ -7,16 +7,61 @@ import { cylinder, turned } from './interiorProps.js'
 export const porcelain=0xe2e2cc, enamel=0xe5c481, cobalt=0x21446c
 const darkBlue=0x1e3547
 
-function band(f,r,h,base,top,width,color,n){
-  turned(f,0,0,0,[[h,base*r],[h+width,top*r]],color,M.plain,n)
+const tone=(s,j)=>typeof s==='function'?s(j):s
+
+// Lathed ware with normals taken from its own outline. The step at the foot,
+// the rolled lip and the recessed base keep their crease where `rings`
+// would blend them. `flip` turns the piece mouth down about that height.
+// Any object with `w`, `at` and `dir` can stand in for the frame. A `map`
+// from radius and segment to texture coordinates replaces the wrap around
+// the axis, as on spun metal whose rings follow the radius. Each ring may
+// carry its own colour, and a shade that varies round the axis.
+export function lathe(f,profile,col,n,m=M.plain,flip,map){
+  const seg=profile.length-1,slope=[],ca=[],sa=[]
+  for(let i=0;i<seg;i++){
+    const [y0,r0]=profile[i],[y1,r1]=profile[i+1],l=Math.hypot(r1-r0,y1-y0)||1
+    slope.push([(r1-r0)/l,(y1-y0)/l])
+  }
+  const end=(i,j)=>{
+    const [a,b]=slope[i]
+    let x=b,y=-a
+    if(j>=0&&j<seg&&a*slope[j][0]+b*slope[j][1]>.8){x+=slope[j][1];y-=slope[j][0]}
+    const l=Math.hypot(x,y)||1
+    return [x/l,flip===undefined?y/l:-y/l]
+  }
+  for(let j=0;j<=n;j++){ca.push(cos(TAU*j/n));sa.push(sin(TAU*j/n))}
+  const lift=v=>flip===undefined?v:flip-v
+  for(let i=0;i<seg;i++){
+    const [y0,r0,s0=1,c=col]=profile[i],[y1,r1,s1=1]=profile[i+1]
+    const [x0,n0]=end(i,i-1),[x1,n1]=end(i,i+1),a=lift(y0),b=lift(y1)
+    for(let j=0;j<n;j++){
+      const k=j+1,uv=map?[...map(r0,j),...map(r0,k),...map(r1,k),...map(r1,j)]:[j/n,y0*1.46,1/n,(y1-y0)*1.46]
+      f.w.emit(f.at(r0*ca[j],a,r0*sa[j]),f.at(r0*ca[k],a,r0*sa[k]),f.at(r1*ca[k],b,r1*sa[k]),
+        f.at(r1*ca[j],b,r1*sa[j]),m,c,[tone(s0,j),tone(s0,k),tone(s1,k),tone(s1,j)],uv,
+        [f.dir([x0*ca[j],n0,x0*sa[j]]),f.dir([x0*ca[k],n0,x0*sa[k]]),
+          f.dir([x1*ca[k],n1,x1*sa[k]]),f.dir([x1*ca[j],n1,x1*sa[j]])])
+    }
+  }
 }
 
-function porcelainPrint(f,r,h,phase){
+// The thrown outline above the foot ring, as height / h and radius / r.
+const belly=[[.122,.416],[.136,.452],[.21,.541],[.32,.632],[.455,.727],[.61,.822],[.78,.912],
+  [.905,.972],[.953,.994]]
+
+function outerAt(t){
+  for(let i=1;i<belly.length;i++){
+    const [a,p]=belly[i-1],[b,q]=belly[i]
+    if(t<=b)return p+(q-p)*max(0,t-a)/(b-a)
+  }
+  return .994+.4*(t-.953)
+}
+
+function porcelainPrint(f,r,h,phase,lift=v=>v){
   // Short arcs and brush-shaped leaves sit directly on the sloping belly.
   const p=(t,u)=>{
-    const a=phase+t
-    const rad=r*(.789+.209*u)
-    return [cos(a)*rad,h*(.519+.419*u),sin(a)*rad]
+    const a=phase+t,k=.519+.419*u
+    const rad=r*(outerAt(k)+.006)
+    return [cos(a)*rad,lift(h*k),sin(a)*rad]
   }
   for(let i=0;i<8;i++){
     const a=i*TAU/8
@@ -32,43 +77,183 @@ function insideRadius(k){
   return .261+1.111*k-.409*k*k
 }
 
-export function bowl(f,x,y,z,r=.107,kind='blue',depth=.18,phase=0,n=r>.093?20:16){
-  const p=f.child(x,y,z,phase),h=r*.737
-  const body=kind==='blue'?porcelain:enamel
-  const rim=kind==='blue'?cobalt:0x35394b
-  turned(p,0,0,0,[[0,r*.403,.61],[h*.151,r*.437,.711],[h*.258,r*.587,.78],[h*.523,r*.781,.91],[h*.94,r*.989,1],[h,r*1.007,1.08]],body,M.plain,n)
-  // A rolled coloured lip, visible from above and below. The inner glaze
-  // follows the belly so it never projects through the foot of an empty bowl.
-  turned(p,0,0,0,[[h*.953,r*.998,.79],[h,r*1.016],[h+.0009,r*.962,1.11]],rim,M.plain,n)
-  const inside=r*insideRadius(depth)
-  turned(p,0,0,0,[[h*depth,inside,.671],[h*.6,r*insideRadius(.6),.918],[h+.0009,.962*r,1]],body,M.plain,n)
-  cylinder(p,0,h*depth-.002,0,inside,.002,tint(body,.846),M.plain,n)
+// The glaze runs down two straight flares, as the liquids in every older
+// bowl expect. A curved well replaces the flat disc: it leaves the centre at
+// `depth` and meets the lower flare tangentially a quarter of h higher.
+const wells=new Map()
+function well(depth){
+  let w=wells.get(depth)
+  if(!w){
+    const i0=insideRadius(depth),i6=insideRadius(.6),m=(.6-depth)/(i6-i0)
+    const k1=min(depth+.25,.56),r1=i0+(k1-depth)/m
+    w={k0:depth,k1,r1,m,i6,power:m*r1/(k1-depth)}
+    wells.set(depth,w)
+  }
+  return w
+}
+
+export function innerRadius(k,depth,h=.085){
+  const {k0,k1,r1,m,i6,power}=well(depth)
+  if(k<=k0)return 0
+  if(k<k1)return r1*((k-k0)/(k1-k0))**(1/power)
+  if(k<.6)return r1+(k-k1)/m
+  return i6+(.962-i6)*(k-.6)/(.4+.0009/h)
+}
+
+function floorAt(k,depth){
+  const {k0,k1,r1,m,power}=well(depth)
+  return k<r1?k0+(k1-k0)*(k/r1)**power:k1+(k-r1)*m
+}
+
+function inside(depth,h,from=0,lite){
+  const {k0,k1,r1,i6}=well(depth),top=1+.0009/h
+  const points=[]
+  if(!from){
+    for(const s of lite?[0]:[0,.45,.7,.86,.96])points.push([k0+(k1-k0)*s**well(depth).power,s*r1,.7+.04*s])
+    points.push([k1,r1,.74])
+  }else points.push([from,innerRadius(from,depth,h),.8])
+  if(from<.6)points.push([.6,i6,.92])
+  points.push([top,.962,1])
+  return points
+}
+
+// A thrown porcelain foot stands on a narrow unglazed ring. The base inside
+// the ring is recessed and glazed. Enamelled steel has a low pressed ring
+// whose edge has chipped back to the black steel underneath.
+const feet={
+  china:[
+    [[.088,0,.6],[.083,.2,.61],[.077,.316,.64]],
+    [[.077,.316,.64],[.012,.339,.74],[0,.347,.72]],
+    [[0,.347,.72],[0,.395,.72]],
+    [[0,.395,.72],[.01,.402,.78],[.034,.407,.84]],
+    [[.034,.407,.84],[.046,.409,.86]],
+    [[.046,.409,.86],[.122,.416,.9]]
+  ],
+  steel:[
+    [[.058,0,.6],[.057,.2,.62],[.055,.33,.64]],
+    [[.055,.33,.64],[.014,.345,.7]],
+    [[.014,.345,.7],[0,.358,.72],[0,.39,.72],[.012,.4,.78]],
+    [[.012,.4,.78],[.05,.408,.84]],
+    [[.05,.408,.84],[.06,.409,.86]],
+    [[.06,.409,.86],[.122,.416,.9]]
+  ]
+}
+
+// Phones keep the ware they show whole, but at a coarser tier: fewer
+// segments, the foot ring as one step, every other thrown ring, and of the
+// painted detail only the blue leaves.
+const coarse={
+  china:[[[.085,0,.6],[.077,.316,.64]],[[.077,.316,.64],[0,.347,.72],[0,.395,.72]],[[0,.395,.72],[.122,.416,.9]]],
+  steel:[[[.058,0,.6],[.055,.33,.64]],[[.055,.33,.64],[0,.358,.72],[0,.39,.72]],[[0,.39,.72],[.122,.416,.9]]]
+}
+const sparse=belly.filter((_,i)=>i%2===0)
+
+// On phones the far pass keeps only faces a few centimetres across, which
+// drops every thrown ring. A coarse shell, kept whole, stands in there.
+function rough(p,r,h,top,body,depth,down,pivot){
+  p.w.intact(()=>{
+    lathe(p,[[0,.416*r,.62],[.45*h,outerAt(.45)*r,.86],[top,r,1.06]],body,8,M.plain,pivot)
+    if(down===false)lathe(p,[[0,.416*r,.66],[0,0,.7]],body,8,M.plain,pivot)
+    else lathe(p,[[top,r,1.06],[.6*h,insideRadius(.6)*r,.9],[depth*h,0,.72]],body,8,M.plain,pivot)
+  })
+}
+
+// A whole stack becomes one shell: the bottom belly, a band per bowl that
+// brightens up to its own lip, and the open well of the top bowl.
+function roughStack(p,n,r,h,step,body){
+  if(p.w.lod>=1)return
+  const m=n>7?6:8,inset=outerAt(1-step/h)*r,base=(n-1)*step
+  p.w.intact(()=>{
+    lathe(p,[[0,.416*r,.62],[.45*h,outerAt(.45)*r,.86],[h,r,1.06]],body,m)
+    for(let i=1;i<n;i++)lathe(p,[[h+(i-1)*step,inset,.7],[h+i*step,r,1.06]],body,m)
+    lathe(p,[[base+h,r,1.06],[base+.6*h,insideRadius(.6)*r,.9],[base+.24*h,0,.72]],body,m)
+  })
+}
+
+function ware(p,r,kind,{depth=.18,n=16,phase=0,from=0,down=0,flip=false,print=true}={}){
+  const h=r*.737,top=h+.0009,china=kind==='blue'
+  const body=china?porcelain:enamel,rim=china?cobalt:0x35394b
+  const biscuit=china?[tint(body,.96),0xc9b38f,0xa48f70,0xcdb994,0xb4bba9,body]:
+    [tint(body,.95),body,0x3a393b,body,tint(body,.9),body]
+  const pivot=flip?top:undefined,lift=v=>flip?top-v:v
+  if(p.w.compact&&!p.w.keepFaces){
+    if(p.w.lod<1)rough(p,r,h,top,body,depth,down,pivot)
+    return top
+  }
+  const lite=p.w.compact
+  if(lite)n=max(12,Math.round(n*.75))
+  // Upturned, the foot faces the light and the lip sits in the shadow.
+  const scale=list=>list.map(([t,k,s=1])=>[t*h,k*r,flip?min(1.05,1.82-s):s])
+  const shell=lathe.bind(null,p)
+  const foot=(lite?coarse:feet)[china?'china':'steel'],paints=lite?[biscuit[0],biscuit[china?1:2],body]:biscuit
+  if(!from)for(const [i,piece] of foot.entries())shell(scale(piece),paints[i],n,M.plain,pivot)
+  const outline=(lite?sparse:belly).filter(([t])=>t>=from).map(([t,k])=>[t,k,.76+.24*clamp((t-.12)/.83)])
+  if(from)outline.unshift([from,outerAt(from),.76+.24*clamp((from-.12)/.83)])
+  shell(scale(outline),body,n,M.plain,pivot)
+  // A rolled coloured lip, visible from above and below.
+  shell(lite?[[h*.953,r*.994,.79],[h+.0004,r*1.007,1.08],[top,r*.962,1.11]]:
+    [[h*.953,r*.994,.79],[h*.985,r*1.01,.96],[h+.0004,r*1.007,1.08],[top,r*.99,1.1],[top,r*.962,1.11]],
+    rim,n,M.plain,pivot)
+  if(down!==false)shell(scale(inside(depth,h,down,lite)),body,n,M.plain,pivot)
+  if(lite){
+    if(china&&print)porcelainPrint(p,r,h,phase,lift)
+    return top
+  }
   p.w.detail(3,()=>{
-    if(kind==='blue'){
-      band(p,r,h*.76,.91,.932,.0019,rim,n)
-      porcelainPrint(p,r,h,phase)
+    const ring=(t,w,c)=>shell([[t*h,(outerAt(t)+.005)*r],[t*h+w,(outerAt(t+w/h)+.005)*r]],c,n,M.plain,pivot)
+    if(china){
+      ring(.76,.0019,rim)
+      if(!from){
+        ring(.17,.0013,rim)
+        shell([[h*.07,r*.4152],[h*.085,r*.4166]],rim,n,M.plain,pivot)
+        // The potter's double ring on the recessed base, just proud of the glaze.
+        const base=k=>(.086-.005*(k-.12)/.12)*h-.00025
+        for(const k of [.19,.235])shell([[base(k),r*k],[base(k+.016),r*(k+.016)]],rim,n,M.plain,pivot)
+      }
+      if(print)porcelainPrint(p,r,h,phase,lift)
     }else{
-      band(p,r,h*.686,.868,.887,.0021,0xb87638,n)
-      band(p,r,h*.751,.899,.915,.001,0x985732,n)
+      ring(.686,.0021,0xb87638)
+      ring(.751,.001,0x985732)
     }
-    const u=phase-.74,at=(a,b)=>[r*1.014*cos(u+a),h*.964+b,r*1.014*sin(u+a)]
+    const u=phase-.74,at=(a,b)=>[r*1.014*cos(u+a),lift(h*.964+b),r*1.014*sin(u+a)]
     p.face(at(.05,-.004),at(.108,.003),at(0,.003),at(-.062,0),M.plain,0x715643)
   })
-  return h+.0009
+  return top
+}
+
+export function bowl(f,x,y,z,r=.107,kind='blue',depth=.18,phase=0,n=r>.093?20:16){
+  return ware(f.child(x,y,z,phase),r,kind,{depth,n,phase})
+}
+
+// Rinsed bowls drain mouth down on their rolled lip. The foot ring, its
+// unglazed edge and the recessed base now face upward.
+export function upturned(f,x,y,z,r=.107,kind='blue',phase=0,n=20){
+  return ware(f.child(x,y,z,phase),r,kind,{n,phase,down:false,flip:true})
+}
+
+// The upper foot rests on the curved well below. Where the bellies would
+// touch first, the bowl stands higher on the lower wall instead.
+const nests=new Map()
+function nest(depth){
+  if(nests.has(depth))return nests.get(depth)
+  let d=floorAt(.395,depth)+.003
+  const outline=[...belly,[.976,1.006]]
+  while(d<.6&&!outline.every(([t,k])=>t+d>1||innerRadius(t+d,depth)>k+.012))d+=.004
+  nests.set(depth,d)
+  return d
 }
 
 export function bowlStack(f,x,y,z,n=5,r=.103,kind='blue',phase=0){
-  const body=kind==='blue'?porcelain:enamel, rim=kind==='blue'?cobalt:0x35394b
-  const h=r*.737
+  const h=r*.737,depth=.24,step=nest(depth)*h,hidden=1-nest(depth)-.1
+  if(f.w.compact&&!f.w.keepFaces)
+    return roughStack(f.child(x,y,z,phase),n,r,h,step,kind==='blue'?porcelain:enamel)
   for(let i=0;i<n;i++){
     const dx=.0021*sin(i*2.3+phase)-.0004*i, dz=.0027*cos(i*2.48)
-    const p=f.child(x+dx,y+i*h*.318+.0012*sin(3*i),z+dz,i*.15+phase)
-    if(i===n-1){bowl(p,0,0,0,r,kind,.24,phase+i);continue}
-    if(i===0)cylinder(p,0,0,0,.424*r,.144*h,tint(body,.74),M.plain,16,.451*r,false)
-    cylinder(p,0,i?0:.14*h,0,.459*r,(i?.958:.818)*h,body,M.plain,16,r,false)
-    band(p,r,h*.948,1,1.007,.005,rim,16)
-    cylinder(p,0,h+.001,0,r,.001,tint(body,.741),M.plain,16,.77*r,false)
-    if(!i&&kind==='blue')p.w.detail(3,()=>porcelainPrint(p,r,h,phase))
+    const p=f.child(x+dx,y+i*step+.0004*sin(3*i),z+dz,i*.15+phase)
+    // Only the band above the rim below and the lip around the next bowl
+    // show; the top bowl's foot stands hidden in the well beneath it.
+    if(i===n-1)ware(p,r,kind,{depth,n:r>.093?20:16,phase:phase+i,from:i?hidden:0})
+    else ware(p,r,kind,{depth,n:16,phase:phase+i,from:i?hidden:0,down:p.w.compact?false:.82,print:!i})
   }
 }
 
@@ -110,6 +295,7 @@ export function spoon(f,x,y,z,yaw=0,length=.176,rest){
 
 export function steelCan(f,x,y,z,r,h,col=0xa1a6a1,n=20){
   const q=f.child(x,y,z)
+  if(f.w.compact)n=12
   turned(q,0,0,0,[[0,r*.89,.48],[h*.13,r*.954,.79],[h*.91,r,.88],[h*.96,r*1.043,1.17],[h,r*1.043,.913]],col,M.glass,n)
   cylinder(q,0,h-.006,0,1.046*r,.004,0xc3c4bc,M.glass,n,1.051*r,false)
   cylinder(q,0,h-.001,0,1.051*r,.001,0x878a84,M.glass,n,.94*r,false)
@@ -121,12 +307,14 @@ export function chopsticks(f,x,y,z,caddy='red',phase=0){
   const q=f.child(x,y,z,phase),r=rng(25977+Math.floor(phase*396))
   if(caddy==='steel'){
     steelCan(q,0,0,0,.064,.154)
+    // Phones draw each drain hole as one dark square on the wall.
     q.w.detail(3,()=>{
       for(let i=0;i<12;i++){
         const p=q.child(0,0,0,TAU*i/12)
         for(let j=0;j<5;j++){
-          const h=.025+j*.024
-          p.bar([0,h,-.058],[0,h,-.0645],.0067,M.plain,0x36342f,6,.0067,1)
+          const h=.025+j*.024,e=.0059,z=-.0615-.00294*(h-.02)/.12
+          if(q.w.compact)p.face([-e,h-e,z],[e,h-e,z],[e,h+e,z],[-e,h+e,z],M.plain,0x36342f)
+          else p.bar([0,h,-.058],[0,h,-.0645],.0067,M.plain,0x36342f,6,.0067,1)
         }
       }
     })
@@ -149,7 +337,8 @@ export function chopsticks(f,x,y,z,caddy='red',phase=0){
   for(let i=0;i<38;i++){
     const a=i*2.4,v=.046*Math.sqrt((i+.5)/38),dx=v*cos(a),dz=v*sin(a)
     const h=r(.222,.273),m=r(1.26,1.53)
-    q.bar([dx*.72,.085,dz*.72],[dx*m,h,dz*m],.0038,M.wood,r()<.27?0x542c1b:r()<.54?0x865332:0xb88549,4,.0049,1)
+    q.bar([dx*.72,.085,dz*.72],[dx*m,h,dz*m],.0038,M.wood,r()<.27?0x542c1b:r()<.54?0x865332:0xb88549,
+      q.w.compact?3:4,.0049,1)
   }
 }
 

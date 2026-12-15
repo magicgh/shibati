@@ -1,4 +1,5 @@
-import { M, rng, clamp, floor, tint, min, max, cos, PI, sin } from './math.js'
+import { M, rng, clamp, floor, tint, min, max, cos, PI, sin, abs } from './math.js'
+import { row } from './east/clutter.js'
 
 // Front doors along a flight sit higher than the low end of the steps.
 // The front wall is set back from the street to leave a real stone landing.
@@ -70,6 +71,51 @@ export function doorstep(g,run,side,height,depth) {
     g.bar([x,y,.061],[x,y-.016,-.104],.043,M.metal,0x725740,8,.047)
     g.bar([x,y-.016,-.106],[x,y-.016,-.109],.035,M.plain,0x211e19,8,.035,1)
   }
+}
+
+// The raised doorstep is the household's yard: fuel, water, seats and
+// pots stand against the house wall beyond its doors, never between the
+// access steps and a door, and never in front of a shop. The doors are the
+// ones the house registered while it was built; under its windows only
+// low things stand. Everything keeps in front of the plinth.
+const under=holes=>(a,b)=>holes.some(([l,r,bt])=>bt>.25&&bt<2.2&&a<r&&b>l)
+export function stoopLife(g,run,side,height,depth,doors,holes=[]){
+  if(!doors.length||doors.some(d=>d.roller))return
+  const L=(run.z2-run.z1)/2,s=-side,cs=cos(g.a),sn=sin(g.a)
+  const spans=doors.map(d=>{
+    const dx=d.p[0]-g.x,dz=d.p[2]-g.z
+    return [dx*cs-dz*sn,d.width/2]
+  }).filter(([x])=>abs(x)<L+.5)
+  if(!spans.length)return
+  const from=s>0?max(...spans.map(([x,h])=>x+h))+.3:-L+.14
+  const to=s>0?L-.14:min(...spans.map(([x,h])=>x-h))-.3
+  const room=depth-.54,back=depth-.075
+  if(to-from<.45||room<.28)return
+  const seed=floor((g.x+311)*7907)^floor((g.z+97)*104729)
+  const wall=g.child(0,height+.009,back)
+  g.w.seeded(seed,()=>{
+    for(const [a,b,d] of row(wall,from,to,seed,room,under(holes)))g.barrier((a+b)/2,back-d/2,b-a,d)
+  })
+}
+
+// A house on a landing keeps the same things along its front, to either
+// side of the door and under the window, but never at a shop or an open
+// room, never within reach of the door swing.
+export function frontLife(g,width,opt={}){
+  if((opt.shop??-1)>=0||opt.open)return
+  const holes=g.holes??[],doors=holes.filter(h=>h[2]<.05)
+  if(!doors.length)return
+  const seed=floor((g.x+517)*7919)^floor((g.z+211)*104723)
+  const cuts=doors.map(([l,r])=>[l-.22,r+.22]).sort((p,q)=>p[0]-q[0])
+  const wall=g.child(0,.001,-.075)
+  let x=-width/2+.15
+  g.w.seeded(seed,()=>{
+    // The right-hand metre is left for the stool and tub set out there.
+    for(const [l,r] of [...cuts,[width/2-1.02,width]]){
+      if(l-x>.5)for(const [a,b,d] of row(wall,x,l,seed+floor(x*97),.4,under(holes)))g.barrier((a+b)/2,-.075-d/2,b-a,d)
+      x=max(x,r)
+    }
+  })
 }
 
 export function doorstepPot(f,x,radius) {

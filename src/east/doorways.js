@@ -140,7 +140,7 @@ function mat(f,r){
 export function stoop(f,u,span,setback,H,seed,door){
   const r=rng(Math.imul(seed,0x6c97eab7))
   if(r()<(door?.834:.613)){
-    if(!door)atHome(f,u,setback,span,H,seed)
+    if(!door)return atHome(f,u,setback,span,H,seed)
     return
   }
   const w=door?.611:.491
@@ -151,9 +151,23 @@ export function stoop(f,u,span,setback,H,seed,door){
   const z=door?-setback+.167:-setback*.506
   const g=f.child(x,h+.001,z,r(-.145,.149))
   if(door)return g.w.detail(2,()=>mat(g,r))
-  const v=r()
+  const v=r(),held=[x-w/2-.05,x+w/2+.05]
   g.w.seeded(seed,()=>g.w.detail(1,()=>{
-    if(v<.36)pot(g,0,.001,0,r(.133,.179))
+    if(v<.36){
+      // Seat the whole pot, rim included, on one level stoop stone. The
+      // stones step at each tread line, so a pot near a joint shrinks to
+      // the level run or is left out rather than hanging over the step.
+      let size=r(.133,.179)
+      const level=s=>[-1,-.5,.5,1].every(k=>Math.abs(H(x+k*(s*1.12+.018))-h)<.005)
+      while(size>.105&&!level(size))size-=.008
+      if(level(size)){
+        // A clay floor tile under the pot bridges the joint between two
+        // stoop stones and keeps the drain hole clear of the step.
+        const t=size*1.7
+        g.box(0,.009,0,t,.016,t,M.stone,0x7a5546,.86)
+        pot(g,0,.017,0,size)
+      }
+    }
     else if(v<.58)chair(g,r)
     else if(v<.82)crate(g,r)
     else {
@@ -161,6 +175,7 @@ export function stoop(f,u,span,setback,H,seed,door){
       if(r()<.71)basin(g.child(0,.361*1.21+.022,0),r)
     }
   }))
+  return held
 }
 
 export function shade(f,w,h,seed){

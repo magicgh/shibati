@@ -1,8 +1,10 @@
-import { vinegar, vinegarCollar, broad, broadBack, chilli, sesameOil, chiliOil } from '../pantryArt/sauces.js'
+import { vinegar, vinegarCollar, broad, broadBack, chilli, chilliBack, sesameOil, chiliOil } from '../pantryArt/sauces.js'
 import { lightSpirit, lightCollar, spirit, spiritCollar, beer, beerCollar, riceWine, riceCollar } from '../pantryArt/spirits.js'
 import { orange, orangeCollar, lemonade, lemonCollar, clear, drinkCollar, water } from '../pantryArt/drinks.js'
 import { tooth, herb, soap, coil, haw, suds, shampoo, conditioner, cooling, coolingCollar, bathInfo } from '../pantryArt/bath.js'
 import { pickles, sugar, biscuits, sesame, jasmine, tea, powder, malt, moon } from '../pantryArt/food.js'
+import { crockBean, crockSoy, crockWine } from '../pantryArt/crocks.js'
+import { doubanBag } from '../pantryArt/douban.js'
 
 // Each plate is fitted to its paper band. Tall bottles and folded boxes use
 // different aspect ratios. Small neck seals share no generic oval artwork.
@@ -15,9 +17,14 @@ const plates=[
   ['jasmine','茉莉花茶',104,129,0x446637,0xefde97,jasmine],
   ['tea','山城牌重庆沱茶',116,137,0x18263b,0xedc565,tea],
   ['vinegar','保宁醋',143,118,0xc82825,0xf7dc90,vinegar],
-  ['broad','鹃城牌郫县豆瓣',173,80,0xd12022,0xfed44e,broad],
-  ['broadBack','鹃城牌',130,55,0xd12022,0xfed44e,broadBack],
-  ['chilli','老干妈油辣椒',122,102,0xc52a21,0xffdc85,chilli],
+  ['broad','鹃城牌郫县豆瓣',184,67,0xd12022,0xfed44e,broad],
+  ['broadBack','鹃城牌',128,46,0xd12022,0xfed44e,broadBack],
+  ['chilli','老干妈风味豆豉',192,88,0xd7231c,0xffd65a,chilli],
+  ['chilliBack','老干妈风味豆豉配料',112,52,0xd7231c,0xfff6dc,chilliBack],
+  ['doubanBag','鹃城牌郫县豆瓣500克',112,155,0xcd1b1f,0xfff3d6,doubanBag],
+  ['crockBean','郫县豆瓣零称',92,68,0xc3271d,0x1d1311,crockBean],
+  ['crockSoy','酱油零打',92,68,0xc3271d,0x1d1311,crockSoy],
+  ['crockWine','包谷酒零打',92,68,0xc3271d,0x1d1311,crockWine],
   ['orange','美年达',120,78,0xe58012,0x197342,orange],
   ['lemonade','七喜',89,60,0x218137,0xf4e7a5,lemonade],
   ['beer','山城啤酒',130,104,0xc5a046,0xab231d,beer],

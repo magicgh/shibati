@@ -5,6 +5,7 @@ import { World } from './world.js'
 import { hookDistance, polePoint } from './humanPorter.js'
 import { footRoll, hipPath } from './humanStride.js'
 import { grip, chestGrip } from './humanHands.js'
+import { expression, visible } from './faceExpression.js'
 
 export const thigh = .437, shin = .43, humerus = .289, forearm = .252
 
@@ -52,17 +53,41 @@ function posture(person,pose) {
   const old=smooth(.52,.953,age)
   const up=max(0,slope),down=max(0,-slope),stairs=abs(slope)
   const attitude=person.stance??0
+  // An elder on a steep climb pushes down on the leading thigh with each
+  // free hand in turn, bending further over the step to reach it.
+  const hands=gear===0?3:gear===1||gear===3?2:gear===2?1:0
+  const press=hands?smooth(.42,.86,old)*smooth(.3,.75,up)*(1-rest):0
   const weight=gear===1&&person.role==='repair'?.022:gear===1?.009:0
   const sway=-(.019+.009*stairs+.007*old+(porter?.006:.003*attitude))*wave
   const shift=cos(2*angle)
-  const spinePitch=.034+.073*old+.15*up+.041*down+(porter?.112:0)
-    +(.009+.016*stairs)*cos(2*angle-.41)+(haul?.049:porter?0:attitude*(.022+.014*old))
+  // Climbing brings the chest over the leading foot. Going down, a loaded
+  // porter keeps the trunk upright over the load and an elder stoops less.
+  const carry=porter?(haul?.161:.112)*(1-.85*down)+.03*up:0
+  const spinePitch=.034+.073*old*(1-.4*down)+.175*up+.016*down+carry+.2*press
+    +(.009+.016*stairs)*cos(2*angle-.41)+(porter?0:attitude*(.022+.014*old))
   const twist=porter?.021:(.064-.019*stairs+.014*attitude)*(1-.157*old)
   const back=pose.shoeBack?.5*(pose.shoeBack[0]+pose.shoeBack[1])/person.scale:0
   const pelvisZ=-.042-.01*shift-.019*up+down*(.027+.027*shift)-(porter?.016:0)-back
   const hip=basis([sway,0,pelvisZ],(.069-.024*stairs)*swing,0,.036*wave)
   const body=basis(hip.p,-twist*swing,spinePitch,-.028*wave+(haul?-.023:weight+.014*attitude))
-  return {hip,body,angle,wave,swing,porter,haul,old,up,down,stairs,slope,spinePitch,twist}
+  return {hip,body,angle,wave,swing,porter,haul,old,up,down,stairs,slope,spinePitch,twist,press,hands}
+}
+// The palm rests on the front of the thigh just above the knee, the wrist
+// raised a little so the curled fingers close over the trouser leg. It
+// slides up the thigh while the straightening leg is beyond the arm.
+function thighPalm(leg,shoulder,sign,depth){
+  const span=(humerus+forearm)*.965
+  const d=times(leg.y,-thigh),o=sub(plus(leg.p,times(leg.z,depth)),shoulder)
+  const b=dot(o,d),dd=dot(d,d),disc=b*b-dd*(dot(o,o)-span*span)
+  const g=disc<0?0:min(.62,(-b+sqrt(disc))/dd)
+  const y=unit(plus(leg.y,times(leg.z,.3))),x=times(unit(sub(leg.z,times(leg.y,.3))),sign)
+  return {g,p:plus(plus(leg.p,times(leg.z,depth)),times(d,max(g,.3))),x,y,z:cross(x,y)}
+}
+function blendFrame(a,b,w){
+  const y=unit(plus(times(a.y,1-w),times(b.y,w)))
+  const t=plus(times(a.x,1-w),times(b.x,w))
+  const x=unit(sub(t,times(y,dot(t,y))))
+  return {p:plus(times(a.p,1-w),times(b.p,w)),x,y,z:cross(x,y)}
 }
 function suspendedLoads({body,angle,wave,swing,slope,haul}){
   // Rest the pole just outboard of the collar. Pitch it into the slope
@@ -156,7 +181,7 @@ function frameFor(person,pose) {
     if(gear===1&&!side){
       wrist[0]=shoulderJoint[0]-.11
       wrist[1]=shoulderJoint[1]-.513+.008*layers
-      wrist[2]=top[2]+.044+lift*(person.role==='repair'?.166:.32)
+      wrist[2]=max(top[2],shoulderJoint[2]-.04)+.044+lift*(person.role==='repair'?.166:.32)
       if(person.packing&&pose.rest){
         const draw=pose.rest*(.75+.25*sin(paceTime*2.9))
         wrist[1]+=.125*draw
@@ -207,11 +232,23 @@ function frameFor(person,pose) {
       wrist.splice(0,3,...hand.p)
       bend=[.289,-1,0]
     }
+    let palm=null,press=0
+    if(trunk.press>0&&trunk.hands>>side&1){
+      // From the late swing of that leg until it has nearly straightened.
+      const lead=((phase-side+.5)%2+2)%2-.5
+      palm=thighPalm(bones['thigh'+side],shoulderJoint,sign,.083*build+.034)
+      press=trunk.press*smooth(-.42,-.1,lead)*(1-smooth(.48,.8,lead))*smooth(.36,.5,palm.g)
+      for(let j=0;j<3;j++){
+        wrist[j]=mix(wrist[j],palm.p[j],press)
+        bend[j]=mix(bend[j],[sign*.83,.12,-1][j],press)
+      }
+    }
     const elbow=solve(shoulderJoint,wrist,humerus,forearm,bend)
     bones['upper'+side]=bone(shoulderJoint,elbow,humerus)
     bones['lower'+side]=bone(elbow,wrist,forearm,humerus)
     const pitch=-.745*Math.atan2(wrist[2]-elbow[2],elbow[1]-wrist[1])
     bones['hand'+side]=hand||basis(wrist,.093*sign,pitch,.035*wave)
+    if(press>0)bones['hand'+side]=blendFrame(bones['hand'+side],{...palm,p:wrist},press)
     // Use the forearm's frame at the wrist for the root of an open palm.
     // This keeps the moving seam under the skin as the elbow swings past.
     if(!grasp||gear===1||gear===4)bones['wrist'+side]={...bones['lower'+side],p:wrist}
@@ -220,6 +257,7 @@ function frameFor(person,pose) {
     p:times(bones[k].p,scale),
     x:times(bones[k].x,scale), y:times(bones[k].y,scale), z:times(bones[k].z,scale)
   })
+  bones.head.keys=expression(person,pose)
   bones.lids={...bones.head,blink}
   return bones
 }
@@ -246,6 +284,34 @@ function sharedVertices(buffer,parts){
   return previous
 }
 
+// Offsets and weights of the keys that move a face this frame.
+let lane=new Int32Array(16),gain=new Float64Array(16)
+// Keys move the skin within the head's own frame, so their weighted sum
+// holds while every weight stays within `steady` of those it was made
+// with. Moods drift over seconds and most frames can reuse it.
+const steady=.002
+function keyOffsets(keyed,span,live){
+  const memo=keyed.memo??={weights:new Float64Array(span/6),next:new Float64Array(span/6),offset:null}
+  const now=memo.next
+  now.fill(0)
+  for(let j=0;j<live;j++)now[lane[j]/6]=gain[j]
+  let same=!!memo.offset
+  for(let j=0;same&&j<now.length;j++)same=abs(now[j]-memo.weights[j])<steady
+  if(same)return memo.offset
+  const delta=keyed.delta,records=delta.length/span
+  const out=memo.offset??=new Float32Array(records*6)
+  for(let r=0,b=0,q=0;r<records;r++,b+=span,q+=6){
+    let a0=0,a1=0,a2=0,a3=0,a4=0,a5=0
+    for(let j=0;j<live;j++){
+      const w=gain[j],o=b+lane[j]
+      a0+=w*delta[o];a1+=w*delta[o+1];a2+=w*delta[o+2]
+      a3+=w*delta[o+3];a4+=w*delta[o+4];a5+=w*delta[o+5]
+    }
+    out[q]=a0;out[q+1]=a1;out[q+2]=a2;out[q+3]=a3;out[q+4]=a4;out[q+5]=a5
+  }
+  memo.weights.set(now)
+  return out
+}
 // Bake the rest mesh once for each person / detail level. The two bones of
 // each bend blend in the same sleeve or pant leg, eliminating joint gaps.
 class Rig {
@@ -278,8 +344,10 @@ class Rig {
     this.shared=sharedVertices(this.rest,this.parts)
     this.group={npc:true,lod:0,n:chunk.n,x:0,z:0,minY:0,maxY:0,buffer:this.rest.slice()}
   }
-  animate(person,pose,lamps){
+  animate(person,pose,lamps,weights){
     const bones=pose.bones??frameFor(person,pose),group=this.group
+    // Facial shape keys add their weighted deltas before skinning.
+    const keys=this.keys?weights??bones.head?.keys??null:null
     const src=this.rest,d=group.buffer
     const [x,y,z]=pose.center,scale=person.scale
     group.x=x;group.z=z
@@ -288,8 +356,27 @@ class Rig {
     const nearby=lamps.filter(l=>abs(l.p[0]-x)<l.r+1&&abs(l.p[2]-z)<l.r+1)
     const shade=person.gear===3?.76:1
     const waist=this.waist,hip=bones.hip,invScale=1/(scale*scale)
-    for(const {name,second,from,to,target} of this.parts){
+    for(const {name,second,from,to,target,keys:shape} of this.parts){
       const a=bones[name],b=second?bones[second]:null
+      // With keys attached, the closing lids are one more stored delta.
+      // A blink takes over from the squinting lids instead of adding to
+      // them, so the upper lid never travels past the lower one.
+      const keyed=shape??null,shut=keyed?.blink?a.blink||0:0,open=1-clamp(shut)
+      const span=keyed?(keyed.keys+(keyed.blink?1:0))*6:0
+      // Only keys with a visible weight take part, so a resting face costs
+      // no more than one without keys.
+      let live=0
+      if(keyed){
+        if(lane.length<=keyed.keys){lane=new Int32Array(keyed.keys+1);gain=new Float64Array(keyed.keys+1)}
+        if(keys)for(let j=0;j<keyed.keys;j++){
+          const w=visible(keys[j]??0)*open
+          if(w){lane[live]=j*6;gain[live++]=w}
+        }
+        if(shut){lane[live]=keyed.keys*6;gain[live++]=shut}
+      }
+      const slot=keyed?.slot,count=keyed?.count??0
+      const offset=live?keyOffsets(keyed,span,live):null
+      const morph=target&&!keyed?.blink?a.blink||0:0
       const tucked=waist&&(name.startsWith('thigh')||name==='hip')
       const ax=a.x,ay=a.y,az=a.z,ap=a.p
       const bx=b?.x,by=b?.y,bz=b?.z,bp=b?.p
@@ -303,10 +390,18 @@ class Rig {
         }
         let px=src[k],py=src[k+1],pz=src[k+2]
         let nx=src[k+3],ny=src[k+4],nz=src[k+5]
-        if(target&&a.blink>0){
-          const t=k-from,m=a.blink
+        if(morph){
+          const t=k-from,m=morph
           px=mix(px,target[t],m);py=mix(py,target[t+1],m);pz=mix(pz,target[t+2],m)
           nx=mix(nx,target[t+3],m);ny=mix(ny,target[t+4],m);nz=mix(nz,target[t+5],m)
+        }
+        if(offset){
+          const v=(k-from)/stride,s=v<count?slot[v]:-1
+          if(s>=0){
+            const o=s*6
+            px+=offset[o];py+=offset[o+1];pz+=offset[o+2]
+            nx+=offset[o+3];ny+=offset[o+4];nz+=offset[o+5]
+          }
         }
         const weight=src[k+13]
         for(let i=0;i<3;i++){

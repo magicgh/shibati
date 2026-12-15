@@ -55,11 +55,58 @@ function circuit(w,lane,offset,stride){
 }
 function wrap(i,n){return (i%n+n)%n}
 function deltaAngle(a,b){return wrap(b-a+PI,TAU)-PI}
+// A footfall on a steep flight takes longer than one on the level: the
+// cadence falls to about 87% climbing and 97% descending, and further for
+// an elder or a loaded porter. Each footfall keeps its own duration, so the
+// pose remains a pure function of the clock.
+const cadences=new WeakMap()
+function cadence(person){
+  const {path,circuit}=person
+  const old=smooth(.47,.928,person.age??.5),loaded=person.gear===4
+  const up=.87-.14*old-(loaded?.03:0),down=.97-.12*old-(loaded?.04:0)
+  const key=Math.round(up*1e3)*1e4+Math.round(down*1e3)+(circuit?.5:0)
+  let tables=cadences.get(path)
+  if(!tables)cadences.set(path,tables=new Map())
+  let table=tables.get(key)
+  if(table)return table
+  const n=path.length-1,period=circuit?n+1:2*n
+  const get=circuit?i=>path[wrap(i,n+1)]:i=>path[n-abs(wrap(i,n*2)-n)]
+  const cost=new Float64Array(period),sum=new Float64Array(period+1)
+  for(let i=0;i<period;i++){
+    // The body rises or falls by half of each neighbouring riser.
+    const grade=clamp((get(i+1)[1]-get(i-1)[1])/.3,-1,1)
+    cost[i]=1/mix(1,grade>0?up:down,abs(grade))
+    sum[i+1]=sum[i]+cost[i]
+  }
+  tables.set(key,table={period,cost,sum})
+  return table
+}
+function stepTime({period,cost,sum},x){
+  const q=floor(x),i=wrap(q,period)
+  return (q-i)/period*sum[period]+sum[i]+(x-q)*cost[i]
+}
+function stepAt({period,cost,sum},s){
+  const cycles=floor(s/sum[period]),r=s-cycles*sum[period]
+  let lo=0,hi=period-1
+  while(lo<hi){
+    const mid=(lo+hi+1)>>1
+    if(sum[mid]<=r)lo=mid
+    else hi=mid-1
+  }
+  return cycles*period+lo+clamp((r-sum[lo])/cost[lo])
+}
 function gait(person,seconds){
   const {path,pace,at}=person
   const n=path.length-1
   const elapsed=seconds-(person.arrival||0),rhythm=person.rhythm||0
-  let value=at+elapsed*pace+rhythm*(sin(.49*elapsed+at)-sin(at)),rest=0
+  const advance=elapsed*pace+rhythm*(sin(.49*elapsed+at)-sin(at))
+  let value=at+advance,rest=0,rate=1
+  // Residents pausing on a district route already slow on their climbs.
+  if(!person.hold&&n>1){
+    const table=cadence(person)
+    value=stepAt(table,stepTime(table,at)+advance)
+    rate=1/table.cost[wrap(floor(value),table.period)]
+  }
   if(person.hold){
     const {stop,hold}=person
     const d=wrap(value-stop+2,n+1+hold)-2
@@ -83,7 +130,7 @@ function gait(person,seconds){
   const fromYaw=direction(get(step-2),b),toYaw=direction(b,get(step+2))
   const movingYaw=fromYaw+deltaAngle(fromYaw,toYaw)*cycle.reach
   const pose={
-    ...cycle,center,heading,phase:wrap(value,2),
+    ...cycle,center,heading,phase:wrap(value,2),cadence:rate,
     footYaw:side?[movingYaw,plantedYaw]:[plantedYaw,movingYaw],
     swing:1-side,seconds
   }
@@ -115,13 +162,14 @@ function headcount(hour,rain,r){
 // Partition the route into stretches and shuffle them separately from the
 // clothing draw. On a quiet night a lone passer-by can start well below
 // the entrance. Porters get the same choice of direction as their neighbours.
-function starts(main,hour,seed){
+function starts(main,hour,seed,porter=-1){
   const random=rng(seed^0x7874b689)
   const quiet=hour<5.5||hour>=22
   const approach=!quiet&&main>3&&random()<.73
   const lower=quiet?.164:approach?.106:.072
   const phases=[]
   if(approach)phases.push(random(.021,.079))
+  const first=phases[0]
   const rest=main-phases.length
   for(let j=0;j<rest;j++){
     phases.push(mix(lower,.978,(j+random(.097,.917))/rest))
@@ -129,6 +177,15 @@ function starts(main,hour,seed){
   for(let j=phases.length-1;j>0;j--){
     const k=floor(random(0,j+1)),t=phases[j]
     phases[j]=phases[k];phases[k]=t
+  }
+  // Visitors come to these steps expecting a removal porter. On half of
+  // the visits the porter takes the next place below the entrance walker.
+  if(porter>=0&&porter<main&&rng(seed^0x2d9e4f1b)()<.5){
+    let near=-1
+    for(let j=0;j<main;j++)if(phases[j]!==first&&(near<0||phases[j]<phases[near]))near=j
+    const swap=phases[near]
+    phases[near]=phases[porter]
+    phases[porter]=swap
   }
   return phases.map(q=>random()<.5?q:-q)
 }
@@ -143,7 +200,7 @@ function spawnPeople(w,conditions,seed){
   const pace=r(1.57,1.81)
   const people=[]
   const roles=streetTrades(count,main,conditions,visit)
-  const entry=starts(main,hour,visit)
+  const entry=starts(main,hour,visit,roles.indexOf('porter'))
   const dayShift=hour>=6&&hour<19
   for(let i=0;i<count;i++){
     const side=i>=main?w.loops[(i+index)%w.loops.length]:null
@@ -230,7 +287,7 @@ function actors(scene,time,eye,refresh=false){
     const [x,y,z]=pose.center
     const distance=hypot(x-eye.x,y+1-eye.y,z-eye.z)
     if(distance>35||person.district&&hidden(w,eye,pose.center))continue
-    const group=humanGroup(person,pose,distance,w.lamps,scene.gpuSkin)
+    const group=humanGroup(person,pose,distance,w.lamps,scene.gpuSkin,time)
     w.groups.push(group)
     soles.push(...group.soles)
     feet.push([x,y,z,person.scale])

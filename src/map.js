@@ -8,6 +8,11 @@ import { atlas } from './atlas.js'
 export function streetMap(world,settings){
   let hidden=world.hiddenPlots
   let map=drawMap(mappedWorld(world,hidden),settings)
+  // The overview is the whole map at one scale. Trackpad pinches arrive as
+  // ctrl+wheel in Chromium and as gesture events in Safari.
+  const overview=document.getElementById('streetAtlas')
+  overview.addEventListener('wheel',e=>{if(e.ctrlKey)e.preventDefault()},{passive:false})
+  overview.addEventListener('gesturestart',e=>e.preventDefault())
   return eye=>{
     if(hidden!==world.hiddenPlots){
       hidden=world.hiddenPlots

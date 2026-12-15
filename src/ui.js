@@ -35,10 +35,14 @@ const write=(key,val)=>{
   try{localStorage.setItem('shibati.'+key,val)}catch{/* Private browsing may deny storage. */}
 }
 export function preferences(){
-  const lang=read('lang')
+  const saved=read('lang')
   const quality=read('quality')
+  const lang=saved==='en'||saved==='zh'?saved:navigator.language.startsWith('zh')?'zh':'en'
+  // Name the tab in one language while the district is still being built.
+  document.title=(lang==='en'?en:zh).title
+  document.documentElement.lang=lang==='en'?'en':'zh-CN'
   return {
-    lang:lang==='en'||lang==='zh'?lang:navigator.language.startsWith('zh')?'zh':'en',
+    lang,
     quality:['720p','1080p','2k','4k'].includes(quality)?quality:
       quality==='hd'||pocketDevice()||matchMedia('(pointer: coarse)').matches?'720p':'1080p',
     gpu:!!navigator.gpu&&(read('gpu')==='true'||!pocketDevice()&&read('gpu')!=='false'),
